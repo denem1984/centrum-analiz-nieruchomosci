@@ -1,4 +1,5 @@
 import { normalizeQuery } from "../../location/normalize.js";
+import { offersPlace, saveOffersReport, summarizeOffers } from "../../location/market-report.js";
 import { locationNotice } from "../../location/shared.js";
 import { createOffersClient, searchValues } from "./client.js";
 import { createOffersDemoFetch } from "./demo.js";
@@ -46,10 +47,7 @@ function mountOffers(container, context) {
   let chosen = null;
   const shared = context.sharedSearch;
   const location = context.location;
-  const sharedPlace = shared && location?.place ? {
-    name: location.place.name, simc: location.place.simc7, teryt: location.place.terc7 ?? location.gmina.terc7,
-    powiat: location.powiat.name, wojewodztwo: location.voivodeship.name,
-  } : null;
+  const sharedPlace = shared ? offersPlace(location) : null;
   let suggestions = [];
   let checkedName;
   let activeSuggestion = -1;
@@ -230,6 +228,7 @@ function mountOffers(container, context) {
     hideSuggestions();
     const request = new AbortController();
     search = request;
+    saveOffersReport(undefined);
     setBusy(true);
     part("results").hidden = true;
     const started = Date.now();
@@ -269,7 +268,9 @@ function mountOffers(container, context) {
       tick();
       const data = await client.search(query, resolved, request.signal);
       if (signal.aborted || request !== search) return;
-      renderResult(normalizeResults(data, query, resolved), (shared || repeatedName) && query.propertyType !== "mieszkanie");
+      const normalized = normalizeResults(data, query, resolved);
+      if (sharedPlace) saveOffersReport(summarizeOffers(normalized, query, sharedPlace, { demo }));
+      renderResult(normalized, (shared || repeatedName) && query.propertyType !== "mieszkanie");
       announce("Znaleziono " + offerCount(result.offers.length, true) + ".");
     } catch (error) {
       if (signal.aborted || request !== search) return;

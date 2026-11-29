@@ -15,6 +15,16 @@ th .sort-button:focus-visible { outline: 2px solid #084b5b; outline-offset: 2px;
   .topbar { flex-wrap: wrap; }
 }
 .topbar { display:flex; justify-content:space-between; align-items:center; gap:16px; padding: 18px 26px; background: white; border-bottom: 1px solid #d9e2ef; }
+.rcn-report-options {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 1px solid #d9e2ef;
+  border-radius: 10px;
+  background: #f6f9fc;
+}
+.rcn-report-options .check { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.rcn-report-options p { margin: 4px 0 6px; font-size: .9rem; }
+.rcn-report-options a { color: #075b70; }
 h1 { margin: 0 0 5px; font-size: 28px; }
 p { margin: 0; }
 .layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; padding: 16px; }

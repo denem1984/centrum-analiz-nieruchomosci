@@ -2,7 +2,9 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: M3c — wspólna lokalizacja w Start do odbioru lokalnego
+## Obecnie: raport Word RCN z analizą Ofert do odbioru lokalnego
+
+M9a i M9b dostarczają opcjonalną sekcję ofertową w raporcie Word RCN. Zestawienie korzysta z wyniku dla tej samej miejscowości i rodzaju nieruchomości. [Podgląd lokalny](http://localhost:8088/?start=demo#/start) · [Scenariusz odbioru](../reports/m9-rcn-oferty.md).
 
 Start obsługuje obszar, adres i działkę. Wybór przechodzi do pięciu zakładek przez DenemContext v2 w URL. [Podgląd lokalny](http://localhost:8087/?start=demo#/start) · [Tryb danych rzeczywistych](http://localhost:8087/#/start) · [Raport i scenariusz](../reports/m3c-start.md).
 
@@ -11,6 +13,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
 | [PR #35](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/35) · `feat/m3c-shared-location` | Wspólny formularz, mapa, słowniki i adaptery pięciu modułów. Punktowa regresja Leaflet oraz odczyt trzech publicznych usług GUGiK potwierdzone w Edge. | `main` po PR #34 |
+| [PR #36](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/36) · `feat/m9-rcn-oferty-report` | Opcjonalna analiza Ofert w Wordzie RCN, oparta na wspólnej lokalizacji. | Kod PR #35. Kolejność odbioru: Start, potem raport. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 
@@ -38,7 +41,7 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd M3c można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8087`.
 
-**Szacunkowo około 73% projektu wykonane, około 27% pozostało.** Trzy punkty za wspólne wyszukiwanie i podłączenie pięciu zakładek uwzględniają odbiór lokalny jako otwarty.
+**Szacunkowo około 75% projektu wykonane, około 25% pozostało.** Dwa punkty obejmują opcjonalną analizę Ofert w raporcie RCN. Odbiór lokalny obu etapów jest otwarty.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -52,9 +55,9 @@ Podgląd M3c można wznowić z katalogu projektu poleceniem `node scripts/serve.
 | Raporty AI: odczyt mapy, internet, tekst i eksport | 9 | 0 |
 | Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 0 |
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
-| Dołączenie analizy Ofert do raportu RCN | 2 | 0 |
+| Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
 
-Suma robocza 74/102, czyli około 73%. Po M8 było 71/102.
+Suma robocza 76/102, czyli około 75%. Po M3c było 74/102.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
@@ -121,8 +124,8 @@ Sprawdzenie właściciela (opcjonalne dla tej poprawki): w PowerShell w folderze
 
 ## Następna praca
 
-1. Odbiór M3c w lokalnym podglądzie.
-2. Po zatwierdzeniu M3c przygotować w M9 opcję dołączenia Ofert do raportu RCN.
+1. Odbiór M3c w lokalnym podglądzie i akceptacja PR #35.
+2. Odbiór M9a i M9b oraz decyzja o zakresie pełnego raportu zbiorczego D10 przed M9c.
 3. Nowszy podkład, raporty Gemini z danymi z internetu i mapy, regresja projektu oraz odbiór pozostają w planie.
 
 Przegląd oficjalnych źródeł wskazuje aktualną ortofotomapę GUGiK jako głównego kandydata [HIP do porównania dat w danym miejscu]. [Plan M4b.4, źródła i kryteria](imagery-freshness-plan.md) rozróżnia datę zdjęcia, publikację serwisu i rozdzielczość. Nie zmieniono jeszcze podkładu i nie wykonano dodatkowego ruchu mapowego.
