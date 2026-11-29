@@ -93,7 +93,8 @@ function renderParcelReport(report, selection) {
   } else {
     const message = state === "ready"
       ? "Brak danych o użytkach w ewidencji powiatu (KIEG)."
-      : state === "error" ? "Nie udało się pobrać danych ewidencyjnych. Możesz spróbować ponownie."
+      : state === "demo" ? "Dane ewidencyjne są dostępne w trybie rzeczywistym."
+        : state === "error" ? "Nie udało się pobrać danych ewidencyjnych. Możesz spróbować ponownie."
         : "Oczekiwanie na dane ewidencyjne…";
     uses.append(reportElement(body.ownerDocument, "p", message));
   }
@@ -364,11 +365,15 @@ export function mountParcelSearch(container, options = {}) {
       geometry: result.geometry,
       extent: result.extent,
       egib: null,
-      egibState: "loading",
+      egibState: options.startDemo ? "demo" : "loading",
       ...(parts && { fromSharedParcel: result.id === location.parcel.id }),
     };
     storeSelection(selection);
     options.onSelect?.(selection);
+    if (options.startDemo) {
+      setStatus("Wyświetlono przykładową działkę ze Startu.");
+      return;
+    }
     const context = shared ? null : createSearchContext(selection);
     if (context) {
       const applied = typeof options.setContext === "function"

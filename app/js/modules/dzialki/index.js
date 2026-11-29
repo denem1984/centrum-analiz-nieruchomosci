@@ -118,7 +118,6 @@ export function mountDzialki(container, ctx = {}) {
     ...ctx,
     api: ctx.startDemo ? {
       parcel: async (district, number) => (await import("../../location/start-demo.js")).demoParcel(district, number),
-      egib: async () => { throw new Error("Podgląd przykładowy obejmuje obrys, bez danych EGiB."); },
     } : undefined,
     onSelect: (selection) => { showSelectedParcel(selection); parcelPdf?.refresh(); },
     onEgib: (selection) => { egibLayerController?.updateSearchSelection(selection); parcelPdf?.refresh(); },

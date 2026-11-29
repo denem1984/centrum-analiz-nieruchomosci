@@ -1,6 +1,6 @@
 # Stan projektu — Centrum Analiz Nieruchomości
 
-Aktualizacja: 2026-11-28. Bieżące źródło stanu i kolejki akceptacji; starsze raporty są dowodami historycznymi, nie bieżącą listą wykonanych funkcji.
+Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
 ## Obecnie: M3c — wspólna lokalizacja w Start do odbioru lokalnego
 
@@ -10,7 +10,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| `feat/m3c-shared-location` | Wspólny formularz, mapa, słowniki i adaptery pięciu modułów | `main` po PR #34 |
+| [PR #35](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/35) · `feat/m3c-shared-location` | Wspólny formularz, mapa, słowniki i adaptery pięciu modułów. Punktowa regresja Leaflet oraz odczyt trzech publicznych usług GUGiK potwierdzone w Edge. | `main` po PR #34 |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 

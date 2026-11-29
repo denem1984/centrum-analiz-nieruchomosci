@@ -25,13 +25,27 @@ Test `tests/shared-location.test.mjs` sprawdza dokładne URL-e Startu. Scenarius
 ## Stan weryfikacji
 
 - Start z atrapą DOM, zgodność kontraktu v1 i v2, zgodność kodów i adresów usług oraz regresja modułów są objęte zestawem Node.
-- Czwarte uruchomienie Edge dotarło do wszystkich asercji przepływu i zrobiło zrzuty desktop oraz mobile. Końcowa kontrola wykryła błąd animacji Leaflet przy przełączaniu widoków. W kodzie wyłączono animację automatycznych zmian kadru. Pełny headed smoke po tej poprawce pozostaje do odbioru z uwagi na limit czterech uruchomień.
-- Bezpośredni GET zwrócił granicę Olsztyna w PRG, punkty SIMC dla miejscowości o nazwie Olsztyn, ULIC alei Warszawskiej i obrys z ULDK ze zgodnym ID. Tę ścieżkę z prawdziwymi odpowiedziami trzeba jeszcze przejść w przeglądarce. Testy modułów RCN i Oferty korzystały z atrap.
+- Czwarte pełne uruchomienie Edge potwierdziło przepływ i zrobiło zrzuty desktop oraz mobile. Końcowa kontrola wykryła błąd animacji Leaflet przy przełączaniu widoków. Po wyłączeniu animacji automatycznego kadrowania dwa punktowe testy w Edge potwierdziły po trzy szybkie pętle Start → Podobne → Działki → Start i wyczyszczenie lokalizacji bez błędów JavaScript. Drugi przebieg potwierdził komunikat o EGiB i brak przycisku ponowienia w podglądzie. Zrzut Działek sprawdzono. Licznik pełnych przebiegów pozostał na 4/4.
+- Edge odczytał HTTP 200 dla trzech wskazanych publicznych GET-ów, po jednym do PRG, UUG i ULDK. Wcześniejsze bezpośrednie GET-y potwierdziły granicę gminy Olsztyn, kody dla miejscowości i alei Warszawskiej oraz obrys działki ze zgodnym ID. RCN i Oferty w teście przeglądarkowym korzystały z atrap.
 
-Pełny test w Edge można uruchomić z terminala w katalogu projektu. Podgląd ręczny działa niezależnie od licznika narzędzia.
+Polecenie pełnego testu w Edge korzysta z licznika zadania. Podgląd ręczny działa niezależnie od tego licznika.
 
 ```powershell
 node scripts/start-browser-smoke.mjs --headed --browser "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 ```
 
 Kolejny etap po akceptacji obejmuje dołączenie Ofert do raportu RCN.
+
+## RAPORT dla kierownika — weryfikacja 2026-11-29
+
+1. **Status — WYKONANE.** Regresja automatycznego kadrowania oraz odczyt trzech publicznych usług mapowych zostały zweryfikowane w Edge.
+2. Repozytorium `centrum-analiz-nieruchomosci`, gałąź `feat/m3c-shared-location`. Weryfikację rozpoczęto na `1823c4b`. Bieżący SHA i zakres zawiera [PR #35](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/35).
+3. Zmiany dotyczą statusu danych EGiB w przykładowych Działkach i dokumentacji odbioru. Statystyka zmian jest w ostatnim commicie PR.
+4. **Spełnione:** potwierdzono szybkie przejścia bez błędów JavaScript, czyszczenie kontekstu, obrys tej samej działki i komunikat EGiB w demo oraz odczyt trzech publicznych odpowiedzi GUGiK. RCN i Oferty zweryfikowano wcześniej z atrapami.
+5. Uruchomiono punktową regresję Edge w trybie z oknem, `node --test`, `git diff --check` i skany sekretów. Lokalne wyniki i zrzuty punktowego testu są w `.local-results/m3c-map-regression/`.
+6. [FAKT] Dwa przebiegi punktowe obejmowały trzy widoki map. Pełny browser-smoke zachował stan 4/4 z poprzedniego przebiegu. Tylko pierwszy test punktowy wysłał trzy jawne GET-y do GUGiK.
+7. Zakazane obszary — NIE. PR pozostaje otwarty.
+8. Wartości sekretów i zmiennych środowiskowych nie zostały odczytane ani zapisane.
+9. Odbiór ręczny właściciela pozostaje otwarty. Wyniki HTTP próbek nie potwierdzają dostępności usług dla każdego adresu lub działki.
+10. W lokalnym podglądzie wybierz działkę `286201_1.0001.12/3` i szybko przełącz Start → Podobne → Działki → Start. Kliknij **Wyczyść** i sprawdź, że obrys zniknął.
+11. Po zatwierdzeniu Startu kolejnym etapem będzie opcjonalna sekcja Ofert w raporcie RCN. Szacowany postęp projektu pozostaje na 73%.
