@@ -1,6 +1,9 @@
-  <header class="topbar">
+  <header class="dashboard-heading">
     <h2>Rejestr Cen Nieruchomości</h2>
-    <div class="top-actions" style="margin-left:auto;"><button id="exportBtn" class="secondary">Eksport XLSX</button><button id="pdfBtn" class="secondary">Raport Word</button></div>
+    <div class="top-actions">
+      <button id="exportBtn" class="secondary dashboard-action" data-dashboard-icon="download">Eksport XLSX</button>
+      <button id="pdfBtn" class="secondary dashboard-action" data-dashboard-icon="raport">Raport Word</button>
+    </div>
   </header>
   <p id="rcn-demo-note" class="demo-note" hidden>Dane przykładowe. Wyniki służą do sprawdzenia interfejsu.</p>
   <section id="reportOffersOptions" class="rcn-report-options" aria-label="Opcje raportu Word" hidden>
@@ -15,9 +18,9 @@
     <button class="module-tab" data-module="grunt_zabudowany" type="button" title="Ceny nieruchomości gruntowych zabudowanych">Grunt zabudowany</button>
   </nav>
 
-  <div class="layout">
-    <aside class="panel filters" aria-label="Filtry RCN i warstwy mapy" tabindex="0">
-      <h2 id="searchTitle">Wyszukiwanie — lokale</h2>
+  <div class="layout dashboard-layout">
+    <aside class="panel filters dashboard-sidebar" aria-label="Filtry RCN i warstwy mapy" tabindex="0">
+      <h3 id="rcn-filters-title" class="dashboard-section-title" data-dashboard-icon="filters"><span id="searchTitle">Wyszukiwanie — lokale</span></h3>
       <div id="rcn-map-layers" class="map-layer-tools"></div>
 
       <input id="layer" type="hidden" value="lokale" />
@@ -170,7 +173,7 @@
           </select>
         </label>
 
-        <button id="searchBtn">Szukaj</button>
+        <button id="searchBtn" class="dashboard-action" data-dashboard-icon="search">Szukaj</button>
       </section>
 
       <section class="search-module" id="similarModule">
@@ -237,7 +240,7 @@
         <div id="auditSamples" class="audit-samples"></div>
       </details>
       <section class="panel rcn-map-panel">
-        <h2>Mapa</h2>
+        <h2 class="dashboard-section-title" data-dashboard-icon="dzialki">Mapa</h2>
         <div class="map-wrap"><div id="map" role="region" aria-label="Mapa transakcji RCN"></div><div id="mapLegend" class="map-legend"></div></div>
         <p id="rcn-map-count" class="chart-note" aria-live="polite"></p>
         <p class="chart-note">Ogranicz wyniki promieniem od punktu albo narysuj obszar na mapie. Aby go zamknąć, kliknij pierwszy punkt. Kliknij „Szukaj”, aby pobrać dane dla nowego obszaru.</p>

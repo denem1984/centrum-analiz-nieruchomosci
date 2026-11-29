@@ -14,15 +14,21 @@ import { openSmokeBudget } from "./smoke-budget.mjs";
 const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
 const publicFlag = scenario === "--public-map";
 const mapLayout = scenario === "--maps-layout";
+const dashboardLayout = scenario === "--dashboard-layout";
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
-  && (!scenario || publicFlag || mapLayout || scenario === "--street-search"),
-  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout]');
+  && (!scenario || publicFlag || mapLayout || dashboardLayout || scenario === "--street-search"),
+  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "start-browser-smoke");
 await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "run-"));
-const task = mapLayout ? "shared-maps-layout-a" : scenario === "--street-search" ? "start-place-street-search" : "start-m3c";
+const tasks = {
+  "--maps-layout": "shared-maps-layout-a",
+  "--dashboard-layout": "dashboard-layout-a",
+  "--street-search": "start-place-street-search",
+};
+const task = tasks[scenario] ?? "start-m3c";
 const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 assert.ok(await budget.reserveLaunch(), "Wyczerpano budżet M3c");
 const profile = join(output, "profile");
@@ -66,6 +72,11 @@ async function evaluate(code) {
       const rcn = (name) => document.querySelector("[data-rcn]")?.shadowRoot?.getElementById(name);
       const part = (scope, name) => document.querySelector("[data-" + scope + "]")?.querySelector('[data-part="' + name + '"]');
       const go = (route) => document.querySelector('[data-module-link="' + route + '"]').click();
+      const twoColumns = (root, sidebar, content) => {
+        const left = root?.querySelector(sidebar)?.getBoundingClientRect();
+        const right = root?.querySelector(content)?.getBoundingClientRect();
+        return left && right && left.right < right.left && Math.abs(left.top - right.top) < 2;
+      };
       const change = (name, value, event = "change") => {
         id(name).value = value;
         id(name).dispatchEvent(new Event(event, { bubbles: true }));
@@ -192,6 +203,11 @@ try {
   await page.command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await page.command("Page.navigate", { url: origin + "/#/start" });
   await check("id('voiv')?.options.length === 17 && document.querySelector('#start-map.leaflet-container')");
+  if (dashboardLayout) {
+    await check("twoColumns(document, '#start-form', '.shared-start-map')");
+    assert.equal(await evaluate("document.querySelectorAll('#module-nav .module-link svg[aria-hidden=true]').length"), 7);
+    assert.ok(await evaluate("document.querySelector('.site-header').offsetHeight < 60"));
+  }
   if (mapLayout) await evaluate(`(() => {
     window.layoutMaps = [];
     window.startFlights = [];
@@ -211,6 +227,12 @@ try {
   await check("part('gminy','target')?.value === 'Olsztyn' && !part('gminy','filters').disabled");
   await evaluate("part('gminy','form').requestSubmit()");
   await check("part('gminy','ranking').children.length === 20");
+  if (dashboardLayout) {
+    await check("twoColumns(document, '[data-gminy] aside', '[data-gminy] .dashboard-stack')");
+    await evaluate("Array.from(part('gminy','ranking').querySelectorAll('input')).slice(0,2).forEach(input => input.click()), part('gminy','compare').click()");
+    await check("!part('gminy','comparison').hidden && part('gminy','details').children.length === 2");
+    await screenshot("pulpit-gminy");
+  }
   await evaluate("go('rcn')");
   await check("rcn('gmina_mode')?.checked");
   assert.equal(requests.rcn.length, 0);
@@ -238,10 +260,22 @@ try {
   await screenshot("filtrowanie-ulicy");
   await evaluate("id('form').requestSubmit()");
   await check("id('map-caption').textContent.includes('Punkt orientacyjny ulicy') && id('selection').textContent.includes('Warszawska')");
+  if (dashboardLayout) await check(`(() => {
+    const map = id('map');
+    const point = map.querySelector('.leaflet-overlay-pane path')?.getBoundingClientRect();
+    const bounds = map.getBoundingClientRect();
+    return point?.width > 10 && Math.abs(point.left + point.width / 2 - bounds.left - bounds.width / 2) < 2;
+  })()`);
   if (mapLayout) await check("startFlights.at(-1) === 13 && layoutMaps.at(-1).getZoom() === 16");
   await screenshot("adres-desktop");
   await evaluate("go('rcn')");
   await check("rcn('city')?.value === 'Olsztyn' && rcn('street').value.includes('Warszawska')");
+  if (dashboardLayout) {
+    assert.ok(await evaluate("twoColumns(rcn('map').getRootNode(), '.filters', '.results')"));
+    assert.ok(await evaluate("rcn('pdfBtn').querySelector('.dashboard-icon')"));
+    assert.equal(await evaluate("rcn('rcn-filters-title').nextElementSibling.className"), "shared-location-notice");
+    await screenshot("pulpit-rcn");
+  }
   if (mapLayout) {
     await check("rcn('map')._leaflet_id && layoutMaps.at(-1).getZoom() === 16");
     const center = await evaluate("layoutMaps.at(-1).getCenter()");
@@ -286,9 +320,26 @@ try {
   await check("part('oferty','location')?.value === 'Olsztyn' && !part('oferty','submit').disabled");
   await evaluate("part('oferty','form').requestSubmit()");
   await check("!part('oferty','results').hidden");
+  if (dashboardLayout) {
+    await check("twoColumns(document, '[data-oferty] aside', '[data-oferty] .oferty-results')");
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.oferty-empty')).display"), "none");
+    await evaluate("part('oferty','offers').querySelector('input[type=checkbox]').click(), part('oferty','sourceDetails').open = true");
+    await check("!part('oferty','export').disabled");
+    await screenshot("pulpit-oferty");
+  }
   await evaluate("go('podobne')");
   await check("document.querySelector('.similar-subject [data-field=status]')?.textContent.includes('Punkt orientacyjny ulicy')");
   await check("!document.querySelector('[data-part=comparisons] [data-field=form]').hidden");
+  if (dashboardLayout) {
+    await check("twoColumns(document, '.similar-panel', '.similar-map-card')");
+    await screenshot("pulpit-podobne");
+    await evaluate("go('raport')");
+    await check("document.querySelectorAll('[data-report-section]').length === 5");
+    assert.ok(await evaluate("twoColumns(document, '.combined-report aside', '.combined-grid') && document.querySelector('#combined-download svg')"));
+    assert.equal(await evaluate("document.querySelector('[data-report-section=rcn]').dataset.reportState"), "empty");
+    assert.equal(await evaluate("document.querySelector('[data-report-section=oferty]').dataset.reportState"), "partial");
+    await screenshot("pulpit-raport");
+  }
   if (mapLayout) {
     await check("document.querySelector('.similar-map img[src^=\"https://tile.openstreetmap.org/\"]')?.classList.contains('leaflet-tile-loaded')");
     // Leaflet rounds the pixel origin differently when the canvas dimensions are odd.
@@ -310,6 +361,19 @@ try {
   await check("id('map-caption').textContent.includes('Obrys działki')");
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-search-numer')?.value === '12/3' && document.querySelector('[class*=\"dzialki-selection-pane\"] path')");
+  if (dashboardLayout) {
+    await check("twoColumns(document, '.dzialki-controls', '.dzialki-map-frame')");
+    await evaluate(`(() => {
+      const canvas = document.querySelector('.dzialki-map');
+      const bounds = canvas.getBoundingClientRect();
+      canvas.dispatchEvent(new MouseEvent("contextmenu", {
+        bubbles: true, cancelable: true, button: 2, clientX: bounds.left + 140, clientY: bounds.top + 100,
+      }));
+      return true;
+    })()`);
+    await check("!document.getElementById('dzialki-map-menu').hidden && document.querySelector('#dzialki-menu-select-parcel svg')");
+    await screenshot("pulpit-dzialki");
+  }
   if (mapLayout) {
     const parcelMap = await evaluate(`(() => {
       const map = document.querySelector('.dzialki-map.leaflet-container');
@@ -342,6 +406,16 @@ try {
   await evaluate("id('form').requestSubmit()");
   await check("id('selection').textContent.includes('Barczewko') && location.hash.includes('ctx=')");
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  if (dashboardLayout) {
+    for (const route of ["oferty", "gminy", "raport", "rcn", "podobne"]) {
+      await evaluate(`go("${route}")`);
+      await check("document.querySelector('#module-view .dashboard-layout, [data-rcn]') && document.querySelector('[aria-current=page]').dataset.moduleLink === " + JSON.stringify(route));
+      if (route === "rcn") await check("rcn('map')?._leaflet_id");
+      assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "Przewijanie poziome widoku " + route);
+      assert.ok(await evaluate("document.querySelector('#module-nav').scrollWidth <= document.querySelector('#module-nav').clientWidth"), "Poziomy pasek zakładek");
+      if (route === "oferty" || route === "gminy" || route === "raport") await screenshot("telefon-" + route);
+    }
+  }
   await page.command("Page.navigate", { url: origin + "/?start=demo#/start" });
   await check("!id('submit')?.disabled && document.querySelector('.shared-start-demo')");
   await evaluate("change('mode','parcel'), change('parcel-id','" + parcelId + "','input'), id('form').requestSubmit()");

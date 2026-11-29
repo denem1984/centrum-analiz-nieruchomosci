@@ -4,6 +4,7 @@ import { mountImageryInfo } from "./imagery-control.js";
 import { mountEgibLayers } from "../modules/dzialki/egib-layers.js";
 import { mountPlanningLayers } from "../modules/dzialki/planning-layers.js";
 import { mountThematicLayers } from "../modules/dzialki/thematic-layers.js";
+import { addDashboardIcon } from "../dashboard-icons.js";
 
 export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
   const document = container.ownerDocument;
@@ -13,16 +14,16 @@ export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
     parent.append(node);
     return node;
   }
-  function group(title) {
+  function group(title, icon) {
     const details = element("details", "", panel);
-    element("summary", title, details);
+    addDashboardIcon(element("summary", title, details), icon);
     return details;
   }
 
   const panel = element("details", "", container);
   panel.className = "shared-map-layer-panel";
-  element("summary", "Warstwy mapy", panel);
-  const baseGroup = group("Podkłady mapowe");
+  addDashboardIcon(element("summary", "Warstwy mapy", panel), "layers");
+  const baseGroup = group("Podkłady mapowe", "layers");
   baseGroup.open = true;
   const selectLabel = element("label", "Podkład", baseGroup);
   const select = element("select", "", selectLabel);
@@ -66,8 +67,10 @@ export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
   };
   createParcelPanes(map);
   const egib = mountEgibLayers(panel, options);
-  const planning = mountPlanningLayers(group("Planowanie przestrzenne"), options);
-  const thematic = mountThematicLayers(group("Inwestycje i zagrożenia"), group("Infrastruktura i własność"), {
+  const planning = mountPlanningLayers(group("Planowanie przestrzenne", "plan"), options);
+  const investments = group("Inwestycje i zagrożenia", "rcn");
+  const infrastructure = group("Infrastruktura i własność", "infrastructure");
+  const thematic = mountThematicLayers(investments, infrastructure, {
     ...options, onOwnershipChange: () => egib.refreshAppearance(),
   });
   for (const controller of [egib, planning, thematic]) controller.attach(map, L);

@@ -58,6 +58,8 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   const links = fake.document.getElementById("module-nav")
     .children.filter((element) => element.tagName === "a");
   assert.equal(links.length, 7);
+  assert.ok(links.every(link => link.querySelector("svg")?.getAttribute("aria-hidden") === "true"));
+  assert.match(fake.document.getElementById("start-form").className, /dashboard-card/);
   assert.equal(appVersion.textContent, "Centrum Analiz Nieruchomości · wersja M4b.4");
   assert.equal(fake.document.getElementById("location-summary").textContent, "Nie wybrano lokalizacji");
   assert.equal(fake.document.getElementById("clear-location").listeners.get("click")?.length, 1);
@@ -114,6 +116,7 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   fake.window.dispatch("hashchange");
   assert.equal(fake.document.querySelectorAll("[data-report-section]").length, 5);
   assert.ok(fake.document.getElementById("combined-download"));
+  assert.ok(fake.document.getElementById("combined-download").querySelector("svg"));
 
   fake.document.getElementById("clear-location").click();
   assert.equal(fake.document.getElementById("location-summary").textContent, "Nie wybrano lokalizacji");

@@ -6,24 +6,24 @@ import { similarModule } from "./podobne/index.js";
 import { gminyModule } from "./gminy/index.js";
 import { combinedReportModule } from "./raport/index.js";
 
-function appendText(parent, tagName, text, className) {
+function appendText(parent, tagName, text) {
   const element = document.createElement(tagName);
-  if (className) element.className = className;
   element.textContent = text;
   parent.append(element);
   return element;
 }
 
 function mountStart(container, ctx) {
-  const section = document.createElement("section");
-  section.className = "module-intro";
+  const section = document.createElement("header");
+  section.className = "dashboard-heading";
   section.setAttribute("aria-labelledby", "module-title");
-  appendText(section, "h2", "Start").id = "module-title";
+  const title = document.createElement("div");
+  section.append(title);
+  appendText(title, "h2", "Start").id = "module-title";
   appendText(
-    section,
+    title,
     "p",
     "Ustal lokalizację, z której skorzystają wszystkie moduły.",
-    "module-description",
   );
   container.append(section);
   return mountSharedStart(container, ctx);

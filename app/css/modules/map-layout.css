@@ -34,7 +34,8 @@
 .shared-map-layer-panel .dzialki-color-legend-row,
 .shared-map-layer-panel .dzialki-layer-toggle { display: flex; align-items: center; gap: .4rem; }
 .shared-map-layer-panel .dzialki-layer-group-summary { display: list-item; }
-.shared-map-layer-panel .dzialki-layer-group-summary :is(svg, .dzialki-layer-chevron) { display: none; }
+.shared-map-layer-panel .dzialki-layer-chevron { display: none; }
+.shared-map-layer-panel summary .dashboard-icon { color: var(--accent); margin-inline: .25rem .35rem; }
 .shared-map-layer-panel .dzialki-planning-row input,
 .shared-map-layer-panel .dzialki-layer-toggle input { width: auto; margin: 0; flex: 0 0 auto; }
 .shared-map-layer-panel .dzialki-layer-help-button { width: 1.75rem; min-height: 1.75rem; margin: 0; padding: 0; }

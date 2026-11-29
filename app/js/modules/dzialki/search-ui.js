@@ -1,4 +1,5 @@
 import { contextStore } from "../../context.js";
+import { addDashboardIcon } from "../../dashboard-icons.js";
 import { locationNotice, parcelParts } from "../../location/shared.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import {
@@ -39,7 +40,8 @@ function createParcelReport(document) {
   section.id = "dzialki-parcel-report";
   section.setAttribute("aria-labelledby", "dzialki-parcel-report-heading");
   section.dataset.egibState = "idle";
-  const heading = reportElement(document, "h3", "2. Raport o działce");
+  const heading = reportElement(document, "h3", "Raport o działce", "dashboard-section-title");
+  addDashboardIcon(heading, "raport");
   heading.id = "dzialki-parcel-report-heading";
   const body = reportElement(document, "div", undefined, "dzialki-parcel-report-body");
   section.append(heading, body);
@@ -114,7 +116,8 @@ export function mountParcelSearch(container, options = {}) {
   const document = container.ownerDocument;
   const root = makeElement(document, "section", undefined, "dzialki-search-panel");
   root.setAttribute("aria-labelledby", "dzialki-search-heading");
-  const heading = makeElement(document, "h3", "1. Wyszukiwanie działki");
+  const heading = makeElement(document, "h3", "Wyszukiwanie działki", "dashboard-section-title");
+  addDashboardIcon(heading, "search");
   heading.id = "dzialki-search-heading";
   root.append(heading);
   root.append(makeElement(
@@ -158,7 +161,8 @@ export function mountParcelSearch(container, options = {}) {
   number.disabled = !saved.obrebCode;
   numberLabel.append(number);
 
-  const searchButton = makeElement(document, "button", "Szukaj działki", "dzialki-search-submit");
+  const searchButton = makeElement(document, "button", "Szukaj działki", "dzialki-search-submit dashboard-action");
+  addDashboardIcon(searchButton, "search");
   searchButton.id = "dzialki-search-submit";
   searchButton.type = "button";
   searchButton.disabled = !saved.obrebCode;

@@ -1,5 +1,7 @@
+import { iconMarkup } from "../../dashboard-icons.js";
+
 export const similarView = `
-  <header class="similar-header">
+  <header class="similar-header dashboard-heading">
     <div><h2>Nieruchomości podobne</h2><p>Porównaj położenie nieruchomości i odległości w linii prostej.</p></div>
     <a data-part="previewLink" hidden></a>
   </header>
@@ -7,8 +9,8 @@ export const similarView = `
     <span>Dane i podkład przykładowe</span>
     <button type="button" data-part="example">Wczytaj przykład</button>
   </div>
-  <div class="similar-layout">
-    <aside class="similar-panel" aria-label="Lista nieruchomości" tabindex="0" data-part="panel">
+  <div class="similar-layout dashboard-layout">
+    <aside class="similar-panel dashboard-sidebar dashboard-card" aria-label="Lista nieruchomości" tabindex="0" data-part="panel">
       <div data-part="subject"></div>
       <div data-part="mapLayers" class="similar-map-layers"></div>
       <fieldset class="similar-display">
@@ -18,10 +20,10 @@ export const similarView = `
         <label><input type="checkbox" data-part="price"> Cena</label>
         <label><input type="checkbox" data-part="date"> Data transakcji</label>
       </fieldset>
-      <button type="button" data-part="fit" class="similar-fit" disabled>Pokaż wszystkie</button>
+      <button type="button" data-part="fit" class="similar-fit dashboard-action" disabled>${iconMarkup("target")} Pokaż wszystkie</button>
       <section aria-labelledby="similar-properties">
-        <div class="similar-section-heading"><h3 id="similar-properties">Nieruchomości porównawcze</h3>
-          <button type="button" data-part="add">Dodaj nieruchomość</button></div>
+        <div class="similar-section-heading"><h3 id="similar-properties" class="dashboard-section-title">${iconMarkup("podobne")} Nieruchomości porównawcze</h3>
+          <button type="button" class="dashboard-action" data-part="add">${iconMarkup("add")} Dodaj nieruchomość</button></div>
         <div data-part="comparisons"></div>
       </section>
     </aside>
