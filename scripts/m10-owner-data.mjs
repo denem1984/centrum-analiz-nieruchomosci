@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, open, readFile, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, readdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -14,10 +14,13 @@ import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugg
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [headed, flag, edge, only] = process.argv.slice(2);
-assert.ok(headed === "--headed" && flag === "--browser" && edge && (!only || ["rcn", "oferty", "--exports"].includes(only)),
-  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [rcn|oferty|--exports]');
+const [headed, flag, edge, only, scope] = process.argv.slice(2);
 const testExports = only === "--exports";
+const testFiveSources = only === "--five-offer-sources";
+assert.ok(headed === "--headed" && flag === "--browser" && edge
+  && (!only || ["rcn", "oferty", "--exports", "--five-offer-sources"].includes(only))
+  && (!scope || (testFiveSources && ["--pozostale-typy", "--komercyjne"].includes(scope))),
+  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [rcn|oferty|--exports|--five-offer-sources [--pozostale-typy|--komercyjne]]');
 const browserPath = chooseBrowserPath({ explicitPath: edge });
 assert.ok(browserPath);
 const city = "Olsztyn";
@@ -31,7 +34,7 @@ const { encoded, reason } = encodeContext({
 });
 assert.ok(encoded, reason);
 
-const task = testExports ? "m10-live-exports" : "m10-owner-data";
+const task = testFiveSources ? "m10-five-offer-sources" : testExports ? "m10-live-exports" : "m10-owner-data";
 const profiles = resolve(".local-results", task);
 await mkdir(profiles, { recursive: true });
 const profile = await mkdtemp(join(profiles, "profile-"));
@@ -56,6 +59,12 @@ const modes = {
   built: { tab: "grunt_zabudowany", layer: "dzialki", land: "built_land", mean: "Średnia pomocnicza cena/m² (z gruntem)" },
 };
 const search = { location: city, teryt, simc, area: 62, tolerance: 20, radius: 0, propertyType: "mieszkanie" };
+const offerCases = [
+  ["oferty", search],
+  ["oferty-dom", { ...search, propertyType: "dom", area: 150, tolerance: 30 }],
+  ["oferty-dzialka", { ...search, propertyType: "działka", area: 1000, tolerance: 30 }],
+  ["oferty-komercyjne", { ...search, propertyType: "Nieruchomość komercyjna", area: 100, tolerance: 50 }],
+];
 const rcnOrigin = new URL(BACKENDS.RCN.baseUrl).origin;
 const offersOrigin = new URL(BACKENDS.Oferty.baseUrl).origin;
 const exportPaths = { word: "/api/export_current.docx", combined: "/api/export_current.docx", xlsx: "/api/export_current.xlsx" };
@@ -65,10 +74,10 @@ let exportCount;
 
 function matches(url, run) {
   const query = url.searchParams;
-  if (run.key === "oferty") {
+  if (run.search) {
     return url.origin === offersOrigin && url.pathname === "/api/live/combined"
-      && [...query].length === Object.keys(search).length
-      && Object.entries(search).every(([key, value]) => query.get(key) === String(value));
+      && [...query].length === Object.keys(run.search).length
+      && Object.entries(run.search).every(([key, value]) => query.get(key) === String(value));
   }
   return url.origin === rcnOrigin && url.pathname === "/api/search"
     && query.get("city") === city && query.get("teryt") === teryt.slice(0, 6)
@@ -248,12 +257,19 @@ async function checkRcn(run) {
 async function checkOffers(run) {
   await navigate("oferty");
   await waitFor(() => evaluate("offer('location')?.value === 'Olsztyn' && !offer('submit').disabled"), "Oferty nie przejęły miasta.");
+  const query = run.search;
+  await evaluate(`(() => {
+    for (const [key, value] of Object.entries(${JSON.stringify({ propertyType: query.propertyType, area: query.area, tolerance: query.tolerance })})) {
+      offer(key).value = value;
+      offer(key).dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  })()`);
   await evaluate("offer('submit').click()");
   await waitFor(() => run.finished, "Brak odpowiedzi GET Oferty w 125 s.", 125000);
   const { data, status, error } = run;
   assert.ok(!error && status === 200, "GET Oferty: " + (error || status));
   assert.ok(Array.isArray(data.offers), "API bez listy ofert.");
-  const normalized = normalizeResults(data, search, { name: city });
+  const normalized = normalizeResults(data, query, { name: city });
   if (testExports) offerResult = normalized;
   const displayed = await waitFor(() => evaluate(`offer('results') && !offer('results').hidden && ({
     rows: offer('offers').querySelectorAll('tr').length,
@@ -271,15 +287,45 @@ async function checkOffers(run) {
       offer('selected').querySelectorAll('tr').length === 1 && !offer('export').disabled)`);
     assert.ok(selected, "Oferty: wybór wiersza nie zasilił panelu porównania.");
   }
-  const portalNames = ["otodom", "olx", "gratka", "morizon", "nieruchomosci-online", "adresowo"];
+  const expectedPortals = ["adresowo", "domiporta", "gratka", "morizon", "nieruchomosci-online"];
+  const portalNames = [...expectedPortals, "otodom", "olx"];
+  const portalKey = (name) => {
+    const plain = String(name).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+    return portalNames.find(portal => plain.includes(portal)) ?? "inne źródło";
+  };
+  function countRowsByPortal(rows) {
+    const counts = {};
+    for (const row of rows) {
+      const portal = portalKey(row?.source || row?.portal || row?.url);
+      counts[portal] = (counts[portal] ?? 0) + 1;
+    }
+    return counts;
+  }
+  const sources = normalized.sources.map((source, index) => ({
+    portal: portalKey(source.name), failed: source.failed, filtered: source.filtered, accepted: source.accepted,
+    ...(testFiveSources ? { http: Number(data.sources[index]?.httpStatus) || null } : {}),
+  }));
+  if (testFiveSources) {
+    await evaluate(`offer('sourceDetails').open = true,
+      (offer('sourceDetails').hidden ? offer('results') : offer('sourceDetails')).scrollIntoView({block:'start'})`);
+    const names = await evaluate("[...offer('sources').children].map(row => row.textContent)");
+    assert.deepEqual(names.map(portalKey), sources.map(source => source.portal));
+    const { data: screenshot } = await page.command("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(profile, run.key + ".png"), Buffer.from(screenshot, "base64"));
+  }
+  const areaTolerance = query.area * query.tolerance / 100;
   return {
     rows: displayed.rows, filtered: normalized.filtered, duplicates: normalized.duplicates, accepted: normalized.accepted,
-    sources: normalized.sources.map(source => ({
-      portal: portalNames.find(name => source.name.toLowerCase().includes(name)) || "inny portal",
-      failed: source.failed, filtered: source.filtered, accepted: source.accepted,
-    })),
+    sources,
+    ...(testFiveSources ? {
+      exactFive: JSON.stringify(sources.map(source => source.portal).sort()) === JSON.stringify(expectedPortals),
+      allFiveReturnedOffers: expectedPortals.every(portal => sources.some(source => source.portal === portal && !source.failed && source.filtered > 0)),
+      rowsByPortal: countRowsByPortal(normalized.offers),
+      removedRowsByPortal: Array.isArray(data.duplicates) ? countRowsByPortal(data.duplicates.map(row => row?.duplicate)) : null,
+      reportsSourceHealth: Array.isArray(data.sources),
+    } : {}),
     selected,
-    outsideArea: normalized.offers.filter(row => row.area != null && (row.area < 49.6 || row.area > 74.4)).length,
+    outsideArea: normalized.offers.filter(row => row.area != null && Math.abs(row.area - query.area) > areaTolerance + 1e-8).length,
     rateDiscrepancies: normalized.offers.filter(row => row.price && row.area && row.priceM2
       && Math.abs(row.price / row.area - row.priceM2) > 1).length,
   };
@@ -374,8 +420,8 @@ async function checkRcnExport(run) {
   return { file, selected: exportCount, offers: combined ? offerResult.offers.length : 0, ...packageCheck };
 }
 
-async function step(key, check) {
-  const run = { key, mode: modes[key] };
+async function step(key, check, query) {
+  const run = { key, mode: modes[key], search: query };
   active = run;
   let outcome;
   try {
@@ -386,10 +432,12 @@ async function step(key, check) {
   } finally {
     active = null;
   }
-  console.log(JSON.stringify({
+  const summary = {
     key, ...outcome, sent: sent[key] ?? 0, http: run.status ?? null, networkError: run.error ?? null,
     elapsedMs: run.finished && run.started ? run.finished - run.started : null,
-  }));
+  };
+  if (testFiveSources) await writeFile(join(profile, key + ".json"), JSON.stringify(summary, null, 2));
+  console.log(JSON.stringify(summary));
 }
 
 try {
@@ -416,9 +464,12 @@ try {
     await mkdir(downloads);
     await page.command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
   }
-  if (only !== "rcn") await step("oferty", checkOffers);
+  if (testFiveSources) {
+    const cases = scope === "--komercyjne" ? offerCases.slice(-1) : scope === "--pozostale-typy" ? offerCases.slice(1) : offerCases;
+    for (const [key, query] of cases) await step(key, checkOffers, query);
+  } else if (only !== "rcn") await step("oferty", checkOffers, search);
   if (testExports && offerResult) await step("oferty-xlsx", checkOffersXlsx);
-  if (only !== "oferty") {
+  if (only !== "oferty" && !testFiveSources) {
     await navigate("rcn");
     for (const key of testExports ? ["locales"] : Object.keys(modes)) await step(key, checkRcn);
     if (testExports) {
