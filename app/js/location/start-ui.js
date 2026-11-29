@@ -14,6 +14,11 @@ const precision = {
   parcel: "Obrys działki · ULDK",
 };
 
+function streetSearchText(value) {
+  return normalizedName(value).replace(/^(?:ulica|ul|aleja|aleje|al|plac|pl|rondo|osiedle|os|skwer|bulwar)[.\s]+/, "")
+    .replace(/\s+/g, " ").trim();
+}
+
 export function mountSharedStart(container, ctx) {
   const document = container.ownerDocument;
   const window = document.defaultView;
@@ -69,7 +74,7 @@ export function mountSharedStart(container, ctx) {
   }
   const mode = field("select", form, "Co chcesz wyszukać?", "mode").node;
   optionList(mode, [
-    { value: "area", label: "Obszar" }, { value: "address", label: "Adres" }, { value: "parcel", label: "Działka" },
+    { value: "area", label: "Obszar" }, { value: "address", label: "Miejscowość lub adres" }, { value: "parcel", label: "Działka" },
   ], "Wybierz sposób wyszukiwania", "area");
   const direct = field("input", form, "Pełny identyfikator działki", "parcel-id");
   direct.node.maxLength = 64;
@@ -89,7 +94,15 @@ export function mountSharedStart(container, ctx) {
   const findPlace = element("button", address, "Znajdź miejscowość", "find-place");
   findPlace.type = "button";
   const placeOption = field("select", address, "Wybierz miejscowość", "place").node;
-  const street = field("select", address, "Ulica", "street");
+  const streetFilter = field("input", address, "Filtruj ulice", "street-filter");
+  streetFilter.node.type = "search";
+  streetFilter.node.maxLength = 100;
+  streetFilter.node.autocomplete = "off";
+  streetFilter.node.placeholder = "Wpisz część nazwy ulicy";
+  streetFilter.node.setAttribute("aria-controls", "start-street");
+  const street = field("select", address, "Ulica (opcjonalnie)", "street");
+  const streetHint = element("p", address, "Pozostaw ulicę pustą, aby analizować całą miejscowość.", "street-hint");
+  street.node.setAttribute("aria-describedby", streetHint.id);
   const house = field("input", address, "Numer adresowy (opcjonalny)", "house");
   house.node.maxLength = 24;
   const submit = element("button", form, "Ustal lokalizację", "submit");
@@ -150,10 +163,29 @@ export function mountSharedStart(container, ctx) {
   function clearPlace() {
     selectedPlace = null;
     choices.clear();
-    streets = [];
     optionList(placeOption, [], "Najpierw znajdź miejscowość");
-    optionList(street.node, [], "Wybierz miejscowość");
+    resetStreetOptions("Wybierz miejscowość");
+  }
+  function resetStreetOptions(placeholder) {
+    streets = [];
+    streetFilter.node.value = "";
+    streetFilter.node.disabled = street.node.disabled = true;
+    optionList(street.node, [], placeholder);
     house.node.value = "";
+    house.node.disabled = true;
+  }
+  function refreshStreetOptions(selected = "") {
+    const term = streetSearchText(streetFilter.node.value);
+    const options = streets.filter(([, name]) => streetSearchText(name).includes(term));
+    const keepSelection = options.some(([id]) => id === selected);
+    optionList(street.node, options.map(([value, label]) => ({ value, label })),
+      !streets.length ? "Brak ulic w słowniku ULIC" : !options.length ? "Brak pasujących ulic"
+        : mode.value === "address" ? "Cała miejscowość" : "Bez ulicy",
+      keepSelection ? selected : "");
+    streetFilter.node.disabled = streets.length === 0;
+    street.node.disabled = options.length === 0;
+    house.node.disabled = !keepSelection;
+    if (!keepSelection) house.node.value = "";
   }
   function clearDistrict() {
     district.label.hidden = mode.value !== "parcel";
@@ -168,7 +200,9 @@ export function mountSharedStart(container, ctx) {
     number.label.hidden = !isParcel;
     extra.label.hidden = !isParcel;
     address.hidden = isParcel && !extra.node.checked;
+    streetFilter.label.hidden = mode.value === "area";
     street.label.hidden = mode.value === "area";
+    streetHint.hidden = mode.value !== "address";
     house.label.hidden = mode.value !== "address";
   }
   async function readDistricts(terc, request, current, selected = "") {
@@ -185,8 +219,7 @@ export function mountSharedStart(container, ctx) {
     const rows = await dataClient.streets(row[2].slice(0, 2), row[0]);
     if (!current() || request.aborted) return;
     streets = rows;
-    optionList(street.node, rows.map(([value, label]) => ({ value, label })),
-      rows.length ? "Wybierz ulicę" : "Brak ulic w słowniku ULIC", selected);
+    refreshStreetOptions(selected);
   }
   function showMap(result) {
     visible = result;
@@ -223,7 +256,9 @@ export function mountSharedStart(container, ctx) {
     if (mode.value === "address" && !row) throw new Error("Najpierw znajdź i wybierz miejscowość.");
     if (mode.value === "area" && placeQuery.value.trim() && !row) throw new Error("Wybierz miejscowość z wyników albo wyczyść jej nazwę.");
     const code = mode.value === "area" ? null : streets.find(([id]) => id === street.node.value);
-    if (mode.value === "address" && !code) throw new Error("Wybierz ulicę z listy ULIC.");
+    if (mode.value === "address" && !code && streetFilter.node.value.trim()) {
+      throw new Error("Wybierz ulicę z listy albo wyczyść filtr, aby zatwierdzić całą miejscowość.");
+    }
     const unit = admin(terc);
     const place = row ? { simc7: row[0], name: row[1], terc7: row[2] } : null;
     const addressNumber = mode.value === "address" ? house.node.value.trim() : "";
@@ -294,17 +329,49 @@ export function mountSharedStart(container, ctx) {
   placeQuery.addEventListener("input", () => { cancel(); clearPlace(); submit.disabled = false; });
   placeOption.addEventListener("change", () => void run(async (request, current) => {
     selectedPlace = choices.get(placeOption.value);
-    streets = [];
-    optionList(street.node, [], "Wczytywanie ulic…");
-    house.node.value = "";
+    resetStreetOptions(selectedPlace && mode.value !== "area" ? "Wczytywanie ulic…" : "Wybierz miejscowość");
     if (!selectedPlace) return;
     const terc = selectedPlace[2];
     if (mode.value !== "parcel") showAdmin(terc.slice(0, 2), terc.slice(0, 4), terc);
-    await readStreets(selectedPlace, request, current);
+    try { await readStreets(selectedPlace, request, current); }
+    catch {
+      if (!current()) return;
+      resetStreetOptions("Nie udało się wczytać ulic");
+      report("Nie udało się wczytać ulic. Wybrana miejscowość jest gotowa do zatwierdzenia.");
+      return;
+    }
     if (current()) report(mode.value !== "area" && !streets.length
-      ? "Ta miejscowość nie ma ulic w słowniku ULIC." : "Wybrano miejscowość.");
+      ? "Brak ulic w słowniku ULIC. Możesz zatwierdzić miejscowość."
+      : "Możesz zatwierdzić wybraną miejscowość.");
   }));
-  street.node.addEventListener("change", () => { cancel(); house.node.value = ""; submit.disabled = false; });
+  streetFilter.node.addEventListener("input", () => {
+    cancel();
+    refreshStreetOptions(street.node.value);
+    submit.disabled = false;
+  });
+  streetFilter.node.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "Enter") return;
+    event.preventDefault();
+    if (street.node.disabled) return;
+    if (event.key === "Enter" && street.node.children.length === 2) {
+      street.node.value = street.node.children[1].value;
+      street.node.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    street.node.focus();
+  });
+  street.node.addEventListener("change", () => {
+    cancel();
+    if (!street.node.value) {
+      streetFilter.node.value = "";
+      refreshStreetOptions();
+    }
+    house.node.value = "";
+    house.node.disabled = !street.node.value;
+    if (mode.value === "address") report(street.node.value
+      ? "Ulica wybrana. Możesz zatwierdzić lokalizację lub podać numer adresowy."
+      : "Możesz zatwierdzić całą miejscowość.");
+    submit.disabled = false;
+  });
   for (const input of [direct.node, number.node, house.node]) {
     input.addEventListener("input", () => { cancel(); submit.disabled = false; });
   }

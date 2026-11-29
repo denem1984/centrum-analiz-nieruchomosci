@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kompozycje Centrum Analiz Nieruchomości</title>
+<style>
+  * { box-sizing:border-box; }
+  :root { font:14px/1.45 system-ui,sans-serif; color:#192a35; background:#edf1f3; }
+  body { max-width:1480px; margin:auto; padding:clamp(14px,3vw,36px); }
+  h1,h2,h3,p { margin:0; }
+  h1 { font-size:clamp(23px,3vw,34px); letter-spacing:-.03em; }
+  h2 { font-size:19px; letter-spacing:-.02em; }
+  legend { font-weight:650; padding:0 5px; }
+  fieldset { border:0; padding:0; margin:18px 0 12px; display:flex; flex-wrap:wrap; gap:8px; }
+  fieldset label { cursor:pointer; display:flex; align-items:center; gap:7px; border:1px solid #c7d4dc; background:#fff; padding:8px 12px; border-radius:6px; }
+  fieldset label:has(input:checked) { background:#dcebf4; border-color:#587b94; }
+  fieldset input { accent-color:#175475; }
+  #note { margin-bottom:12px; color:#425a6b; }
+  .shell { --accent:#195976; --ink:#173043; border:1px solid #c8d4d9; border-radius:10px; overflow:hidden; background:#f7f9fa; }
+  .mast { display:flex; align-items:center; gap:12px; padding:14px 18px; background:#132c3d; color:#fff; }
+  .mark { width:28px; height:26px; border:1px solid #85d2d4; border-radius:6px; display:grid; place-items:center; font-size:16px; color:#a8edeb; }
+  .mast strong { font-size:15px; letter-spacing:.01em; }
+  .nav { display:flex; gap:6px 14px; flex-wrap:wrap; padding:0 16px; background:white; border-bottom:1px solid #d8e2e7; }
+  .nav span { padding:10px 3px; color:#526675; }
+  .nav span:first-child { color:var(--accent); border-bottom:2px solid; font-weight:700; }
+  .workspace { display:grid; grid-template-columns:minmax(230px,285px) minmax(0,1fr); gap:12px; padding:14px; }
+  .control,.map { border:1px solid #d3dfe4; border-radius:7px; overflow:hidden; background:white; }
+  .control { padding:14px; display:grid; gap:11px; align-content:start; }
+  .control p,.chosen { color:#506679; font-size:12px; }
+  .controls { display:grid; gap:9px; }
+  .controls label { display:grid; gap:4px; color:#425969; font-size:12px; font-weight:650; }
+  .controls input { width:100%; padding:8px; color:#172e40; background:#f9fbfc; border:1px solid #d2dee4; border-radius:5px; font:inherit; font-weight:500; }
+  .primary { background:var(--accent); color:#fff; padding:8px 10px; border-radius:5px; text-align:center; font-size:13px; font-weight:650; align-self:end; }
+  .chosen { padding-top:8px; border-top:1px solid #e0e7ec; }
+  .map { min-height:400px; display:grid; grid-template-rows:auto 1fr auto; }
+  .mapbar,.mapfoot { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; color:#425969; font-size:12px; }
+  .mapbar { border-bottom:1px solid #dbe5e8; }
+  .mapbar strong { color:var(--ink); font-size:13px; }
+  .cartography { position:relative; min-height:310px; overflow:hidden; background:#eaf0e2 repeating-linear-gradient(125deg,transparent 0 63px,#f9faf6 64px 68px,transparent 69px 140px); }
+  .cartography::before,.cartography::after { content:""; position:absolute; inset:0; pointer-events:none; }
+  .cartography::before { background:#a9cada; clip-path:polygon(4% 2%,22% 3%,16% 17%,21% 30%,15% 43%,24% 55%,17% 67%,9% 62%,11% 49%,4% 42%,7% 26%); }
+  .cartography::after { background:#b4cdb0; clip-path:polygon(72% 0,100% 0,100% 61%,90% 58%,85% 38%,77% 24%,67% 14%); }
+  .urban { position:absolute; inset:17% 18% 10% 23%; z-index:1; transform:rotate(-14deg); background:repeating-linear-gradient(0deg,transparent 0 21px,#fff9 22px 25px),repeating-linear-gradient(90deg,#dbe2d648 0 31px,#fff9 32px 35px); clip-path:polygon(12% 0,76% 7%,100% 66%,56% 100%,0 75%); }
+  .town { position:absolute; z-index:2; top:46%; left:51%; transform:translate(-50%,-50%); padding:5px 10px; border-radius:6px; background:#fff; color:#233f4c; font-weight:700; box-shadow:0 2px 12px #234f6540; }
+  .mapfoot { border-top:1px solid #dbe5e8; }
+  .shell[data-layout="strip"] { --accent:#375898; }
+  [data-layout="strip"] .mast { background:#283954; }
+  [data-layout="strip"] .workspace { grid-template-columns:minmax(0,1fr); }
+  [data-layout="strip"] .controls { grid-template-columns:repeat(3,minmax(0,1fr)) minmax(126px,.65fr); }
+  [data-layout="inspect"] { --accent:#23604d; }
+  [data-layout="inspect"] .mast { background:#204534; }
+  [data-layout="inspect"] .workspace { grid-template-columns:minmax(0,1fr) minmax(245px,310px); }
+  [data-layout="inspect"] .map { order:-1; }
+  [data-layout="inspect"] .control { border-top:3px solid var(--accent); }
+  @media(max-width:720px) {
+    .workspace,[data-layout="inspect"] .workspace { grid-template-columns:1fr; }
+    [data-layout="inspect"] .map { order:0; }
+    [data-layout="strip"] .controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .map { min-height:300px; }
+    .cartography { min-height:210px; }
+  }
+</style>
+<h1>Wybierz kompozycję aplikacji</h1>
+<fieldset>
+  <legend>Wariant ekranu Start</legend>
+  <label><input type="radio" name="layout" value="desk" checked> A. Pulpit analityczny</label>
+  <label><input type="radio" name="layout" value="strip"> B. Pasek wyszukiwania</label>
+  <label><input type="radio" name="layout" value="inspect"> C. Panel właściwości</label>
+</fieldset>
+<p id="note" aria-live="polite">Narzędzia po lewej, mapa obok. W analizach zachowuje miejsce na dłuższe listy filtrów i warstw.</p>
+<section class="shell" id="shell" data-layout="desk" aria-label="Makieta kompozycji">
+  <header>
+    <div class="mast"><span class="mark" aria-hidden="true">⌖</span><strong>Centrum Analiz Nieruchomości</strong></div>
+    <div class="nav"><span>Start</span><span>Działki</span><span>RCN</span><span>Oferty</span><span>Podobne</span><span>Gminy</span><span>Raport</span></div>
+  </header>
+  <div class="workspace">
+    <section class="control">
+      <h2>Ustal lokalizację</h2>
+      <div class="controls">
+        <label>Zakres<input value="Miejscowość lub adres" readonly></label>
+        <label>Miejscowość<input value="Olsztyn" readonly></label>
+        <label>Ulica (opcjonalnie)<input placeholder="Wpisz część nazwy" readonly></label>
+        <div class="primary">Ustal lokalizację</div>
+      </div>
+      <div class="chosen">Olsztyn · warmińsko-mazurskie</div>
+    </section>
+    <section class="map">
+      <div class="mapbar"><strong>Mapa lokalizacji</strong><span>Podkłady ▾ &nbsp; Warstwy ▾</span></div>
+      <div class="cartography" role="img" aria-label="Schemat mapy na potrzeby oceny układu"><span class="urban"></span><span class="town">Olsztyn</span></div>
+      <div class="mapfoot"><span>Schemat mapy</span><span>Zakres · miejscowość</span></div>
+    </section>
+  </div>
+</section>
+<script>
+  const notes = {
+    desk: "Narzędzia po lewej, mapa obok. W analizach zachowuje miejsce na dłuższe listy filtrów i warstw.",
+    strip: "Najczęstsze pola w jednym rzędzie, mapa na całą szerokość. W analizach szczegóły i filtry mogą być rozwijane.",
+    inspect: "Mapa po lewej, lokalizacja i właściwości po prawej. Daje dużo miejsca mapie i porządkuje wynik wybranego obiektu."
+  };
+  document.querySelector("fieldset").addEventListener("change", event => {
+    document.getElementById("shell").dataset.layout = event.target.value;
+    document.getElementById("note").textContent = notes[event.target.value];
+  });
+</script>
+</html>

@@ -23,6 +23,15 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
         ["2862011", "Olsztyn", "gmina miejska", "032862011011", "2862011"],
       ] };
     }
+    if (String(url).endsWith("/data/location/places-28.json")) {
+      return { ok: true, json: async () => [["0000011", "Przykładowo", "2862011", "miejscowość"]] };
+    }
+    if (String(url).endsWith("/data/location/streets-28.json")) {
+      return { ok: true, json: async () => [["0000011", [["00002", "ul. Świerkowa"], ["00003", "ul. Dębowa"]]]] };
+    }
+    if (String(url).startsWith("https://services.gugik.gov.pl/uug/")) {
+      return { ok: false, status: 503 };
+    }
     if (String(url).includes("FeatureServer/0/query")) {
       return { ok: true, json: async () => ({
         spatialReference: { wkid: 4326 },
@@ -73,6 +82,33 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
     fake.document.getElementById("start-status").textContent);
   assert.match(fake.document.getElementById("start-map-caption").textContent, /Granica gminy/);
   assert.match(fake.window.location.hash, /\?ctx=/);
+  const { contextStore } = await import("../app/js/context.js");
+  const field = id => fake.document.getElementById("start-" + id);
+  const change = (id, value, event = "change") => { field(id).value = value; field(id).dispatch(event); };
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  change("mode", "address");
+  change("place-query", "Przykladowo", "input");
+  field("find-place").click();
+  await turn();
+  change("place", "0000011");
+  await turn();
+  change("street-filter", "UL swier", "input");
+  assert.deepEqual(field("street").children.map(option => option.value), ["", "00002"]);
+  change("street", "00002");
+  assert.match(field("status").textContent, /Ulica wybrana/);
+  change("house", "1A", "input");
+  field("form").dispatch("submit");
+  await turn();
+  assert.equal(contextStore.get().street?.number, "1A", field("status").textContent);
+  change("street", "");
+  assert.equal(field("house").value, "");
+  assert.equal(field("street-filter").value, "");
+  assert.match(field("status").textContent, /całą miejscowość/);
+  field("form").dispatch("submit");
+  await turn();
+  assert.equal(contextStore.get().kind, "miejscowosc");
+  assert.equal(contextStore.get().place.simc7, "0000011");
+  assert.equal(contextStore.get().street, undefined);
   const contextHash = fake.window.location.hash;
   fake.window.location.hash = contextHash.replace("#/start", "#/raport");
   fake.window.dispatch("hashchange");

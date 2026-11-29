@@ -11,15 +11,18 @@ import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugg
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [headed, browserFlag, browserPathArg, publicFlag] = process.argv.slice(2);
-assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg && (!publicFlag || publicFlag === "--public-map"),
-  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map]');
+const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
+const publicFlag = scenario === "--public-map";
+assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
+  && (!scenario || publicFlag || scenario === "--street-search"),
+  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "start-browser-smoke");
 await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "run-"));
-const budget = await openSmokeBudget(resolve(".local-results", "budgets", "start-m3c.json"), "start-m3c");
+const task = scenario === "--street-search" ? "start-place-street-search" : "start-m3c";
+const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 assert.ok(await budget.reserveLaunch(), "Wyczerpano budżet M3c");
 const profile = join(output, "profile");
 const child = spawn(browserPath, buildBrowserLaunchArgs({ headed: true, profile }), { stdio: "ignore" });
@@ -27,6 +30,14 @@ const server = createStaticServer();
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
+let previewServer;
+let previewOrigin;
+if (scenario === "--street-search") {
+  previewServer = createStaticServer({ rootDir: "docs/previews" });
+  previewServer.listen(0, "127.0.0.1");
+  await once(previewServer, "listening");
+  previewOrigin = "http://127.0.0.1:" + previewServer.address().port;
+}
 const errors = [];
 const requests = { rcn: [], oferty: [], prg: [], uug: [], uldk: [] };
 const rcnDemo = createRcnDemo({});
@@ -74,6 +85,13 @@ async function check(code) {
   throw new Error(code + " • " + await evaluate("id('status')?.textContent ?? rcn('status')?.textContent ?? document.querySelector('#module-view')?.innerText.slice(0,300)"));
 }
 
+async function leaveRcn() {
+  // Let Leaflet finish its zoom before tearing down the map during navigation.
+  await sleep(320);
+  await check("!document.querySelector('[data-rcn]')?.shadowRoot?.querySelector('.leaflet-zoom-anim')");
+  await evaluate("go('oferty')");
+}
+
 async function fulfill(requestId, response) {
   return page.command("Fetch.fulfillRequest", {
     requestId, responseCode: response.status,
@@ -87,7 +105,7 @@ async function fulfill(requestId, response) {
 
 async function handle({ requestId, request }) {
   const url = new URL(request.url);
-  if (url.origin === origin) return page.command("Fetch.continueRequest", { requestId });
+  if (url.origin === origin || url.origin === previewOrigin) return page.command("Fetch.continueRequest", { requestId });
   assert.equal(request.method, "GET");
   if (verifyPublic && publicUrls.includes(url.href) && !sent.has(url.href)) {
     assert.ok(await budget.reserveRequest(url.href), "Wyczerpano budżet żądań do GUGiK");
@@ -118,6 +136,7 @@ async function handle({ requestId, request }) {
     const payload = { results: {
       a: { simc: "0964465", city: "Olsztyn", street: streetName, ulic: streetName && "38564", x: "600000", y: "600000" },
       b: { simc: "0140675", city: "Olsztyn", x: "500000", y: "400000" },
+      c: { simc: "0469719", city: "Barczewko", x: "600000", y: "600000" },
     } };
     if (address !== "Olsztyn") return json(payload);
     await sleep(220);
@@ -180,7 +199,7 @@ try {
   assert.equal(requests.rcn.length, 0);
   await evaluate("rcn('searchBtn').click()");
   await check("rcn('status').textContent.includes('W tabeli:')");
-  await evaluate("go('oferty')");
+  await leaveRcn();
   await check("part('oferty','submit')?.disabled && document.querySelector('[data-oferty] .shared-location-notice').textContent.includes('wymagają miejscowości')");
   await evaluate("go('start')");
   await check("!id('submit')?.disabled && id('commune').value === '2862011'");
@@ -188,14 +207,25 @@ try {
   await check("Array.from(id('place').options).some(x => x.value === '0140675') && Array.from(id('place').options).some(x => x.value === '0964465')");
   await evaluate("change('place','0964465')");
   await check("Array.from(id('street').options).some(x => x.value === '38564')");
-  await evaluate("change('street','38564'), id('form').requestSubmit()");
+  await evaluate("id('form').requestSubmit()");
+  await check("id('map-caption').textContent.includes('Punkt orientacyjny miejscowości') && !id('selection').textContent.includes('Warszawska')");
+  await evaluate("change('street-filter','nieistniejaca ulica','input'), id('form').requestSubmit()");
+  await check("id('street').disabled && id('status').textContent.includes('wyczyść filtr')");
+  await evaluate("change('street-filter','UL swierk','input')");
+  await check("id('street').options.length === 2 && id('street').options[1].textContent.includes('Świerkowa')");
+  await evaluate("change('street-filter','al. warszawska','input')");
+  await check("id('street').options.length === 2 && id('street').options[1].value === '38564'");
+  await evaluate("id('street-filter').dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true, cancelable:true}))");
+  assert.equal(await evaluate("id('street').value"), "38564");
+  await screenshot("filtrowanie-ulicy");
+  await evaluate("id('form').requestSubmit()");
   await check("id('map-caption').textContent.includes('Punkt orientacyjny ulicy') && id('selection').textContent.includes('Warszawska')");
   await screenshot("adres-desktop");
   await evaluate("go('rcn')");
   await check("rcn('city')?.value === 'Olsztyn' && rcn('street').value.includes('Warszawska')");
   await evaluate("rcn('searchBtn').click()");
   await check("rcn('status').textContent.includes('W tabeli:')");
-  await evaluate("go('oferty')");
+  await leaveRcn();
   await check("part('oferty','location')?.value === 'Olsztyn' && !part('oferty','submit').disabled");
   await evaluate("part('oferty','form').requestSubmit()");
   await check("!part('oferty','results').hidden");
@@ -204,6 +234,9 @@ try {
   await check("!document.querySelector('[data-part=comparisons] [data-field=form]').hidden");
   await evaluate("go('start')");
   await check("!id('submit')?.disabled");
+  await evaluate("change('street',''), id('form').requestSubmit()");
+  await check("id('map-caption').textContent.includes('Punkt orientacyjny miejscowości') && id('house').disabled && !id('selection').textContent.includes('Warszawska')");
+  await screenshot("cala-miejscowosc");
   await evaluate("change('mode','parcel')");
   await check("Array.from(id('district').options).some(x => x.value === '286201_1.0001')");
   await evaluate("change('parcel-id', '" + parcelId + "', 'input'), id('form').requestSubmit()");
@@ -225,6 +258,12 @@ try {
   await sleep(310);
   assert.equal(await evaluate("location.hash"), "#/start");
   assert.equal(await evaluate("id('commune').value"), "");
+  await evaluate("change('voiv','28'), change('mode','address'), change('place-query','Barczewko','input'), id('find-place').click()");
+  await check("Array.from(id('place').options).some(x => x.value === '0469719')");
+  await evaluate("change('place','0469719')");
+  await check("id('street-filter').disabled && !id('submit').disabled && id('status').textContent.includes('Brak ulic')");
+  await evaluate("id('form').requestSubmit()");
+  await check("id('selection').textContent.includes('Barczewko') && location.hash.includes('ctx=')");
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await page.command("Page.navigate", { url: origin + "/?start=demo#/start" });
   await check("!id('submit')?.disabled && document.querySelector('.shared-start-demo')");
@@ -234,6 +273,19 @@ try {
   await screenshot("dzialka-mobile");
   await evaluate("id('map').scrollIntoView({ block: 'center' })");
   await screenshot("mapa-mobile");
+
+  if (previewOrigin) {
+    await page.command("Page.navigate", { url: previewOrigin + "/start-layouts.html" });
+    await check("document.getElementById('shell')?.dataset.layout === 'desk'");
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+    await screenshot("kompozycja-mobile");
+    await page.command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+    for (const layout of ["desk", "strip", "inspect"]) {
+      await evaluate(`document.querySelector('input[value="${layout}"]').click()`);
+      await check(`document.getElementById('shell')?.dataset.layout === "${layout}"`);
+      await screenshot("kompozycja-" + layout);
+    }
+  }
 
   const searches = requests.rcn.map((path) => new URL(path, BACKENDS.RCN.baseUrl));
   assert.equal(searches.length, 2);
@@ -270,5 +322,6 @@ try {
   browser?.close();
   if (!browser) child.kill();
   server.close();
+  previewServer?.close();
   await budget.close();
 }

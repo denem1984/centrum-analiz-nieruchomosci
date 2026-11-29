@@ -2,11 +2,13 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: po lokalnej poprawce Ofert komercyjnych
+## Obecnie: po poprawce wyszukiwania Startu
+
+Właściciel zaakceptował poprawkę Ofert. [PR #4 backendu](https://github.com/denem1984/Analizator-cen-ofertowych/pull/4) scalono jako `a3db5e7`, a [PR #51 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/51) jako `cd6fda2`. Tryb „Miejscowość lub adres” pozwala teraz zatwierdzić samą miejscowość i filtrować ulice po wpisanej części nazwy. Przygotowano trzy makiety do wyboru. [Wyniki i podglądy](../reports/start-place-street-search.md)
 
 [PR #50 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/50) scalono jako `819262a`. [PR #4 backendu Ofert](https://github.com/denem1984/Analizator-cen-ofertowych/pull/4) naprawia odczyt komercyjnego Adresowo i dodaje statusy portali. W lokalnej próbie wszystkie pięć źródeł dostarczyło oferty, w tym 15 Adresowo, z których 14 pozostało po deduplikacji. [Wyniki i podgląd](../reports/m10-commercial-adresowo.md)
 
-W kolejce są poprawki Startu i map. Możliwość zakończenia wyboru na miejscowości, filtrowanie ulic podczas pisania, większa mapa RCN z wykresem pod nią, domyślny OpenStreetMap w Podobnych, centrowanie według Startu i animacja pierwszego wyboru w Starcie. [Plan i kryteria](shared-location-start.md#wybór-całej-miejscowości-i-filtrowanie-ulic)
+W kolejce są większa mapa RCN z wykresem pod nią, domyślny OpenStreetMap w Podobnych, centrowanie i animacja Startu oraz wspólny katalog warstw. Kompozycja, typografia, grupowanie i ikony czekają na wybór makiety. [Plan i kryteria](shared-location-start.md#wspólny-wygląd-modułów)
 
 W lokalnym Edge wyszukiwanie mieszkań, domów i działek w Olsztynie zwróciło statusy pięciu portali i oferty z każdego przed deduplikacją. W komercyjnych cztery portale widać łącznie w tabeli i odrzuconych duplikatach. Backend pomija statusy źródeł. Próba z atrapą potwierdziła, że komercyjny wynik Adresowo może zostać zastąpiony odpowiedzią parsera mieszkań. [Wyniki czterech typów i podgląd](../reports/m10-five-offer-sources.md)
 
@@ -64,7 +66,7 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8092`.
 
-**Szacunkowo około 85,3% rozszerzonego projektu wykonane.** Potwierdzono publiczne rejestry, wyniki RCN, Ofert i Podobnych oraz eksporty w lokalnym podglądzie.
+**Szacunkowo około 83,6% rozszerzonego projektu wykonane.** Zakres obejmuje teraz wspólny wygląd i współdzielone warstwy mapowe.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -78,10 +80,12 @@ Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/s
 | Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 3,75 |
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
 | Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
-| Poprawki wyboru miejscowości i filtrowania ulic w Starcie | 2 | 0 |
+| Poprawki wyboru miejscowości i filtrowania ulic w Starcie | 2 | 2 |
 | Rozmiar mapy RCN, podkład Podobnych i widoki ze Startu | 2 | 0 |
+| Wspólny katalog warstw mapowych | 2 | 0 |
+| Wspólna kompozycja, typografia, grupy i ikony | 3 | 0,5 |
 
-Suma robocza 82,75/97, czyli około 85,3%. Próba komercyjna dodała 0,5 pkt wykonania. Poprawki Startu i map zwiększyły zakres o 4 pkt.
+Suma robocza 85,25/102, czyli około 83,6%. Start i makiety dodały 2,5 pkt wykonania. Wspólny wygląd i warstwy zwiększyły zakres o 5 pkt.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
