@@ -14,6 +14,10 @@ import { mountParcelAppearance } from "./appearance-tools.js";
 import { mountMapTools } from "./map-tools.js";
 import { mountParcelPdf } from "./report-ui.js";
 import { fitOpenMapPopup } from "./map-popup.js";
+import { interiorPoint } from "./egib.js";
+import { mountAiReport } from "../../ai/report-ui.js";
+import { describeViewport } from "../../ai/map-view.js";
+import { reportMapLayers } from "./report-data.js";
 
 const STATUS_LABELS = Object.freeze({
   idle: "Nie sprawdzono",
@@ -61,6 +65,8 @@ export function mountDzialki(container, ctx = {}) {
   let thematicLayerController = null;
   let mapTools = null;
   let parcelPdf = null;
+  const aiLifetime = new AbortController();
+  let aiReport;
   let mapResizeObserver = null;
   let pendingSearchSelection = null;
   let retryController = null;
@@ -121,9 +127,41 @@ export function mountDzialki(container, ctx = {}) {
     api: ctx.startDemo ? {
       parcel: async (district, number) => (await import("../../location/start-demo.js")).demoParcel(district, number),
     } : undefined,
-    onSelect: (selection) => { showSelectedParcel(selection); parcelPdf?.refresh(); },
-    onEgib: (selection) => { egibLayerController?.updateSearchSelection(selection); parcelPdf?.refresh(); },
+    onSelect: (selection) => { showSelectedParcel(selection); parcelPdf?.refresh(); aiReport?.invalidate(); },
+    onEgib: (selection) => { egibLayerController?.updateSearchSelection(selection); parcelPdf?.refresh(); aiReport?.invalidate(); },
     onReport: (selection) => combinedReport.save(ctx.location, "dzialki", parcelReport(ctx.location, selection, ctx.startDemo)),
+  });
+  aiReport = mountAiReport(controls, {
+    module: "dzialki", demo: Boolean(ctx.startDemo), lifetime: aiLifetime.signal,
+    ready: () => Boolean(map && mapStatus.hidden && getDzialkiState().selectedParcel?.parcel?.id),
+    readContext() {
+      const state = getDzialkiState();
+      const selection = state.selectedParcel;
+      const id = selection?.parcel?.id;
+      if (!id || !mapStatus.hidden) throw new Error("Wybierz działkę i poczekaj na mapę.");
+      const { communeName, countyName, voivodeshipName, egib, geometry } = selection;
+      const point = geometry && interiorPoint(geometry);
+      if (point && !map.getBounds().contains([point[1], point[0]])) {
+        throw new Error("Ustaw mapę tak, aby wybrana działka była widoczna.");
+      }
+      const commune = communeName || ctx.location?.gmina?.name;
+      const county = countyName || ctx.location?.powiat?.name;
+      const voivodeship = voivodeshipName || ctx.location?.voivodeship?.name;
+      const searchArea = [...new Set([commune, county, voivodeship].filter(Boolean))].join(" ").slice(0, 160);
+      return {
+        location: ["Działka " + id, selection.region?.name, commune && "gmina " + commune, county && "powiat " + county, voivodeship]
+          .filter(Boolean).join(" · ").slice(0, 240),
+        searchArea, mapNode: mapContainer,
+        mapNote: describeViewport(map) + " " + (ctx.startDemo ? "Widok przykładowy. " : "")
+          + "Włączone warstwy mapy: " + reportMapLayers(state).join(", ") + ".",
+        facts: ["Identyfikator ewidencyjny " + id + ".", ...[
+          ["Powierzchnia w EGiB", egib?.area],
+          ["Grupa rejestrowa", [egib?.group, egib?.groupDescription].filter(Boolean).join(" – ")],
+          ["Klasoużytki", egib?.classUse],
+        ].filter(([, value]) => typeof value === "string" && value.trim() && value !== "brak danych")
+          .map(([name, value]) => (name + " " + value + ".").slice(0, 320))],
+      };
+    },
   });
 
   const mapLayersPanel = element("section", undefined, "dzialki-map-layers");
@@ -417,6 +455,7 @@ export function mountDzialki(container, ctx = {}) {
     if (map && activeLayer) map.removeLayer(activeLayer);
     selectedBase = id;
     updateDzialkiState({ baseLayer: id });
+    aiReport.invalidate();
     for (const [baseId, input] of baseInputs) input.checked = baseId === id;
     archiveControls.hidden = id !== "archive";
     imageryInfo?.select(id);
@@ -491,6 +530,7 @@ export function mountDzialki(container, ctx = {}) {
       }
       mapTools.attach(map, L, getDzialkiState().measurement);
       map.on("zoomend", syncZoom);
+      map.on("movestart overlayadd overlayremove layeradd layerremove", aiReport.invalidate);
       map.on("moveend", () => {
         if (!map || disposed) return;
         const center = map.getCenter();
@@ -510,6 +550,7 @@ export function mountDzialki(container, ctx = {}) {
       if (pendingSearchSelection) showSelectedParcel(pendingSearchSelection);
       else if (savedState.selectedParcel && !savedState.mapSelectionInitialized) showSelectedParcel(savedState.selectedParcel);
       pendingSearchSelection = null;
+      aiReport.refresh();
     } catch {
       mapStatus.textContent = "Nie udało się uruchomić mapy. Odśwież stronę i spróbuj ponownie.";
     }
@@ -525,6 +566,7 @@ export function mountDzialki(container, ctx = {}) {
     detachRetry();
     mapTools?.cleanup();
     parcelPdf?.cleanup();
+    aiLifetime.abort();
     imageryInfo?.cleanup();
     mapResizeObserver?.disconnect();
     egibLayerController?.cleanup();

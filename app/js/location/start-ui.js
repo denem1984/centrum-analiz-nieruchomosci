@@ -5,6 +5,7 @@ import { compareChoices, createStartClient, normalizedName, provinceCodes } from
 import { locationLine, parcelParts } from "./shared.js";
 import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES, PHOTO_BASES } from "./imagery.js";
 import { mountImageryInfo } from "./imagery-control.js";
+import { captureAiView, clearStartAiView, describeViewport, readStartAiView, saveStartAiView } from "../ai/map-view.js";
 
 const precision = {
   area: "Granica gminy · Państwowy Rejestr Granic",
@@ -27,6 +28,7 @@ export function mountSharedStart(container, ctx) {
   let map;
   let layer;
   let visible;
+  let mapLocation = ctx.location;
   let leaflet;
   let selectedPlace;
   let choices = new Map();
@@ -104,6 +106,33 @@ export function mountSharedStart(container, ctx) {
   canvas.setAttribute("aria-label", "Mapa wybranej lokalizacji");
   const caption = element("p", mapSection, "Wybierz lokalizację, aby zobaczyć ją na mapie.", "map-caption");
   const imageryInfo = ctx.startDemo ? null : mountImageryInfo(mapSection);
+  const saveAiView = element("button", mapSection, "Zapisz widok dla raportu Gminy", "ai-view");
+  saveAiView.type = "button";
+  saveAiView.disabled = true;
+  const aiStatus = element("p", mapSection, "", "ai-view-status");
+  aiStatus.setAttribute("role", "status");
+  let capturing = false;
+  let frameRevision = 0;
+
+  saveAiView.addEventListener("click", async () => {
+    if (!mapLocation || !visible || capturing) return;
+    const location = mapLocation;
+    const revision = frameRevision;
+    capturing = saveAiView.disabled = true;
+    aiStatus.textContent = "Zapisywanie widoku…";
+    try {
+      const view = await captureAiView(canvas, signal, "Kadr mapy modułu Start. " + (visible.description || "")
+        + ". " + describeViewport(map) + " Obserwacje dotyczą kadru, który może pokazywać tylko fragment gminy.");
+      if (revision !== frameRevision) throw new Error("Mapa zmieniła się w trakcie zapisu. Ustaw widok i spróbuj ponownie.");
+      saveStartAiView(location, view, Boolean(ctx.startDemo));
+      aiStatus.textContent = "Widok jest gotowy do analizy w module Gminy.";
+    } catch (error) {
+      if (!signal.aborted) aiStatus.textContent = error.message;
+    } finally {
+      capturing = false;
+      if (!signal.aborted) saveAiView.disabled = !map || !mapLocation || !visible;
+    }
+  });
 
   function report(text) { status.textContent = text; }
   function cancel() {
@@ -189,7 +218,9 @@ export function mountSharedStart(container, ctx) {
       rows.length ? "Wybierz ulicę" : "Brak ulic w słowniku ULIC", selected);
   }
   function showMap(result) {
+    frameRevision += 1;
     visible = result;
+    saveAiView.disabled = !map || !mapLocation || !visible || capturing;
     caption.textContent = result?.description
       ? (ctx.startDemo ? "Podgląd przykładowy · " : "") + result.description
       : "Wybierz lokalizację, aby zobaczyć ją na mapie.";
@@ -338,6 +369,9 @@ export function mountSharedStart(container, ctx) {
       if (!checked.context) throw new Error(checked.reason);
       const result = ctx.setContext(checked.context);
       if (!result.context) throw new Error(result.reason);
+      clearStartAiView();
+      mapLocation = result.context;
+      aiStatus.textContent = "";
       showMap({ geometry, point: location.point, description: location.point ? precision[location.point.role] : warning });
       report(warning ?? "Lokalizacja jest gotowa do użycia w pozostałych modułach.");
     });
@@ -345,6 +379,9 @@ export function mountSharedStart(container, ctx) {
 
   const unsubscribe = contextStore.subscribe((value) => {
     if (value.kind === "nieokreslona") {
+      clearStartAiView();
+      mapLocation = null;
+      aiStatus.textContent = "";
       cancel();
       placeQuery.value = "";
       mode.value = "area";
@@ -363,6 +400,7 @@ export function mountSharedStart(container, ctx) {
   showAdmin("");
   submit.disabled = true;
   const saved = ctx.location;
+  if (readStartAiView(saved, Boolean(ctx.startDemo))) aiStatus.textContent = "Zapisano widok do raportu Gminy w tej sesji.";
   if (saved) {
     selection.textContent = locationLine(saved);
     if (saved.point) showMap({ point: saved.point, description: precision[saved.point.role] + " · zapisane położenie" });
@@ -372,6 +410,7 @@ export function mountSharedStart(container, ctx) {
       if (signal.aborted) return;
       leaflet = L;
       map = L.map(canvas, { scrollWheelZoom: false, zoomAnimation: false });
+      map.on("movestart baselayerchange resize", () => { frameRevision += 1; });
       if (imageryInfo) {
         const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxNativeZoom: 19, maxZoom: 22, attribution: "&copy; OpenStreetMap contributors",

@@ -5,7 +5,9 @@ import { combinedReport, transactionReport } from "../../location/combined-repor
 import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES, PHOTO_BASES } from "../../location/imagery.js";
 import { mountImageryInfo } from "../../location/imagery-control.js";
 import { loadXlsx } from "../oferty/export.js";
-import { appendOffersToWord, demoRcnWord } from "./report-word.js";
+import { appendOffersToWord, appendWordSection, demoRcnWord } from "./report-word.js";
+import { mountAiReport } from "../../ai/report-ui.js";
+import { describeViewport } from "../../ai/map-view.js";
 
 // Frontend port of denem1984/rcn-web-app static/app.js at 85cb2f91348e10fc1fa3491c5e4e0c07b4a952bb.
 export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, context = {} }) {
@@ -804,6 +806,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         map.removeLayer(activeBaseLayer);
         if (!demo) layer.addTo(map);
         activeBaseLayer = layer;
+        aiReport.invalidate();
         imageryInfo?.select(id);
         layerControl.querySelectorAll(".rcn-layer-btn").forEach((button) => {
           button.classList.remove("active");
@@ -1793,6 +1796,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }, { signal });
 
   function renderMap(records, centerForCircle = null) {
+    aiReport.invalidate();
     if (!markersLayer || !radiusLayer) return;
     try { if (map) map.invalidateSize(true); } catch (e) {}
     markersLayer.clearLayers();
@@ -2645,6 +2649,38 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     return Object.fromEntries(new URLSearchParams(renderedQuery));
   }
 
+  const aiReport = mountAiReport($("rcn-ai-report"), {
+    module: "rcn", demo, lifetime: signal, word: true,
+    ready: () => Boolean(map && lastRecords.length),
+    readContext() {
+      const params = displayedReportParams();
+      const city = params.city || params.gmina || location?.place?.name;
+      if (!city) throw new Error("Wybierz miejscowość i uruchom wyszukiwanie RCN.");
+      const stats = calcClientStats(lastRecords);
+      const period = [params.date_from, params.date_to].filter(Boolean).join(" – ");
+      const area = [city, location?.powiat?.name || params.powiat, location?.voivodeship?.name || params.voivodeship];
+      const market = stats.market_distribution;
+      const unit = (value) => fmtMoney(value) + "/m²";
+      return {
+        location: [city, params.street, area[1] && "powiat " + area[1], area[2]].filter(Boolean).join(" · ").slice(0, 240),
+        searchArea: [...new Set(area.filter(Boolean))].join(" ").slice(0, 160),
+        mapNode: $("map"),
+        mapNote: describeViewport(map) + " Widoczne znaczniki pokazują wyniki RCN w aktualnym kadrze. Brak znacznika nie oznacza braku transakcji. "
+          + ($("mapLegend").textContent ?? "").slice(0, 350),
+        facts: [
+          "Zakres transakcji " + (period || "według bieżących filtrów") + ".",
+          "Rodzaj nieruchomości " + ($("layer").value === "dzialki" ? landModeLabel() : "lokale") + ".",
+          "Liczba wyników " + stats.count + ". Stawki w statystykach " + stats.price_m2_count + ".",
+          "Rynek pierwotny " + market.pierwotny + ", wtórny " + market.wtorny + ", inny lub brak " + market.other + ".",
+          ...(stats.median_price_m2 == null ? [] : ["Mediana ceny jednostkowej " + unit(stats.median_price_m2)
+            + ", zakres " + unit(stats.min_price_m2) + " – " + unit(stats.max_price_m2) + ". Miara " + currentUnitPriceLabel() + "."]),
+          ...stats.monthly_series.slice(-4).map(({ month, count, median_price_m2 }) =>
+            month + " · mediana " + unit(median_price_m2) + " · liczba stawek " + count + "."),
+        ],
+      };
+    },
+  });
+
   function refreshOffersReport() {
     if (!shared) return null;
     const { offers, reason } = matchOffersReport({
@@ -2671,13 +2707,14 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       return;
     }
     exportingWord = true;
+    const gemini = aiReport.approved();
     $("pdfBtn").disabled = true;
     refreshOffersReport();
     try {
       $("status").textContent = "Przygotowuję raport Word...";
       const reportParams = displayedReportParams();
       const stats = demo ? calcClientStats(records) : null;
-      const cfb = demo || includeOffers ? (await loadXlsx(root.ownerDocument)).CFB : null;
+      const cfb = demo || includeOffers || gemini ? (await loadXlsx(root.ownerDocument)).CFB : null;
       signal.throwIfAborted();
       let blob;
       if (demo) {
@@ -2692,16 +2729,18 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         blob = await res.blob();
       }
       if (includeOffers) blob = await appendOffersToWord(blob, offers, reportParams, cfb, window);
+      if (gemini) blob = await appendWordSection(blob, gemini, cfb, window);
       signal.throwIfAborted();
       const url = URL.createObjectURL(blob);
       const a = root.ownerDocument.createElement("a");
       a.href = url;
-      a.download = includeOffers ? "raport_rcn_z_ofertami.docx" : "raport_rcn.docx";
+      a.download = "raport_rcn" + (includeOffers ? "_z_ofertami" : "") + (gemini ? "_z_gemini" : "") + ".docx";
       root.appendChild(a);
       a.click();
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      $("status").textContent = includeOffers ? "Wygenerowano raport Word z analizą ofert." : "Wygenerowano raport Word.";
+      $("status").textContent = gemini ? "Wygenerowano raport Word z uzupełnieniem Gemini."
+        : includeOffers ? "Wygenerowano raport Word z analizą ofert." : "Wygenerowano raport Word.";
     } catch (err) {
       if (!signal.aborted) $("status").textContent = "Błąd raportu Word: " + (err?.message || err);
     } finally {
@@ -2719,6 +2758,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   if ($("function") && $("layer")?.value === "lokale") $("function").value = "mieszkalna";
   updateSubjectAreaFilterMode();
   initMap();
+  map.on("movestart resize", aiReport.invalidate);
   window.addEventListener("resize", scheduleVisualRefresh, { signal });
   setupCitySuggestions();
   setupModuleTabs();
