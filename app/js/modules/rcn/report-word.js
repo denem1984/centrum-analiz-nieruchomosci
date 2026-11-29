@@ -1,4 +1,5 @@
 import { formatOfferNumber as format } from "../oferty/results.js";
+import { addOffersSection } from "./report-word-footer.js";
 
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -51,7 +52,6 @@ function wordParagraph(xml, text, kind) {
     const props = node("pPr", p);
     node("pStyle", props).setAttributeNS(word, "w:val", kind === "title" ? "Title" : "Heading1");
     node("keepNext", props);
-    if (kind === "appendix") node("pageBreakBefore", props);
   }
   const run = node("r", p);
   if (kind) {
@@ -107,7 +107,7 @@ export async function prepareRcnWord(base, offers, rcn, cfb, window) {
   const { xml, body } = readDocument(new TextDecoder("utf-8", { fatal: true }).decode(part.content), window);
   const updated = updateLevelLabels(body);
   if (offers) {
-    const section = Array.from(body.children).findLast((item) => item.namespaceURI === word && item.localName === "sectPr") ?? null;
+    const section = addOffersSection(body, cfb, archive, window);
     const paragraphs = [
       wordParagraph(xml, "Analiza cen ofertowych", "appendix"),
       ...offerReportLines(offers, rcn).map((line) => wordParagraph(xml, line)),

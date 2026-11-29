@@ -71,6 +71,10 @@ Suma robocza 81,5/93, czyli około 88%. Weryfikacja eksportów Word i XLSX na rz
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
+## Odbiór stopki Word
+
+[PR #3 backendu Ofert](https://github.com/denem1984/Analizator-cen-ofertowych/pull/3) scalono jako `b974f05` po wyraźnej zgodzie właściciela. Bez wykonywania wdrożenia. Gałąź Centrum `fix/rcn-offers-word-footer` poprawia stopkę dodatku Ofert i jest niezależna od otwartych PR-ów #45 i #46. W próbie Microsoft Word zachował wygląd dziewięciu stron RCN. Postęp około 88% (81,75/93), łącznie z poprzednim odbiorem eksportów. [Wyniki i podgląd](../reports/rcn-offers-word-footer.md)
+
 ## Cel i zasady odbioru
 
 Jedna samodzielna aplikacja, poza denem.pl, łącząca Działki, RCN, Oferty, Podobne i Gminy. Każda opcja starego frontu musi mieć odpowiednik; poprawki jakości nie mogą odbierać funkcji. Kompletność i poprawność danych są ważniejsze od szybkości. Nie ogłaszamy gotowości niekompletnych wyników.
