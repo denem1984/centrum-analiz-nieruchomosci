@@ -3,6 +3,7 @@ import { checkBackend, getBackendStatus, subscribeBackendStatus } from "./health
 import { decodeContext, encodeContext, contextStore } from "./context.js";
 import { combinedReport } from "./location/combined-report.js";
 import { MODULES, MODULE_BY_ID } from "./modules/registry.js";
+import { addDashboardIcon } from "./dashboard-icons.js";
 
 let activeModuleCleanup = null;
 
@@ -84,6 +85,7 @@ function renderNavigation(activeId) {
     link.href = hashForRoute(module.id, encodedContext);
     link.dataset.moduleLink = module.id;
     link.textContent = module.label;
+    addDashboardIcon(link, module.id);
     if (module.id === activeId) link.setAttribute("aria-current", "page");
     nav.append(link);
   }

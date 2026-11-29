@@ -1,5 +1,6 @@
 import { BACKENDS } from "../../config.js";
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "../../health.js";
+import { addDashboardIcon } from "../../dashboard-icons.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { KIEG_ENDPOINT, parseKiegFeatureInfo, readKiegParcelId, parcelContainsPoint } from "./egib.js";
 import { mapPopupOptions } from "./map-popup.js";
@@ -117,27 +118,7 @@ function element(document, tag, text, className) {
   return node;
 }
 
-function svgIcon(document, kind) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.8");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  const shapes = {
-    base: "M4 5h16v14H4zM4 10h16M9 5v5m6-5v5",
-    egib: "M4 5l6-2 10 4v12l-6 2-10-4zM10 3v14m4-11v13",
-    planning: "M4 20V5l8-2 8 2v15l-8-2zM12 3v15",
-    investment: "M4 20l5-7 4 3 7-10M15 6h5v5",
-    infrastructure: "M3 12h18M12 3v18M5 5l14 14M19 5L5 19",
-    tools: "M4 7h16M4 12h16M4 17h16M8 5v4m8 1v4m-5 1v4",
-  };
-  path.setAttribute("d", shapes[kind] ?? shapes.egib);
-  svg.append(path);
-  return svg;
-}
+
 
 function featureId(feature) {
   const properties = feature?.properties ?? {};
@@ -202,7 +183,8 @@ export function mountEgibLayers(container, options = {}) {
   group.dataset.layerGroup = "egib";
   group.open = saved.layerGroups.egib;
   const summary = element(document, "summary", undefined, "dzialki-layer-group-summary");
-  summary.append(svgIcon(document, "egib"), element(document, "span", "EGiB"));
+  summary.append(element(document, "span", "EGiB"));
+  addDashboardIcon(summary, "dzialki");
   const chevron = element(document, "span", "⌄", "dzialki-layer-chevron");
   chevron.setAttribute("aria-hidden", "true");
   summary.append(chevron);

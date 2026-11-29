@@ -2466,7 +2466,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   if (shared) {
     const note = locationNotice(root.ownerDocument, context, locationLine(location));
-    $("searchTitle").after(note, $("gminaModeWrap"));
+    $("rcn-filters-title").after(note, $("gminaModeWrap"));
     $("gminaModeWrap").classList.toggle("hidden", !location?.place);
   }
   $("gmina_mode")?.addEventListener("change", applyGminaModeVisibility);

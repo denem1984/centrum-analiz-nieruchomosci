@@ -1,3 +1,5 @@
+import { addDashboardIcon } from "../../dashboard-icons.js";
+
 const RADIUS = 6371000;
 const radians = (degrees) => degrees * Math.PI / 180;
 const number = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -47,14 +49,16 @@ export function mountMapTools(container, options = {}) {
   const help = document.createElement("p");
   help.className = "dzialki-help";
   help.textContent = "Wybierz pomiar i klikaj punkty mapy. Menu miejsca: prawy przycisk myszy lub przytrzymanie mapy.";
-  function button(parent, id, label, handler) {
+  function button(parent, id, label, icon, handler) {
     const node = document.createElement("button");
     node.type = "button"; node.id = id; node.textContent = label;
+    node.className = "dashboard-action";
+    addDashboardIcon(node, icon);
     node.addEventListener("click", handler); parent.append(node); return node;
   }
-  const distanceButton = button(toolbar, "dzialki-measure-distance", "Mierz odległość", () => start("distance"));
-  const areaButton = button(toolbar, "dzialki-measure-area", "Mierz obszar", () => start("area"));
-  const menuButton = button(toolbar, "dzialki-map-options", "Opcje środka mapy", () => openMenu(map?.getCenter(), null, menuButton));
+  const distanceButton = button(toolbar, "dzialki-measure-distance", "Mierz odległość", "measure", () => start("distance"));
+  const areaButton = button(toolbar, "dzialki-measure-area", "Mierz obszar", "area", () => start("area"));
+  const menuButton = button(toolbar, "dzialki-map-options", "Opcje środka mapy", "target", () => openMenu(map?.getCenter(), null, menuButton));
   menuButton.setAttribute("aria-haspopup", "menu");
   menuButton.setAttribute("aria-expanded", "false");
   menuButton.setAttribute("aria-controls", "dzialki-map-menu");
@@ -68,8 +72,8 @@ export function mountMapTools(container, options = {}) {
   const hint = document.createElement("p"); hint.id = "dzialki-measure-hint";
   hint.setAttribute("role", "status"); hint.setAttribute("aria-live", "polite");
   panel.append(title, values, hint);
-  const finishButton = button(panel, "dzialki-measure-finish", "Zakończ pomiar", finish);
-  button(panel, "dzialki-measure-clear", "Usuń pomiar", clear);
+  const finishButton = button(panel, "dzialki-measure-finish", "Zakończ pomiar", "check", finish);
+  button(panel, "dzialki-measure-clear", "Usuń pomiar", "clear", clear);
   const accuracy = document.createElement("p"); accuracy.className = "dzialki-help";
   accuracy.textContent = "Pomiar orientacyjny po powierzchni Ziemi; nie jest powierzchnią ewidencyjną ani pomiarem geodezyjnym.";
   panel.append(accuracy);
@@ -78,10 +82,12 @@ export function mountMapTools(container, options = {}) {
   const menu = document.createElement("div");
   menu.id = "dzialki-map-menu"; menu.className = "dzialki-map-menu";
   menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", "Opcje wskazanego miejsca"); menu.hidden = true;
-  const menuDistance = button(menu, "dzialki-menu-distance", "Mierz odległość stąd", () => start("distance", menuPoint));
-  const menuArea = button(menu, "dzialki-menu-area", "Mierz obszar stąd", () => start("area", menuPoint));
+  const menuDistance = button(menu, "dzialki-menu-distance", "Mierz odległość stąd", "measure", () => start("distance", menuPoint));
+  const menuArea = button(menu, "dzialki-menu-area", "Mierz obszar stąd", "area", () => start("area", menuPoint));
   const street = document.createElement("a"); street.id = "dzialki-street-view";
   street.textContent = "Otwórz Street View"; street.target = "_blank"; street.rel = "noopener noreferrer";
+  street.className = "dashboard-action";
+  addDashboardIcon(street, "external");
   street.addEventListener("click", () => closeMenu(true)); menu.append(street);
   const menuItems = [menuDistance, menuArea, street];
   if (options.onSelection) {
@@ -89,19 +95,19 @@ export function mountMapTools(container, options = {}) {
       ["dzialki-menu-select-parcel", "Zaznacz działkę", true],
       ["dzialki-menu-deselect-parcel", "Odznacz działkę", false],
     ]) {
-      menuItems.push(button(menu, id, label, () => {
+      menuItems.push(button(menu, id, label, select ? "add" : "remove", () => {
         const point = menuPoint;
         closeMenu(true);
         options.onSelection(point, select);
       }));
     }
   }
-  if (options.onAddParcel) menuItems.push(button(menu, "dzialki-menu-add-parcel", "Dodaj działkę do raportu", () => {
+  if (options.onAddParcel) menuItems.push(button(menu, "dzialki-menu-add-parcel", "Dodaj działkę do raportu", "raport", () => {
     const point = menuPoint;
     closeMenu(true);
     options.onAddParcel(point);
   }));
-  if (options.onAddSnapshot) menuItems.push(button(menu, "dzialki-menu-add-map", "Dodaj widok mapy do raportu", () => {
+  if (options.onAddSnapshot) menuItems.push(button(menu, "dzialki-menu-add-map", "Dodaj widok mapy do raportu", "dzialki", () => {
     closeMenu(true);
     options.onAddSnapshot();
   }));

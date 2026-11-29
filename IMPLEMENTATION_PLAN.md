@@ -16,7 +16,9 @@ M3c według D39 obejmuje formularz i mapę Startu, wspólną lokalizację jednos
 
 **Kolejne poprawki map.** Powiększyć mapę RCN co najmniej do rozmiaru mapy Działek w tym samym oknie i przenieść „Dynamikę ceny w czasie” pod mapę. Ustawić OpenStreetMap jako domyślny podkład Podobnych. Ujednolicić pierwsze centrowanie modułów po wyborze lokalizacji w Starcie zgodnie z jej dokładnością i widoczną geometrią. W Starcie dodać płynne przejście z widoku Polski do pierwszej zatwierdzonej lokalizacji, na wzór wcześniejszego Rozkładu nieruchomości podobnych. [Kryteria map](docs/shared-location-start.md#widoki-i-centrowanie-map)
 
-**Wspólny wygląd po wyborze makiety.** Ujednolicić kompozycję, mniejszą typografię, grupowanie opcji i oznaczenia narzędzi. Mapa ma dominować w modułach analitycznych. Wszystkie moduły z mapą mają wspólny katalog warstw i podkładów. [Warianty i kryteria](docs/shared-location-start.md#wspólny-wygląd-modułów)
+**Wspólny wygląd.** Wariant A obejmuje kompaktową nawigację, panele ustawień po lewej, mapy lub wyniki po prawej oraz wspólną hierarchię tekstu i ikon. [Wyniki i lokalny podgląd](reports/dashboard-layout-a.md).
+
+**Precyzyjny zoom map — kolejny etap.** Porównać drobniejsze kroki przy powiększaniu i pomniejszaniu w Starcie, Działkach, RCN i Podobnych. Propozycja do sprawdzenia to Shift + kółko nad mapą i dostępna z klawiatury regulacja na ekranie. [Kryteria zoomu](docs/shared-location-start.md#precyzyjne-przybliżanie-i-oddalanie).
 
 D30 wymaga podsumowania, lokalnego podglądu, estymacji i akceptacji po większych etapach. D31 pomija rodzinę działek opartą na wspólnym numerze. D32 ustala wykorzystanie obecnego kodu i danych RCN z R2, z poprawkami prezentacji. D43 przywraca dotychczasowe raporty bez AI i ujednolica termin „kondygnacja” w Wordzie RCN. [Odbiór poprawki](reports/rcn-word-levels.md)
 

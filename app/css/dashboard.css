@@ -1,0 +1,108 @@
+.dashboard-layout {
+  display: grid;
+  grid-template-columns: var(--analysis-panel-width) minmax(0, 1fr);
+  gap: var(--analysis-map-gap);
+  align-items: start;
+}
+
+.dashboard-sidebar {
+  min-width: 0;
+  max-height: var(--analysis-map-height);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+
+.dashboard-card {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+
+.dashboard-stack {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.dashboard-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .4rem 1rem;
+  margin-block: 0 .9rem;
+}
+
+.dashboard-heading h2 {
+  margin: 0;
+  color: #172e40;
+  font-size: clamp(1.25rem, 2.3vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+
+.dashboard-heading p {
+  margin: .24rem 0 0;
+  color: var(--muted);
+}
+
+.dashboard-section-title {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  margin: 0;
+  color: #173043;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.dashboard-field-group {
+  min-width: 0;
+  margin: .7rem 0 0;
+  padding: .65rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.dashboard-field-group > legend {
+  padding: 0 .3rem 0 0;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.dashboard-icon {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  flex: 0 0 auto;
+  vertical-align: -.15em;
+}
+
+.dashboard-section-title .dashboard-icon,
+.dashboard-heading .dashboard-icon { color: var(--accent); }
+
+.dashboard-action {
+  display: inline-flex;
+  gap: .42rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.dashboard-empty {
+  display: grid;
+  gap: .5rem;
+  min-height: 10rem;
+  align-content: center;
+}
+
+.dashboard-empty > p { margin: 0; color: var(--muted); }
+.dashboard-empty > .dashboard-icon { width: 1.35rem; height: 1.35rem; color: var(--accent); }
+
+@media (max-width: 840px) {
+  .dashboard-layout { grid-template-columns: minmax(0, 1fr); }
+}

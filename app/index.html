@@ -15,17 +15,22 @@
     <link rel="stylesheet" href="./css/modules/raport.css">
     <link rel="stylesheet" href="./css/modules/imagery.css">
     <link rel="stylesheet" href="./css/modules/map-layout.css">
+    <link rel="stylesheet" href="./css/dashboard.css">
     <script type="module" src="./js/main.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#module-view">Przejdź do treści</a>
     <header class="site-header">
       <div class="header-inner">
-        <p class="eyebrow">Narzędzia analityczne</p>
+        <svg class="site-mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+          <path d="m5 8 9-3 9 3v12l-9 3-9-3V8Zm9-3v18M5 14l9 3 9-3"/>
+        </svg>
         <h1>Centrum Analiz Nieruchomości</h1>
-        <p class="header-description">Jedno miejsce do pracy z analizami nieruchomości.</p>
       </div>
     </header>
+    <nav class="module-navigation" aria-label="Zakładki modułów">
+      <div class="navigation-inner" id="module-nav"></div>
+    </nav>
     <section class="location-toolbar" aria-label="Wybrana lokalizacja">
       <div class="location-toolbar-inner">
         <p id="location-summary" aria-live="polite">Nie wybrano lokalizacji</p>
@@ -33,9 +38,6 @@
         <p id="context-load-status" role="status" aria-live="polite"></p>
       </div>
     </section>
-    <nav class="module-navigation" aria-label="Zakładki modułów">
-      <div class="navigation-inner" id="module-nav"></div>
-    </nav>
     <main id="module-view" class="page-content" tabindex="-1"></main>
     <footer class="site-footer">
       <p id="app-version">Centrum Analiz Nieruchomości</p>

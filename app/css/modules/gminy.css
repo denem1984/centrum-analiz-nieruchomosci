@@ -1,5 +1,5 @@
 .gminy {
-  --gminy-border: #d6e1e4;
+  --gminy-border: var(--border);
   --gminy-text: #193842;
   --gminy-accent: #0b5363;
   --gminy-muted: #47616b;
@@ -8,23 +8,16 @@
 }
 .gminy [hidden] { display: none !important; }
 .gminy h2, .gminy h3, .gminy h4, .gminy p { margin: 0; }
-.gminy-heading, .gminy-actions {
+.gminy-actions {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem;
 }
-.gminy-heading { margin-bottom: 1rem; }
-.gminy-heading h2 { line-height: 1.15; font-size: clamp(1.55rem, 3vw, 2rem); }
-.gminy-heading p { margin-top: .35rem; color: var(--gminy-muted); }
 .gminy a { color: var(--gminy-accent); font-weight: 650; }
 .gminy p.gminy-demo { margin-bottom: .8rem; padding: .55rem .8rem; background: #fff3d5; border-radius: .5rem; color: #624816; }
-.gminy-layout { display: grid; grid-template-columns: minmax(267px, 1fr) minmax(0, 2.65fr); gap: .9rem; align-items: start; }
-.gminy-output { min-width: 0; display: grid; gap: .9rem; }
-.gminy-card { min-width: 0; border: 1px solid var(--gminy-border); border-radius: .65rem; background: #fff; padding: .95rem; }
-.gminy-card h3 { font-size: 1.07rem; }
-.gminy-card h4 { font-size: 1rem; }
+.gminy h4 { font-size: .95rem; }
 .gminy-filters { border: 0; padding: 0; margin: .6rem 0 0; min-width: 0; }
 .gminy label { display: block; margin: .52rem 0 .2rem; font-size: .87rem; font-weight: 650; }
 .gminy input:not([type=checkbox]), .gminy select {
-  width: 100%; min-width: 0; padding: .4rem .45rem; min-height: 2.45rem;
+  width: 100%; min-width: 0; padding: .4rem .55rem; min-height: 2.35rem;
   border: 1px solid var(--gminy-border); border-radius: .4rem; background: #fff; color: inherit; font: inherit;
 }
 .gminy input:focus-visible, .gminy select:focus-visible { outline: 2px solid var(--gminy-accent); outline-offset: 1px; }
@@ -78,11 +71,7 @@
 .gminy-indicators dt { font-weight: 650; }
 .gminy-indicators dd { margin: .16rem 0 0; display: flex; gap: .2rem .75rem; flex-wrap: wrap; font-size: .85rem; }
 .gminy-indicators small, .gminy-indicator-meta { color: var(--gminy-muted); }
-@media (max-width: 830px) {
-  .gminy-layout { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 430px) {
-  .gminy-card { padding: .65rem; }
   .gminy-stats div { padding: .43rem; }
   .gminy-stats dd { font-size: .92rem; }
   .gminy table { min-width: 19rem; font-size: .76rem; }

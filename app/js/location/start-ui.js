@@ -5,6 +5,7 @@ import { compareChoices, createStartClient, normalizedName, provinceCodes } from
 import { locationLine, parcelParts } from "./shared.js";
 import { mountMapLayerPanel } from "./map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "./map-view.js";
+import { addDashboardIcon } from "../dashboard-icons.js";
 
 const precision = {
   area: "Granica gminy · Państwowy Rejestr Granic",
@@ -51,6 +52,12 @@ export function mountSharedStart(container, ctx) {
     const node = element(tag, label, "", id);
     return { node, label };
   }
+  function group(parent, title) {
+    const fieldset = element("fieldset", parent);
+    fieldset.className = "dashboard-field-group";
+    element("legend", fieldset, title);
+    return fieldset;
+  }
   function optionList(select, rows, placeholder, value = "") {
     const placeholderNode = document.createElement("option");
     placeholderNode.value = "";
@@ -65,9 +72,12 @@ export function mountSharedStart(container, ctx) {
     select.value = value;
   }
   const layout = element("section", container);
-  layout.className = "shared-start";
+  layout.className = "dashboard-layout";
   const form = element("form", layout, "", "form");
-  form.className = "shared-start-form";
+  form.className = "shared-start-form dashboard-card";
+  const formTitle = element("h3", form, "Wyszukiwanie lokalizacji");
+  formTitle.className = "dashboard-section-title";
+  addDashboardIcon(formTitle, "search");
   if (ctx.startDemo) {
     const demoNote = element("p", form, "Podgląd: słowniki TERYT i przykładowa geometria dla miejskiego Olsztyna, al. Warszawskiej i działki 286201_1.0001.12/3.");
     demoNote.className = "shared-start-demo";
@@ -79,20 +89,23 @@ export function mountSharedStart(container, ctx) {
   const direct = field("input", form, "Pełny identyfikator działki", "parcel-id");
   direct.node.maxLength = 64;
   direct.node.placeholder = "np. 000000_1.0001.12/3";
-  const voiv = field("select", form, "Województwo", "voiv").node;
-  const county = field("select", form, "Powiat", "county").node;
-  const commune = field("select", form, "Gmina / jednostka ewidencyjna", "commune").node;
-  const district = field("select", form, "Obręb", "district");
-  const number = field("input", form, "Numer działki (opcjonalny)", "parcel-number");
+  const adminFields = group(form, "Obszar administracyjny");
+  const voiv = field("select", adminFields, "Województwo", "voiv").node;
+  const county = field("select", adminFields, "Powiat", "county").node;
+  const commune = field("select", adminFields, "Gmina / jednostka ewidencyjna", "commune").node;
+  const district = field("select", adminFields, "Obręb", "district");
+  const number = field("input", adminFields, "Numer działki (opcjonalny)", "parcel-number");
   number.node.maxLength = 32;
   const extra = field("input", form, "Uzupełnij miejscowość i ulicę", "extra");
   extra.node.type = "checkbox";
   extra.label.className = "shared-check";
-  const address = element("div", form);
+  const address = group(form, "Miejscowość i ulica");
   const placeQuery = field("input", address, "Nazwa miejscowości", "place-query").node;
   placeQuery.maxLength = 100;
   const findPlace = element("button", address, "Znajdź miejscowość", "find-place");
   findPlace.type = "button";
+  findPlace.className = "dashboard-action";
+  addDashboardIcon(findPlace, "search");
   const placeOption = field("select", address, "Wybierz miejscowość", "place").node;
   const streetFilter = field("input", address, "Filtruj ulice", "street-filter");
   streetFilter.node.type = "search";
@@ -107,12 +120,17 @@ export function mountSharedStart(container, ctx) {
   house.node.maxLength = 24;
   const submit = element("button", form, "Ustal lokalizację", "submit");
   submit.type = "submit";
+  submit.className = "dashboard-action";
+  addDashboardIcon(submit, "location");
   const status = element("p", form, "Wczytywanie słownika TERYT…", "status");
   status.setAttribute("role", "status");
   const selection = element("p", form, "Nie wybrano lokalizacji.", "selection");
   selection.setAttribute("aria-live", "polite");
   const mapSection = element("div", layout);
-  mapSection.className = "shared-start-map";
+  mapSection.className = "shared-start-map dashboard-card";
+  const mapTitle = element("h3", mapSection, "Lokalizacja na mapie");
+  mapTitle.className = "dashboard-section-title";
+  addDashboardIcon(mapTitle, "dzialki");
   const canvas = element("div", mapSection, "", "map");
   canvas.setAttribute("aria-label", "Mapa wybranej lokalizacji");
   const caption = element("p", mapSection, "Wybierz lokalizację, aby zobaczyć ją na mapie.", "map-caption");

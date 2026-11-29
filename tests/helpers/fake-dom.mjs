@@ -61,6 +61,12 @@ export class FakeElement {
     }
   }
 
+  prepend(...elements) {
+    const nodes = elements.filter((element) => element && typeof element === "object");
+    for (const node of nodes) node.parentElement = this;
+    this.children.unshift(...nodes);
+  }
+
   replaceChildren(...elements) {
     for (const child of this.children) child.parentElement = null;
     this.children = [];

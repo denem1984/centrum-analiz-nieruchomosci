@@ -15,6 +15,7 @@ import { mountParcelAppearance } from "./appearance-tools.js";
 import { mountMapTools } from "./map-tools.js";
 import { mountParcelPdf } from "./report-ui.js";
 import { fitOpenMapPopup } from "./map-popup.js";
+import { addDashboardIcon } from "../../dashboard-icons.js";
 
 const STATUS_LABELS = Object.freeze({
   idle: "Nie sprawdzono",
@@ -78,7 +79,7 @@ export function mountDzialki(container, ctx = {}) {
   root.dataset.module = "dzialki";
   root.setAttribute("aria-labelledby", "dzialki-title");
 
-  const header = element("header", undefined, "dzialki-header");
+  const header = element("header", undefined, "dashboard-heading dzialki-header");
   const title = element("h2", "Działki");
   title.id = "dzialki-title";
   header.append(title);
@@ -89,8 +90,8 @@ export function mountDzialki(container, ctx = {}) {
   header.append(backendStatus);
   root.append(header);
 
-  const layout = element("div", undefined, "dzialki-layout");
-  const controls = element("aside", undefined, "dzialki-controls");
+  const layout = element("div", undefined, "dashboard-layout dzialki-layout");
+  const controls = element("aside", undefined, "dashboard-sidebar dzialki-controls");
   controls.setAttribute("aria-label", "Ustawienia mapy Działki");
   controls.setAttribute("tabindex", "0");
   const searchArea = element("section", undefined, "dzialki-search-area");
@@ -129,37 +130,18 @@ export function mountDzialki(container, ctx = {}) {
 
   const mapLayersPanel = element("section", undefined, "dzialki-map-layers");
   mapLayersPanel.setAttribute("aria-labelledby", "dzialki-map-layers-heading");
-  const layersHeading = element("h3", "3. Warstwy mapy");
+  const layersHeading = element("h3", "Warstwy mapy", "dashboard-section-title");
+  addDashboardIcon(layersHeading, "layers");
   layersHeading.id = "dzialki-map-layers-heading";
   mapLayersPanel.append(layersHeading);
-
-  function addGroupIcon(name) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("focusable", "false");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.8");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    const paths = {
-      base: "M4 5h16v14H4zM4 10h16M9 5v5m6-5v5",
-      planning: "M4 20V5l8-2 8 2v15l-8-2zM12 3v15",
-      investments: "M4 20l5-7 4 3 7-10M15 6h5v5",
-      infrastructure: "M3 12h18M12 3v18M5 5l14 14M19 5L5 19",
-      tools: "M4 7h16M4 12h16M4 17h16M8 5v4m8 1v4m-5 1v4",
-    };
-    path.setAttribute("d", paths[name] ?? paths.base);
-    svg.append(path);
-    return svg;
-  }
 
   function createGroup(id, label, iconName, open) {
     const details = element("details", undefined, "dzialki-layer-group");
     details.dataset.layerGroup = id;
     details.open = open;
     const summary = element("summary", undefined, "dzialki-layer-group-summary");
-    summary.append(addGroupIcon(iconName), element("span", label));
+    summary.append(element("span", label));
+    addDashboardIcon(summary, iconName);
     const arrow = element("span", "⌄", "dzialki-layer-chevron");
     arrow.setAttribute("aria-hidden", "true");
     summary.append(arrow);
@@ -173,7 +155,7 @@ export function mountDzialki(container, ctx = {}) {
   }
 
   const groups = getDzialkiState().layerGroups;
-  const baseGroup = createGroup("base", "Podkłady mapowe", "base", groups.base);
+  const baseGroup = createGroup("base", "Podkłady mapowe", "layers", groups.base);
   mapLayersPanel.append(baseGroup.details);
   const baseFieldset = element("fieldset", undefined, "dzialki-base-options");
   const baseLegend = element("legend", "Wybierz jeden podkład");
@@ -241,7 +223,7 @@ export function mountDzialki(container, ctx = {}) {
     },
   });
 
-  const planningGroup = createGroup("planning", "Planowanie przestrzenne", "planning", groups.planning);
+  const planningGroup = createGroup("planning", "Planowanie przestrzenne", "plan", groups.planning);
   mapLayersPanel.append(planningGroup.details);
   planningLayerController = mountPlanningLayers(planningGroup.body, {
     isMapInteractionBlocked: () => mapTools?.isMeasuring(),
@@ -253,7 +235,7 @@ export function mountDzialki(container, ctx = {}) {
     subscribeBackendStatus: ctx.subscribeBackendStatus,
   });
 
-  const investmentGroup = createGroup("investments","Inwestycje i zagrożenia","investments",groups.investments);
+  const investmentGroup = createGroup("investments","Inwestycje i zagrożenia","rcn",groups.investments);
   const infrastructureGroup = createGroup("infrastructure","Infrastruktura i własność","infrastructure",groups.infrastructure);
   mapLayersPanel.append(investmentGroup.details,infrastructureGroup.details);
   thematicLayerController = mountThematicLayers(investmentGroup.body,infrastructureGroup.body,{
@@ -263,7 +245,7 @@ export function mountDzialki(container, ctx = {}) {
     subscribeBackendStatus:ctx.subscribeBackendStatus,
   });
 
-  const toolsGroup=createGroup("tools","Wygląd i narzędzia działek","tools",groups.tools);
+  const toolsGroup=createGroup("tools","Wygląd i narzędzia działek","filters",groups.tools);
   mapLayersPanel.append(toolsGroup.details);
   mountParcelAppearance(toolsGroup.body,{
     onAppearance:()=>egibLayerController.refreshAppearance(),

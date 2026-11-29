@@ -7,17 +7,7 @@
 }
 
 [data-module="dzialki"] .dzialki-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
-}
-
-[data-module="dzialki"] .dzialki-header h2 {
-  margin: 0;
-  font-size: clamp(1.5rem, 4vw, 2.1rem);
+  align-items: center;
 }
 
 [data-module="dzialki"] .dzialki-service-status {
@@ -39,9 +29,6 @@
 }
 
 [data-module="dzialki"] .dzialki-layout {
-  display: grid;
-  grid-template-columns: var(--analysis-panel-width) minmax(0, 1fr);
-  gap: var(--analysis-map-gap);
   height: var(--analysis-map-height);
   min-height: 0;
   align-items: stretch;
@@ -288,17 +275,14 @@
   font-weight: 650;
 }
 
-[data-module="dzialki"] .dzialki-report-identifier-label,
-[data-module="dzialki"] .dzialki-report-identifier-value {
+[data-module="dzialki"] .dzialki-report-rows :is(.dzialki-report-identifier-label, .dzialki-report-identifier-value) {
+  grid-column: 1 / -1;
   text-align: left;
 }
 
-[data-module="dzialki"] .dzialki-report-identifier-value {
-  white-space: nowrap;
-  overflow-wrap: normal;
-  word-break: normal;
-  max-width: 100%;
-  overflow-x: auto;
+[data-module="dzialki"] .dzialki-report-rows .dzialki-report-identifier-label {
+  border: 0;
+  padding-bottom: 0;
 }
 
 [data-module="dzialki"] .dzialki-registration-group {
@@ -564,6 +548,8 @@
 .dzialki-map-menu { position: fixed; z-index: 1200; width: min(260px, calc(100vw - 12px)); padding: .4rem; background: white; color: #162c40; border: 1px solid #bdcbd5; border-radius: .5rem; box-shadow: 0 6px 24px #162c4033; }
 .dzialki-map-menu[hidden] { display: none; }
 .dzialki-map-menu button, .dzialki-map-menu a { display: block; box-sizing: border-box; width: 100%; min-height: 44px; text-align: left; padding: .65rem; border: 0; border-radius: .25rem; background: white; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+.dzialki-map-menu .dashboard-action { display: flex; justify-content: flex-start; margin: 0; }
+.dzialki-map-menu .dashboard-icon { color: var(--accent); }
 .dzialki-map-menu button:hover, .dzialki-map-menu a:hover { background: #e8f4f1; }
 .dzialki-map-menu :focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
 .dzialki-pdf { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--dzialki-border); }

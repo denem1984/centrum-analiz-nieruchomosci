@@ -1,6 +1,7 @@
 import { combinedReport, REPORT_STATES } from "../../location/combined-report.js";
 import { locationLine } from "../../location/shared.js";
 import { downloadCombinedPdf, reportLocationDetails } from "./pdf.js";
+import { addDashboardIcon } from "../../dashboard-icons.js";
 
 function mountCombinedReport(container, ctx) {
   const document = container.ownerDocument;
@@ -21,33 +22,44 @@ function mountCombinedReport(container, ctx) {
 
   const root = add(container, "section", "", "combined-report");
   root.dataset.combinedReport = "";
-  add(root, "h2", "Raport zbiorczy", "combined-title");
+  const heading = add(root, "header", "", "dashboard-heading");
+  add(heading, "h2", "Raport zbiorczy");
+  const layout = add(root, "div", "", "dashboard-layout");
+  const sidebar = add(layout, "aside", "", "dashboard-card dashboard-sidebar");
+  sidebar.setAttribute("aria-labelledby", "combined-location-title");
+  const title = add(sidebar, "h3", "Lokalizacja raportu", "dashboard-section-title");
+  title.id = "combined-location-title";
+  addDashboardIcon(title, "location");
   if (!snapshot) {
-    add(root, "p", "Wybierz lokalizację w Start, aby zebrać wyniki modułów.");
-    link(root, "start", "Wybierz lokalizację");
+    add(sidebar, "p", "Nie wybrano lokalizacji.");
+    link(sidebar, "start", "Wybierz lokalizację w Starcie");
+    const empty = add(layout, "section", "", "dashboard-card dashboard-empty");
+    addDashboardIcon(empty, "raport");
+    add(empty, "h3", "Podsumowanie analiz", "dashboard-section-title");
+    add(empty, "p", "Tutaj pojawią się wyniki modułów dla wybranej lokalizacji.");
     return;
   }
 
-  const header = add(root, "div", "", "combined-header");
-  const place = add(header, "div");
-  add(place, "p", locationLine(snapshot.location), "combined-place");
-  add(place, "p", reportLocationDetails(snapshot.location), "combined-detail");
-  link(place, "start", "Zmień lokalizację");
-  const download = add(header, "button", "Pobierz PDF", "combined-download");
+  add(sidebar, "p", locationLine(snapshot.location), "combined-place");
+  add(sidebar, "p", reportLocationDetails(snapshot.location), "combined-detail");
+  link(sidebar, "start", "Zmień lokalizację");
+  const actions = add(sidebar, "div", "", "combined-actions");
+  add(actions, "p", "Raport korzysta z analiz wykonanych w tej karcie dla bieżącej lokalizacji.", "combined-detail");
+  const download = add(actions, "button", "Pobierz PDF", "combined-download dashboard-action");
+  addDashboardIcon(download, "download");
   download.type = "button";
   download.id = "combined-download";
-  add(root, "p", "Raport korzysta z analiz wykonanych w tej karcie dla bieżącej lokalizacji.", "combined-detail");
-  const status = add(root, "p", "", "combined-export-status");
+  const status = add(actions, "p", "", "combined-export-status");
   status.setAttribute("role", "status");
   status.id = "combined-export-status";
-  const grid = add(root, "div", "", "combined-grid");
+  const grid = add(layout, "div", "", "combined-grid");
   for (const section of snapshot.sections) {
-    const card = add(grid, "section", "", "combined-card");
+    const card = add(grid, "section", "", "combined-card dashboard-card");
     card.dataset.reportSection = section.id;
     card.dataset.reportState = section.state;
-    const heading = add(card, "div", "", "combined-card-heading");
-    add(heading, "h3", section.label);
-    add(heading, "p", REPORT_STATES[section.state], "combined-result-state");
+    const cardHeading = add(card, "div", "", "combined-card-heading");
+    addDashboardIcon(add(cardHeading, "h3", section.label, "dashboard-section-title"), section.id);
+    add(cardHeading, "p", REPORT_STATES[section.state], "combined-result-state");
     if (section.source) add(card, "p", section.source, "combined-detail");
     const rows = add(card, "ul");
     for (const row of section.rows) add(rows, "li", row);
