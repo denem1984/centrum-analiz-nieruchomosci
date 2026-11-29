@@ -2,11 +2,11 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: raporty Gemini do odbioru lokalnego
+## Obecnie: dotychczasowe raporty i terminologia RCN do odbioru
 
-RCN, Działki i Gminy otrzymały szkic Gemini do redakcji i zatwierdzenia. W RCN tekst jest opcjonalnym dodatkiem do obecnego Worda. W Działkach i Gminach dostępny jest osobny PDF. Podgląd zwraca tekst oznaczony jako przykładowy. [Podgląd lokalny](http://127.0.0.1:8091/?start=demo#/start) · [Scenariusz odbioru](../reports/ai-gemini-reports.md)
+W wycofanym etapie #39 dodano szkice Gemini. Właściciel zrezygnował z AI w raportach i anulował próbę dostawców ([zamknięty PR #40](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/40)). Raporty wracają do formy sprzed #39. RCN używa terminu „kondygnacja” w Wordzie. [Podgląd lokalny](http://127.0.0.1:8092/?start=demo#/start) · [Odbiór poprawki](../reports/rcn-word-levels.md)
 
-Właściciel zatwierdził podkłady GUGiK HD i standardowy oraz porównanie dat i piksela źródłowego z Esri. [PR #38](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/38) scalono jako `4111b7f`. [Pomiary ortofotomapy](../reports/m4b4-ortofotomapa.md)
+Właściciel zatwierdził M4b.4. Podkłady GUGiK HD i standardowy z porównaniem dat i piksela scalono w [PR #38](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/38). [Pomiary ortofotomapy](../reports/m4b4-ortofotomapa.md)
 
 Właściciel zatwierdził raport zbiorczy PDF. [PR #37](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/37) scalono jako `ab3bbba`.
 
@@ -16,7 +16,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| `feat/ai-gemini-reports` | Gemini dla RCN, Działek i Gmin oraz podgląd demonstracyjny. | `main` po scaleniu PR #38. |
+| `fix/rcn-word-condygnacje` | Raporty sprzed Gemini i „Kondygnacja” w Word RCN. | `main` po scaleniu PR #39. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 
@@ -42,9 +42,9 @@ D30 wymaga wyraźnej akceptacji po każdym większym etapie. Scalenie potwierdza
 
 Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalogu projektu uruchomić `node .local/preview-m4d3/scripts/serve.mjs --port 8080`, a następnie otworzyć powyższy adres. Przy zajętym porcie nie uruchamiać drugiej kopii — najpierw sprawdzić działający podgląd.
 
-Podgląd raportów Gemini można wznowić z katalogu projektu poleceniem `node scripts/serve-ai.mjs --port 8091`.
+Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8092`.
 
-**Szacunkowo około 86% projektu wykonane, około 14% pozostało.** Odbiór Gemini jest otwarty. Punkt za rzeczywisty pomiar jakości i kosztu pozostaje do zaliczenia.
+**Szacunkowo około 86% projektu wykonane, około 14% pozostało.** Usunięty etap AI zmniejsza zakres projektu o dziewięć punktów. Odbiór poprawki Worda jest otwarty.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -55,12 +55,11 @@ Podgląd raportów Gemini można wznowić z katalogu projektu poleceniem `node s
 | Oferty | 9 | 8 |
 | Podobne | 9 | 8 |
 | Gminy i dane wskaźników | 10 | 10 |
-| Raporty AI: odczyt mapy, internet, tekst i eksport | 9 | 8 |
 | Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 3 |
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
 | Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
 
-Suma robocza 88/102, czyli około 86%. Po aktualizacji podkładu GUGiK było 80/102.
+Suma robocza 80/93, czyli około 86%.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
@@ -127,9 +126,8 @@ Sprawdzenie właściciela (opcjonalne dla tej poprawki): w PowerShell w folderze
 
 ## Następna praca
 
-1. Odbiór podkładu M4b.4 w lokalnym podglądzie.
-2. Raporty Gemini z danymi z internetu i mapy.
-3. Końcowa regresja i odbiór.
+1. Odbiór raportów bez AI i opisu kondygnacji w Wordzie RCN.
+2. Końcowa regresja i odbiór.
 
 W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późniejszą datę od odczytanej z metadanych Esri. [Źródła, tabela porównawcza i ograniczenia](../reports/m4b4-ortofotomapa.md).
 
@@ -150,7 +148,6 @@ W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późni
 | M5–M8 | Plan podetapów poniżej; RCN według D32 | RCN wykorzystuje istniejący kod, obliczenia i bazę R2; poprawki prezentacji według przeglądu. Pozostałe moduły zachowują pełny parytet |
 | M9 | Word RCN zaakceptowany, [raport zbiorczy M9c](../reports/m9c-raport-zbiorczy.md) do odbioru | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
 | M10 | Instrukcja wdrożenia podglądowego i odbiór | Wdrożenie wykonuje właściciel; smoke prawdziwej domeny |
-| AI | Implementacja do akceptacji w podglądzie. [Próba właściciela](../reports/ai-gemini-reports.md) | Widok mapy, bieżący internet i eksport szkicu bez bibliografii. Jakość i koszt odpowiedzi dostawców do pomiaru. |
 
 ## Inwentarz i plan M5–M10
 

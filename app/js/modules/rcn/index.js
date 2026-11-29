@@ -61,7 +61,6 @@ function mountRcn(container, context) {
       addStyles(root, LEAFLET_CSS.href),
       addStyles(root, VIEW_CSS.href),
       addStyles(root, IMAGERY_CSS.href),
-      addStyles(root, new URL("../../../css/modules/ai-report.css", import.meta.url).href),
     ]);
     if (!response.ok) throw new Error("Nie udało się załadować formularza.");
     const template = document.createElement("template");

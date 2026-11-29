@@ -199,6 +199,8 @@
 
 ## D29 — AI czyta mapę i internet, raport bez źródeł (2026-11-27)
 
+Decyzja historyczna. Zastąpiona przez D43.
+
 - **Wymaganie właściciela:** profesjonalne raporty RCN, Działek i podobieństwa gmin, z odczytem istniejącej mapy i rzeczywistym internetem, bez wewnętrznej bazy wiedzy DENEM, bez sekcji źródeł/odnośników w raporcie i bez generowania obrazów. Odczyt screenshotu jest osobnym kosztem wejścia, nie generacją obrazu.
 - **Analiza, nie aktywacja:** `docs/ai-reports-feasibility.md`. Preferencja Gemini wymaga osobnej usługi serwerowej i limitów kosztów przy zachowaniu braku logowania. Wbudowane Google Grounding ma warunki wyświetlania linków; osobne wyszukiwanie jest rekomendowanym kierunkiem do weryfikacji dla raportu bez przypisów. Nie kupiono usług, nie wywołano modelu, nie dotknięto DENEM ani infrastruktury.
 
@@ -279,11 +281,10 @@
 - GUGiK HD jest pierwszą opcją fotograficzną w Start, Działkach, RCN i Podobnych. Dostępne są także aktualna warstwa standardowa, Esri oraz archiwum w Działkach.
 - Porównanie środka widoku pokazuje oddzielnie daty arkuszy GUGiK i metadane Esri w danej skali. W trzech zbadanych punktach najnowszy barwny arkusz GUGiK HD wyprzedził datę Esri. [Pomiary i odbiór](reports/m4b4-ortofotomapa.md)
 
-## D43 — Raporty Gemini i Word RCN (2026-11-29)
+## D43 — Raporty bez AI i kondygnacja w Word RCN (2026-11-29)
 
-- W RCN, Działkach i Gminach szkic tworzy się na żądanie. Użytkownik może go poprawić i zatwierdzić przed eksportem. Gemini redaguje tekst na podstawie istniejącego kadru, wyników modułu i bieżącego wyszukiwania. W Gminach można użyć widoku zapisanego w Start dla tej samej lokalizacji. Raport Gemini jest bez sekcji źródeł.
-- RCN zachowuje obecny Word. Gemini stanowi opcjonalny rozdział po treści RCN i ewentualnym dodatku Ofert. Działki i Gminy eksportują zatwierdzony szkic jako osobny PDF.
-- Podgląd lokalny domyślnie działa z tekstem przykładowym. Adaptery wyszukiwania i Gemini mają testy na atrapach HTTP. Ocena rzeczywistych raportów, kosztów i warunków planu oraz ewentualne wdrożenie wymagają osobnego odbioru. [Implementacja i odbiór](reports/ai-gemini-reports.md)
+- Ustalenie właściciela przy próbie budżetowej: raporty mają wrócić do formy sprzed Gemini. Próba dostawców jest anulowana. Obowiązuje raport Word RCN z opcjonalnym dołączeniem Ofert oraz dotychczasowe eksporty pozostałych modułów.
+- W Word RCN opis kategorii i nagłówek tabeli używają terminu „kondygnacja”, zgodnego z danymi RCN. Zachowujemy wartości i przedziały zwrócone przez źródło oraz układ raportu. [Opis poprawki](reports/rcn-word-levels.md)
 
 ## Zasady repozytorium
 

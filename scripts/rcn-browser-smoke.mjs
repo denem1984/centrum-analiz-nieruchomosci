@@ -2,9 +2,11 @@ import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BACKENDS } from "../app/js/config.js";
+import { encodeContext } from "../app/js/context.js";
 import { createRcnDemo } from "../app/js/modules/rcn/demo.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
@@ -35,6 +37,32 @@ server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
 const mock = createRcnDemo();
+const cfb = createRequire(import.meta.url)("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js").CFB;
+const wordMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const wordNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const fixture = cfb.utils.cfb_new();
+const addWordPart = (path, value) => cfb.utils.cfb_add(fixture, path, Buffer.from(value));
+const paragraph = (value) => "<w:p><w:r><w:t>" + value + "</w:t></w:r></w:p>";
+const styleFile = '<w:styles xmlns:w="' + wordNs + '"/>';
+const levelHeading = '<w:tc><w:tcPr><w:tcW w:w="737" w:type="dxa"/></w:tcPr>'
+  + '<w:p><w:r><w:rPr><w:b/><w:sz w:val="18"/></w:rPr><w:t>Piętro</w:t></w:r></w:p></w:tc>';
+addWordPart("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+  + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+  + '<Override PartName="/word/document.xml" ContentType="' + wordMime + '.main+xml"/>'
+  + '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+addWordPart("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+  + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+addWordPart("word/styles.xml", styleFile);
+addWordPart("word/document.xml", '<w:document xmlns:w="' + wordNs + '"><w:body>'
+  + paragraph("Struktura transakcji porównawczych") + paragraph("Najwięcej lokali znajdowało się w grupie „1–2 piętro”.")
+  + paragraph("Średnia dla „3–4 piętro” i „5 piętro i wyżej”.")
+  + paragraph("Porównaj cechy związane ze stanem technicznym, piętrem, ekspozycją.")
+  + paragraph("Ocena ekspozycji, piętra oraz uwarunkowań.")
+  + '<w:tbl><w:tblPr><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="737"/></w:tblGrid>'
+  + '<w:tr>' + levelHeading + '</w:tr><w:tr><w:tc>' + paragraph("2") + '</w:tc></w:tr></w:tbl>'
+  + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr>'
+  + '</w:body></w:document>');
+const legacyWord = cfb.write(fixture, { type: "buffer", fileType: "zip", compression: true });
 const requests = [];
 const unexpected = [];
 const errors = [];
@@ -86,7 +114,9 @@ async function respond({ requestId, request }) {
     if (request.method === "OPTIONS") {
       response = new Response(null, { status: 204 });
     } else if (request.method === "POST" && /^\/api\/export_current\.(docx|xlsx)$/.test(url.pathname)) {
-      response = new Response("fixture-" + url.pathname.split(".").at(-1));
+      response = url.pathname.endsWith(".docx")
+        ? new Response(legacyWord, { headers: { "Content-Type": wordMime } })
+        : new Response("fixture-xlsx");
     } else {
       response = await mock(url.pathname + url.search);
       if (url.pathname === "/api/search" && url.searchParams.get("street") === "Testowa") {
@@ -120,7 +150,7 @@ async function capture(name) {
 async function readDownload(name) {
   for (let attempt = 0; attempt < 80; attempt += 1) {
     try {
-      return await readFile(join(downloads, name), "utf8");
+      return await readFile(join(downloads, name));
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
       await delay(75);
@@ -166,16 +196,17 @@ try {
   assert.equal(requests.length, 0);
   await evaluate("el('map').scrollIntoView()");
   await capture("rcn-demo.png");
-  await page.command("Page.navigate", { url: origin + "/#/rcn" });
-  await choosePlace();
-  const expectedLocations = [
-    "/api/teryt/voivodeships",
-    "/api/teryt/powiaty?voivodeship=warmi%C5%84sko-mazurskie",
-    "/api/teryt/gminy?voivodeship=warmi%C5%84sko-mazurskie&powiat=Olsztyn",
-    "/api/teryt/miejscowosci?voivodeship=warmi%C5%84sko-mazurskie&powiat=Olsztyn&gmina=Olsztyn&gmina_teryt=286201",
-    "/api/geocode?city=Olsztyn&gmina=Olsztyn&powiat=Olsztyn&voivodeship=warmi%C5%84sko-mazurskie&teryt=286201",
-  ];
-  assert.deepEqual(requests.slice(0, 5).map(({ method, path }) => method + " " + path), expectedLocations.map((path) => "GET " + path));
+  const { encoded } = encodeContext({
+    version: "2", source: "start", kind: "miejscowosc", match: "exact",
+    voivodeship: { code: "28", name: "warmińsko-mazurskie" }, powiat: { code: "2862", name: "Olsztyn" },
+    gmina: { terc7: "2862011", name: "Olsztyn", kind: 1 },
+    place: { simc7: "0964465", name: "Olsztyn", terc7: "2862011" },
+    point: { lat: 53.778, lon: 20.48, role: "place", crs: "EPSG:4326" },
+  });
+  assert.ok(encoded);
+  await page.command("Page.navigate", { url: origin + "/#/rcn?ctx=" + encoded });
+  await check("el('status')?.textContent.includes('Wybrano moduł: Lokale') && el('city').value === 'Olsztyn'");
+  assert.equal(requests.length, 0);
   await evaluate("el('street').value = 'Testowa'");
   await evaluate("el('searchBtn').click()");
   await check("el('resultsTable').tBodies[0].rows.length === 6");
@@ -196,9 +227,14 @@ try {
   await evaluate("el('street').value = 'Zmiana po wyszukaniu'");
   await evaluate("el('pdfBtn').click()");
   await check("el('status').textContent.includes('Wygenerowano raport Word')");
-  for (const [name, type] of [["rcn_wyniki.xlsx", "xlsx"], ["raport_rcn.docx", "docx"]]) {
-    assert.equal(await readDownload(name), "fixture-" + type);
-  }
+  assert.equal((await readDownload("rcn_wyniki.xlsx")).toString(), "fixture-xlsx");
+  const word = cfb.read(await readDownload("raport_rcn.docx"), { type: "buffer" });
+  const xml = new TextDecoder().decode(cfb.find(word, "/word/document.xml").content);
+  for (const label of ["Kondygnacje 1–2", "Kondygnacje 3–4", "Kondygnacja 5 lub wyższa", "kondygnacją, ekspozycją", "kondygnacji oraz"]) assert.ok(xml.includes(label), label);
+  assert.match(xml, /<w:b\/><w:sz w:val="18"\/><\/w:rPr><w:t>Kondy<\/w:t><w:softHyphen\/><w:t>gnacja<\/w:t>/);
+  assert.match(xml, /<w:t>2<\/w:t>/);
+  assert.doesNotMatch(xml, /piętr|Analiza cen ofertowych|Gemini/i);
+  assert.equal(new TextDecoder().decode(cfb.find(word, "/word/styles.xml").content), styleFile);
   const posts = requests.filter(({ method }) => method === "POST");
   assert.deepEqual(posts.map(({ path, body }) => [path, JSON.parse(body).records.length]), [
     ["/api/export_current.xlsx", 11], ["/api/export_current.docx", 11],
@@ -213,14 +249,14 @@ try {
   await evaluate("el('searchBtn').click()");
   await check("el('stats').textContent.includes('Mediana cena/m² gruntu')");
   assert.ok(requests.some(({ path }) => path.includes("land_record_mode=unbuilt_land")));
-  await check("el('summaryNote').textContent.includes('Stawka dostępna dla 10 z 11')");
+  await check("el('summaryNote').textContent.includes('Stawka dostępna dla 11 z 12')");
   await check("el('resultsTable').textContent.includes('Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki')");
   await evaluate("el('exportBtn').click()");
-  await check("el('status').textContent.includes('Wyeksportowano XLSX: 11')");
+  await check("el('status').textContent.includes('Wyeksportowano XLSX: 12')");
   const landExport = requests.filter(({ path, method }) => path === "/api/export_current.xlsx" && method === "POST").at(-1);
   const landRows = JSON.parse(landExport.body).records;
   assert.equal(landRows.find((row) => row.price === 900000).price_m2, null);
-  assert.equal(landRows.filter((row) => row.price_m2 != null).length, 10);
+  assert.equal(landRows.filter((row) => row.price_m2 != null).length, 11);
   await evaluate(`[...el('resultsTable').querySelectorAll('.result-row')]
     .find((row) => row.textContent.includes('Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki'))
     ?.scrollIntoView({ block: 'center' })`);
@@ -229,13 +265,13 @@ try {
     .find((row) => row.textContent.includes('Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki'))
     ?.querySelector('input.exclude-row').click()`);
   await check("el('resultsTable').querySelectorAll('.result-row.excluded').length === 1");
-  await check("el('summaryNote').textContent.includes('Stawka dostępna dla 10 z 10')");
+  await check("el('summaryNote').textContent.includes('Stawka dostępna dla 11 z 11')");
   await evaluate("el('price_m2_max').value = '200'");
   await evaluate("el('similarBtn').click()");
   await check("el('resultsTable').tBodies[0].rows.length === 2");
   assert.ok(requests.some(({ path }) => path.includes("similar_mode=true") && path.includes("price_m2_max=200")));
   await evaluate("el('price_m2_max').value = ''");
-  await evaluate("root.querySelector('[data-module=grunt_zabudowany]').click()");
+  await evaluate("root.querySelector('[data-module=grunt_zabudowany]').click(), select('area_mode', 'radius'), el('radius_m').value = '5000'");
   await evaluate("el('searchBtn').click()");
   await check("el('stats').textContent.includes('Wskaźnik na pow. użytkowej RCN')");
   assert.ok(requests.some(({ path }) => path.includes("land_record_mode=built_land") && path.includes("radius_m=5000")));
@@ -276,7 +312,7 @@ try {
   assert.deepEqual(unexpected, []);
   assert.deepEqual(errors, []);
   await writeFile(join(runDir, "result.json"), JSON.stringify({ externalRequestsSent: 0, requests: requests.map(({ path, method }) => ({ path, method })) }, null, 2));
-  console.log("PASS RCN demo, trzy tryby, geokodowanie, filtry, mapa, wykres, sortowanie, wykluczenia, eksporty, responsywność i ponowny mount. " + runDir);
+  console.log("PASS RCN demo, lokalizacja ze Startu, trzy tryby, filtry, mapa, wykres, wykluczenia, eksporty i responsywność. " + runDir);
 } finally {
   await browser?.command("Browser.close", {}, 2000).catch(() => {});
   page?.close();
