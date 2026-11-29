@@ -8,7 +8,7 @@ import { createFakeLeaflet, FakeTileLayer } from "./helpers/fake-leaflet.mjs";
 import { resetDzialkiState, updateDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { mountPlanningLayers } from "../app/js/modules/dzialki/planning-layers.js";
 import { buildMpzpInfoUrl, buildDzinfoUrl, buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl,
-  buildPlanningGetMapUrl, buildMpzpMapInfoLink, loadMpzp, safePlanningHref, parseDraftZoneInfo } from "../app/js/modules/dzialki/planning-services.js";
+  buildPlanningGetMapUrl, buildMpzpMapInfoLink, buildRuPlanInfoUrl, loadMpzp, safePlanningHref, parseDraftZoneInfo } from "../app/js/modules/dzialki/planning-services.js";
 import { emapaTileRequest, createEmapaLayer, PROJ4_INTEGRITY } from "../app/js/modules/dzialki/planning-projection.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "../app/js/modules/dzialki/planning-popup.js";
 
@@ -38,6 +38,21 @@ test("zapytania popupów mają dokładne stare adresy i parametry", () => {
   assert.equal(buildEmapaInfoUrl("998877", [500000, 600000]), "https://wms.e-mapa.net/cgi-bin/pog/998877?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=app.StrefaPlanistyczna%2Capp.AktPlanowaniaPrzestrzennego.POG&QUERY_LAYERS=app.StrefaPlanistyczna%2Capp.AktPlanowaniaPrzestrzennego.POG&STYLES=%2C&SRS=EPSG:2180&BBOX=499980,599980,500020,600020&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text%2Fxml&FEATURE_COUNT=5&FORMAT=image%2Fpng");
   assert.equal(buildDraftZoneInfoUrl({ bbox: [1, 2, 3, 4], size: { x: 1000, y: 800 }, pixel: { x: 1001, y: -1 } }), GUGIK + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=strefaPlanistyczna&QUERY_LAYERS=strefaPlanistyczna&STYLES=default&CRS=EPSG%3A3857&BBOX=1%2C2%2C3%2C4&WIDTH=1000&HEIGHT=800&FORMAT=image%2Fpng&INFO_FORMAT=text%2Fhtml&I=999&J=0");
   assert.throws(() => buildMpzpInfoUrl({ lat: 53, lng: 17 }, "9988772"));
+});
+
+test("GetFeatureInfo Rejestru Urbanistycznego wybiera środek w EPSG:4326 i tylko warstwy obowiązujących planów", () => {
+  const event = { lat: 53, lng: 17 };
+  const suffix = "&STYLES=&CRS=EPSG%3A4326&BBOX=52.99995000%2C16.99995000%2C53.00005000%2C17.00005000"
+    + "&WIDTH=101&HEIGHT=101&I=50&J=50&FORMAT=image%2Fpng&INFO_FORMAT=application%2Fjson&FEATURE_COUNT=8";
+  const prefix = "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=";
+  const pogLayers = "APP.POG.PrawnieWiazacyLubRealizowany%2CAPP.POG.SW.PrawnieWiazacyLubRealizowany%2CAPP.POG.SJ.PrawnieWiazacyLubRealizowany"
+    + "%2CAPP.POG.SZ.PrawnieWiazacyLubRealizowany%2CAPP.POG.SU.PrawnieWiazacyLubRealizowany%2CAPP.POG.SH.PrawnieWiazacyLubRealizowany"
+    + "%2CAPP.POG.SP.PrawnieWiazacyLubRealizowany%2CAPP.POG.SR.PrawnieWiazacyLubRealizowany%2CAPP.POG.SI.PrawnieWiazacyLubRealizowany"
+    + "%2CAPP.POG.SN.PrawnieWiazacyLubRealizowany%2CAPP.POG.SC.PrawnieWiazacyLubRealizowany%2CAPP.POG.SG.PrawnieWiazacyLubRealizowany"
+    + "%2CAPP.POG.SO.PrawnieWiazacyLubRealizowany%2CAPP.POG.SK.PrawnieWiazacyLubRealizowany";
+  const mpzpLayer = "APP.MPZP.PrawnieWiazacyLubRealizowany";
+  assert.equal(buildRuPlanInfoUrl("pog", event), RU + prefix + pogLayers + "&QUERY_LAYERS=" + pogLayers + suffix);
+  assert.equal(buildRuPlanInfoUrl("mpzp", event), RU.replace("wms-pog", "wms-mpzp") + prefix + mpzpLayer + "&QUERY_LAYERS=" + mpzpLayer + suffix);
 });
 
 test("MPZP zachowuje priorytet gminy, fallback RU i równoległe szczegóły działki; błędy są niepełnością", async () => {
@@ -165,6 +180,39 @@ test("popup odróżnia poprawny brak danych od niepełnego sprawdzenia źródeł
   assert.equal(partial.querySelector("section").dataset.state, "incomplete");
   assert.match(partial.textContent, /Wynik jest niepełny/);
   assert.equal(partial.querySelector("a").href, buildMpzpMapInfoLink([660000, 486500]));
+});
+
+test("popup Olsztyna odczytuje uchwaloną strefę z RU i uzupełnia pusty wynik MPZP, zachowując obsługę błędów", async (t) => {
+  const calls = [];
+  let mpzp = [{ properties: { Tytuł: "Przykładowy MPZP", Status: "Prawnie wiążący", "Wersja obowiązuje od": "01.01.2020" } }];
+  const fake = setup(t, { fetchImpl: async (url) => {
+    calls.push(url);
+    const data = url.includes("wms-pog") ? { type: "FeatureCollection", features: [
+      { properties: { Tytuł: "Przykładowy POG", "Wersja obowiązuje od": "03.07.2026", "Link do Rejestru Urbanistycznego": "https://example.org/plan" } },
+      { properties: { Oznaczenie: "18SU", Nazwa: "Strefa usługowa", "Maksymalna wysokość zabudowy": "12 m" } },
+    ] } : url.includes("wms-mpzp") ? { type: "FeatureCollection", features: mpzp }
+      : url.includes("mpzp-gmina") ? { plans: [] } : url.includes("/dzinfo") ? { mpzp: null } : { found: false, plany: [] };
+    return { ok: true, json: async () => data };
+  } });
+  fake.change("mpzp", true);
+  fake.change("pogAdopted", true);
+  const event = { latlng: { lat: 53, lng: 17 } }, selection = { parcel: { id: "286201_1.0001.1" } };
+  const open = () => fake.controller.extendPopup("Działka testowa", event, selection);
+  let popup = open();
+  await flush();
+  assert.deepEqual(popup.querySelectorAll("section").map(x => x.dataset.state), ["ready", "ready"]);
+  assert.match(popup.textContent, /Przykładowy MPZP.*01\.01\.2020/);
+  assert.match(popup.textContent, /18SU.*12 m.*Przykładowy POG.*03\.07\.2026/);
+  assert.equal(popup.querySelector("a").href, "https://example.org/plan");
+  assert.equal(calls.some(url => url.includes("wms.e-mapa.net")), false);
+  mpzp = [];
+  popup = open();
+  await flush();
+  assert.equal(popup.querySelector("section").dataset.state, "empty");
+  mpzp = null;
+  popup = open();
+  await flush();
+  assert.equal(popup.querySelector("section").dataset.state, "incomplete");
 });
 
 test("link do źródła rysunku kieruje do wskazanego punktu, w metrach EPSG:2180", () => {

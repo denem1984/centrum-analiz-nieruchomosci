@@ -2,13 +2,15 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: po lokalnych próbach planowania i Podobnych
+## Obecnie: po uzupełnieniu szczegółów planowania Olsztyna
+
+Właściciel zaakceptował próbę planowania i Podobnych. [PR #48](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/48) scalono jako `15e43c4`. Lokalna poprawka pobiera z Rejestru Urbanistycznego uchwalony POG dla Olsztyna oraz uzupełnia pusty wynik MPZP. Edge potwierdził uchwalone strefy ratusza i dworca oraz MPZP dworca. W punkcie ratusza źródła nadal nie zwracają szczegółów MPZP. [Raport i podgląd](../reports/m10-olsztyn-planning-details.md)
 
 W Olsztynie sprawdzono rysunek MPZP, uchwalonego POG z Rejestru Urbanistycznego i projektu GUGiK. Dla klikniętego punktu źródła MPZP nie zwróciły szczegółów, gminny WMS odpowiedział HTTP 404/CORS, a w jednym przebiegu Rejestr Urbanistyczny zwrócił część kafli z HTTP 503. W Podobnych potwierdzono dwa adresy, działkę z geometrią i wszystkie trzy odległości. Kod aplikacji nie był zmieniany. [Wyniki i ręczny odbiór](../reports/m10-planning-similar-live.md)
 
 Sprawdzono na rzeczywistych danych oba warianty Worda RCN oraz XLSX RCN i Ofert. [PR #47](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/47) poprawił stopkę dodatku i został scalony jako `95d658f`. Scenariusz eksportów w #45 sprawdza odrębną sekcję i nową stopkę. [Podgląd lokalny](http://127.0.0.1:8092/#/start) · [Wyniki eksportów](../reports/m10-live-exports.md)
 
-Do decyzji pozostaje obsługa niedostępnych szczegółów planowania w Olsztynie. Do odbioru pozostają połączenia z usługami z docelowego adresu i działanie Ofert z pięcioma źródłami po uruchomieniu nowej wersji backendu. Udostępnienie Ofert szerszemu gronu nadal wymaga rozstrzygnięcia D12. [Plan M10](../IMPLEMENTATION_PLAN.md)
+Do odbioru pozostają połączenia z usługami z docelowego adresu i działanie Ofert z pięcioma źródłami po uruchomieniu nowej wersji backendu. Udostępnienie Ofert szerszemu gronu nadal wymaga rozstrzygnięcia D12. [Plan M10](../IMPLEMENTATION_PLAN.md)
 
 Właściciel zatwierdził lokalne wyszukiwanie na danych z R2 dla trzech trybów RCN oraz na bieżących danych Ofert. [PR #44](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/44) scalono jako `f85e030`. [Wyniki RCN i Ofert](../reports/m10-owner-data.md)
 
@@ -161,7 +163,7 @@ W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późni
 | M3c | Wspólne wyszukiwanie Start i mapa według D39 | Jedno wskazanie jednostki, adresu lub działki zasila pięć modułów. Testy obejmują powtarzalne nazwy, brak pola, ograniczoną dokładność i zmianę lokalizacji. |
 | M5–M8 | Plan podetapów poniżej; RCN według D32 | RCN wykorzystuje istniejący kod, obliczenia i bazę R2; poprawki prezentacji według przeglądu. Pozostałe moduły zachowują pełny parytet |
 | M9 | Word RCN zaakceptowany, [raport zbiorczy M9c](../reports/m9c-raport-zbiorczy.md) do odbioru | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
-| M10 | Regresja, dane publiczne i wyszukiwanie zaakceptowane. Cztery eksporty zweryfikowane lokalnie, w tym poprawiona stopka Worda. Sprawdzono warstwy planowania i Podobne w Olsztynie. [Eksporty](../reports/m10-live-exports.md) · [Planowanie i Podobne](../reports/m10-planning-similar-live.md) | Decyzja o obsłudze szczegółów MPZP i gminnego POG, odbiór z docelowego adresu i sprawdzenie Ofert z pięcioma źródłami. |
+| M10 | Regresja, dane publiczne i wyszukiwanie zaakceptowane. Cztery eksporty zweryfikowane lokalnie. Zrealizowano próbę planowania i Podobnych oraz uzupełnienie popupu w Olsztynie. [Eksporty](../reports/m10-live-exports.md) · [Szczegóły planowania](../reports/m10-olsztyn-planning-details.md) | Odbiór z docelowego adresu i sprawdzenie Ofert z pięcioma źródłami. |
 
 ## Inwentarz i plan M5–M10
 

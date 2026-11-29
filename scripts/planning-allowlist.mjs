@@ -1,5 +1,5 @@
 import { PLANNING_LAYERS, EMAPA_POG_BASE, buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl,
-  buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl } from "../app/js/modules/dzialki/planning-services.js";
+  buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
 
 function sameParameters(left, right) {
@@ -32,6 +32,14 @@ export function isAllowedPlanningRequest(raw, method) {
         size: { x: Number(params.get("WIDTH")), y: Number(params.get("HEIGHT")) },
         pixel: { x: Number(params.get("I")), y: Number(params.get("J")) } }));
       return url.href === expected.href;
+    }
+    if (url.origin === "https://rejestr-urbanistyczny.gov.pl" && params.get("REQUEST") === "GetFeatureInfo") {
+      const kind = url.pathname.match(/^\/uslugi-sieciowe\/wms-(pog|mpzp)\/ows$/)?.[1];
+      const bbox = (params.get("BBOX") ?? "").split(",").map(Number);
+      if (!kind || bbox.length !== 4 || !bbox.every(Number.isFinite)
+          || Math.abs(bbox[2] - bbox[0] - 2 * RU_PLAN_INFO_RADIUS) > 1e-8
+          || Math.abs(bbox[3] - bbox[1] - 2 * RU_PLAN_INFO_RADIUS) > 1e-8) return false;
+      return url.href === buildRuPlanInfoUrl(kind, { lat: (bbox[0] + bbox[2]) / 2, lng: (bbox[1] + bbox[3]) / 2 });
     }
     if (url.origin === "https://wms.e-mapa.net" && /^\/cgi-bin\/pog\/\d{6}$/.test(url.pathname)) {
       const teryt = url.pathname.slice(-6);
