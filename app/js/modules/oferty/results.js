@@ -23,6 +23,20 @@ function externalLink(value) {
   } catch { return ""; }
 }
 
+function otodomSearchLink(value) {
+  try {
+    const url = new URL(value);
+    const searchPath = /^\/pl\/wyniki\/sprzedaz\/(?:mieszkanie|dom|dzialka|lokal|haleimagazyny)(?:\/[a-z0-9-]+){2,4}\/?$/;
+    if (url.origin !== "https://www.otodom.pl" || url.username || url.password || !searchPath.test(url.pathname)) return "";
+    const link = new URL(url.pathname, url.origin);
+    for (const key of ["areaMin", "areaMax", "distanceRadius"]) {
+      const value = url.searchParams.get(key);
+      if (/^\d+$/.test(value ?? "")) link.searchParams.set(key, value);
+    }
+    return link.href;
+  } catch { return ""; }
+}
+
 export function normalizeResults(data, query, resolved) {
   const offers = data.offers.filter((offer) => offer && typeof offer === "object" && !Array.isArray(offer))
     .map((offer, id) => ({
@@ -43,9 +57,13 @@ export function normalizeResults(data, query, resolved) {
     const status = count(source.httpStatus);
     const appliedRadius = numberOrNull(source.appliedRadius);
     const failed = Boolean(source.error) || source.fetched === false || status >= 400;
+    const name = source.portal || source.source || "Źródło";
+    const otodomDenied = status === 403 && typeof name === "string" && /^otodom$/i.test(name);
     return {
-      name: source.portal || source.source || "Źródło",
+      name,
       filtered, duplicates, accepted, failed,
+      otodomDenied,
+      manualSearchUrl: otodomDenied ? otodomSearchLink(source.resolvedUrl || source.pages?.[0]?.url) : "",
       appliedRadius: appliedRadius >= 0 && appliedRadius !== null ? appliedRadius : null,
       radiusSupported: source.radiusSupported !== false,
     };

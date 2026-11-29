@@ -318,9 +318,19 @@ function mountOffers(container, context) {
     part("rangeSummary").textContent = areas.length
       ? "Zakres powierzchni " + format(Math.min(...areas)) + "–" + format(Math.max(...areas), " m²")
       : "";
-    const failed = data.sources.filter((entry) => entry.failed).map((entry) => entry.name);
-    part("sourceWarning").hidden = failed.length === 0;
-    part("sourceWarning").textContent = failed.length ? "Źródła niedostępne w tym wyszukiwaniu · " + failed.join(", ") : "";
+    const failed = data.sources.filter((entry) => entry.failed);
+    const warning = part("sourceWarning");
+    warning.hidden = failed.length === 0;
+    const unavailable = failed.map(entry => entry.otodomDenied ? "Otodom (odmowa dostępu, HTTP 403)" : entry.name);
+    warning.textContent = unavailable.length ? "Źródła niedostępne w tym wyszukiwaniu · " + unavailable.join(", ") + "." : "";
+    const otodom = failed.find(entry => entry.manualSearchUrl);
+    if (otodom) {
+      const link = node("a", "Sprawdź wyniki w Otodom");
+      link.href = otodom.manualSearchUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      warning.append(" ", link);
+    }
     part("scopeWarning").hidden = !warnAboutLocation;
     part("scopeWarning").textContent = warnAboutLocation
       ? (shared

@@ -286,6 +286,11 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Ustalenie właściciela przy próbie budżetowej: raporty mają wrócić do formy sprzed Gemini. Próba dostawców jest anulowana. Obowiązuje raport Word RCN z opcjonalnym dołączeniem Ofert oraz dotychczasowe eksporty pozostałych modułów.
 - W Word RCN opis kategorii i nagłówek tabeli używają terminu „kondygnacja”, zgodnego z danymi RCN. Zachowujemy wartości i przedziały zwrócone przez źródło oraz układ raportu. [Opis poprawki](reports/rcn-word-levels.md)
 
+## D44 — Obsługa odmowy dostępu Otodom (2026-11-29)
+
+- Oferty pokazują status HTTP 403 z Otodom jako częściowy brak pokrycia z opcją ręcznego otwarcia wyszukiwania w portalu. Wyniki i raporty korzystają z ofert otrzymanych przez API.
+- Scenariusz `--otodom` sprawdza dotychczasowy publiczny GET Ofert dla Olsztyna. [Diagnoza i odbiór](reports/m10-otodom.md)
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

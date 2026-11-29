@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BACKENDS } from "../app/js/config.js";
@@ -13,8 +13,9 @@ import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
 const [headed, flag, edge, only] = process.argv.slice(2);
-assert.ok(headed === "--headed" && flag === "--browser" && edge && (!only || ["rcn", "oferty"].includes(only)),
-  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [rcn|oferty]');
+assert.ok(headed === "--headed" && flag === "--browser" && edge && (!only || ["rcn", "oferty", "--otodom"].includes(only)),
+  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [rcn|oferty|--otodom]');
+const checkOtodom = only === "--otodom";
 const browserPath = chooseBrowserPath({ explicitPath: edge });
 assert.ok(browserPath);
 const city = "Olsztyn";
@@ -28,7 +29,7 @@ const { encoded, reason } = encodeContext({
 });
 assert.ok(encoded, reason);
 
-const task = "m10-owner-data";
+const task = checkOtodom ? "m10-otodom" : "m10-owner-data";
 const profiles = resolve(".local-results", task);
 await mkdir(profiles, { recursive: true });
 const profile = await mkdtemp(join(profiles, "profile-"));
@@ -197,6 +198,8 @@ async function checkOffers(run) {
     rows: offer('offers').querySelectorAll('tr').length,
     counters: ['filtered', 'duplicates', 'accepted'].map(key => offer(key).textContent),
     portalWarnings: !offer('sourceWarning').hidden,
+    otodomWarning: offer('sourceWarning').textContent.includes('Otodom (odmowa dostępu, HTTP 403)'),
+    otodomDirect: Boolean(offer('sourceWarning').querySelector('a')),
   })`), "Oferty nie wyświetliły wyników.");
   assert.equal(displayed.rows, normalized.offers.length);
   const formatter = new Intl.NumberFormat("pl-PL");
@@ -210,6 +213,18 @@ async function checkOffers(run) {
     assert.ok(selected, "Oferty: wybór wiersza nie zasilił panelu porównania.");
   }
   const portalNames = ["otodom", "olx", "gratka", "morizon", "nieruchomosci-online", "adresowo"];
+  const otodom = data.sources?.find(source => /^otodom$/i.test(source.portal ?? source.source ?? ""));
+  if (checkOtodom && Number(otodom?.httpStatus) === 403) {
+    assert.ok(displayed.otodomWarning && displayed.otodomDirect, "Brak komunikatu HTTP 403 lub odnośnika Otodom.");
+    const clip = await evaluate(`(() => {
+      const warning = offer('sourceWarning');
+      warning.scrollIntoView({ block: "center" });
+      const { left, top, width, height } = warning.getBoundingClientRect();
+      return { x: left + scrollX, y: top + scrollY, width, height, scale: 1 };
+    })()`);
+    const { data } = await page.command("Page.captureScreenshot", { format: "png", clip, captureBeyondViewport: true });
+    await writeFile(join(profile, "otodom-403.png"), Buffer.from(data, "base64"));
+  }
   return {
     rows: displayed.rows, filtered: normalized.filtered, duplicates: normalized.duplicates, accepted: normalized.accepted,
     sources: normalized.sources.map(source => ({
@@ -220,6 +235,17 @@ async function checkOffers(run) {
     outsideArea: normalized.offers.filter(row => row.area != null && (row.area < 49.6 || row.area > 74.4)).length,
     rateDiscrepancies: normalized.offers.filter(row => row.price && row.area && row.priceM2
       && Math.abs(row.price / row.area - row.priceM2) > 1).length,
+    ...(checkOtodom && { otodom: otodom ? {
+      http: Number(otodom.httpStatus) || 0, fetched: otodom.fetched === true, directLink: displayed.otodomDirect,
+      recognized: Number(otodom.recognized) || 0, pages: Number(otodom.pagesFetched) || 0,
+      firstPage: Array.isArray(otodom.pages) && otodom.pages.length ? {
+        http: Number(otodom.pages[0].httpStatus) || 0,
+        bytes: Number(otodom.pages[0].htmlLength) || 0,
+        redirected: /^location-redirect:/i.test(otodom.pages[0].error ?? ""),
+        timeout: /\b(?:timeout|ETIMEDOUT)\b/i.test(otodom.pages[0].error ?? ""),
+        networkError: /\b(?:ENOTFOUND|ECONNRESET|ECONNREFUSED|EAI_AGAIN)\b/i.exec(otodom.pages[0].error ?? "")?.[0] ?? null,
+      } : null,
+    } : null }),
   };
 }
 
@@ -255,7 +281,7 @@ try {
   await page.command("Network.setCacheDisabled", { cacheDisabled: true });
   await page.command("Fetch.enable", { patterns: [{ urlPattern: "http*" }] });
   if (only !== "rcn") await step("oferty", checkOffers);
-  if (only !== "oferty") {
+  if (only !== "oferty" && !checkOtodom) {
     await navigate("rcn");
     for (const key of Object.keys(modes)) await step(key, checkRcn);
   }

@@ -67,6 +67,28 @@ test("kalkulator uwzględnia tylko dodatnie stawki, zachowuje znak odchylenia", 
   assert.equal(comparison([{ priceM2: null }], 500000, 50).difference, null);
 });
 
+test("odmowa Otodom zostawia wyniki pozostałych portali i tylko bezpieczny link do wyszukiwania", () => {
+  const url = "https://www.otodom.pl/pl/wyniki/sprzedaz/mieszkanie/testowe/testowo/testowo/testowo";
+  const result = normalizeResults({
+    offers: [{ price: 200000, source: "Przykładowe" }],
+    sources: [
+      { portal: "Otodom", httpStatus: 403, fetched: false, pages: [{ url: url + "?areaMin=49&areaMax=75&next=https://example.com#fragment" }] },
+      { portal: "Otodom", httpStatus: 403, resolvedUrl: "https://www.otodom.pl.example.com/pl/wyniki/sprzedaz/mieszkanie/testowe/testowo" },
+      { portal: "Otodom", httpStatus: 403, resolvedUrl: "https://www.otodom.pl/pl/oferta/inna" },
+      { portal: "Otodom", httpStatus: 200, fetched: true, resolvedUrl: url, filtered: 0 },
+      { portal: "Przykładowe", httpStatus: 403, resolvedUrl: url },
+    ],
+  }, searchValues(fields), place);
+  assert.equal(result.offers.length, 1);
+  assert.deepEqual(result.sources.map(({ failed, otodomDenied, manualSearchUrl }) => [failed, otodomDenied, manualSearchUrl]), [
+    [true, true, url + "?areaMin=49&areaMax=75"],
+    [true, true, ""],
+    [true, true, ""],
+    [false, false, ""],
+    [true, false, ""],
+  ]);
+});
+
 test("zapis i ponowny odczyt XLSX zachowuje polski adres, liczby i tekstowe pola", () => {
   const require = createRequire(import.meta.url);
   const xlsx = require("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js");

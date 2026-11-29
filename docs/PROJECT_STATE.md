@@ -94,6 +94,11 @@ Agent wykonuje plan, implementację, testy, dokumentację i PR-y oraz sam scala 
 - [FAKT: kod testu] Końcowa mapa w `tests/dzialki-module.test.mjs` pozostawała zamontowana. Monitor konturów utrzymywał licznik przez 40 s.
 - Nie wykonywano pomiarów usług zewnętrznych ani operacji zarządzania usługami.
 
+## Otwarte etapy odbioru
+
+1. [PR #45](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/45) — wyniki eksportów na rzeczywistych danych, oczekują na decyzję właściciela.
+2. Gałąź `fix/m10-otodom` — odmowa HTTP 403 potwierdzona. Obsługę poprawiono niezależnie od PR #45. Automatyczne dane Otodom wymagają dostępu do źródła. [Diagnoza i podgląd](../reports/m10-otodom.md)
+
 ## Historia kolejki #13–#24
 
 Wszystkie poniższe PR-y scalono do main 2026-11-28 po sprawdzeniu oczekiwanego SHA, zielonych check-runs i braku konfliktów. Tabela zachowuje dawne zależności, nie jest listą otwartych PR-ów. SHA merge w [raporcie](../reports/m4e2-map-tools.md).
