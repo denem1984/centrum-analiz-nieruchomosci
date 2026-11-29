@@ -277,7 +277,7 @@ try {
   assert.ok(requests.some(({ path }) => path.includes("land_record_mode=built_land") && path.includes("radius_m=5000")));
   await evaluate("el('map').scrollIntoView()");
   await capture("rcn-budynki.png");
-  await evaluate("el('gmina_mode').click()");
+  await evaluate("select('area_mode', 'none'), el('gmina_mode').click()");
   await evaluate("el('searchBtn').click()");
   await check("el('resultsTable').tBodies[0].rows.length === 12");
   assert.ok(requests.some(({ path }) => path.includes("area_admin_level=gmina") && path.includes("gmina_teryt6=286201")));

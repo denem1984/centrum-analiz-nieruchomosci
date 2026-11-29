@@ -1,23 +1,25 @@
 import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [headed, browserFlag, browserArg] = process.argv.slice(2);
-assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg,
-  'Użycie: node scripts/combined-report-smoke.mjs --headed --browser "ścieżka do Edge"');
+const [headed, browserFlag, browserArg, flag, customTask] = process.argv.slice(2);
+assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg && (!flag || flag === "--task" && customTask),
+  'Użycie: node scripts/combined-report-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa]');
+const task = customTask ?? "m9c-report";
 const browserPath = chooseBrowserPath({ explicitPath: browserArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "combined-report-smoke");
 await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "run-"));
-const budget = await openSmokeBudget(resolve(".local-results", "budgets", "m9c-report.json"), "m9c-report");
-try { assert.ok(await budget.reserveLaunch(), "Wyczerpano budżet M9c"); } finally { await budget.close(); }
+const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
+try { assert.ok(await budget.reserveLaunch(), "Wyczerpano budżet scenariusza"); } finally { await budget.close(); }
 const profile = join(output, "profile");
 const child = spawn(browserPath, buildBrowserLaunchArgs({ headed: true, profile }), { stdio: "ignore" });
 const server = createStaticServer();
@@ -26,6 +28,7 @@ await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
 const errors = [];
 const external = [];
+const xlsx = createRequire(import.meta.url)("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js");
 let browser;
 let page;
 
@@ -64,18 +67,29 @@ async function check(expression) {
   ));
 }
 
-async function pdf() {
+async function download(pattern) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    const bytes = await readFile(join(output, "raport_zbiorczy_2862011.pdf")).catch((error) => {
+    const name = (await readdir(output)).find((file) => pattern.test(file));
+    const bytes = name && await readFile(join(output, name)).catch((error) => {
       if (error.code !== "ENOENT") throw error;
     });
-    if (bytes?.length) {
-      assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
-      return;
-    }
+    if (bytes?.length) return bytes;
     await delay(80);
   }
-  throw new Error("Nie pobrano raportu PDF.");
+  throw new Error("Nie pobrano pliku " + pattern);
+}
+
+async function pdf(pattern) {
+  const bytes = await download(pattern);
+  assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+  assert.ok(bytes.subarray(-30).includes(Buffer.from("%%EOF")));
+}
+
+async function rcnSearch() {
+  await evaluate("go('rcn')");
+  await check("rcn('city')?.value === 'Olsztyn' && rcn('status').textContent.includes('Wybrano moduł: Lokale')");
+  await evaluate("rcn('searchBtn').click()");
+  await check("rcn('status').textContent.includes('W tabeli: 12')");
 }
 
 try {
@@ -116,14 +130,26 @@ try {
   await check("document.querySelectorAll('[data-report-state=missing]').length === 5");
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-parcel-report')?.dataset.egibState === 'demo'");
-  await evaluate("go('rcn')");
-  await check("rcn('city')?.value === 'Olsztyn'");
-  await evaluate("rcn('searchBtn').click()");
-  await check("rcn('status').textContent.includes('W tabeli: 12')");
+  await rcnSearch();
+  assert.ok(await evaluate("rcn('includeOffers').disabled"));
   await evaluate("go('oferty')");
   await check("part('oferty','submit') && !part('oferty','submit').disabled");
   await evaluate("part('oferty','form').requestSubmit()");
   await check("part('oferty','status').textContent.includes('Znaleziono')");
+  await evaluate("part('oferty','offers').querySelector('input[type=checkbox]').click()");
+  await check("!part('oferty','export').disabled");
+  await evaluate("part('oferty','export').click()");
+  const workbook = xlsx.read(await download(/^wybrane_oferty_Olsztyn_\d{4}-\d{2}-\d{2}\.xlsx$/), { type: "buffer" });
+  const selectedOffers = xlsx.utils.sheet_to_json(workbook.Sheets["Wybrane oferty"]);
+  assert.equal(selectedOffers.length, 1);
+  assert.equal(typeof selectedOffers[0]["Cena"], "number");
+  await rcnSearch();
+  await check("!rcn('includeOffers').disabled && rcn('reportOffersStatus').textContent.includes('5 ofert')");
+  await evaluate("rcn('includeOffers').click(), rcn('pdfBtn').click()");
+  const word = xlsx.CFB.read(await download(/^raport_rcn_z_ofertami\.docx$/), { type: "buffer" });
+  const documentXml = new TextDecoder().decode(xlsx.CFB.find(word, "/word/document.xml").content);
+  assert.match(documentXml, /Kondygnacja przykładowego lokalu.*Analiza cen ofertowych/s);
+  assert.doesNotMatch(documentXml, /Gemini/);
   await evaluate("go('podobne')");
   await check("part('podobne','example') && !part('podobne','example').disabled");
   await evaluate("part('podobne','example').click()");
@@ -133,6 +159,19 @@ try {
   await check("part('gminy','target')?.value === 'Olsztyn' && !part('gminy','filters').disabled");
   await evaluate("part('gminy','form').requestSubmit()");
   await check("part('gminy','ranking').children.length === 20");
+  const national = await evaluate("part('gminy','count').textContent.replace(/[^0-9]/g, '')");
+  assert.equal(national, "2478");
+  await evaluate("change(part('gminy','scope'), 'voivodeship'), change(part('gminy','profile'), 'domy')");
+  await check("part('gminy','activeProfile').textContent.includes('Domy jednorodzinne')");
+  assert.ok(Number(await evaluate("part('gminy','count').textContent.replace(/[^0-9]/g, '')")) < Number(national));
+  await evaluate("change(part('gminy','profile'), 'lokale')");
+  await check("part('gminy','activeProfile').textContent.includes('Lokale mieszkalne')");
+  await evaluate("change(part('gminy','scope'), 'country'), change(part('gminy','profile'), 'dzialki')");
+  await check("part('gminy','ranking').firstElementChild?.textContent.includes('Nowy Sącz')");
+  await evaluate("part('gminy','ranking').querySelector('input[type=checkbox]').click(), part('gminy','compare').click()");
+  await check("!part('gminy','export').disabled");
+  await evaluate("part('gminy','export').click()");
+  await pdf(/^porownanie-gmin-2862011\.pdf$/);
   await evaluate("go('raport')");
   await check("document.querySelectorAll('[data-report-section]').length === 5 && !document.querySelector('[data-report-state=missing]')");
   assert.match(await evaluate("block('dzialki').textContent"), /Dane niepełne.*286201_1\.0001\.12\/3/);
@@ -142,7 +181,7 @@ try {
   assert.match(await evaluate("block('gminy').textContent"), /GUS Bank Danych Lokalnych.*Nowy Sącz/);
   await screenshot("raport-desktop");
   await evaluate("document.getElementById('combined-download').click()");
-  await pdf();
+  await pdf(/^raport_zbiorczy_2862011\.pdf$/);
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await page.command("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
   assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
@@ -155,7 +194,7 @@ try {
   await check("document.querySelectorAll('[data-report-state=missing]').length === 5");
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
-  console.log("PASS raport zbiorczy i PDF. " + output);
+  console.log("PASS wspólna lokalizacja, pięć modułów, eksporty XLSX, DOCX i PDF oraz reset raportu. " + output);
 } finally {
   await browser?.command("Browser.close", {}, 2000).catch(() => {});
   page?.close();
