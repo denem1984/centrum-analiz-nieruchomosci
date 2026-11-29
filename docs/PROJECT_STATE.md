@@ -2,9 +2,11 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: odbiór lokalny RCN i Ofert
+## Obecnie: odbiór lokalny eksportów Word i XLSX
 
-W podglądzie lokalnym RCN zwrócił dane z R2 dla lokali i obu trybów gruntowych w Olsztynie. Oferty pokazały 283 wyniki i ostrzeżenie o niedostępnym Otodom. Pozostały eksporty na rzeczywistych danych i połączenia z adresu docelowego. [Podgląd lokalny](http://127.0.0.1:8092/#/start) · [Wyniki RCN i Ofert](../reports/m10-owner-data.md)
+Sprawdzono na rzeczywistych danych oba warianty Worda RCN i arkusze XLSX RCN oraz Ofert. W Wordzie z Ofertami dodatek znalazł się na osobnej stronie. Stopka tej strony odziedziczyła opis źródła RCN. Do sprawdzenia pozostają stopka, dostępność Otodom i połączenia z docelowego adresu. [Podgląd lokalny](http://127.0.0.1:8092/#/start) · [Wyniki eksportów](../reports/m10-live-exports.md)
+
+Właściciel zatwierdził lokalne wyszukiwanie na danych z R2 dla trzech trybów RCN oraz na bieżących danych Ofert. [PR #44](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/44) scalono jako `f85e030`. [Wyniki RCN i Ofert](../reports/m10-owner-data.md)
 
 Właściciel zatwierdził odbiór danych publicznych. [PR #43](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/43) scalono jako `038a2ac`. Odbiór potwierdził PRG, UUG, ULDK, KIEG, ortofotomapę GUGiK, lokalne wskaźniki BDL i próbkę RCN z WFS. [Wyniki publiczne](../reports/m10-live-acceptance.md)
 
@@ -22,7 +24,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| `docs/m10-owner-data` | Wyniki odbioru RCN z R2 i Ofert w lokalnym Edge. | `main` po scaleniu PR #43. |
+| `docs/m10-live-exports` | Wyniki odbioru Word i XLSX na rzeczywistych danych. | `main` po scaleniu PR #44. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 
@@ -57,15 +59,15 @@ Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/s
 | Powłoka, kontekst v1, zdrowie usług, narzędzia i porządek projektu | 10 | 9 |
 | Słowniki i wspólne elementy potrzebne wyszukiwaniom modułów | 12 | 5 |
 | Działki: mapa, wyszukiwanie, warstwy, narzędzia i PDF | 22 | 22 |
-| RCN: adaptacja istniejącego kodu i prezentacja z obecnym R2 | 12 | 10,25 |
-| Oferty | 9 | 8 |
+| RCN: adaptacja istniejącego kodu i prezentacja z obecnym R2 | 12 | 10,5 |
+| Oferty | 9 | 8,25 |
 | Podobne | 9 | 8 |
 | Gminy i dane wskaźników | 10 | 10 |
 | Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 3,75 |
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
 | Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
 
-Suma robocza 81/93, czyli około 87%. Potwierdzenie trzech trybów RCN na R2 w podglądzie lokalnym zwiększa ocenę o 0,25 punktu.
+Suma robocza 81,5/93, czyli około 88%. Weryfikacja eksportów Word i XLSX na rzeczywistych danych zwiększa ocenę o 0,5 punktu.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
@@ -153,7 +155,7 @@ W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późni
 | M3c | Wspólne wyszukiwanie Start i mapa według D39 | Jedno wskazanie jednostki, adresu lub działki zasila pięć modułów. Testy obejmują powtarzalne nazwy, brak pola, ograniczoną dokładność i zmianę lokalizacji. |
 | M5–M8 | Plan podetapów poniżej; RCN według D32 | RCN wykorzystuje istniejący kod, obliczenia i bazę R2; poprawki prezentacji według przeglądu. Pozostałe moduły zachowują pełny parytet |
 | M9 | Word RCN zaakceptowany, [raport zbiorczy M9c](../reports/m9c-raport-zbiorczy.md) do odbioru | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
-| M10 | Regresja i dane publiczne zaakceptowane. Sprawdzono RCN z R2 i Oferty w podglądzie lokalnym. [Wyniki](../reports/m10-owner-data.md) | Eksporty na rzeczywistych danych, dostępność Otodom i próba z docelowego adresu. |
+| M10 | Regresja, dane publiczne i wyszukiwanie zaakceptowane. Cztery eksporty zweryfikowane na rzeczywistych danych w podglądzie lokalnym. [Wyniki](../reports/m10-live-exports.md) | Stopka dodatku Ofert, dostępność Otodom i próba z docelowego adresu. |
 
 ## Inwentarz i plan M5–M10
 

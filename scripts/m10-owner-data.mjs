@@ -1,20 +1,22 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, readdir } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BACKENDS } from "../app/js/config.js";
 import { encodeContext } from "../app/js/context.js";
-import { normalizeResults } from "../app/js/modules/oferty/results.js";
+import { formatOfferNumber, normalizeResults } from "../app/js/modules/oferty/results.js";
 import { prepareRcnRecords } from "../app/js/modules/rcn/records.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
 const [headed, flag, edge, only] = process.argv.slice(2);
-assert.ok(headed === "--headed" && flag === "--browser" && edge && (!only || ["rcn", "oferty"].includes(only)),
-  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [rcn|oferty]');
+assert.ok(headed === "--headed" && flag === "--browser" && edge && (!only || ["rcn", "oferty", "--exports"].includes(only)),
+  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [rcn|oferty|--exports]');
+const testExports = only === "--exports";
 const browserPath = chooseBrowserPath({ explicitPath: edge });
 assert.ok(browserPath);
 const city = "Olsztyn";
@@ -28,10 +30,11 @@ const { encoded, reason } = encodeContext({
 });
 assert.ok(encoded, reason);
 
-const task = "m10-owner-data";
+const task = testExports ? "m10-live-exports" : "m10-owner-data";
 const profiles = resolve(".local-results", task);
 await mkdir(profiles, { recursive: true });
 const profile = await mkdtemp(join(profiles, "profile-"));
+const downloads = join(profile, "downloads");
 const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 if (!await budget.reserveLaunch()) { await budget.close(); throw new Error("Wyczerpano budżet odbioru."); }
 
@@ -54,6 +57,10 @@ const modes = {
 const search = { location: city, teryt, simc, area: 62, tolerance: 20, radius: 0, propertyType: "mieszkanie" };
 const rcnOrigin = new URL(BACKENDS.RCN.baseUrl).origin;
 const offersOrigin = new URL(BACKENDS.Oferty.baseUrl).origin;
+const exportPaths = { word: "/api/export_current.docx", combined: "/api/export_current.docx", xlsx: "/api/export_current.xlsx" };
+const xlsx = createRequire(import.meta.url)("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js");
+let offerResult;
+let exportCount;
 
 function matches(url, run) {
   const query = url.searchParams;
@@ -76,6 +83,41 @@ async function intercept({ requestId, networkId, request }) {
     return page.command("Fetch.continueRequest", { requestId });
   }
   const run = active;
+  if (testExports && run && exportPaths[run.key] === url.pathname && url.origin === rcnOrigin && !url.search) {
+    if (request.method === "OPTIONS" && !run.preflight) {
+      const headers = Object.fromEntries(Object.entries(request.headers).map(([key, value]) => [key.toLowerCase(), value]));
+      if (headers["access-control-request-method"] === "POST") {
+        run.preflight = true;
+        return page.command("Fetch.continueRequest", { requestId });
+      }
+    }
+    if (request.method === "POST" && !sent[run.key] && networkId) {
+      const encodedBody = request.postData ?? (await page.command("Network.getRequestPostData", { requestId: networkId })).postData;
+      const body = JSON.parse(encodedBody);
+      const word = run.key !== "xlsx";
+      if (Array.isArray(body?.records) && body.records.length === exportCount && exportCount > 0 && exportCount <= 8
+          && Object.keys(body).length === (word ? 2 : 1) && (!word || body.params?.city === city
+            && body.params?.layer === "lokale" && body.params?.teryt === teryt.slice(0, 6)
+            && body.params?.date_from === "2026-01-05" && body.params?.date_to === "2026-01-18")) {
+        const reservation = join(profiles, run.key + ".sent");
+        const lock = await open(reservation, "wx").catch((error) => {
+          if (error.code !== "EEXIST") throw error;
+        });
+        if (lock) {
+          await lock.close();
+          sent[run.key] = 1;
+          run.started = Date.now();
+          run.export = true;
+          requests.set(networkId, run);
+          return page.command("Fetch.continueRequest", { requestId });
+        }
+        run.error = "Limit eksportu wykorzystany";
+      } else {
+        run.error = "Niezgodna liczba rekordów lub pola eksportu";
+      }
+    }
+    return page.command("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
+  }
   if (run && request.method === "GET" && matches(url, run) && !sent[run.key] && networkId) {
     sent[run.key] = 1;
     if (await budget.reserveRequest(url.href)) {
@@ -99,7 +141,11 @@ async function receive({ method, params }) {
   if (method === "Network.loadingFinished") {
     try {
       const { body, base64Encoded } = await page.command("Network.getResponseBody", { requestId: params.requestId });
-      run.data = JSON.parse(base64Encoded ? Buffer.from(body, "base64").toString("utf8") : body);
+      if (run.export) {
+        if (run.status === 200 && base64Encoded) run.bytes = Buffer.from(body, "base64");
+      } else {
+        run.data = JSON.parse(base64Encoded ? Buffer.from(body, "base64").toString("utf8") : body);
+      }
     } catch {
       run.error = "Brak czytelnej odpowiedzi JSON";
     } finally {
@@ -141,8 +187,10 @@ async function checkRcn(run) {
   const dates = await evaluate(`(
     root.querySelector('[data-module="${run.mode.tab}"]').click(),
     rcn('area_mode').value = 'none',
-    rcn('last12').checked = true,
-    rcn('last12').dispatchEvent(new Event('change')),
+    ${testExports ? `rcn('date_from').value = '2026-01-05',
+      rcn('date_to').value = '2026-01-18',
+      rcn('date_to').dispatchEvent(new Event('change'))` : `rcn('last12').checked = true,
+      rcn('last12').dispatchEvent(new Event('change'))`},
     [rcn('date_from').value, rcn('date_to').value]
   )`);
   [run.from, run.to] = dates;
@@ -168,6 +216,18 @@ async function checkRcn(run) {
   const card = displayed.cards[run.mode.mean];
   assert.equal(card === "—" ? null : Number(card?.replace(/[^0-9]/g, "")), mean, "Średnia cena/m²");
   const diagnostics = data.diagnostics ?? {};
+  if (testExports) {
+    assert.equal(diagnostics.source_mode, "r2_parquet", "Brak potwierdzenia R2");
+    assert.ok(records.length > 1, "Próba RCN wymaga więcej niż jednej transakcji.");
+    exportCount = Math.min(8, records.length - 1);
+    const excluded = await evaluate(`(() => {
+      for (let index = ${exportCount}; index < ${records.length}; index += 1) {
+        rcn('resultsTable').querySelectorAll('input.exclude-row')[index].click();
+      }
+      return rcn('resultsTable').querySelectorAll('input.exclude-row:checked').length;
+    })()`);
+    assert.equal(excluded, records.length - exportCount);
+  }
   const safeModes = ["r2_parquet", "local_parquet", "wfs"];
   return {
     from: run.from, to: run.to, source: safeModes.includes(diagnostics.source_mode) ? diagnostics.source_mode : "niepotwierdzone",
@@ -193,6 +253,7 @@ async function checkOffers(run) {
   assert.ok(!error && status === 200, "GET Oferty: " + (error || status));
   assert.ok(Array.isArray(data.offers), "API bez listy ofert.");
   const normalized = normalizeResults(data, search, { name: city });
+  if (testExports) offerResult = normalized;
   const displayed = await waitFor(() => evaluate(`offer('results') && !offer('results').hidden && ({
     rows: offer('offers').querySelectorAll('tr').length,
     counters: ['filtered', 'duplicates', 'accepted'].map(key => offer(key).textContent),
@@ -223,6 +284,107 @@ async function checkOffers(run) {
   };
 }
 
+async function download(name) {
+  return waitFor(async () => {
+    const candidates = await readdir(downloads);
+    const file = typeof name === "string" ? candidates.find(item => item === name) : candidates.find(item => name.test(item));
+    if (!file) return null;
+    return { file, bytes: await readFile(join(downloads, file)) };
+  }, "Brak ukończonego pliku " + name, 12000);
+}
+
+async function checkOffersXlsx() {
+  assert.ok(offerResult?.offers.length >= 3, "Oferty: próba wymaga co najmniej trzech wyników.");
+  const expected = await evaluate(`(() => {
+    const rows = offer('offers').querySelectorAll('tr');
+    rows[1].querySelector('input').click();
+    rows[2].querySelector('input').click();
+    const links = [...offer('selected').querySelectorAll('a')].map(link => link.href);
+    offer('export').click();
+    return links;
+  })()`);
+  const { file, bytes } = await download(/^wybrane_oferty_Olsztyn_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const workbook = xlsx.read(bytes, { type: "buffer" });
+  const sheet = workbook.Sheets["Wybrane oferty"];
+  assert.ok(sheet);
+  const [header, ...rows] = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+  assert.deepEqual(header, ["LP", "Typ", "Adres", "Źródło", "URL", "Cena", "Powierzchnia (m²)", "Cena/m²"]);
+  assert.equal(rows.length, 3);
+  assert.equal(expected.length, rows.length);
+  const linksMatch = rows.every((row, index) => new URL(row[4]).href === expected[index]);
+  assert.ok(linksMatch, "XLSX zawiera inne odnośniki niż wybrane oferty.");
+  assert.ok(rows.every(row => row.slice(5).length === 3 && row.slice(5).every(Number.isFinite)
+    && Math.abs(row[5] / row[6] - row[7]) <= 1));
+  return { file, rows: rows.length };
+}
+
+function archive(bytes) {
+  assert.ok(bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 3, 4])), "Niepoprawny plik OOXML.");
+  const contents = xlsx.CFB.read(bytes, { type: "buffer" });
+  assert.ok(xlsx.CFB.find(contents, "/[Content_Types].xml") && xlsx.CFB.find(contents, "/_rels/.rels"));
+  return contents;
+}
+
+function wordText(xml) {
+  return xml.replace(/<[^>]+>/g, "").replace(/[\u00a0\u202f]/g, " ");
+}
+
+async function checkRcnExport(run) {
+  assert.ok(exportCount, "Brak wybranych transakcji RCN.");
+  const word = run.key !== "xlsx";
+  const combined = run.key === "combined";
+  if (combined) {
+    assert.ok(offerResult?.offers.length, "Brak rzeczywistych Ofert.");
+    assert.ok(await evaluate("!rcn('includeOffers').disabled"), "Analiza Ofert jest niedostępna.");
+    await evaluate("rcn('includeOffers').click()");
+  }
+  await evaluate(`rcn('${word ? "pdfBtn" : "exportBtn"}').click()`);
+  await waitFor(() => run.finished || run.error, "Brak odpowiedzi eksportu RCN w 125 s.", 125000);
+  assert.ok(!run.error && run.status === 200, "Eksport RCN: " + (run.error || run.status));
+  const { file, bytes } = await download(word ? (combined ? "raport_rcn_z_ofertami.docx" : "raport_rcn.docx") : "rcn_wyniki.xlsx");
+  const after = archive(bytes);
+  if (!word) {
+    const book = xlsx.read(bytes, { type: "buffer" });
+    const rowsBySheet = book.SheetNames.map(name => xlsx.utils.sheet_to_json(book.Sheets[name], { header: 1 }));
+    const rows = rowsBySheet.find(rows => rows.length === exportCount + 1);
+    assert.ok(rows, "Brak arkusza z oczekiwaną liczbą transakcji.");
+    assert.ok(rows.slice(1).every(row => row.filter(Number.isFinite).length >= 2));
+    return { file, rows: rows.length - 1, sheets: book.SheetNames.length, serverBytesMatch: run.bytes?.equals(bytes) ?? null };
+  }
+  assert.ok(run.bytes, "Brak bazowego dokumentu Word z API do porównania.");
+  const before = archive(run.bytes);
+  const encodeHashable = contents => Object.fromEntries(contents.FullPaths
+    .map((path, index) => [path.split("/").slice(1).join("/"), contents.FileIndex[index]])
+    .filter(([path, item]) => path && path !== "word/document.xml" && item.type === 2)
+    .map(([path, item]) => [path, Buffer.from(item.content).toString("base64")]));
+  const originalParts = encodeHashable(before);
+  const outputParts = encodeHashable(after);
+  const partNames = Object.keys(originalParts);
+  assert.ok(partNames.length === Object.keys(outputParts).length
+    && partNames.every(key => originalParts[key] === outputParts[key]),
+    "Zmieniły się style, zasoby lub relacje raportu Word.");
+  const xml = Buffer.from(xlsx.CFB.find(after, "/word/document.xml").content).toString("utf8");
+  const text = wordText(xml);
+  assert.ok(/Olsztyn/i.test(text), "Raport Word nie opisuje Olsztyna.");
+  assert.ok(/kondygnacj/i.test(text) && !/\bPiętro\b|1–2 piętro|3–4 piętro|5 piętro i wyżej/u.test(text),
+    "Niepoprawne określenie kondygnacji w raporcie.");
+  const heading = "Analiza cen ofertowych";
+  if (!combined) assert.ok(!text.includes(heading), "Raport standardowy zawiera sekcję ofertową.");
+  if (combined) {
+    const count = formatOfferNumber(offerResult.offers.length).replace(/[\u00a0\u202f]/g, " ");
+    const failed = offerResult.sources.filter(source => source.failed).length;
+    assert.ok((text.match(new RegExp(heading, "g")) ?? []).length === 1);
+    for (const label of ["SIMC " + simc, "TERC " + teryt, "Liczba ofert po usunięciu duplikatów " + count,
+      "Ceny ofertowe ogółem", "Ceny ofertowe za metr kwadratowy", "niedostępne " + failed,
+      "Zakres RCN · transakcje 2026-01-05 – 2026-01-18"]) {
+      assert.ok(text.includes(label), "Brak oczekiwanego podsumowania Ofert: " + label);
+    }
+    assert.ok(xml.slice(xml.lastIndexOf("<w:p ", xml.indexOf(heading)), xml.indexOf(heading)).includes("pageBreakBefore")
+      || /<w:pageBreakBefore\s*\/?>[^]*?Analiza cen ofertowych/.test(xml), "Dodatek bez podziału strony.");
+  }
+  return { file, selected: exportCount, offers: combined ? offerResult.offers.length : 0, unchangedArchiveParts: partNames.length };
+}
+
 async function step(key, check) {
   const run = { key, mode: modes[key] };
   active = run;
@@ -248,18 +410,37 @@ try {
   const targets = await (await fetch("http://127.0.0.1:" + port + "/json/list")).json();
   page = new CdpConnection(targets.find(tab => tab.type === "page").webSocketDebuggerUrl);
   await page.connect();
-  page.onEvent = event => void receive(event).catch(() => { externalErrors += 1; });
+  page.onEvent = event => void receive(event).catch(() => {
+    externalErrors += 1;
+    if (event.method === "Fetch.requestPaused") {
+      void page.command("Fetch.failRequest", {
+        requestId: event.params.requestId, errorReason: "BlockedByClient",
+      }).catch(() => {});
+    }
+  });
   await page.command("Page.enable");
   await page.command("Runtime.enable");
   await page.command("Network.enable", { maxResourceBufferSize: 32000000, maxTotalBufferSize: 64000000 });
   await page.command("Network.setCacheDisabled", { cacheDisabled: true });
   await page.command("Fetch.enable", { patterns: [{ urlPattern: "http*" }] });
+  if (testExports) {
+    await mkdir(downloads);
+    await page.command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
+  }
   if (only !== "rcn") await step("oferty", checkOffers);
+  if (testExports && offerResult) await step("oferty-xlsx", checkOffersXlsx);
   if (only !== "oferty") {
     await navigate("rcn");
-    for (const key of Object.keys(modes)) await step(key, checkRcn);
+    for (const key of testExports ? ["locales"] : Object.keys(modes)) await step(key, checkRcn);
+    if (testExports) {
+      for (const key of Object.keys(exportPaths)) await step(key, checkRcnExport);
+      console.log(JSON.stringify({ downloads }));
+    }
   }
-  if (externalErrors) console.log(JSON.stringify({ interceptionErrors: externalErrors }));
+  if (externalErrors) {
+    console.log(JSON.stringify({ interceptionErrors: externalErrors }));
+    process.exitCode = 1;
+  }
 } finally {
   await browser?.command("Browser.close", {}, 2000).catch(() => {});
   page?.close();
