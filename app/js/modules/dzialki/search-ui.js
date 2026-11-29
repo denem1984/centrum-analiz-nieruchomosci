@@ -194,6 +194,7 @@ export function mountParcelSearch(container, options = {}) {
 
   const api = options.api ?? createSearchApi(options.apiOptions);
   const savedState = getDzialkiState();
+  options.onReport?.(savedState.selectedParcel);
   const searchState = savedState.search;
   let disposed = false;
   let busy = false;
@@ -222,6 +223,7 @@ export function mountParcelSearch(container, options = {}) {
   function storeSelection(selection) {
     updateDzialkiState({ selectedParcel: selection });
     renderParcelReport(report, selection);
+    options.onReport?.(selection);
   }
 
   async function loadEgib(selection) {

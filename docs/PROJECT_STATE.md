@@ -2,18 +2,17 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: raport Word RCN z analizą Ofert do odbioru lokalnego
+## Obecnie: raport zbiorczy PDF do odbioru lokalnego
 
-M9a i M9b dostarczają opcjonalną sekcję ofertową w raporcie Word RCN. Zestawienie korzysta z wyniku dla tej samej miejscowości i rodzaju nieruchomości. [Podgląd lokalny](http://localhost:8088/?start=demo#/start) · [Scenariusz odbioru](../reports/m9-rcn-oferty.md).
+M9c zbiera podsumowania Działek, RCN, Ofert, Podobnych i Gmin dla tej samej lokalizacji w karcie Raport. Widok i PDF pokazują dostępność danych i osobne statystyki cen. [Podgląd lokalny](http://localhost:8089/?start=demo#/start) · [Scenariusz odbioru](../reports/m9c-raport-zbiorczy.md).
 
-Start obsługuje obszar, adres i działkę. Wybór przechodzi do pięciu zakładek przez DenemContext v2 w URL. [Podgląd lokalny](http://localhost:8087/?start=demo#/start) · [Tryb danych rzeczywistych](http://localhost:8087/#/start) · [Raport i scenariusz](../reports/m3c-start.md).
+Właściciel zatwierdził Start i opcjonalną analizę Ofert w raporcie Word RCN. [PR #35](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/35) scalono jako `043d225`, a [PR #36](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/36) jako `463464b`.
 
 Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/34) scalono jako `a476277`. Lokalny plik GUS BDL zawiera siedem wartości za 2025 r. dla wszystkich 2479 gmin. [Raport Gmin](../reports/m8-gminy.md) · [Porównanie frontów](parity-gminy.md).
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| [PR #35](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/35) · `feat/m3c-shared-location` | Wspólny formularz, mapa, słowniki i adaptery pięciu modułów. Punktowa regresja Leaflet oraz odczyt trzech publicznych usług GUGiK potwierdzone w Edge. | `main` po PR #34 |
-| [PR #36](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/36) · `feat/m9-rcn-oferty-report` | Opcjonalna analiza Ofert w Wordzie RCN, oparta na wspólnej lokalizacji. | Kod PR #35. Kolejność odbioru: Start, potem raport. |
+| [PR #37](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/37) · `feat/m9c-combined-report` | Raport zbiorczy pięciu modułów i PDF. | `main` po scaleniu PR #36. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 
@@ -39,9 +38,9 @@ D30 wymaga wyraźnej akceptacji po każdym większym etapie. Scalenie potwierdza
 
 Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalogu projektu uruchomić `node .local/preview-m4d3/scripts/serve.mjs --port 8080`, a następnie otworzyć powyższy adres. Przy zajętym porcie nie uruchamiać drugiej kopii — najpierw sprawdzić działający podgląd.
 
-Podgląd M3c można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8087`.
+Podgląd M9c można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8089`.
 
-**Szacunkowo około 75% projektu wykonane, około 25% pozostało.** Dwa punkty obejmują opcjonalną analizę Ofert w raporcie RCN. Odbiór lokalny obu etapów jest otwarty.
+**Szacunkowo około 77% projektu wykonane, około 23% pozostało.** Raport zbiorczy dodaje trzy punkty. Odbiór lokalny M9c jest otwarty.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -53,11 +52,11 @@ Podgląd M3c można wznowić z katalogu projektu poleceniem `node scripts/serve.
 | Podobne | 9 | 8 |
 | Gminy i dane wskaźników | 10 | 10 |
 | Raporty AI: odczyt mapy, internet, tekst i eksport | 9 | 0 |
-| Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 0 |
+| Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 3 |
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
 | Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
 
-Suma robocza 76/102, czyli około 75%. Po M3c było 74/102.
+Suma robocza 79/102, czyli około 77%. Po Wordzie RCN z Ofertami było 76/102.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
@@ -124,8 +123,8 @@ Sprawdzenie właściciela (opcjonalne dla tej poprawki): w PowerShell w folderze
 
 ## Następna praca
 
-1. Odbiór M3c w lokalnym podglądzie i akceptacja PR #35.
-2. Odbiór M9a i M9b oraz decyzja o zakresie pełnego raportu zbiorczego D10 przed M9c.
+1. Odbiór M9c w lokalnym podglądzie.
+2. Po odbiorze ustalić kolejność aktualizacji podkładu i raportów Gemini.
 3. Nowszy podkład, raporty Gemini z danymi z internetu i mapy, regresja projektu oraz odbiór pozostają w planie.
 
 Przegląd oficjalnych źródeł wskazuje aktualną ortofotomapę GUGiK jako głównego kandydata [HIP do porównania dat w danym miejscu]. [Plan M4b.4, źródła i kryteria](imagery-freshness-plan.md) rozróżnia datę zdjęcia, publikację serwisu i rozdzielczość. Nie zmieniono jeszcze podkładu i nie wykonano dodatkowego ruchu mapowego.
@@ -145,7 +144,7 @@ Przegląd oficjalnych źródeł wskazuje aktualną ortofotomapę GUGiK jako gł�
 | M3b | Oficjalne TERC/SIMC i walidacja D9 | Próba pobrania przez agenta; fallback do plików od właściciela tylko przy faktycznej blokadzie; zera wiodące, nazwy powtarzalne, R=4/5 |
 | M3c | Wspólne wyszukiwanie Start i mapa według D39 | Jedno wskazanie jednostki, adresu lub działki zasila pięć modułów. Testy obejmują powtarzalne nazwy, brak pola, ograniczoną dokładność i zmianę lokalizacji. |
 | M5–M8 | Plan podetapów poniżej; RCN według D32 | RCN wykorzystuje istniejący kod, obliczenia i bazę R2; poprawki prezentacji według przeglądu. Pozostałe moduły zachowują pełny parytet |
-| M9 | Raport RCN z opcjonalną sekcją Ofert oraz raport zbiorczy po doprecyzowaniu D10 | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
+| M9 | Word RCN zaakceptowany, [raport zbiorczy M9c](../reports/m9c-raport-zbiorczy.md) do odbioru | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
 | M10 | Instrukcja wdrożenia podglądowego i odbiór | Wdrożenie wykonuje właściciel; smoke prawdziwej domeny |
 | AI | [Analiza możliwości](ai-reports-feasibility.md), implementacja po zatwierdzeniu zakresu etapu i decyzjach kosztowych | Widok mapy + internet, raporty RCN/Działek/Gmin bez bibliografii, bez bazy DENEM i bez generacji obrazów |
 

@@ -4,6 +4,7 @@ import { rcnModule } from "./rcn/index.js";
 import { offersModule } from "./oferty/index.js";
 import { similarModule } from "./podobne/index.js";
 import { gminyModule } from "./gminy/index.js";
+import { combinedReportModule } from "./raport/index.js";
 
 function appendText(parent, tagName, text, className) {
   const element = document.createElement(tagName);
@@ -41,6 +42,7 @@ export const MODULES = Object.freeze([
   offersModule,
   similarModule,
   gminyModule,
+  combinedReportModule,
 ]);
 
 export const MODULE_BY_ID = Object.freeze(

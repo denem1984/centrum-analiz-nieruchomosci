@@ -63,7 +63,7 @@
 
 ## D10 — Zakres raportu zbiorczego (2026-10-26)
 
-- **Status:** częściowo rozstrzygnięte przez D39. Raport RCN ma mieć opcję dołączenia analizy Ofert. Zakres pełnego raportu zbiorczego należy potwierdzić przed M9.
+- **Status:** D39 obejmuje opcjonalne Oferty w raporcie RCN. Do odbioru M9c przyjęto widok i PDF z lokalizacją, podsumowaniami pięciu modułów, źródłami i oznaczeniem braków. Wyniki są przechowywane w pamięci bieżącej karty. Szerszy zakres i odbiorcy raportu pozostają do uzgodnienia, gdy pojawi się potrzeba udostępnienia. [Raport odbioru M9c](reports/m9c-raport-zbiorczy.md)
 - **Decyzja:** określić odbiorcę, format i wymagane sekcje raportu.
 - **Wpływ architektury:** raport pozostaje w M9. Dołączenie Ofert wymaga wspólnej lokalizacji ze Startu.
 

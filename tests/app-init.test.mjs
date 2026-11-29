@@ -48,8 +48,8 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
 
   const links = fake.document.getElementById("module-nav")
     .children.filter((element) => element.tagName === "a");
-  assert.equal(links.length, 6);
-  assert.equal(appVersion.textContent, "Centrum Analiz Nieruchomości · wersja M9");
+  assert.equal(links.length, 7);
+  assert.equal(appVersion.textContent, "Centrum Analiz Nieruchomości · wersja M9c");
   assert.equal(fake.document.getElementById("location-summary").textContent, "Nie wybrano lokalizacji");
   assert.equal(fake.document.getElementById("clear-location").listeners.get("click")?.length, 1);
 
@@ -73,6 +73,11 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
     fake.document.getElementById("start-status").textContent);
   assert.match(fake.document.getElementById("start-map-caption").textContent, /Granica gminy/);
   assert.match(fake.window.location.hash, /\?ctx=/);
+  const contextHash = fake.window.location.hash;
+  fake.window.location.hash = contextHash.replace("#/start", "#/raport");
+  fake.window.dispatch("hashchange");
+  assert.equal(fake.document.querySelectorAll("[data-report-section]").length, 5);
+  assert.ok(fake.document.getElementById("combined-download"));
 
   fake.document.getElementById("clear-location").click();
   assert.equal(fake.document.getElementById("location-summary").textContent, "Nie wybrano lokalizacji");

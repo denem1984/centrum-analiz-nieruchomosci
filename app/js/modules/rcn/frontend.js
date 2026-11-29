@@ -1,6 +1,7 @@
 import { asFiniteNumber, prepareRcnRecords, recordKey } from "./records.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport } from "../../location/market-report.js";
+import { combinedReport, transactionReport } from "../../location/combined-report.js";
 import { loadXlsx } from "../oferty/export.js";
 import { appendOffersToWord, demoRcnWord } from "./report-word.js";
 
@@ -1275,6 +1276,15 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const d = lastDiagnostics || {};
     const isParquetSource = d.source_mode === "local_parquet" || d.source_mode === "r2_parquet";
     const sourceLabel = d.source_label || (isParquetSource ? "Rejestr Cen Nieruchomości – geoportal.gov.pl" : "WFS Geoportalu");
+    combinedReport.save(location, "rcn", transactionReport(location, displayedReportParams(), stats, {
+      property: $("layer").value === "dzialki" ? landModeLabel()
+        : "lokale · funkcja " + ($("function").selectedOptions?.[0]?.textContent || "wszystkie"),
+      rateLabel: currentUnitPriceLabel().replace(/^Średnia /, "Ceny transakcyjne · "),
+      source: sourceLabel,
+      demo,
+      fallback: d.used_teryt_gmina_fallback === true,
+      limited: d.wynik_ograniczony_limitem === true,
+    }));
     const loadedCount = d.pobrano_zrodlo ?? d.pobrano_z_wfs;
     const limitNote = d.wynik_ograniczony_limitem ? ` Kandydatów przed limitem: ${d.kandydaci_przed_limitem}. Limit: ${d.limit_lokalnej_bazy}.` : "";
     const freshnessNote = d.plik_pobrany ? ` Plik danych pobrany: ${d.plik_pobrany}.` : "";

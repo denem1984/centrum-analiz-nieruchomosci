@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { decodeContextFromHash, formatLocationSummary, hashForRoute, resolveRoute } from "../app/js/main.js";
 
 test("router rozpoznaje znane hashe zakładek", () => {
-  for (const route of ["start", "dzialki", "rcn", "oferty", "podobne", "gminy"]) {
+  for (const route of ["start", "dzialki", "rcn", "oferty", "podobne", "gminy", "raport"]) {
     assert.equal(resolveRoute("#/" + route), route);
     assert.equal(hashForRoute(route), "#/" + route);
   }

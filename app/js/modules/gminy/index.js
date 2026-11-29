@@ -1,5 +1,6 @@
 import { normalizeQuery } from "../../location/normalize.js";
 import { locationNotice } from "../../location/shared.js";
+import { combinedReport } from "../../location/combined-report.js";
 import { demoMunicipalities } from "./demo.js";
 import { findMunicipalities, formatScore, formatValue, INDICATORS, PROFILES, rankMunicipalities, readMunicipalities, TYPES } from "./model.js";
 import { downloadGminyPdf } from "./pdf.js";
@@ -245,6 +246,16 @@ function mountGminy(container, context) {
     selected.clear();
     selectedChanged();
     const { target, results, profile, scopeLabel } = analysis;
+    combinedReport.save(location, "gminy", {
+      state: results.length ? "ready" : "empty",
+      source: demo ? "Wskaźniki przykładowe" : "GUS Bank Danych Lokalnych (CC BY 4.0)",
+      rows: [
+        target.name + " · TERC " + target.terc + " · rok wskaźników " + data.year + ".",
+        "Profil · " + PROFILES[profile] + ". Zakres · " + scopeLabel + (analysis.same ? " · ten sam typ gminy" : "") + ".",
+        "Gminy w rankingu " + formatValue(results.length) + ".",
+        ...results.slice(0, 3).map((row, index) => (index + 1) + ". " + row.name + " · " + row.county + " · " + formatScore(row.score) + "."),
+      ],
+    });
     part("targetName").textContent = target.name;
     part("count").textContent = formatValue(results.length);
     part("type").textContent = TYPES[target.kind];
