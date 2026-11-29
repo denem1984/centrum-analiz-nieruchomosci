@@ -279,6 +279,12 @@
 - GUGiK HD jest pierwszą opcją fotograficzną w Start, Działkach, RCN i Podobnych. Dostępne są także aktualna warstwa standardowa, Esri oraz archiwum w Działkach.
 - Porównanie środka widoku pokazuje oddzielnie daty arkuszy GUGiK i metadane Esri w danej skali. W trzech zbadanych punktach najnowszy barwny arkusz GUGiK HD wyprzedził datę Esri. [Pomiary i odbiór](reports/m4b4-ortofotomapa.md)
 
+## D43 — Raporty Gemini i Word RCN (2026-11-29)
+
+- W RCN, Działkach i Gminach szkic tworzy się na żądanie. Użytkownik może go poprawić i zatwierdzić przed eksportem. Gemini redaguje tekst na podstawie istniejącego kadru, wyników modułu i bieżącego wyszukiwania. W Gminach można użyć widoku zapisanego w Start dla tej samej lokalizacji. Raport Gemini jest bez sekcji źródeł.
+- RCN zachowuje obecny Word. Gemini stanowi opcjonalny rozdział po treści RCN i ewentualnym dodatku Ofert. Działki i Gminy eksportują zatwierdzony szkic jako osobny PDF.
+- Podgląd lokalny domyślnie działa z tekstem przykładowym. Adaptery wyszukiwania i Gemini mają testy na atrapach HTTP. Ocena rzeczywistych raportów, kosztów i warunków planu oraz ewentualne wdrożenie wymagają osobnego odbioru. [Implementacja i odbiór](reports/ai-gemini-reports.md)
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.
