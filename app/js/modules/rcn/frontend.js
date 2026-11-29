@@ -1,5 +1,8 @@
 import { asFiniteNumber, prepareRcnRecords, recordKey } from "./records.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
+import { matchOffersReport } from "../../location/market-report.js";
+import { loadXlsx } from "../oferty/export.js";
+import { appendOffersToWord, demoRcnWord } from "./report-word.js";
 
 // Frontend port of denem1984/rcn-web-app static/app.js at 85cb2f91348e10fc1fa3491c5e4e0c07b4a952bb.
 export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, context = {} }) {
@@ -38,10 +41,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   })[character]);
   $("rcn-demo-note").hidden = !demo;
   if (demo) {
-    for (const id of ["exportBtn", "pdfBtn"]) {
-      $(id).disabled = true;
-      $(id).title = "Eksport jest dostępny w trybie danych RCN.";
-    }
+    $("exportBtn").disabled = true;
+    $("exportBtn").title = "Eksport XLSX jest dostępny w trybie danych RCN.";
+  }
+  if (shared) {
+    $("reportOffersOptions").hidden = false;
+    $("reportOffersLink").href = (context.startHref ?? "#/start").replace("#/start", "#/oferty");
   }
 
 
@@ -289,6 +294,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   let resultQuery = "";
+  let exportingWord = false;
   let renderedQuery = "";
   let baseRecords = [];
   let similarMode = false;
@@ -1547,6 +1553,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function renderRows(records) {
+    refreshOffersReport();
     const table = $("resultsTable");
     const body = table.querySelector("tbody");
     renderTableHeader();
@@ -2605,36 +2612,75 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("status").textContent = "Błąd eksportu XLSX: " + (err?.message || err);
     }
   });
+  function displayedReportParams() {
+    return Object.fromEntries(new URLSearchParams(renderedQuery));
+  }
+
+  function refreshOffersReport() {
+    if (!shared) return null;
+    const { offers, reason } = matchOffersReport({
+      location, params: displayedReportParams(), records: lastRecords.length, demo,
+    });
+    $("includeOffers").disabled = !offers || exportingWord;
+    if (!offers) $("includeOffers").checked = false;
+    $("reportOffersStatus").textContent = reason
+      ?? ("Gotowe do dołączenia · " + fmtNum(offers.count, 0) + " ofert · " + offers.propertyType + " · " + offers.areaFilter + ".");
+    return offers;
+  }
+
   $("pdfBtn").addEventListener("click", async () => {
+    if (exportingWord || signal.aborted) return;
+    const records = lastRecords;
+    if (!records.length) {
+      $("status").textContent = "Brak rekordów do raportu Word.";
+      return;
+    }
+    const includeOffers = shared && $("includeOffers").checked;
+    const offers = refreshOffersReport();
+    if (includeOffers && !offers) {
+      $("status").textContent = $("reportOffersStatus").textContent;
+      return;
+    }
+    exportingWord = true;
+    $("pdfBtn").disabled = true;
+    refreshOffersReport();
     try {
-      const records = lastRecords;
-      if (!records.length) {
-        $("status").textContent = "Brak rekordów do raportu Word.";
-        return;
-      }
       $("status").textContent = "Przygotowuję raport Word...";
-      const reportParams = Object.fromEntries(new URLSearchParams(renderedQuery).entries());
-      const res = await fetch("/api/export_current.docx", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ records, params: reportParams })
-      });
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || "Błąd raportu Word");
+      const reportParams = displayedReportParams();
+      const stats = demo ? calcClientStats(records) : null;
+      const cfb = demo || includeOffers ? (await loadXlsx(root.ownerDocument)).CFB : null;
+      signal.throwIfAborted();
+      let blob;
+      if (demo) {
+        blob = demoRcnWord({ records, stats, params: reportParams }, cfb, window);
+      } else {
+        const res = await fetch("/api/export_current.docx", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ records, params: reportParams }),
+        });
+        if (!res.ok) throw new Error(await res.text() || "Błąd raportu Word");
+        blob = await res.blob();
       }
-      const blob = await res.blob();
+      if (includeOffers) blob = await appendOffersToWord(blob, offers, reportParams, cfb, window);
+      signal.throwIfAborted();
       const url = URL.createObjectURL(blob);
       const a = root.ownerDocument.createElement("a");
       a.href = url;
-      a.download = "raport_rcn.docx";
+      a.download = includeOffers ? "raport_rcn_z_ofertami.docx" : "raport_rcn.docx";
       root.appendChild(a);
       a.click();
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      $("status").textContent = "Wygenerowano raport Word.";
+      $("status").textContent = includeOffers ? "Wygenerowano raport Word z analizą ofert." : "Wygenerowano raport Word.";
     } catch (err) {
-      $("status").textContent = "Błąd raportu Word: " + (err?.message || err);
+      if (!signal.aborted) $("status").textContent = "Błąd raportu Word: " + (err?.message || err);
+    } finally {
+      exportingWord = false;
+      if (!signal.aborted) {
+        $("pdfBtn").disabled = false;
+        refreshOffersReport();
+      }
     }
   });
 

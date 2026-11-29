@@ -3,6 +3,11 @@
     <div class="top-actions" style="margin-left:auto;"><button id="exportBtn" class="secondary">Eksport XLSX</button><button id="pdfBtn" class="secondary">Raport Word</button></div>
   </header>
   <p id="rcn-demo-note" class="demo-note" hidden>Dane przykładowe. Wyniki służą do sprawdzenia interfejsu.</p>
+  <section id="reportOffersOptions" class="rcn-report-options" aria-label="Opcje raportu Word" hidden>
+    <label class="check"><input type="checkbox" id="includeOffers" disabled aria-describedby="reportOffersStatus"> Dołącz analizę ofert do raportu Word</label>
+    <p id="reportOffersStatus" role="status"></p>
+    <a id="reportOffersLink">Przejdź do Ofert</a>
+  </section>
 
   <nav class="module-tabs" aria-label="Moduły analizy">
     <button class="module-tab active" data-module="lokale" type="button">Lokale</button>

@@ -2,7 +2,7 @@ const scriptUrl = new URL("../../../vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.j
 const integrity = "sha256-DLNT+DDXKIOFSSyD0newWN3qxmTKUc8Tk6of0+K3CTk=";
 const loading = new WeakMap();
 
-function loadXlsx(document) {
+export function loadXlsx(document) {
   const existing = document.defaultView.XLSX;
   if (existing?.version === "0.20.3") return Promise.resolve(existing);
   if (loading.has(document)) return loading.get(document);
