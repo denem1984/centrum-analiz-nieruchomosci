@@ -13,7 +13,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
 | [PR #35](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/35) · `feat/m3c-shared-location` | Wspólny formularz, mapa, słowniki i adaptery pięciu modułów. Punktowa regresja Leaflet oraz odczyt trzech publicznych usług GUGiK potwierdzone w Edge. | `main` po PR #34 |
-| `feat/m9-rcn-oferty-report` | Opcjonalna analiza Ofert w Wordzie RCN, oparta na wspólnej lokalizacji. | Kod PR #35. Kolejność odbioru: Start, potem raport. |
+| [PR #36](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/36) · `feat/m9-rcn-oferty-report` | Opcjonalna analiza Ofert w Wordzie RCN, oparta na wspólnej lokalizacji. | Kod PR #35. Kolejność odbioru: Start, potem raport. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 

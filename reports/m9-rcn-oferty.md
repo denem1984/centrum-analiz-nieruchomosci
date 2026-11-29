@@ -28,8 +28,8 @@ Pełne adresy istniejących żądań opisują testy klienta i macierze. M9 nie d
 ## RAPORT dla kierownika
 
 1. **Status — WYKONANE.** Opcjonalna analiza Ofert w Wordzie RCN jest gotowa do odbioru.
-2. `centrum-analiz-nieruchomosci`, gałąź `feat/m9-rcn-oferty-report`, baza etapu `457407a` z PR #35. Końcowy SHA podaje PR M9.
-3. Zmiany obejmują dane z wyszukiwania Ofert, opcję raportu w RCN, dopisanie sekcji Word, testy oraz opis odbioru.
+2. `centrum-analiz-nieruchomosci`, gałąź `feat/m9-rcn-oferty-report`, baza etapu `457407a` z PR #35. Implementacja `0029a21`. [PR #36](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/36)
+3. Implementacja i dokumentacja etapu objęły 15 plików, `+579/−38` linii. Zmiany obejmują dane z wyszukiwania Ofert, opcję raportu w RCN, dopisanie sekcji Word, testy i opis odbioru.
 4. Spełniono kryteria: zwykły i rozszerzony Word, blokada rozbieżności typu, weryfikacja różnego SIMC i TERC oraz braku wyników, statystyki według odrębnych prób i zachowanie stylów pliku bazowego. Dowody w testach Node i Edge.
 5. `node --test` — 197/197. Dwa przebiegi `scripts/rcn-offers-report-smoke.mjs --headed --browser …` — PASS i zero wysłanych żądań zewnętrznych. Zmienione zasoby podglądu — HTTP 200. Obejrzano zrzuty interfejsu w Edge i wszystkie trzy strony obu plików po renderze.
 6. [FAKT] W pakiecie Windows brakuje LibreOffice potrzebnego skryptowi `render_docx.py`. Układ potwierdzono przez otwarcie i eksport w Microsoft Word oraz rasteryzację PDF przez PDFium. W trybie danych rzeczywistych zestawienie dołącza się lokalnie do dokumentu z istniejącej trasy eksportu.
