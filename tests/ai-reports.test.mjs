@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { AI_REPORT_PATH, AI_SECTIONS, aiDraftText, canExportAiText, validAiInput } from "../app/js/ai/contract.js";
 import { clearStartAiView, readStartAiView, saveStartAiView } from "../app/js/ai/map-view.js";
 import { mountAiReport } from "../app/js/ai/report-ui.js";
 import { createGeminiReport } from "../scripts/ai-reports.mjs";
+import { limitTrialReport, parseTrialLimit, readTrialSummary } from "../scripts/ai-trial.mjs";
 import { createAiPreview } from "../scripts/serve-ai.mjs";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 
-const image = { mime: "image/jpeg", data: "/9j/4AAQ" };
+const image = { mime: "image/jpeg", data: "/9j/4AAQ", baseTiles: 4 };
 const context = {
   module: "rcn", demo: false, location: "Olsztyn · warmińsko-mazurskie", searchArea: "Olsztyn warmińsko-mazurskie",
   facts: ["Liczba rekordów 12."], mapNote: "Położenie znaczników RCN.", map: image,
@@ -54,14 +58,19 @@ test("kadr ze Startu dotyczy dokładnie tej samej lokalizacji i tego samego tryb
 
 test("Brave wyszukuje bieżące informacje dla okolicy, Gemini dostaje kadr i fragmenty bez adresów URL", async () => {
   const requests = [];
+  const metrics = {};
   const service = createGeminiReport({ searchKey: "fake-search", modelKey: "fake-model",
     now: () => new Date(researchedAt),
     fetchImpl: async (url, options) => {
       requests.push([new URL(url), options]);
-      return Response.json(requests.length === 1 ? searchResponse : modelResponse(sections));
+      return Response.json(requests.length === 1 ? searchResponse : {
+        ...modelResponse(sections),
+        usageMetadata: { promptTokenCount: 2608, candidatesTokenCount: 250, thoughtsTokenCount: 24 },
+      });
     },
   });
-  assert.deepEqual(await service(context, new AbortController().signal), { text, researchedAt, demo: false });
+  assert.deepEqual(await service(context, new AbortController().signal, (value) => Object.assign(metrics, value)), { text, researchedAt, demo: false });
+  assert.deepEqual(metrics, { searchRequests: 1, searchResults: 1, modelRequests: 1, inputTokens: 2608, outputTokens: 250, thinkingTokens: 24 });
   assert.equal(requests.length, 2);
   const [[search, searchOptions], [model, modelOptions]] = requests;
   assert.equal(search.origin + search.pathname, "https://api.search.brave.com/res/v1/web/search");
@@ -78,6 +87,47 @@ test("Brave wyszukuje bieżące informacje dla okolicy, Gemini dostaje kadr i fr
   assert.deepEqual(prompt.snippets, [{ title: "Inwestycje w Olsztynie", date: "2026-11-23", excerpt: "Tekst artykułu." }]);
   assert.equal(body.tools, undefined);
   assert.equal(body.generationConfig.responseMimeType, "application/json");
+});
+
+test("próba rezerwuje limit przed wywołaniem, zachowuje go po restarcie i zapisuje wyłącznie metryki", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "ai-trial-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const path = join(directory, "usage.json");
+  const signal = new AbortController().signal;
+  const limit = parseTrialLimit("3");
+  assert.throws(() => parseTrialLimit("12"), /uzgodnieniu/);
+  let calls = 0;
+  const generate = async (_input, _signal, record) => {
+    calls += 1;
+    const state = await readTrialSummary(path);
+    assert.equal(state.reserved, calls);
+    assert.equal(state.attempts.at(-1).state, "started");
+    record({ searchRequests: 1, searchResults: 2, modelRequests: 1 });
+    if (calls === 2) throw new Error("błąd po wysłaniu żądania");
+    record({ inputTokens: 8000, outputTokens: 2000, thinkingTokens: 400 });
+    return { text };
+  };
+  const run = () => limitTrialReport(generate, { limit, path });
+  await assert.rejects(run()({ ...context, module: "gminy", map: null }, signal), /widok mapy/);
+  await assert.rejects(run()({ ...context, map: { ...image, baseTiles: 0 } }, signal), /Podkład/);
+  assert.equal((await readTrialSummary(path)).reserved, 0);
+  await run()(context, signal);
+  await assert.rejects(run()(context, signal), /błąd po wysłaniu/);
+  await run()({ ...context, module: "dzialki" }, signal);
+  await assert.rejects(run()(context, signal), { statusCode: 429 });
+  await assert.rejects(limitTrialReport(generate, { limit: 6, path })(context, signal), /innego limitu/);
+  assert.equal(calls, 3);
+  const summary = await readTrialSummary(path);
+  assert.equal(summary.remaining, 0);
+  assert.equal(summary.missingUsage, 1);
+  assert.equal(summary.knownUsd, 0.0318);
+  assert.deepEqual(summary.attempts.map(({ state }) => state), ["ok", "failed", "ok"]);
+  const stored = await readFile(path, "utf8");
+  for (const privateValue of [context.location, context.facts[0], image.data, sections.map]) assert.ok(!stored.includes(privateValue));
+
+  await writeFile(path, "niekompletny licznik", "utf8");
+  await assert.rejects(run()(context, signal), /Nieczytelny licznik/);
+  assert.equal(calls, 3);
 });
 
 test("błędne i puste wyszukiwanie kończy raport bez modelu, a odpowiedź ze źródłami blokuje eksport", async () => {

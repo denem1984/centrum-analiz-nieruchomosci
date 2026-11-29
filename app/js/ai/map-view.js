@@ -28,5 +28,6 @@ export async function captureAiView(mapNode, signal, note) {
   if (!view.drawn || !data || data.length > MAP_IMAGE_LIMIT) {
     throw new Error("Nie udało się zapisać czytelnego widoku. Poczekaj na warstwy lub zmień podkład.");
   }
-  return { map: { mime: "image/jpeg", data }, mapNote: [...view.notices, note].filter(Boolean).join(" ").slice(0, 700) };
+  return { map: { mime: "image/jpeg", data, baseTiles: view.baseTiles },
+    mapNote: [...view.notices, note].filter(Boolean).join(" ").slice(0, 700) };
 }

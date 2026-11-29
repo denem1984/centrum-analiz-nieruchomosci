@@ -9,12 +9,13 @@ import { buildBrowserLaunchArgs, CdpConnection, waitForDebugger } from "./browse
 import { createAiPreview } from "./serve-ai.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [edge] = process.argv.slice(2);
-assert.ok(edge, 'Użycie: node scripts/ai-browser-smoke.mjs "ścieżka do Edge"');
+const [edge, flag, customTask] = process.argv.slice(2);
+assert.ok(edge && (!flag || flag === "--task" && customTask), 'Użycie: node scripts/ai-browser-smoke.mjs "ścieżka do Edge" [--task identyfikator]');
+const task = customTask ?? "m-ai-reports";
 const artifacts = resolve(".local-results", "ai-browser-smoke");
 await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "run-"));
-const budget = await openSmokeBudget(resolve(".local-results", "budgets", "m-ai-reports.json"), "m-ai-reports");
+const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 try { assert.ok(await budget.reserveLaunch(), "Wyczerpano budżet testów przeglądarkowych"); } finally { await budget.close(); }
 const server = createAiPreview();
 server.listen(0, "127.0.0.1");
@@ -62,7 +63,7 @@ async function check(expression) {
   }
   await screenshot("blad");
   throw new Error(expression + " · " + await evaluate(
-    "Array.from(document.querySelectorAll('[data-ai-report], #start-ai-view-status')).map(node => node.textContent).join(' / ') + (rcnRoot?.textContent || '').slice(0, 800)",
+    "rcn('status')?.textContent ?? Array.from(document.querySelectorAll('[data-ai-report], #start-ai-view-status')).map(node => node.textContent).join(' / ')",
   ));
 }
 
@@ -106,7 +107,7 @@ try {
     if (!local) external.push(url.hostname + url.pathname);
     if (local && url.pathname === "/api/ai-report") {
       const { module, map, mapNote } = JSON.parse(params.request.postData);
-      reports.push({ module, map: Boolean(map), mapNote });
+      reports.push({ module, map: Boolean(map), baseTiles: map?.baseTiles, mapNote });
     }
     void page.command(local ? "Fetch.continueRequest" : "Fetch.failRequest", {
       requestId: params.requestId, ...(!local && { errorReason: "BlockedByClient" }),
@@ -147,7 +148,7 @@ try {
   await evaluate("part('oferty','form').requestSubmit()");
   await check("part('oferty','status').textContent.includes('Znaleziono')");
   await evaluate("go('rcn')");
-  await check("rcn('searchBtn') && !rcn('searchBtn').disabled");
+  await check("rcn('status')?.textContent.includes('Wybrano moduł: Lokale') && !rcn('searchBtn').disabled");
   await evaluate("rcn('searchBtn').click()");
   await check("rcn('status').textContent.includes('W tabeli: 12')");
   await draft("rcn");
@@ -171,6 +172,7 @@ try {
   await evaluate("rcn('map').querySelector('.leaflet-control-zoom-in').click()");
   await check("panel('rcn').querySelector('input').disabled && panel('rcn').querySelector('[role=status]').textContent.includes('Zmieniono zakres')");
   assert.deepEqual(reports.map(({ module, map }) => [module, map]), [["gminy", true], ["dzialki", true], ["rcn", true]]);
+  assert.ok(reports.every(({ baseTiles }) => Number.isSafeInteger(baseTiles) && baseTiles >= 0));
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   console.log("PASS Start/Gminy, Działki, RCN (3 warianty Word) i unieważnienie kadru. " + output);

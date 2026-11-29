@@ -24,6 +24,14 @@ function plainSnippet(value, limit) {
   return typeof value === "string" ? value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, limit) : "";
 }
 
+function tokenUsage(metadata) {
+  return Object.fromEntries([
+    ["inputTokens", metadata?.promptTokenCount],
+    ["outputTokens", metadata?.candidatesTokenCount],
+    ["thinkingTokens", metadata?.thoughtsTokenCount],
+  ].filter(([, count]) => Number.isSafeInteger(count) && count >= 0));
+}
+
 async function checkedJson(fetchImpl, url, options, message) {
   try {
     const response = await fetchImpl(url, { ...options, redirect: "error" });
@@ -34,13 +42,15 @@ async function checkedJson(fetchImpl, url, options, message) {
 
 export function createGeminiReport({ searchKey, modelKey, fetchImpl = globalThis.fetch, now = () => new Date() }) {
   if (!searchKey || !modelKey) throw new Error("Konfiguracja wyszukiwania i Gemini jest niekompletna.");
-  return async function generate(input, signal) {
+  return async function generate(input, signal, recordMetrics = () => {}) {
     const searchUrl = new URL(SEARCH_ENDPOINT);
     searchUrl.search = new URLSearchParams({
       q: input.searchArea + " " + AI_MODULES[input.module].search,
       country: "PL", search_lang: "pl", count: "6", freshness: "py", text_decorations: "false",
       result_filter: "web", safesearch: "moderate",
     });
+    signal.throwIfAborted();
+    recordMetrics({ searchRequests: 1 });
     const search = await checkedJson(fetchImpl, searchUrl, {
       headers: { Accept: "application/json", "X-Subscription-Token": searchKey },
       signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
@@ -49,6 +59,7 @@ export function createGeminiReport({ searchKey, modelKey, fetchImpl = globalThis
       title: plainSnippet(entry?.title, 180), date: plainSnippet(entry?.page_age, 40),
       excerpt: plainSnippet(entry?.description, 600),
     })).filter(({ title, excerpt }) => title && excerpt);
+    recordMetrics({ searchResults: snippets.length });
     if (!snippets.length) throw new Error("Wyszukiwanie nie zwróciło materiału. Spróbuj ponownie później.");
     const researchedAt = now().toISOString();
     const parts = [{ text: JSON.stringify({
@@ -57,6 +68,7 @@ export function createGeminiReport({ searchKey, modelKey, fetchImpl = globalThis
     }) }];
     if (input.map) parts.push({ inlineData: { mimeType: input.map.mime, data: input.map.data } });
     signal.throwIfAborted();
+    recordMetrics({ modelRequests: 1 });
     const response = await checkedJson(fetchImpl, GEMINI_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": modelKey },
@@ -67,6 +79,7 @@ export function createGeminiReport({ searchKey, modelKey, fetchImpl = globalThis
       }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(40000)]),
     }, "Gemini nie odpowiedział. Spróbuj ponownie później.");
+    recordMetrics(tokenUsage(response?.usageMetadata));
     let text;
     try {
       const candidate = response?.candidates?.[0];

@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { AI_REPORT_PATH, MAP_IMAGE_LIMIT, validAiInput } from "../app/js/ai/contract.js";
 import { createGeminiReport, demoGeminiReport } from "./ai-reports.mjs";
 import { createStaticServer, readPort } from "./serve.mjs";
+import { limitTrialReport, parseTrialLimit } from "./ai-trial.mjs";
 
 const MAX_BODY = MAP_IMAGE_LIMIT + 32_000;
 
@@ -72,7 +73,7 @@ export function createAiPreview({ liveReport, dayLimit = 12 } = {}) {
           }
         }
       } catch (error) {
-        json(response, 502, { error: error.message });
+        json(response, [400, 429].includes(error.statusCode) ? error.statusCode : 502, { error: error.message });
       } finally {
         busy = false;
       }
@@ -84,10 +85,14 @@ export function createAiPreview({ liveReport, dayLimit = 12 } = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const port = readPort(args.includes("--port") || args.some((arg) => arg.startsWith("--port=")) ? args : ["8091"]);
+  const trial = args.find((arg) => arg.startsWith("--trial-limit"));
+  const trialLimit = trial ? parseTrialLimit(trial.split("=")[1]) : null;
+  if (trialLimit && !args.includes("--live")) throw new Error("Rejestrowana próba wymaga uruchomienia z --live.");
   let liveReport;
   if (args.includes("--live")) {
     const { AI_BRAVE_SEARCH_KEY: searchKey, AI_GEMINI_KEY: modelKey } = process.env;
     liveReport = createGeminiReport({ searchKey, modelKey });
+    if (trialLimit) liveReport = limitTrialReport(liveReport, { limit: trialLimit });
   }
   const server = createAiPreview({ liveReport });
   server.requestTimeout = 20_000;

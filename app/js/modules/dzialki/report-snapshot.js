@@ -117,7 +117,7 @@ export async function captureReportMap(mapNode, signal, { maxSize = 2000, jpegQu
           ctx.globalAlpha = item.opacity;
           ctx.drawImage(image, x, y, width, height);
           drawn += 1;
-          if (item.base) baseCount += 1;
+          if (item.base && (image.naturalWidth ?? image.width) > 1 && (image.naturalHeight ?? image.height) > 1) baseCount += 1;
         } catch { missing += 1; }
         finally { ctx.globalAlpha = 1; }
       } else missing += 1;
@@ -126,5 +126,5 @@ export async function captureReportMap(mapNode, signal, { maxSize = 2000, jpegQu
   if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
   if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
   const image = jpegQuality ? canvas.toDataURL("image/jpeg", jpegQuality) : canvas.toDataURL("image/png");
-  return { width: canvas.width, height: canvas.height, image, attributions, notices, drawn };
+  return { width: canvas.width, height: canvas.height, image, attributions, notices, drawn, baseTiles: baseCount };
 }

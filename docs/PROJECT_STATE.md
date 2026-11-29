@@ -2,9 +2,9 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: raporty Gemini do odbioru lokalnego
+## Obecnie: ograniczona próba raportów Gemini
 
-RCN, Działki i Gminy otrzymały szkic Gemini do redakcji i zatwierdzenia. W RCN tekst jest opcjonalnym dodatkiem do obecnego Worda. W Działkach i Gminach dostępny jest osobny PDF. Podgląd zwraca tekst oznaczony jako przykładowy. [Podgląd lokalny](http://127.0.0.1:8091/?start=demo#/start) · [Scenariusz odbioru](../reports/ai-gemini-reports.md)
+Właściciel zatwierdził edytowalne szkice Gemini, opcjonalny rozdział Word RCN i PDF dla Działek i Gmin. [PR #39](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/39) scalono jako `eaf2669`. Przygotowanie próby na rzeczywistych mapach i danych z internetu jest niezależne od decyzji o budżecie. [Podgląd demonstracyjny](http://127.0.0.1:8091/?start=demo#/start) · [Scenariusz próby](../reports/ai-live-trial.md)
 
 Właściciel zatwierdził podkłady GUGiK HD i standardowy oraz porównanie dat i piksela źródłowego z Esri. [PR #38](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/38) scalono jako `4111b7f`. [Pomiary ortofotomapy](../reports/m4b4-ortofotomapa.md)
 
@@ -16,7 +16,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| `feat/ai-gemini-reports` | Gemini dla RCN, Działek i Gmin oraz podgląd demonstracyjny. | `main` po scaleniu PR #38. |
+| `feat/ai-live-trial` | Ograniczona próba i licznik prób dostawców. | `main` po scaleniu PR #39. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 
@@ -44,7 +44,7 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd raportów Gemini można wznowić z katalogu projektu poleceniem `node scripts/serve-ai.mjs --port 8091`.
 
-**Szacunkowo około 86% projektu wykonane, około 14% pozostało.** Odbiór Gemini jest otwarty. Punkt za rzeczywisty pomiar jakości i kosztu pozostaje do zaliczenia.
+**Szacunkowo około 86% projektu wykonane, około 14% pozostało.** Odbiór implementacji Gemini jest zakończony. Punkt za rzeczywisty pomiar jakości i kosztu pozostaje do zaliczenia.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -150,7 +150,7 @@ W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późni
 | M5–M8 | Plan podetapów poniżej; RCN według D32 | RCN wykorzystuje istniejący kod, obliczenia i bazę R2; poprawki prezentacji według przeglądu. Pozostałe moduły zachowują pełny parytet |
 | M9 | Word RCN zaakceptowany, [raport zbiorczy M9c](../reports/m9c-raport-zbiorczy.md) do odbioru | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
 | M10 | Instrukcja wdrożenia podglądowego i odbiór | Wdrożenie wykonuje właściciel; smoke prawdziwej domeny |
-| AI | Implementacja do akceptacji w podglądzie. [Próba właściciela](../reports/ai-gemini-reports.md) | Widok mapy, bieżący internet i eksport szkicu bez bibliografii. Jakość i koszt odpowiedzi dostawców do pomiaru. |
+| AI | Raporty zatwierdzone i scalone w #39. [Ograniczona próba](../reports/ai-live-trial.md) | Widok mapy, bieżący internet i eksport szkicu bez bibliografii. Jakość i koszt odpowiedzi dostawców do pomiaru. |
 
 ## Inwentarz i plan M5–M10
 
