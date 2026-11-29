@@ -1,11 +1,17 @@
 import { formatOfferNumber as format } from "../oferty/results.js";
-import { AI_SECTIONS } from "../../ai/contract.js";
 
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const documentPath = "word/document.xml";
 const utf8 = new TextEncoder();
 const dateTime = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
+const levelLabels = [
+  ["1–2 piętro", "Kondygnacje 1–2"],
+  ["3–4 piętro", "Kondygnacje 3–4"],
+  ["5 piętro i wyżej", "Kondygnacja 5 lub wyższa"],
+  ["piętrem, ekspozycją", "kondygnacją, ekspozycją"],
+  ["ekspozycji, piętra oraz", "ekspozycji, kondygnacji oraz"],
+];
 
 export function offerReportLines(offers, rcn) {
   const { place, totalPrices, unitPrices } = offers;
@@ -43,7 +49,7 @@ function wordParagraph(xml, text, kind) {
   const p = node("p");
   if (kind) {
     const props = node("pPr", p);
-    node("pStyle", props).setAttributeNS(word, "w:val", { title: "Title", appendix: "Heading1", subheading: "Heading2" }[kind]);
+    node("pStyle", props).setAttributeNS(word, "w:val", kind === "title" ? "Title" : "Heading1");
     node("keepNext", props);
     if (kind === "appendix") node("pageBreakBefore", props);
   }
@@ -52,7 +58,7 @@ function wordParagraph(xml, text, kind) {
     const props = node("rPr", run);
     node("b", props);
     node("color", props).setAttributeNS(word, "w:val", "000000");
-    node("sz", props).setAttributeNS(word, "w:val", { title: "44", appendix: "36", subheading: "25" }[kind]);
+    node("sz", props).setAttributeNS(word, "w:val", kind === "title" ? "44" : "36");
   }
   node("t", run).textContent = String(text).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
   return p;
@@ -71,21 +77,43 @@ function zipWord(cfb, archive) {
   return new Blob([cfb.write(archive, { type: "array", fileType: "zip", compression: true })], { type: mime });
 }
 
-export function appendOffersToWord(base, offers, rcn, cfb, window) {
-  return appendWordSection(base, { title: "Analiza cen ofertowych", lines: offerReportLines(offers, rcn) }, cfb, window);
+function updateLevelLabels(body) {
+  let changed = false;
+  for (const node of body.getElementsByTagNameNS(word, "t")) {
+    const text = node.textContent;
+    if (text === "Piętro") {
+      // The original table column is narrow. Keep its width and allow a natural break.
+      const hyphen = body.ownerDocument.createElementNS(word, "w:softHyphen");
+      const tail = body.ownerDocument.createElementNS(word, "w:t");
+      node.textContent = "Kondy";
+      tail.textContent = "gnacja";
+      node.after(hyphen, tail);
+      changed = true;
+      continue;
+    }
+    const updated = levelLabels.reduce((value, [oldLabel, newLabel]) => value.replaceAll(oldLabel, newLabel), text);
+    if (text !== updated) {
+      node.textContent = updated;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
-export async function appendWordSection(base, { title, lines }, cfb, window) {
+export async function prepareRcnWord(base, offers, rcn, cfb, window) {
   const archive = cfb.read(new Uint8Array(await base.arrayBuffer()), { type: "array" });
   const part = cfb.find(archive, "/" + documentPath);
   if (!part?.content) throw new Error("Raport RCN nie zawiera dokumentu Word.");
   const { xml, body } = readDocument(new TextDecoder("utf-8", { fatal: true }).decode(part.content), window);
-  const section = Array.from(body.children).findLast((item) => item.namespaceURI === word && item.localName === "sectPr") ?? null;
-  const paragraphs = [
-    wordParagraph(xml, title, "appendix"),
-    ...lines.map((line) => wordParagraph(xml, line, Object.values(AI_SECTIONS).includes(line) ? "subheading" : undefined)),
-  ];
-  for (const paragraph of paragraphs) body.insertBefore(paragraph, section);
+  const updated = updateLevelLabels(body);
+  if (offers) {
+    const section = Array.from(body.children).findLast((item) => item.namespaceURI === word && item.localName === "sectPr") ?? null;
+    const paragraphs = [
+      wordParagraph(xml, "Analiza cen ofertowych", "appendix"),
+      ...offerReportLines(offers, rcn).map((line) => wordParagraph(xml, line)),
+    ];
+    for (const paragraph of paragraphs) body.insertBefore(paragraph, section);
+  } else if (!updated) return base;
   const bytes = utf8.encode(new window.XMLSerializer().serializeToString(xml));
   part.content = bytes;
   part.size = bytes.length;
@@ -105,6 +133,8 @@ export function demoRcnWord({ records, stats, params }, cfb, window) {
     wordParagraph(xml, "Liczba transakcji " + format(records.length) + ". Liczba stawek w statystykach " + format(stats.price_m2_count) + "."),
     wordParagraph(xml, "Mediana ceny transakcyjnej " + format(stats.median_price_m2, "\u00a0zł/m²") + "."),
   );
+  const referenceLevel = records.find(({ floor }) => floor != null)?.floor;
+  if (referenceLevel != null) body.append(wordParagraph(xml, "Kondygnacja przykładowego lokalu · " + referenceLevel + "."));
   add(documentPath, new window.XMLSerializer().serializeToString(xml));
   return zipWord(cfb, archive);
 }

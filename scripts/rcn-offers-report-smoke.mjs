@@ -9,15 +9,16 @@ import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugg
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [headed, browserFlag, browserArg] = process.argv.slice(2);
-assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg,
-  'Użycie: node scripts/rcn-offers-report-smoke.mjs --headed --browser "ścieżka do Edge"');
+const [headed, browserFlag, browserArg, flag, customTask] = process.argv.slice(2);
+assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg && (!flag || flag === "--task" && customTask),
+  'Użycie: node scripts/rcn-offers-report-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa]');
+const task = customTask ?? "m9-rcn-oferty";
 const browserPath = chooseBrowserPath({ explicitPath: browserArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "rcn-offers-report-smoke");
 await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "run-"));
-const budget = await openSmokeBudget(resolve(".local-results", "budgets", "m9-rcn-oferty.json"), "m9-rcn-oferty");
+const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 try { assert.ok(await budget.reserveLaunch(), "Wyczerpano budżet M9"); } finally { await budget.close(); }
 const profile = join(output, "profile");
 const child = spawn(browserPath, buildBrowserLaunchArgs({ headed: true, profile }), { stdio: "ignore" });
@@ -67,7 +68,7 @@ async function check(expression) {
 
 async function openRcn() {
   await evaluate("go('rcn')");
-  await check("rcn('searchBtn') && !rcn('searchBtn').disabled");
+  await check("rcn('status')?.textContent.includes('Wybrano moduł: Lokale') && !rcn('searchBtn').disabled");
   await evaluate("rcn('searchBtn').click()");
   await check("rcn('status').textContent.includes('W tabeli: 12')");
 }
@@ -133,7 +134,8 @@ try {
   await evaluate("rcn('pdfBtn').click()");
   const standard = await readDownload("raport_rcn.docx");
   assert.match(standard, /Raport cen transakcyjnych RCN/);
-  assert.doesNotMatch(standard, /Analiza cen ofertowych/);
+  assert.match(standard, /Kondygnacja przykładowego lokalu · 1/);
+  assert.doesNotMatch(standard, /Analiza cen ofertowych|Gemini/);
   await lookupOffers("dom");
   await openRcn();
   await check("rcn('includeOffers').disabled && rcn('reportOffersStatus').textContent.includes('typu „mieszkanie”')");
@@ -150,14 +152,15 @@ try {
   assert.ok(combined.includes("pageBreakBefore"));
   assert.doesNotMatch(combined, /example\.com/);
   assert.deepEqual(await evaluate(`await (async () => {
-    const { appendOffersToWord } = await import("/js/modules/rcn/report-word.js");
+    const { prepareRcnWord } = await import("/js/modules/rcn/report-word.js");
     const cfb = window.XLSX.CFB;
     const encode = (value) => new TextEncoder().encode(value);
     const decode = (value) => new TextDecoder().decode(value);
     const archive = cfb.utils.cfb_new();
     const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     cfb.utils.cfb_add(archive, "word/document.xml", encode(
-      '<w:document xmlns:w="' + ns + '"><w:body><w:p><w:r><w:t>RCN bazowy</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+      '<w:document xmlns:w="' + ns + '"><w:body><w:p><w:r><w:t>RCN bazowy</w:t></w:r></w:p>'
+      + '<w:p><w:r><w:t>Grupa „1–2 piętro”</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
     ));
     cfb.utils.cfb_add(archive, "word/styles.xml", encode('<w:styles xmlns:w="' + ns + '"/>'));
     const base = new Blob([cfb.write(archive, { type: "array", fileType: "zip", compression: true })]);
@@ -165,13 +168,15 @@ try {
       propertyType: "mieszkanie", at: "2026-10-01T10:00:00Z", areaFilter: "bez filtra powierzchni",
       count: 1, totalPrices: { count: 1, mean: 10000, median: 10000 },
       unitPrices: { count: 1, mean: 1000, median: 1000 } };
-    const docx = await appendOffersToWord(base, data, {}, cfb, window);
+    const docx = await prepareRcnWord(base, data, {}, cfb, window);
+    const unchanged = await prepareRcnWord(docx, null, {}, cfb, window);
     const files = cfb.read(new Uint8Array(await docx.arrayBuffer()), {type:"array"});
     const xml = new DOMParser().parseFromString(decode(cfb.find(files, "/word/document.xml").content), "application/xml");
     const body = xml.getElementsByTagNameNS(ns, "body")[0];
     return [body.firstElementChild.textContent, body.lastElementChild.localName, body.textContent.includes("Przykład & test"),
+      body.textContent.includes("Grupa „Kondygnacje 1–2”"), unchanged === docx,
       decode(cfb.find(files, "/word/styles.xml").content) === '<w:styles xmlns:w="' + ns + '"/>'];
-  })()`), ["RCN bazowy", "sectPr", true, true]);
+  })()`), ["RCN bazowy", "sectPr", true, true, true, true]);
   await evaluate("rcn('pdfBtn').scrollIntoView({block:'center'})");
   await screenshot("raport-rcn-z-ofertami");
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });

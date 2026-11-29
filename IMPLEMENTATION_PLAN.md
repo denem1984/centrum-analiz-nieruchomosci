@@ -12,7 +12,7 @@ M4d.2 → M4d.3 → M4e → M4f → M3b (słowniki) → M5–M8 (moduły) → M3
 
 M3c według D39 obejmuje formularz i mapę Startu, wspólną lokalizację jednostki, adresu lub działki, zachowanie odnośników v1 i podłączenie modułów. Kryterium odbioru to jedno wyszukanie, po którym RCN, Oferty, Działki, Podobne i Gminy użyją potrzebnych im pól. Test powinien objąć powtarzalne nazwy, brak wymaganego pola oraz zmianę lokalizacji po wykonaniu analizy. [Projekt formularza](docs/shared-location-start.md).
 
-D30 wymaga podsumowania, lokalnego podglądu, estymacji i akceptacji po większych etapach. D31 pomija rodzinę działek opartą na wspólnym numerze. D32 ustala wykorzystanie obecnego kodu i danych RCN z R2, z poprawkami prezentacji. Raporty AI (D29, D43) wykorzystują istniejący widok mapy i bieżące wyniki wyszukiwania. Moduły udostępniają edytowalny szkic bez sekcji źródeł. Implementacja jest do odbioru w podglądzie, a walidacja jakości odpowiedzi i kosztu dostawców stanowi oddzielny krok. [Analiza możliwości](docs/ai-reports-feasibility.md) · [Odbiór lokalny](reports/ai-gemini-reports.md)
+D30 wymaga podsumowania, lokalnego podglądu, estymacji i akceptacji po większych etapach. D31 pomija rodzinę działek opartą na wspólnym numerze. D32 ustala wykorzystanie obecnego kodu i danych RCN z R2, z poprawkami prezentacji. D43 przywraca dotychczasowe raporty bez AI i ujednolica termin „kondygnacja” w Wordzie RCN. [Odbiór poprawki](reports/rcn-word-levels.md)
 
 ## Etapy i zależności
 

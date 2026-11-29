@@ -31,7 +31,7 @@ Aktualizacja właściciela z 2026-11-27 (zadanie przejęcia) ma pierwszeństwo p
 - Właściciel podejmuje decyzje produktowe, autoryzuje wdrożenia i wykonuje testy ręczne. Agent scala sprawdzone PR-y; zatrzymanie po większych etapach i akceptacja kontynuacji nadal obowiązują.
 - Pełny parytet wszystkich opcji jest wymagany. Kompletność i poprawność danych mają pierwszeństwo przed szybkością. Alternatywę opisz w DECISIONS.md i macierzy; utrata funkcji wymaga decyzji właściciela.
 - Wyjątek właściciela: nie przenoś „rodziny działek” opartej na wspólnym numerze bazowym. Funkcja wróci wyłącznie po znalezieniu i zweryfikowaniu wiarygodnych danych historii podziałów; brak takiego źródła oznacza pominięcie opcji (D31).
-- Raporty AI: widok mapy + bieżący internet, bez wewnętrznej bazy wiedzy DENEM i bez sekcji źródeł w raporcie. Nie generuj obrazów. Nie uruchamiaj płatnych wywołań ani nowej infrastruktury w ramach samej analizy możliwości. D5 bez logowania pozostaje w mocy.
+- Raporty zachowują formę sprzed integracji AI. Zgodnie z D43 raporty nie używają modeli ani usług wyszukiwania AI. D5 bez logowania pozostaje w mocy.
 - D5 (ostateczna decyzja właściciela 2026-11-27): aplikacja w ogóle nie będzie miała logowania. Nie implementuj bramek dostępu ani nie przenoś ich ze starych frontów. D8 nie dotyczy.
 - Każde zadanie dotyczące interfejsu musi zawierać test startowy aplikacji (z atrapą DOM) oraz opis ręcznego sprawdzenia; zielone testy jednostkowe same nie dowodzą, że strona się uruchamia.
 - Zadania z mapą/zewnętrznymi usługami wymagają scenariusza browser-smoke uruchamianego przez właściciela; raport nie może twierdzić, że żądania odpowiadają starej aplikacji bez tabeli „stary front vs nowa aplikacja” i testu URL.

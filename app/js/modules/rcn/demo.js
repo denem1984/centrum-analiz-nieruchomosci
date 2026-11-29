@@ -35,6 +35,7 @@ function recordsForPlace(place, layer, built) {
       analysis_included: true,
       market: index % 3 ? "wtorny" : "pierwotny",
       right: "wlasnosc", function: land ? "" : "mieszkalna",
+      floor: land ? null : index % 6 + 1,
       land_use: land ? (index % 3 ? "gruntyZabudowaneIZurbanizowane" : "gruntyRolne") : "",
       tran_cena_brutto: price, nier_cena_brutto: price, lok_cena_brutto: land ? null : price,
       is_built_land: built, land_record_type_label: built ? "grunt zabudowany" : "grunt niezabudowany",

@@ -5,8 +5,6 @@ import { demoMunicipalities } from "./demo.js";
 import { findMunicipalities, formatScore, formatValue, INDICATORS, PROFILES, rankMunicipalities, readMunicipalities, TYPES } from "./model.js";
 import { downloadGminyPdf } from "./pdf.js";
 import { gminyView } from "./view.js";
-import { mountAiReport } from "../../ai/report-ui.js";
-import { readStartAiView } from "../../ai/map-view.js";
 
 export const MUNICIPALITIES_URL = new URL("../../../data/gminy/bdl.json", import.meta.url).href;
 const label = (item) => item.name + " · " + TYPES[item.kind] + " · " + item.county + " · " + item.voivodeship;
@@ -44,28 +42,6 @@ function mountGminy(container, context) {
   let report;
   let exporting = false;
   const selected = new Set();
-  const aiReport = mountAiReport(root, {
-    module: "gminy", demo: Boolean(context.startDemo || demo), lifetime: signal,
-    ready: () => Boolean(analysis),
-    readContext() {
-      if (!analysis) throw new Error("Najpierw oblicz podobieństwo gmin.");
-      const { target, profile, scopeLabel, results } = analysis;
-      const rows = report?.rows ?? results.slice(0, 3);
-      const area = [target.name, target.county, target.voivodeship].filter(Boolean).join(" ");
-      return {
-        location: ([target.name, "gmina " + TYPES[target.kind].toLowerCase(), "powiat " + target.county,
-          target.voivodeship, "TERC " + target.terc].join(" · ")).slice(0, 240),
-        searchArea: area.slice(0, 160),
-        mapView: readStartAiView(location, Boolean(context.startDemo)),
-        mapNote: "Nie ma zapisanego widoku mapy ze Startu. Opisz ograniczenie i nie twórz obserwacji mapy.",
-        facts: [
-          "Wskaźniki z " + data.year + " r. Profil " + PROFILES[profile] + ". Zakres " + scopeLabel + ". Łącznie " + results.length + " gmin porównawczych.",
-          ...INDICATORS.map(({ title, unit }, i) => title + " " + formatValue(target.values[i]) + " " + unit + ". Waga " + analysis.weights[i] + "%."),
-          ...rows.slice(0, 6).map((row) => (row.name + " · " + row.county + " · podobieństwo " + formatScore(row.score) + ".").slice(0, 320)),
-        ],
-      };
-    },
-  });
   part("demo").hidden = !demo;
   if (context.localPreview) {
     const link = part("previewLink");
@@ -197,7 +173,6 @@ function mountGminy(container, context) {
 
   function clearReport() {
     report = null;
-    aiReport.invalidate();
     part("comparison").hidden = true;
     part("details").replaceChildren();
     part("export").disabled = true;
@@ -323,7 +298,6 @@ function mountGminy(container, context) {
     if (!analysis || !selected.size) return;
     const rows = analysis.results.filter(({ terc }) => selected.has(terc));
     report = { analysis, rows, source: data.source, year: data.year };
-    aiReport.invalidate();
     part("details").replaceChildren(...rows.map((row) => detailCard(row, analysis.target, analysis.weights)));
     part("comparison").hidden = false;
     part("export").disabled = exporting;
