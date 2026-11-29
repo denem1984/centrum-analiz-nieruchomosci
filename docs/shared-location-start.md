@@ -65,7 +65,7 @@ Jednokrotny wybór w Start ma pokazać lokalizację na mapie i zasilić moduły.
 
 ## Wybór całej miejscowości i filtrowanie ulic
 
-Następny etap zamówiony przez właściciela. Formularz ma jasno pokazywać, że po wybraniu miejscowości można od razu zatwierdzić lokalizację. Kontekst całej miejscowości zachowuje jej SIMC i TERC oraz usuwa pozostałą po wcześniejszym wyborze ulicę i numer. RCN i Oferty używają miejscowości jako wspólnego zakresu zgodnie ze swoimi bieżącymi filtrami.
+Formularz pozwala po wybraniu miejscowości od razu zatwierdzić lokalizację. Kontekst całej miejscowości zachowuje jej SIMC i TERC oraz usuwa pozostałą po wcześniejszym wyborze ulicę i numer. RCN i Oferty używają miejscowości jako wspólnego zakresu zgodnie ze swoimi bieżącymi filtrami. [Wyniki](../reports/start-place-street-search.md)
 
 Pole ulicy filtruje słownik wybranej miejscowości podczas wpisywania. Wyszukiwanie ignoruje wielkość liter, polskie znaki i typowe przedrostki, a dopasowanie można potwierdzić myszą lub klawiaturą. Wynik nadal pochodzi ze słownika ULIC i zachowuje jego identyfikator. Zmiana miejscowości czyści zapytanie, wybór ulicy i numer.
 
@@ -77,3 +77,11 @@ W odbiorze sprawdzić zatwierdzenie samej miejscowości, wyczyszczenie wcześnie
 - Podobne domyślnie otwiera OpenStreetMap. Pozostałe podkłady pozostają dostępne do wyboru.
 - Każdy moduł z mapą po nowym wyborze w Starcie dopasowuje widok do przekazanego punktu, zasięgu lub geometrii. Sprawdzić osobno miejscowość, adres i działkę, także po zmianie zakładki. Po ręcznym przesunięciu mapy zwykłe odświeżenie wyników nie powinno resetować widoku.
 - W Starcie pierwszy wybór pokazuje płynne przesunięcie i przybliżenie z widoku Polski do lokalizacji. Kolejne wybory zaczynają przejście od aktualnego widoku. Ustawienie ograniczenia animacji w systemie powinno pozwalać na natychmiastowe przejście.
+
+## Wspólny wygląd modułów
+
+Właściciel wybierze kompozycję po obejrzeniu trzech wariantów Startu. A ma panel narzędzi po lewej, B ma pasek wyszukiwania nad mapą, a C umieszcza panel właściwości po prawej. [Makiety do porównania](http://127.0.0.1:8094/start-layouts.html)
+
+Po wyborze zastosować wspólny układ i typografię w całej aplikacji. W modułach z mapą poza Startem mapa zajmuje główną część pulpitu. Grupować opcje według zadania, utrzymać przewijanie panelu niezależne od mapy i stosować spójne ikony z podpisami. W Działkach przykłady do odbioru obejmują panel boczny i menu pod prawym przyciskiem myszy.
+
+Utworzyć wspólny katalog podkładów i warstw tematycznych dla modułów z mapą. Ujednolicić nazwy, kolejność, przełączniki i legendy. Wyniki analizy danego modułu mają pozostać czytelne obok wspólnych warstw. Sprawdzić dostępność usług, które będą wyświetlane w dodatkowych modułach.
