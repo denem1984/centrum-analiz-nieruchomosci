@@ -2,7 +2,11 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: po próbie pięciu źródeł Ofert
+## Obecnie: po lokalnej poprawce Ofert komercyjnych
+
+[PR #50 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/50) scalono jako `819262a`. [PR #4 backendu Ofert](https://github.com/denem1984/Analizator-cen-ofertowych/pull/4) naprawia odczyt komercyjnego Adresowo i dodaje statusy portali. W lokalnej próbie wszystkie pięć źródeł dostarczyło oferty, w tym 15 Adresowo, z których 14 pozostało po deduplikacji. [Wyniki i podgląd](../reports/m10-commercial-adresowo.md)
+
+W kolejce są poprawki Startu i map. Możliwość zakończenia wyboru na miejscowości, filtrowanie ulic podczas pisania, większa mapa RCN z wykresem pod nią, domyślny OpenStreetMap w Podobnych, centrowanie według Startu i animacja pierwszego wyboru w Starcie. [Plan i kryteria](shared-location-start.md#wybór-całej-miejscowości-i-filtrowanie-ulic)
 
 W lokalnym Edge wyszukiwanie mieszkań, domów i działek w Olsztynie zwróciło statusy pięciu portali i oferty z każdego przed deduplikacją. W komercyjnych cztery portale widać łącznie w tabeli i odrzuconych duplikatach. Backend pomija statusy źródeł. Próba z atrapą potwierdziła, że komercyjny wynik Adresowo może zostać zastąpiony odpowiedzią parsera mieszkań. [Wyniki czterech typów i podgląd](../reports/m10-five-offer-sources.md)
 
@@ -14,7 +18,7 @@ W Olsztynie sprawdzono rysunek MPZP, uchwalonego POG z Rejestru Urbanistycznego 
 
 Sprawdzono na rzeczywistych danych oba warianty Worda RCN oraz XLSX RCN i Ofert. [PR #47](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/47) poprawił stopkę dodatku i został scalony jako `95d658f`. Scenariusz eksportów w #45 sprawdza odrębną sekcję i nową stopkę. [Podgląd lokalny](http://127.0.0.1:8092/#/start) · [Wyniki eksportów](../reports/m10-live-exports.md)
 
-Do odbioru pozostają połączenia z usługami z docelowego adresu. W trybie komercyjnym pozostają do rozstrzygnięcia brak statusów portali i obsługa Adresowo. Udostępnienie Ofert szerszemu gronu nadal wymaga rozstrzygnięcia D12. [Plan M10](../IMPLEMENTATION_PLAN.md)
+Do odbioru pozostają uruchomiona wersja poprawki komercyjnej i połączenia z usługami z docelowego adresu. Udostępnienie Ofert szerszemu gronu nadal wymaga rozstrzygnięcia D12. [Plan M10](../IMPLEMENTATION_PLAN.md)
 
 Właściciel zatwierdził lokalne wyszukiwanie na danych z R2 dla trzech trybów RCN oraz na bieżących danych Ofert. [PR #44](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/44) scalono jako `f85e030`. [Wyniki RCN i Ofert](../reports/m10-owner-data.md)
 
@@ -60,7 +64,7 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8092`.
 
-**Szacunkowo około 88% projektu wykonane.** Potwierdzono publiczne rejestry, wyniki RCN, Ofert i Podobnych oraz eksporty w lokalnym podglądzie.
+**Szacunkowo około 85,3% rozszerzonego projektu wykonane.** Potwierdzono publiczne rejestry, wyniki RCN, Ofert i Podobnych oraz eksporty w lokalnym podglądzie.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -68,14 +72,16 @@ Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/s
 | Słowniki i wspólne elementy potrzebne wyszukiwaniom modułów | 12 | 5 |
 | Działki: mapa, wyszukiwanie, warstwy, narzędzia i PDF | 22 | 22 |
 | RCN: adaptacja istniejącego kodu i prezentacja z obecnym R2 | 12 | 10,75 |
-| Oferty | 9 | 8,5 |
+| Oferty | 9 | 9 |
 | Podobne | 9 | 8,25 |
 | Gminy i dane wskaźników | 10 | 10 |
 | Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 3,75 |
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
 | Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
+| Poprawki wyboru miejscowości i filtrowania ulic w Starcie | 2 | 0 |
+| Rozmiar mapy RCN, podkład Podobnych i widoki ze Startu | 2 | 0 |
 
-Suma robocza 82,25/93, czyli około 88,4%. Dodatkowe 0,25 pkt odpowiada potwierdzeniu pięciu źródeł Ofert dla mieszkań, domów i działek na bieżących danych.
+Suma robocza 82,75/97, czyli około 85,3%. Próba komercyjna dodała 0,5 pkt wykonania. Poprawki Startu i map zwiększyły zakres o 4 pkt.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
@@ -167,7 +173,7 @@ W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późni
 | M3c | Wspólne wyszukiwanie Start i mapa według D39 | Jedno wskazanie jednostki, adresu lub działki zasila pięć modułów. Testy obejmują powtarzalne nazwy, brak pola, ograniczoną dokładność i zmianę lokalizacji. |
 | M5–M8 | Plan podetapów poniżej; RCN według D32 | RCN wykorzystuje istniejący kod, obliczenia i bazę R2; poprawki prezentacji według przeglądu. Pozostałe moduły zachowują pełny parytet |
 | M9 | Word RCN zaakceptowany, [raport zbiorczy M9c](../reports/m9c-raport-zbiorczy.md) do odbioru | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
-| M10 | Regresja, dane publiczne, eksporty i poprawka planowania zaakceptowane. Próba Ofert potwierdziła pięć źródeł dla mieszkań, domów i działek oraz wyniki komercyjne. [Próba Ofert](../reports/m10-five-offer-sources.md) | Odbiór z docelowego adresu i jawne statusy poszczególnych portali w trybie komercyjnym. |
+| M10 | Regresja, dane publiczne, eksporty i poprawka planowania zaakceptowane. Próba lokalna potwierdziła również pięć źródeł komercyjnych i ich liczniki. [Próba Ofert](../reports/m10-commercial-adresowo.md) | Odbiór PR backendu i test z docelowego adresu. |
 
 ## Inwentarz i plan M5–M10
 

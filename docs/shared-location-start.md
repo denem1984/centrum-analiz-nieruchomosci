@@ -62,3 +62,18 @@ Wybranie działki nie gwarantuje automatycznego ustalenia miejscowości i ulicy.
 ## Akceptacja
 
 Jednokrotny wybór w Start ma pokazać lokalizację na mapie i zasilić moduły. W próbie ręcznej sprawdzić trzy tryby, pełne ID działki, powtarzalne nazwy, brak ulic, miasto na prawach powiatu, gminę miejsko-wiejską, stary link v1 i czyszczenie zależnych danych. [Scenariusz](../reports/m3c-start.md).
+
+## Wybór całej miejscowości i filtrowanie ulic
+
+Następny etap zamówiony przez właściciela. Formularz ma jasno pokazywać, że po wybraniu miejscowości można od razu zatwierdzić lokalizację. Kontekst całej miejscowości zachowuje jej SIMC i TERC oraz usuwa pozostałą po wcześniejszym wyborze ulicę i numer. RCN i Oferty używają miejscowości jako wspólnego zakresu zgodnie ze swoimi bieżącymi filtrami.
+
+Pole ulicy filtruje słownik wybranej miejscowości podczas wpisywania. Wyszukiwanie ignoruje wielkość liter, polskie znaki i typowe przedrostki, a dopasowanie można potwierdzić myszą lub klawiaturą. Wynik nadal pochodzi ze słownika ULIC i zachowuje jego identyfikator. Zmiana miejscowości czyści zapytanie, wybór ulicy i numer.
+
+W odbiorze sprawdzić zatwierdzenie samej miejscowości, wyczyszczenie wcześniejszego adresu, filtrowanie części nazwy w dużym mieście, wyszukiwanie bez polskich znaków, obsługę klawiaturą i miejscowość bez ulic.
+
+## Widoki i centrowanie map
+
+- RCN ma otrzymać mapę co najmniej tak dużą jak Działki przy tym samym rozmiarze okna. Wykres „Dynamika ceny w czasie” ma znaleźć się poniżej mapy. Porównać oba widoki na komputerze i sprawdzić układ na telefonie.
+- Podobne domyślnie otwiera OpenStreetMap. Pozostałe podkłady pozostają dostępne do wyboru.
+- Każdy moduł z mapą po nowym wyborze w Starcie dopasowuje widok do przekazanego punktu, zasięgu lub geometrii. Sprawdzić osobno miejscowość, adres i działkę, także po zmianie zakładki. Po ręcznym przesunięciu mapy zwykłe odświeżenie wyników nie powinno resetować widoku.
+- W Starcie pierwszy wybór pokazuje płynne przesunięcie i przybliżenie z widoku Polski do lokalizacji. Kolejne wybory zaczynają przejście od aktualnego widoku. Ustawienie ograniczenia animacji w systemie powinno pozwalać na natychmiastowe przejście.
