@@ -2,9 +2,11 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: końcowa regresja lokalna do odbioru
+## Obecnie: odbiór lokalny na rzeczywistych danych
 
-Regresja obejmuje wspólną lokalizację, pięć modułów, trzy tryby RCN, mapę Działek oraz eksporty XLSX, Word i PDF. [Podgląd lokalny](http://127.0.0.1:8092/?start=demo#/start) · [Macierz i dowody](../reports/m10-final-regression.md)
+Sprawdzono publiczne dane PRG, UUG, ULDK i KIEG, ortofotomapę GUGiK, lokalne wskaźniki BDL oraz publiczną próbkę RCN w lokalnym interfejsie. Do pełnego odbioru pozostają własne źródło RCN, aktualne Oferty i połączenia z adresu docelowego. [Podgląd standardowy](http://127.0.0.1:8092/#/start) · [Wyniki](../reports/m10-live-acceptance.md)
+
+Właściciel zatwierdził lokalną regresję. [PR #42](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/42) scalono jako `08ee76b`. [Macierz regresji](../reports/m10-final-regression.md)
 
 Właściciel zatwierdził raporty bez AI i określenie „kondygnacja” w Wordzie RCN. [PR #41](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/41) scalono jako `9d53716`. Próba dostawców AI została zamknięta w #40. [Odbiór poprawki](../reports/rcn-word-levels.md)
 
@@ -18,7 +20,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| `fix/m10-final-regression` | Dowody regresji oraz uzupełniony scenariusz Start → pięć modułów → eksporty. | `main` po scaleniu PR #41. |
+| `docs/m10-live-acceptance` | Wyniki rzeczywistych usług publicznych i scenariusz odbioru. | `main` po scaleniu PR #42. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 
@@ -46,7 +48,7 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8092`.
 
-**Szacunkowo około 87% projektu wykonane, około 13% pozostało.** Lokalna regresja jest zakończona. Pozostają ręczny odbiór po stronie właściciela oraz sprawdzenie usług i źródeł na rzeczywistych danych.
+**Szacunkowo około 87% projektu wykonane, około 13% pozostało.** Próba potwierdziła publiczne rejestry lokalizacyjne, dane Gmin i statystyki próbki RCN. Pozostają rzeczywiste usługi RCN i Ofert oraz odbiór na docelowym adresie.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -57,11 +59,11 @@ Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/s
 | Oferty | 9 | 8 |
 | Podobne | 9 | 8 |
 | Gminy i dane wskaźników | 10 | 10 |
-| Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 3,5 |
+| Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 3,75 |
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
 | Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
 
-Suma robocza 80,5/93, czyli około 87%. Lokalna regresja zwiększa ocenę o pół punktu. Druga połowa pozycji M10 zależy od odbioru z docelowego adresu.
+Suma robocza 80,75/93, czyli około 87%. Test rzeczywistych publicznych danych zwiększa ocenę o 0,25 punktu. Wynik po zaokrągleniu jest taki sam jak po regresji lokalnej.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
@@ -128,7 +130,7 @@ Sprawdzenie właściciela (opcjonalne dla tej poprawki): w PowerShell w folderze
 
 ## Następna praca
 
-1. Odbiór aplikacji w lokalnym podglądzie według macierzy M10.
+1. Ręczny odbiór RCN z danymi właściciela i bieżących Ofert w podglądzie standardowym.
 2. Próba rzeczywistych usług z adresu docelowego po decyzji właściciela.
 
 W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późniejszą datę od odczytanej z metadanych Esri. [Źródła, tabela porównawcza i ograniczenia](../reports/m4b4-ortofotomapa.md).
@@ -149,7 +151,7 @@ W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późni
 | M3c | Wspólne wyszukiwanie Start i mapa według D39 | Jedno wskazanie jednostki, adresu lub działki zasila pięć modułów. Testy obejmują powtarzalne nazwy, brak pola, ograniczoną dokładność i zmianę lokalizacji. |
 | M5–M8 | Plan podetapów poniżej; RCN według D32 | RCN wykorzystuje istniejący kod, obliczenia i bazę R2; poprawki prezentacji według przeglądu. Pozostałe moduły zachowują pełny parytet |
 | M9 | Word RCN zaakceptowany, [raport zbiorczy M9c](../reports/m9c-raport-zbiorczy.md) do odbioru | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
-| M10 | Lokalna regresja zakończona. [Wyniki i odbiór](../reports/m10-final-regression.md) | Odbiór właściciela i próba z rzeczywistej domeny |
+| M10 | Regresja zaakceptowana i publiczne dane sprawdzone w podglądzie lokalnym. [Wyniki](../reports/m10-live-acceptance.md) | Rzeczywiste RCN i Oferty po stronie właściciela. Próba z docelowego adresu. |
 
 ## Inwentarz i plan M5–M10
 
