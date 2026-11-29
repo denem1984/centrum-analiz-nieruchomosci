@@ -9,9 +9,10 @@ import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugg
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [headed, browserFlag, browserArg, flag, customTask] = process.argv.slice(2);
-assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg && (!flag || flag === "--task" && customTask),
-  'Użycie: node scripts/rcn-offers-report-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa]');
+const [headed, browserFlag, browserArg, flag, customTask, baseFlag, baseWord] = process.argv.slice(2);
+assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg
+  && (!flag || flag === "--task" && customTask) && (!baseFlag || baseFlag === "--base-word" && baseWord),
+  'Użycie: node scripts/rcn-offers-report-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa [--base-word plik]]');
 const task = customTask ?? "m9-rcn-oferty";
 const browserPath = chooseBrowserPath({ explicitPath: browserArg });
 assert.ok(browserPath);
@@ -89,13 +90,24 @@ async function readDownload(name) {
       const archive = cfb.read(buffer, { type: "buffer" });
       assert.ok(cfb.find(archive, "/[Content_Types].xml"));
       assert.ok(cfb.find(archive, "/_rels/.rels"));
-      const xml = new TextDecoder().decode(cfb.find(archive, "/word/document.xml").content);
-      return xml;
+      return archive;
     }
     await delay(80);
   }
   throw new Error("Nie pobrano " + name);
 }
+
+function wordPart(archive, part) {
+  return new TextDecoder().decode(cfb.find(archive, "/" + part).content);
+}
+
+const offersFixture = {
+  place: { name: "Przykład & test", simc: "0123456", teryt: "0201011" },
+  propertyType: "mieszkanie", at: "2026-10-01T10:00:00Z", areaFilter: "bez filtra powierzchni",
+  radius: 0, count: 1, sources: 5, failedSources: 0, limitedRadiusSources: 0,
+  totalPrices: { count: 1, mean: 360000, median: 360000 },
+  unitPrices: { count: 1, mean: 6000, median: 6000 },
+};
 
 try {
   const { port, version } = await waitForDebugger(profile, child);
@@ -132,7 +144,7 @@ try {
   await openRcn();
   await check("rcn('includeOffers').disabled && rcn('reportOffersStatus').textContent.includes('Najpierw wyszukaj Oferty')");
   await evaluate("rcn('pdfBtn').click()");
-  const standard = await readDownload("raport_rcn.docx");
+  const standard = wordPart(await readDownload("raport_rcn.docx"), "word/document.xml");
   assert.match(standard, /Raport cen transakcyjnych RCN/);
   assert.match(standard, /Kondygnacja przykładowego lokalu · 1/);
   assert.doesNotMatch(standard, /Analiza cen ofertowych|Gemini/);
@@ -143,13 +155,16 @@ try {
   await openRcn();
   await check("!rcn('includeOffers').disabled && rcn('reportOffersStatus').textContent.includes('5 ofert')");
   await evaluate("rcn('includeOffers').click(), rcn('pdfBtn').click()");
-  const combined = await readDownload("raport_rcn_z_ofertami.docx");
+  const combinedArchive = await readDownload("raport_rcn_z_ofertami.docx");
+  const combined = wordPart(combinedArchive, "word/document.xml");
   for (const text of ["Raport cen transakcyjnych RCN", "Analiza cen ofertowych", "SIMC 0964465", "Liczba ofert po usunięciu duplikatów 5",
     "Ceny ofertowe ogółem", "Ceny ofertowe za metr kwadratowy", "promień 0 km", "osobnych prób"]) {
     assert.ok(combined.includes(text), text);
   }
   assert.ok(combined.indexOf("Raport cen transakcyjnych RCN") < combined.indexOf("Analiza cen ofertowych"));
-  assert.ok(combined.includes("pageBreakBefore"));
+  assert.match(combined, /w:val="nextPage"/);
+  assert.match(wordPart(combinedArchive, "word/footerOferty1.xml"), /Źródło danych: portale ofertowe/);
+  assert.match(wordPart(combinedArchive, "[Content_Types].xml"), /PartName="\/word\/footerOferty1\.xml"/);
   assert.doesNotMatch(combined, /example\.com/);
   assert.deepEqual(await evaluate(`await (async () => {
     const { prepareRcnWord } = await import("/js/modules/rcn/report-word.js");
@@ -158,25 +173,61 @@ try {
     const decode = (value) => new TextDecoder().decode(value);
     const archive = cfb.utils.cfb_new();
     const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const packageRel = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const contentTypes = "http://schemas.openxmlformats.org/package/2006/content-types";
+    const originalFooter = '<w:ftr xmlns:w="' + ns + '"><w:p><w:r><w:t>Źródło danych: Rejestr Cen Nieruchomości</w:t></w:r>'
+      + '<w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:instrText> NUMPAGES </w:instrText></w:r></w:p></w:ftr>';
     cfb.utils.cfb_add(archive, "word/document.xml", encode(
-      '<w:document xmlns:w="' + ns + '"><w:body><w:p><w:r><w:t>RCN bazowy</w:t></w:r></w:p>'
-      + '<w:p><w:r><w:t>Grupa „1–2 piętro”</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+      '<w:document xmlns:w="' + ns + '" xmlns:r="' + rel + '"><w:body><w:p><w:r><w:t>RCN bazowy</w:t></w:r></w:p>'
+      + '<w:p><w:r><w:t>Grupa „1–2 piętro”</w:t></w:r></w:p><w:sectPr>'
+      + '<w:footerReference w:type="default" r:id="rId7"/><w:pgNumType w:start="1"/><w:titlePg/></w:sectPr></w:body></w:document>',
     ));
+    cfb.utils.cfb_add(archive, "word/footer1.xml", encode(originalFooter));
+    cfb.utils.cfb_add(archive, "word/_rels/document.xml.rels", encode(
+      '<Relationships xmlns="' + packageRel + '"><Relationship Id="rId7" Type="' + rel + '/footer" Target="footer1.xml"/></Relationships>',
+    ));
+    cfb.utils.cfb_add(archive, "[Content_Types].xml", encode('<Types xmlns="' + contentTypes + '"/>'));
     cfb.utils.cfb_add(archive, "word/styles.xml", encode('<w:styles xmlns:w="' + ns + '"/>'));
     const base = new Blob([cfb.write(archive, { type: "array", fileType: "zip", compression: true })]);
-    const data = { place: { name: "Przykład & test", simc: "0123456", teryt: "0201011" },
-      propertyType: "mieszkanie", at: "2026-10-01T10:00:00Z", areaFilter: "bez filtra powierzchni",
-      count: 1, totalPrices: { count: 1, mean: 10000, median: 10000 },
-      unitPrices: { count: 1, mean: 1000, median: 1000 } };
-    const docx = await prepareRcnWord(base, data, {}, cfb, window);
+    const docx = await prepareRcnWord(base, ${JSON.stringify(offersFixture)}, {}, cfb, window);
     const unchanged = await prepareRcnWord(docx, null, {}, cfb, window);
     const files = cfb.read(new Uint8Array(await docx.arrayBuffer()), {type:"array"});
     const xml = new DOMParser().parseFromString(decode(cfb.find(files, "/word/document.xml").content), "application/xml");
     const body = xml.getElementsByTagNameNS(ns, "body")[0];
+    const [rcnSection, offersSection] = body.getElementsByTagNameNS(ns, "sectPr");
+    const footer = decode(cfb.find(files, "/word/footerOferty1.xml").content);
     return [body.firstElementChild.textContent, body.lastElementChild.localName, body.textContent.includes("Przykład & test"),
       body.textContent.includes("Grupa „Kondygnacje 1–2”"), unchanged === docx,
-      decode(cfb.find(files, "/word/styles.xml").content) === '<w:styles xmlns:w="' + ns + '"/>'];
-  })()`), ["RCN bazowy", "sectPr", true, true, true, true]);
+      decode(cfb.find(files, "/word/styles.xml").content) === '<w:styles xmlns:w="' + ns + '"/>',
+      decode(cfb.find(files, "/word/footer1.xml").content) === originalFooter,
+      footer.includes("Źródło danych: portale ofertowe") && footer.includes(" PAGE ") && footer.includes(" NUMPAGES "),
+      rcnSection.getElementsByTagNameNS(ns, "footerReference")[0].getAttributeNS(rel, "id"),
+      offersSection.getElementsByTagNameNS(ns, "footerReference")[0].getAttributeNS(rel, "id"),
+      rcnSection.getElementsByTagNameNS(ns, "pgNumType")[0].getAttributeNS(ns, "start"),
+      offersSection.getElementsByTagNameNS(ns, "pgNumType")[0].hasAttributeNS(ns, "start"),
+      rcnSection.getElementsByTagNameNS(ns, "titlePg").length,
+      offersSection.getElementsByTagNameNS(ns, "titlePg").length,
+    ];
+  })()`), ["RCN bazowy", "sectPr", true, true, true, true, true, true, "rId7", "rIdFooterOferty1", "1", false, 1, 0]);
+  if (baseWord) {
+    const base64 = await readFile(baseWord, "base64");
+    const outputBase64 = await evaluate(`await (async () => {
+      const { prepareRcnWord } = await import("/js/modules/rcn/report-word.js");
+      const base = Uint8Array.from(atob(${JSON.stringify(base64)}), char => char.charCodeAt(0));
+      const result = await prepareRcnWord(new Blob([base]), ${JSON.stringify(offersFixture)},
+        { date_from: '2026-01-05', date_to: '2026-01-18' }, window.XLSX.CFB, window);
+      const bytes = new Uint8Array(await result.arrayBuffer());
+      let binary = "";
+      for (let start = 0; start < bytes.length; start += 32768) {
+        binary += String.fromCharCode(...bytes.subarray(start, start + 32768));
+      }
+      return btoa(binary);
+    })()`);
+    const updated = Buffer.from(outputBase64, "base64");
+    assert.match(wordPart(cfb.read(updated, { type: "buffer" }), "word/footerOferty1.xml"), /Źródło danych: portale ofertowe/);
+    await writeFile(join(output, "raport_rcn_z_ofertami_kontrola.docx"), updated);
+  }
   await evaluate("rcn('pdfBtn').scrollIntoView({block:'center'})");
   await screenshot("raport-rcn-z-ofertami");
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
