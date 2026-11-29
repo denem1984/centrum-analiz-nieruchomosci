@@ -2,9 +2,10 @@ import { safePlanningHref } from "./planning-services.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
 function line(document, container, label, value) {
-  if (!text(value) || value === "-") return;
+  const content = text(value).trim();
+  if (!content || content === "-") return;
   const row = document.createElement("p");
-  row.textContent = (label ? label + ": " : "") + text(value);
+  row.textContent = (label ? label + ": " : "") + content;
   container.append(row);
 }
 function link(document, container, label, value) {
@@ -47,13 +48,14 @@ export function renderAdoptedPog(document, container, data) {
     line(document, container, "POG – strefa", zone.oznaczenie);
     line(document, container, "", zone.nazwa);
     for (const [key, label] of [["profilPodstawowy", "Profil podstawowy"], ["profilDodatkowy", "Profil dodatkowy"],
-      ["maksNadziemnaIntensywnoscZabudowy", "Maks. intensywność zabudowy"], ["maksUdzialPowierzchniZabudowy", "Maks. powierzchnia zabudowy"],
-      ["maksWysokoscZabudowy", "Maks. wysokość zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "Min. powierzchnia biologicznie czynna"]]) line(document, container, label, zone[key]);
+      ["maksNadziemnaIntensywnoscZabudowy", "Maks. intensywność zabudowy"], ["maksUdzialPowierzchniZabudowy", "Maks. udział powierzchni zabudowy"],
+      ["maksWysokoscZabudowy", "Maks. wysokość zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "Min. udział powierzchni biologicznie czynnej"]]) line(document, container, label, zone[key]);
   }
   if (data?.plan) {
     line(document, container, "", data.plan.tytul || "Plan ogólny");
     line(document, container, "Obowiązuje od", data.plan.obowiazujeOd);
     line(document, container, "Status", data.plan.status);
+    link(document, container, "Rejestr Urbanistyczny", data.plan.href);
   }
   return Boolean(data?.zones?.length || data?.plan);
 }

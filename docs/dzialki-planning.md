@@ -1,5 +1,7 @@
 # M4d.2 — Planowanie przestrzenne
 
+W M10 dodano punktowy GetFeatureInfo z Rejestru Urbanistycznego dla miasta Olsztyna. W uchwalonym POG dostarcza treść popupu, a w MPZP uzupełnia pusty wynik dotychczasowych źródeł. [Kontrakty URL, wyniki i test ręczny](../reports/m10-olsztyn-planning-details.md)
+
 Źródło parytetu: frontend `denem1984/analizator-nieruchomosci`, rewizja `a1aa39d711b2730dfcf62799e42ab7d79d4bf3d3`, `index.html`. Poniższe ustalenia są [FAKT z kodu], nie pomiarem produkcji. Nie odtwarzamy logowania starego frontu (ostateczna D5).
 
 ## Stary front vs nowa aplikacja — żądania

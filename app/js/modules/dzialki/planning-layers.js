@@ -4,7 +4,7 @@ import { attachTileRetry } from "./tile-retry.js";
 import { buildMapClickFeatureInfoUrl, countVisibleKiegTiles, EGiB_MIN_ZOOM } from "./egib-layers.js";
 import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.js";
 import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP, NO_DRAFT_ZONE, buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
-  buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp } from "./planning-services.js";
+  buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
 import { mapPopupOptions } from "./map-popup.js";
 
@@ -13,6 +13,7 @@ const HELP = {
   buildingLines: "Linie zabudowy, w tym nieprzekraczalne, z planów publikowanych wektorowo przez gminy. Rodzaje oznaczeń pokazuje legenda poniżej. Wymagają dużego zbliżenia (skala 1:5 000 lub bliższa); brak linii na mapie nie oznacza braku ograniczeń w planie. Plany dostępne wyłącznie jako raster nie mają osobnej geometrii linii. Źródło: Geoportal / KIMPZP.",
   pogDraftGugik: "Legenda stref planistycznych – GUGiK. Kliknij mapę w obrębie strefy, aby zobaczyć jej oznaczenie i dane.",
 };
+const OLSZTYN_CITY = "286201";
 export const MPZP_SYMBOLS_HELP = HELP.mpzp;
 export const PLANNING_LEGEND_URLS = Object.freeze({
   buildingLines: "https://opendata.geoportal.gov.pl/Geoportal/ikony/mpzp/mpzp-lzb.png",
@@ -229,14 +230,17 @@ export function mountPlanningLayers(container, options = {}) {
         const id = await parcelIdAt(map.getCenter(), controller.signal);
         if (!id) throw new Error("Nie ustalono gminy w środku widoku");
         const teryt = id.slice(0, 6);
-        const available = await hasCapabilities(teryt, controller.signal);
+        const available = teryt !== OLSZTYN_CITY && await hasCapabilities(teryt, controller.signal);
         if (controller.signal.aborted || disposed || generation !== coverageGeneration) return;
         if (available) {
           const project = await (options.loadProjection ?? loadPlanningProjection)();
           if (controller.signal.aborted || disposed || generation !== coverageGeneration) return;
           watch(entry, (options.createEmapaLayer ?? createEmapaLayer)(L, { project, teryt, documentRef: document }));
           entry.coverageText = "Uzupełnienie gminne POG aktywne";
-        } else entry.coverageText = "Brak usługi gminnej POG (HTTP 404); dostępna warstwa Rejestru Urbanistycznego";
+        } else {
+          entry.coverageText = teryt === OLSZTYN_CITY ? "Dane Olsztyna z Rejestru Urbanistycznego"
+            : "Brak usługi gminnej POG (HTTP 404); dostępna warstwa Rejestru Urbanistycznego";
+        }
         entry.coverage = available ? "ready" : "no-data";
       } catch (error) {
         if (controller.signal.aborted || disposed || generation !== coverageGeneration) return;
@@ -281,6 +285,7 @@ export function mountPlanningLayers(container, options = {}) {
     let idTask;
     const parcelId = () => idTask ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id) : parcelIdAt(event.latlng, signal);
+    const requestOptions = { signal, fetchImpl };
     function section(label, load, render, empty, enableMapLink = false) {
       const section = node(document, "section");
       section.append(node(document, "h4", label));
@@ -351,18 +356,36 @@ export function mountPlanningLayers(container, options = {}) {
         parcelFailed = true;
         return null;
       });
-      await backendReady(signal);
-      const result = await loadMpzp(event.latlng, id, { signal, fetchImpl });
+      const olsztyn = id?.startsWith(OLSZTYN_CITY + "_");
+      let result;
+      try {
+        await backendReady(signal);
+        result = await loadMpzp(event.latlng, id, requestOptions);
+      } catch (error) {
+        if (signal.aborted || !olsztyn) throw error;
+        result = { plans: [], mpzp: null, incomplete: true };
+      }
+      if (olsztyn && !result.plans.length && !result.mpzp) {
+        try {
+          const { plans } = await loadRuPlanInfo("mpzp", event.latlng, requestOptions);
+          result.plans = plans;
+        } catch (error) {
+          if (signal.aborted) throw error;
+          result.incomplete = true;
+        }
+      }
       return { ...result, incomplete: result.incomplete || parcelFailed };
     }, renderMpzp, NO_MPZP, true);
-    if (enabled().pogAdopted) section("Uchwalony plan ogólny – usługa gminna", async () => {
+    if (enabled().pogAdopted) section("Uchwalony plan ogólny", async () => {
       const id = await parcelId();
       if (!id) throw new Error("Nie ustalono gminy.");
-      if (!await hasCapabilities(id.slice(0, 6), signal)) return { zones: [], plan: null };
+      const teryt = id.slice(0, 6);
+      if (teryt === OLSZTYN_CITY) return loadRuPlanInfo("pog", event.latlng, requestOptions);
+      if (!await hasCapabilities(teryt, signal)) return { zones: [], plan: null };
       const project = await (options.loadProjection ?? loadPlanningProjection)();
-      const xml = await planningRequest(buildEmapaInfoUrl(id.slice(0, 6), project([event.latlng.lng, event.latlng.lat])), { signal, fetchImpl, format: "text" });
+      const xml = await planningRequest(buildEmapaInfoUrl(teryt, project([event.latlng.lng, event.latlng.lat])), { ...requestOptions, format: "text" });
       return parseEmapaInfo(xml, options.DOMParser ?? globalThis.DOMParser);
-    }, renderAdoptedPog, "Brak danych uchwalonej strefy w usłudze gminnej dla tego miejsca.");
+    }, renderAdoptedPog, "Usługa planowania nie zwróciła danych uchwalonego planu ogólnego dla tego punktu.");
     if (enabled().pogDraftGugik) section("Projektowany plan ogólny – GUGiK", async () => {
       const bounds = map.getBounds(), size = map.getSize();
       const sw = mercator(bounds.getWest(), bounds.getSouth()), ne = mercator(bounds.getEast(), bounds.getNorth());

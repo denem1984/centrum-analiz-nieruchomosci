@@ -2,6 +2,7 @@ import { BACKENDS } from "../../config.js";
 
 export const MPZP_WMS = "https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego";
 export const POG_RU_WMS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-pog/ows";
+const MPZP_RU_WMS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-mpzp/ows";
 export const POG_GUGIK_WMS = "https://mapy.geoportal.gov.pl/wss/ext/ProjektowanePlanyOgolneGmin";
 export const EMAPA_POG_BASE = "https://wms.e-mapa.net/cgi-bin/pog/";
 export const PLANNING_LAYERS = Object.freeze({
@@ -14,6 +15,9 @@ export const PLANNING_LAYERS = Object.freeze({
 
 export const NO_MPZP = "Sprawdzone źródła nie zwróciły szczegółów dla tego punktu. Rysunek MPZP na mapie może nadal pokazywać plan.";
 export const NO_DRAFT_ZONE = "Brak danych projektowanej strefy w tym miejscu.";
+export const RU_PLAN_INFO_RADIUS = 0.00005;
+const RU_ADOPTED = "PrawnieWiazacyLubRealizowany";
+const RU_POG_ZONES = ["SW", "SJ", "SZ", "SU", "SH", "SP", "SR", "SI", "SN", "SC", "SG", "SO", "SK"];
 
 // Public GetFeatureInfo example from GUGiK's KIMPZP documentation. Opened by the user.
 export function buildMpzpMapInfoLink([east, north]) {
@@ -36,6 +40,46 @@ function point(latlng) {
 function commune(teryt) {
   if (!/^\d{6}$/.test(teryt ?? "")) throw new TypeError("Wymagany jest sześciocyfrowy kod gminy.");
   return teryt;
+}
+
+export function buildRuPlanInfoUrl(kind, latlng) {
+  const { lat, lng } = point(latlng);
+  if (kind !== "mpzp" && kind !== "pog") throw new TypeError("Nieznany typ planu.");
+  const isPog = kind === "pog";
+  const layers = isPog ? [PLANNING_LAYERS.pogAdopted.layers, ...RU_POG_ZONES.map(code => "APP.POG." + code + "." + RU_ADOPTED)].join(",")
+    : "APP.MPZP." + RU_ADOPTED;
+  // WMS 1.3.0 with EPSG:4326 uses latitude followed by longitude.
+  const bbox = [lat - RU_PLAN_INFO_RADIUS, lng - RU_PLAN_INFO_RADIUS, lat + RU_PLAN_INFO_RADIUS, lng + RU_PLAN_INFO_RADIUS];
+  return (isPog ? POG_RU_WMS : MPZP_RU_WMS) + "?" + new URLSearchParams({
+    SERVICE: "WMS", VERSION: "1.3.0", REQUEST: "GetFeatureInfo", LAYERS: layers, QUERY_LAYERS: layers,
+    STYLES: "", CRS: "EPSG:4326", BBOX: bbox.map(value => value.toFixed(8)).join(","),
+    WIDTH: "101", HEIGHT: "101", I: "50", J: "50", FORMAT: "image/png", INFO_FORMAT: "application/json", FEATURE_COUNT: "8",
+  });
+}
+
+export async function loadRuPlanInfo(kind, latlng, options) {
+  const data = await planningRequest(buildRuPlanInfoUrl(kind, latlng), options);
+  if (data?.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowa odpowiedź Rejestru Urbanistycznego.");
+  const plans = [], zones = [];
+  for (const { properties: fields } of data.features) {
+    const href = fields?.["Link do Rejestru Urbanistycznego"];
+    if (kind === "pog" && fields?.Oznaczenie) {
+      zones.push({
+        oznaczenie: fields.Oznaczenie, nazwa: fields.Nazwa,
+        profilPodstawowy: fields["Profil podstawowy"], profilDodatkowy: fields["Profil dodatkowy"],
+        maksNadziemnaIntensywnoscZabudowy: fields["Maksymalna nadziemna intensywność zabudowy"],
+        maksUdzialPowierzchniZabudowy: fields["Maksymalny udział powierzchni zabudowy"],
+        maksWysokoscZabudowy: fields["Maksymalna wysokość zabudowy"],
+        minUdzialPowierzchniBiologicznieCzynnej: fields["Minimalny udział powierzchni biologicznie czynnej"],
+      });
+    } else if (fields?.["Tytuł"]) {
+      plans.push({ tytul: fields["Tytuł"], status: fields.Status, obowiazujeOd: fields["Wersja obowiązuje od"],
+        href, links: href ? [{ label: "Rejestr Urbanistyczny", href }] : [] });
+    } else {
+      throw new Error("Nie rozpoznano danych aktu planowania przestrzennego.");
+    }
+  }
+  return { plans, plan: plans[0] ?? null, zones };
 }
 
 export function buildMpzpInfoUrl(latlng, teryt = null) {

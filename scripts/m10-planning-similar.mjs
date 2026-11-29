@@ -17,10 +17,11 @@ import { isAllowedPlanningRequest } from "./planning-allowlist.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [headed, flag, browserPath, confirmBackends] = process.argv.slice(2);
-assert.ok(headed === "--headed" && flag === "--browser" && browserPath && confirmBackends === "--live-public-get",
-  'Użycie: node scripts/m10-planning-similar.mjs --headed --browser "ścieżka do Edge" --live-public-get');
-const task = "m10-planning-similar";
+const [headed, flag, browserPath, confirmBackends, mode] = process.argv.slice(2);
+const olsztynDetails = mode === "--olsztyn-details";
+assert.ok(headed === "--headed" && flag === "--browser" && browserPath && confirmBackends === "--live-public-get" && (!mode || olsztynDetails),
+  'Użycie: node scripts/m10-planning-similar.mjs --headed --browser "ścieżka do Edge" --live-public-get [--olsztyn-details]');
+const task = olsztynDetails ? "olsztyn-planning-details" : "m10-planning-similar";
 const dir = resolve(".local-results", task);
 await mkdir(dir, { recursive: true });
 const output = await mkdtemp(join(dir, "run-"));
@@ -44,15 +45,17 @@ const fixedRequests = new Map([
   [BACKENDS.Podobne.baseUrl + BACKENDS.Podobne.healthPath, "health-podobne"],
   [urls.counties(), "county"], [urls.communes("2862"), "commune"], [urls.regions(teryt), "region"],
 ]);
-const activeLayers = ["mpzp", "pogAdopted", "pogDraftRu", "pogDraftGugik"];
-const limits = { mpzp: 14, pogAdopted: 28, pogDraftRu: 28, pogDraftGugik: 28, emapaMap: 28, kiegu: 10,
+const activeLayers = olsztynDetails ? ["mpzp", "pogAdopted"] : ["mpzp", "pogAdopted", "pogDraftRu", "pogDraftGugik"];
+const limits = { mpzp: 14, pogAdopted: olsztynDetails ? 65 : 28, pogDraftRu: 28, pogDraftGugik: 28, emapaMap: 28, kiegu: 10,
   "health-dzialki": 2, "health-podobne": 2 };
 const requests = new Map();
 const sent = new Map();
 const outcomes = [];
 const errors = [];
+const observedParcelIds = new Set();
 let subject;
 let parcelId;
+let planningPoint;
 
 // Use the bundled projection for geocoding. Distances below are computed independently.
 const proj = createRequire(import.meta.url)("../app/vendor/dzialki/proj4-2.9.0/proj4.js");
@@ -68,7 +71,11 @@ const child = spawn(chooseBrowserPath({ explicitPath: browserPath }), buildBrows
 let browser;
 let page;
 
-function near(lat, lng) {
+function near(lat, lng, mapCenter = false) {
+  if (olsztynDetails && planningPoint) {
+    const range = mapCenter ? .007 : .0002; // Leaflet can pan the map to fit the popup.
+    return Math.abs(lat - planningPoint.lat) < range && Math.abs(lng - planningPoint.lon) < range;
+  }
   const point = subject ?? { lat: 53.778, lon: 20.48 };
   return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat - point.lat) < .02 && Math.abs(lng - point.lon) < .025;
 }
@@ -89,12 +96,17 @@ function publicRoute(url) {
     const lat = (bottom + top) / 2, lng = (left + right) / 2;
     const canonical = new URL(buildMapClickFeatureInfoUrl({ lat, lng }));
     canonical.searchParams.set("BBOX", q.get("BBOX"));
-    return near(lat, lng) && Math.abs(right - left - .0024) < 1e-8 && Math.abs(top - bottom - .0024) < 1e-8
+    return near(lat, lng, true) && Math.abs(right - left - .0024) < 1e-8 && Math.abs(top - bottom - .0024) < 1e-8
       && sameQuery(url, canonical) ? "kiegu" : null;
   }
   if (!isAllowedPlanningRequest(url.href, "GET")) return null;
+  if (url.hostname === "rejestr-urbanistyczny.gov.pl" && q.get("REQUEST") === "GetFeatureInfo") {
+    const [bottom, left, top, right] = bbox;
+    if (!near((bottom + top) / 2, (left + right) / 2)) return null;
+    return url.pathname.includes("wms-mpzp") ? "ruMpzpInfo" : "ruPogInfo";
+  }
   if (url.origin === BACKENDS.Dzialki.baseUrl) {
-    if (url.pathname === "/api/dzinfo") return q.get("id") === parcelId ? "dzinfo" : null;
+    if (url.pathname === "/api/dzinfo") return observedParcelIds.has(q.get("id")) ? "dzinfo" : null;
     if (!near(Number(q.get("lat")), Number(q.get("lon")))) return null;
     if (url.pathname === "/api/mpzp-info") return "mpzp-ru";
     return q.get("teryt") === teryt.slice(0, 6) ? "mpzp-gmina" : null;
@@ -114,9 +126,14 @@ async function intercept({ requestId, networkId, request }) {
   const url = new URL(request.url);
   if (url.origin === origin && ["GET", "HEAD"].includes(request.method)) return page.command("Fetch.continueRequest", { requestId });
   if (request.method === "GET") {
+    if (url.origin === BACKENDS.Dzialki.baseUrl && url.pathname === "/api/dzinfo") {
+      // The application and CDP read the same KIEG response on separate event queues.
+      await until(() => observedParcelIds.has(url.searchParams.get("id")), "Brak identyfikatora KIEG.", 2500).catch(() => {});
+    }
     const source = publicRoute(url);
-    if (source && (sent.get(source) ?? 0) < (limits[source] ?? 2) && await budget.reserveRequest(url.href)) {
+    if (source && (sent.get(source) ?? 0) < (limits[source] ?? 2)) {
       sent.set(source, (sent.get(source) ?? 0) + 1);
+      if (!await budget.reserveRequest(url.href)) return page.command("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
       if (networkId) {
         const record = { source, networkId };
         requests.set(networkId, record);
@@ -150,7 +167,10 @@ async function receive({ method, params }) {
         const xml = base64Encoded ? Buffer.from(body, "base64").toString("utf8") : body;
         const value = xml.match(/<Attribute\b[^>]*\bName\s*=\s*["']Identyfikator działki["'][^>]*>([\s\S]*?)<\/Attribute\s*>/i)?.[1]
           ?.replace(/^<!\[CDATA\[|\]\]>$/g, "").trim();
-        if (/^286201_1\.\d{4}\.[0-9A-Za-z./-]{1,32}$/.test(value ?? "")) parcelId ??= value;
+        if (/^286201_1\.\d{4}\.[0-9A-Za-z./-]{1,32}$/.test(value ?? "")) {
+          observedParcelIds.add(value);
+          parcelId ??= value;
+        }
       }
     } catch { record.error = "Brak treści w CDP"; }
   }
@@ -265,16 +285,17 @@ try {
     .then(result => result.json())`);
   subject = addressPoint(addressData, place, street, project);
   assert.ok(subject, "UUG nie zwrócił dokładnego punktu urzędu.");
-  const { encoded, reason } = encodeContext({
+  const location = {
     version: "2", source: "start", kind: "adres", match: "exact",
     voivodeship: { code: "28", name: "warmińsko-mazurskie" },
     powiat: { code: "2862", name: city }, gmina: { terc7: teryt, name: city, kind: 1 },
-    place, street, point: subject,
-  });
+    place,
+  };
+  const { encoded, reason } = encodeContext({ ...location, street, point: subject });
   assert.ok(encoded, reason);
 
-  await step("planowanie", async () => {
-    await page.command("Page.navigate", { url: origin + "/#/dzialki?ctx=" + encoded });
+  async function checkPlanning(name, ctx, expected) {
+    await page.command("Page.navigate", { url: origin + "/#/dzialki?ctx=" + ctx });
     await until(() => evaluate("document.querySelector('.dzialki-map.leaflet-container')"), "Mapa Działek nie wystartowała.");
     await evaluate(`(() => {
       document.querySelector('[data-layer-group="planning"]').open = true;
@@ -292,11 +313,12 @@ try {
     })()`);
     const sections = await until(() => evaluate(String.raw`(() => {
       const list = [...document.querySelectorAll('.dzialki-planning-popup section')];
-      return list.length === 3 && list.every(section => section.dataset.state !== 'loading') ? list.map(section => ({
+      return list.length > 0 && list.every(section => section.dataset.state !== 'loading') ? list.map(section => ({
         title: section.querySelector('h4').textContent, state: section.dataset.state,
-        summary: section.textContent.replace(/\s+/g, ' ').slice(0, 380),
+        summary: section.textContent.replace(/\s+/g, ' ').slice(0, 1200),
       })) : null;
     })()`), "Popup nie zakończył pobierania w 95 s.", 95000);
+    assert.equal(sections.length, olsztynDetails ? 2 : 3);
     const layers = await until(() => evaluate(`(() => {
       const enabled = ${JSON.stringify(activeLayers)}.map(id => document.querySelector('[data-planning-status="' + id + '"]'));
       return enabled.every(node => node && node.dataset.state !== 'loading')
@@ -304,11 +326,19 @@ try {
         : null;
     })()`), "Warstwy nie zakończyły pobierania w 45 s.", 45000);
     const tiles = await Promise.all([...activeLayers, "emapaMap"].map(async id => [id, await imageStatus(id)]));
-    await capture("planowanie");
+    await capture(name);
+    if (expected) {
+      assert.equal(sections[0].state, expected.mpzpState, sections[0].summary);
+      assert.match(sections[0].summary, expected.mpzp);
+      assert.equal(sections[1].state, "ready", sections[1].summary);
+      assert.match(sections[1].summary, expected.pog);
+      assert.equal(sent.has("emapaCap"), false, "Olsztyn nie powinien odpytywać e-mapy o POG.");
+      assert.match(layers.find(layer => layer.id === "pogAdopted").summary, /Dane Olsztyna z Rejestru Urbanistycznego/);
+    }
     return { sections, layers, tiles: Object.fromEntries(tiles), parcelIdentified: Boolean(parcelId) };
-  });
+  }
 
-  await step("podobne-adresy", async () => {
+  async function checkSimilarAddresses() {
     await page.command("Page.navigate", { url: origin + "/#/podobne?ctx=" + encoded });
     await until(() => evaluate("part('map')?.classList.contains('leaflet-container') && field(1,'address')"), "Podobne nie wystartował.");
     for (const [index, address] of addresses.entries()) {
@@ -341,9 +371,9 @@ try {
     }
     assert.equal(await evaluate("root.querySelectorAll('.similar-pin').length"), 3);
     return { distances, candidateSelections };
-  });
+  }
 
-  await step("podobne-dzialka", async () => {
+  async function checkSimilarParcel() {
     assert.ok(parcelId, "KIEG nie zwrócił numeru do próby wyszukiwania działki.");
     await evaluate("change(field(3, 'type'), 'parcel')");
     await until(() => evaluate("hasOption('county', 3, '2862')"), "Brak powiatu w API Podobnych.", 42000);
@@ -368,8 +398,25 @@ try {
     assert.equal(await evaluate("root.querySelectorAll('.similar-pin').length"), 4);
     assert.equal(await evaluate("root.querySelectorAll('.similar-map-label.distance').length"), 3);
     return { distance: distanceValue, markers: 4, distanceLabels: 3 };
-  });
-  await capture("podobne");
+  }
+
+  if (olsztynDetails) {
+    planningPoint = subject;
+    await step("ratusz", () => checkPlanning("ratusz", encoded, { mpzpState: "empty",
+      mpzp: /nie zwróciły szczegółów/, pog: /92SU.*63 m/ }));
+    planningPoint = { lat: 53.78447, lon: 20.49702, crs: "EPSG:4326", role: "place" };
+    parcelId = null;
+    observedParcelIds.clear();
+    const station = encodeContext({ ...location, kind: "miejscowosc", point: planningPoint });
+    assert.ok(station.encoded, station.reason);
+    await step("dworzec", () => checkPlanning("dworzec", station.encoded, { mpzpState: "ready",
+      mpzp: /DWORCA GŁÓWNEGO/i, pog: /POG – strefa: 11SK/ }));
+  } else {
+    await step("planowanie", () => checkPlanning("planowanie", encoded));
+    await step("podobne-adresy", checkSimilarAddresses);
+    await step("podobne-dzialka", checkSimilarParcel);
+    await capture("podobne");
+  }
 } finally {
   const statuses = Array.from(requests.values(), ({ source, http, mime, error }) => ({ source, http, mime, error }));
   await writeFile(join(output, "result.json"), JSON.stringify({ outcomes, errors, sent: Object.fromEntries(sent), statuses }, null, 2));
