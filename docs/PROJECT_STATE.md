@@ -14,7 +14,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| `feat/m4b4-current-imagery` | Aktualna ortofotomapa i porównanie metadanych. | `main` po scaleniu PR #37. |
+| [PR #38](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/38) · `feat/m4b4-current-imagery` | Aktualna ortofotomapa i porównanie metadanych. | `main` po scaleniu PR #37. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 

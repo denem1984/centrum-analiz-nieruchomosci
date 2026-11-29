@@ -39,11 +39,11 @@ Dokładne URL-e metadanych sprawdza `tests/imagery.test.mjs`. Edge sprawdza tak�
 ## RAPORT dla kierownika
 
 1. **Status — WYKONANE.** Oba podkłady GUGiK i porównanie metadanych są gotowe do odbioru.
-2. `centrum-analiz-nieruchomosci`, `feat/m4b4-current-imagery`, baza `ab3bbba` po scaleniu [PR #37](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/37). SHA końcowy podaje PR etapu.
-3. Zmiany obejmują podkłady czterech map, panel metadanych, style, testy i dokumentację.
+2. `centrum-analiz-nieruchomosci`, `feat/m4b4-current-imagery`, baza `ab3bbba`, implementacja `53bf8c3`. [Scalony PR #37](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/37) · [PR #38 do odbioru](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/38)
+3. Implementacja etapu objęła 24 pliki, `+735/−51` linii. Zmiany obejmują podkłady czterech map, panel metadanych, style, testy i dokumentację.
 4. Potwierdzono oba warianty aktualnych ortofotomap, zachowanie Esri i archiwum, prawdziwy obraz HD i metadane w Edge oraz porównanie w trzech punktach.
 5. `node --test` — 204/204. `imagery-browser-smoke.mjs` — 4 starty, ostatnie dwa zakończone PASS. Końcowy przebieg żywy — 19 GET, w tym 16 kafelków HD. Łączył wyłącznie publiczne usługi mapowe i lokalny interfejs z atrapami pozostałych usług. Budżet uwzględnia dodatkowe punktowe próby. Zrzuty desktop i mobile obejrzano, zmienione zasoby lokalne zwróciły HTTP 200.
-6. [FAKT] Podczas pierwszej próby przeglądarkowej zdjęcia HD wczytały się, odczyt skorowidza nie ukończył się w czasie. W końcowym przebiegu po wydłużeniu limitu i zakończeniu ładowania kafelków odczyt działał. WFS skorowidza odrzucił odczyt cross-origin. Używany WMS z HTML zwrócił poprawną odpowiedź w Edge.
+6. [FAKT] Podczas pierwszej próby na żywo zdjęcia HD wczytały się, a odczyt skorowidza w aplikacji nie powiódł się. W końcowym przebiegu odczyt działał po wydłużeniu limitu oczekiwania i sprawdzaniu metadanych po wczytaniu kafelków. WFS skorowidza odrzucił odczyt cross-origin. Używany WMS z HTML zwrócił poprawną odpowiedź w Edge.
 7. Zakazane obszary — NIE. Scalono zatwierdzony PR #37. Bieżący PR pozostaje do odbioru.
 8. Wartości sekretów i zmiennych środowiskowych pozostały poza zakresem pracy.
 9. Daty i pokrycie poza trzema próbkami wymagają sprawdzenia dla wybranej lokalizacji.
