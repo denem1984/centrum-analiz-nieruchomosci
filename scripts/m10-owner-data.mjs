@@ -12,24 +12,31 @@ import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugg
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [headed, flag, edge, only] = process.argv.slice(2);
-assert.ok(headed === "--headed" && flag === "--browser" && edge && (!only || ["rcn", "oferty", "--otodom"].includes(only)),
-  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [rcn|oferty|--otodom]');
-const checkOtodom = only === "--otodom";
+const [headed, flag, edge, only, location] = process.argv.slice(2);
+const testLocations = {
+  Olsztyn: { teryt: "2862011", simc: "0964465", voivodeship: "warmińsko-mazurskie" },
+  "Elbląg": { teryt: "2861011", simc: "0932703", voivodeship: "warmińsko-mazurskie" },
+  Warszawa: { teryt: "1465011", simc: "0918123", voivodeship: "mazowieckie" },
+};
+assert.ok(headed === "--headed" && flag === "--browser" && edge
+    && (!only || ["rcn", "oferty", "--otodom", "--otodom-history"].includes(only))
+    && (!location || (only === "--otodom-history" && Object.hasOwn(testLocations, location))),
+  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [rcn|oferty|--otodom|--otodom-history [Elbląg|Warszawa]]');
+const checkHistory = only === "--otodom-history";
+const checkOtodom = only === "--otodom" || checkHistory;
 const browserPath = chooseBrowserPath({ explicitPath: edge });
 assert.ok(browserPath);
-const city = "Olsztyn";
-const teryt = "2862011";
-const simc = "0964465";
+const city = location ?? "Olsztyn";
+const { teryt, simc, voivodeship } = testLocations[city];
 const { encoded, reason } = encodeContext({
   version: "2", source: "start", kind: "miejscowosc", match: "exact",
-  voivodeship: { code: "28", name: "warmińsko-mazurskie" },
-  powiat: { code: "2862", name: city }, gmina: { terc7: teryt, name: city, kind: 1 },
+  voivodeship: { code: teryt.slice(0, 2), name: voivodeship },
+  powiat: { code: teryt.slice(0, 4), name: city }, gmina: { terc7: teryt, name: city, kind: 1 },
   place: { name: city, simc7: simc, terc7: teryt },
 });
 assert.ok(encoded, reason);
 
-const task = checkOtodom ? "m10-otodom" : "m10-owner-data";
+const task = checkHistory ? "m10-otodom-history" : checkOtodom ? "m10-otodom" : "m10-owner-data";
 const profiles = resolve(".local-results", task);
 await mkdir(profiles, { recursive: true });
 const profile = await mkdtemp(join(profiles, "profile-"));
@@ -187,7 +194,7 @@ async function checkRcn(run) {
 
 async function checkOffers(run) {
   await navigate("oferty");
-  await waitFor(() => evaluate("offer('location')?.value === 'Olsztyn' && !offer('submit').disabled"), "Oferty nie przejęły miasta.");
+  await waitFor(() => evaluate(`offer('location')?.value === ${JSON.stringify(city)} && !offer('submit').disabled`), "Oferty nie przejęły miasta.");
   await evaluate("offer('submit').click()");
   await waitFor(() => run.finished, "Brak odpowiedzi GET Oferty w 125 s.", 125000);
   const { data, status, error } = run;
@@ -212,8 +219,14 @@ async function checkOffers(run) {
       offer('selected').querySelectorAll('tr').length === 1 && !offer('export').disabled)`);
     assert.ok(selected, "Oferty: wybór wiersza nie zasilił panelu porównania.");
   }
-  const portalNames = ["otodom", "olx", "gratka", "morizon", "nieruchomosci-online", "adresowo"];
-  const otodom = data.sources?.find(source => /^otodom$/i.test(source.portal ?? source.source ?? ""));
+  const portalNames = ["otodom", "olx", "gratka", "morizon", "nieruchomosci-online", "adresowo", "domiporta"];
+  const portalLabel = (name) => {
+    const normalizedName = String(name ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    return portalNames.find(portal => normalizedName.includes(portal)) || "inny portal";
+  };
+  const rawSources = Array.isArray(data.sources) ? data.sources : [];
+  const otodom = rawSources.find(source => /^otodom$/i.test(source?.portal ?? source?.source ?? ""));
+  const otodomPage = otodom?.pages?.[0];
   if (checkOtodom && Number(otodom?.httpStatus) === 403) {
     assert.ok(displayed.otodomWarning && displayed.otodomDirect, "Brak komunikatu HTTP 403 lub odnośnika Otodom.");
     const clip = await evaluate(`(() => {
@@ -226,9 +239,13 @@ async function checkOffers(run) {
     await writeFile(join(profile, "otodom-403.png"), Buffer.from(data, "base64"));
   }
   return {
+    ...(checkHistory && { httpByPortal: rawSources.map(source => ({
+      portal: portalLabel(source?.portal ?? source?.source),
+      http: Number(source?.httpStatus) || 0,
+    })) }),
     rows: displayed.rows, filtered: normalized.filtered, duplicates: normalized.duplicates, accepted: normalized.accepted,
     sources: normalized.sources.map(source => ({
-      portal: portalNames.find(name => source.name.toLowerCase().includes(name)) || "inny portal",
+      portal: portalLabel(source.name),
       failed: source.failed, filtered: source.filtered, accepted: source.accepted,
     })),
     selected,
@@ -238,12 +255,17 @@ async function checkOffers(run) {
     ...(checkOtodom && { otodom: otodom ? {
       http: Number(otodom.httpStatus) || 0, fetched: otodom.fetched === true, directLink: displayed.otodomDirect,
       recognized: Number(otodom.recognized) || 0, pages: Number(otodom.pagesFetched) || 0,
-      firstPage: Array.isArray(otodom.pages) && otodom.pages.length ? {
-        http: Number(otodom.pages[0].httpStatus) || 0,
-        bytes: Number(otodom.pages[0].htmlLength) || 0,
-        redirected: /^location-redirect:/i.test(otodom.pages[0].error ?? ""),
-        timeout: /\b(?:timeout|ETIMEDOUT)\b/i.test(otodom.pages[0].error ?? ""),
-        networkError: /\b(?:ENOTFOUND|ECONNRESET|ECONNREFUSED|EAI_AGAIN)\b/i.exec(otodom.pages[0].error ?? "")?.[0] ?? null,
+      firstPage: otodomPage ? {
+        http: Number(otodomPage.httpStatus) || 0,
+        bytes: Number(otodomPage.htmlLength) || 0,
+        redirected: /^location-redirect:/i.test(otodomPage.error ?? ""),
+        timeout: /\b(?:timeout|ETIMEDOUT)\b/i.test(otodomPage.error ?? ""),
+        networkError: /\b(?:ENOTFOUND|ECONNRESET|ECONNREFUSED|EAI_AGAIN)\b/i.exec(otodomPage.error ?? "")?.[0] ?? null,
+        ...(checkHistory && {
+          augustOlsztynUrl: otodomPage.url === "https://www.otodom.pl/pl/wyniki/sprzedaz/mieszkanie/warminsko--mazurskie/olsztyn/olsztyn/olsztyn?areaMin=49&areaMax=75",
+          responseIsAccessDenied: /access denied|request (?:could not be satisfied|blocked)|\bforbidden\b/i.test(otodomPage.debug?.sample ?? ""),
+          hasListingsMarkup: Boolean(otodomPage.debug?.hasNextData || otodomPage.debug?.ofertaMentions),
+        }),
       } : null,
     } : null }),
   };
@@ -262,7 +284,7 @@ async function step(key, check) {
     active = null;
   }
   console.log(JSON.stringify({
-    key, ...outcome, sent: sent[key] ?? 0, http: run.status ?? null, networkError: run.error ?? null,
+    key, ...(checkHistory && { city }), ...outcome, sent: sent[key] ?? 0, http: run.status ?? null, networkError: run.error ?? null,
     elapsedMs: run.finished && run.started ? run.finished - run.started : null,
   }));
 }

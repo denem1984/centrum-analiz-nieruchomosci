@@ -2,6 +2,8 @@
 
 **29 listopada 2026** · [Podgląd lokalny](http://127.0.0.1:8092/#/start)
 
+Uzupełnienie obejmuje porównanie kodu sześciu portali, historyczny URL i próbę dla drugiego miasta. [Porównanie i historia](m10-otodom-historia.md)
+
 [FAKT] W dwóch przebiegach lokalnego Edge publiczne API Ofert zwróciło HTTP 200 i 283 wyniki dla mieszkań w Olsztynie (62 m² ±20%, promień 0 km). W danych źródłowych Otodom pierwsza strona zwróciła **HTTP 403**, 919 bajtów odpowiedzi, 0 rozpoznanych ofert i `fetched: false`. Brak oznak przekierowania, przekroczenia czasu i błędu DNS w zwróconych metadanych. To odmowa na połączeniu backendu Ofert z portalem. Powód jej zastosowania przez portal pozostaje niepotwierdzony.
 
 [FAKT z kodu] Backend uruchamia sprawdzenie Otodom jako jedno ze źródeł w wyszukiwaniu mieszkań i zwraca jego status obok wyników innych portali. Kod źródłowy odczytano przez GitHub. [Wywołanie źródła](https://github.com/denem1984/Analizator-cen-ofertowych/blob/main/combined-apartment-diagnostics.js#L278-L285) · [Status odpowiedzi](https://github.com/denem1984/Analizator-cen-ofertowych/blob/main/live-otodom.js#L34)
