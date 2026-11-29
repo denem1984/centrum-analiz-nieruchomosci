@@ -1,8 +1,7 @@
-import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES } from "../../location/imagery.js";
+import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
+import { POLAND_VIEW } from "../../location/map-view.js";
 import { demoMapLayer } from "./demo.js";
 
-export const STREET_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
-export const SATELLITE_TILES = ESRI_TILES;
 const number = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 });
 const currency = new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 2, minimumFractionDigits: 0 });
 const infoOffsets = [[4, -60], [85, -45], [-80, 45]];
@@ -38,53 +37,35 @@ function labelNode(document, className, lines) {
   return card;
 }
 
-export function createSimilarMap(L, element, { demo, onPick, onTileStatus, imageryInfo }) {
+export function createSimilarMap(L, element, { demo, initialView, onPick, onTileStatus, mapLayers }) {
   const document = element.ownerDocument;
-  const map = L.map(element, { maxZoom: 19, scrollWheelZoom: false })
-    .setView(demo ? [53.775, 20.48] : [52.0, 19.0], demo ? 12 : 6);
+  const { center, zoom } = initialView ?? (demo ? { center: [53.775, 20.48], zoom: 12 } : POLAND_VIEW);
+  const map = L.map(element, { maxZoom: 22, scrollWheelZoom: false, zoomAnimation: false })
+    .setView(center, zoom);
   L.control.scale({ imperial: false }).addTo(map);
   const content = L.layerGroup().addTo(map);
   const leaders = L.layerGroup().addTo(map);
   const positions = new Map();
   let connections = [];
   let satellite = false;
-  let baseId;
-  let base;
+  let demoBase;
   let lastProperties = [];
   let lastOptions = {};
-  let currentBaseLoaded = false;
 
   function lineStyle() {
     return { color: satellite ? "#fff" : "#174856", interactive: false };
   }
 
-  function selectBase(id) {
-    if (base && baseId === id) return;
-    if (base) base.remove();
-    baseId = id;
-    satellite = id !== "street";
+  function setBaseStyle(id) {
+    satellite = id !== "osm";
     element.classList.toggle("similar-satellite", satellite);
-    currentBaseLoaded = false;
-    if (demo) {
-      base = demoMapLayer(L, satellite);
-    } else {
-      base = id === "high" || id === "current"
-        ? createOrthoLayer(L, id, 19)
-        : L.tileLayer(satellite ? SATELLITE_TILES : STREET_TILES, {
-          maxZoom: 19, attribution: satellite ? ESRI_ATTRIBUTION : "Tiles © Esri",
-        });
-      base.on("tileerror", () => {
-        if (!currentBaseLoaded) onTileStatus("Podkład mapy jest chwilowo niedostępny.");
-      });
-      base.on("tileload", () => {
-        if (currentBaseLoaded) return;
-        currentBaseLoaded = true;
-        onTileStatus("");
-      });
-    }
-    imageryInfo?.select(id === "satellite" ? "esri" : id);
-    base.addTo(map);
     render(lastProperties, lastOptions);
+  }
+
+  function selectDemoBase(id) {
+    demoBase?.remove();
+    demoBase = demoMapLayer(L, id !== "osm").addTo(map);
+    setBaseStyle(id);
   }
 
   function connectLabels() {
@@ -151,15 +132,29 @@ export function createSimilarMap(L, element, { demo, onPick, onTileStatus, image
     connectLabels();
   }
 
-  imageryInfo?.attach(map);
-  selectBase("street");
+  let stopTileStatus;
+  const unmountLayers = demo ? null : mountMapLayerPanel(mapLayers, map, L, {
+    onBaseChange(id, layer) {
+      stopTileStatus?.();
+      setBaseStyle(id);
+      onTileStatus("");
+      layer.on("tileerror tileload", tileStatus);
+      stopTileStatus = () => layer.off("tileerror tileload", tileStatus);
+      function tileStatus(event) {
+        if (event.type === "tileload") {
+          onTileStatus("");
+          stopTileStatus();
+        } else onTileStatus("Podkład mapy jest chwilowo niedostępny.");
+      }
+    },
+  });
   map.on("moveend", () => render(lastProperties, lastOptions));
   const resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => map.invalidateSize({ pan: false })) : null;
   resize?.observe(element);
 
   return {
     render,
-    selectBase,
+    selectDemoBase,
     distance: (a, b) => map.distance(a, b),
     clearPositions(id) {
       positions.delete(id + "/info");
@@ -172,7 +167,8 @@ export function createSimilarMap(L, element, { demo, onPick, onTileStatus, image
     },
     destroy() {
       resize?.disconnect();
-      imageryInfo?.cleanup();
+      stopTileStatus?.();
+      unmountLayers?.();
       map.remove();
     },
   };

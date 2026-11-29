@@ -7,21 +7,22 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { BACKENDS } from "../app/js/config.js";
 import { createRcnDemo } from "../app/js/modules/rcn/demo.js";
 import { createOffersDemoFetch } from "../app/js/modules/oferty/demo.js";
-import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
+import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, isCanceledFixtureInterception, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
 const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
 const publicFlag = scenario === "--public-map";
+const mapLayout = scenario === "--maps-layout";
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
-  && (!scenario || publicFlag || scenario === "--street-search"),
-  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search]');
+  && (!scenario || publicFlag || mapLayout || scenario === "--street-search"),
+  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "start-browser-smoke");
 await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "run-"));
-const task = scenario === "--street-search" ? "start-place-street-search" : "start-m3c";
+const task = mapLayout ? "shared-maps-layout-a" : scenario === "--street-search" ? "start-place-street-search" : "start-m3c";
 const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 assert.ok(await budget.reserveLaunch(), "Wyczerpano budżet M3c");
 const profile = join(output, "profile");
@@ -39,7 +40,11 @@ if (scenario === "--street-search") {
   previewOrigin = "http://127.0.0.1:" + previewServer.address().port;
 }
 const errors = [];
+const interceptionErrors = [];
+const failedRequests = new Map();
 const requests = { rcn: [], oferty: [], prg: [], uug: [], uldk: [] };
+const mapRequests = new Set();
+const mapSizes = {};
 const rcnDemo = createRcnDemo({});
 const ofertyDemo = createOffersDemoFetch();
 const polygon = [[20.47, 53.77], [20.48, 53.77], [20.48, 53.78], [20.47, 53.78], [20.47, 53.77]];
@@ -86,9 +91,6 @@ async function check(code) {
 }
 
 async function leaveRcn() {
-  // Let Leaflet finish its zoom before tearing down the map during navigation.
-  await sleep(320);
-  await check("!document.querySelector('[data-rcn]')?.shadowRoot?.querySelector('.leaflet-zoom-anim')");
   await evaluate("go('oferty')");
 }
 
@@ -157,6 +159,7 @@ async function handle({ requestId, request }) {
     return fulfill(requestId, new Response("<FeatureCollection/>", { headers: { "Content-Type": "text/xml" } }));
   }
   if (request.headers.Accept?.includes("image/") || request.headers.accept?.includes("image/")) {
+    if (mapLayout) mapRequests.add(url.href);
     const tile = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#e7eeeb"/><path d="M0 256 256 0 M0 0H256V256" stroke="#c8d6cf" fill="none"/></svg>';
     return fulfill(requestId, new Response(tile, { headers: { "Content-Type": "image/svg+xml" } }));
   }
@@ -172,9 +175,10 @@ try {
   page = new CdpConnection(tabs.find((tab) => tab.type === "page").webSocketDebuggerUrl);
   await page.connect();
   page.onEvent = ({ method, params }) => {
+    if (method === "Network.loadingFailed") failedRequests.set(params.requestId, params);
     if (method === "Fetch.requestPaused") {
       void handle(params).catch(async (error) => {
-        if (await evaluate("Boolean(document)").catch(() => false)) errors.push(error.message);
+        interceptionErrors.push({ error, networkId: params.networkId });
         await page.command("Fetch.failRequest", { requestId: params.requestId, errorReason: "BlockedByClient" }).catch(() => {});
       });
     }
@@ -183,12 +187,25 @@ try {
   await page.command("Page.enable");
   await page.command("Page.bringToFront");
   await page.command("Runtime.enable");
+  await page.command("Network.enable");
   await page.command("Fetch.enable", { patterns: [{ urlPattern: "http*" }] });
   await page.command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await page.command("Page.navigate", { url: origin + "/#/start" });
   await check("id('voiv')?.options.length === 17 && document.querySelector('#start-map.leaflet-container')");
+  if (mapLayout) await evaluate(`(() => {
+    window.layoutMaps = [];
+    window.startFlights = [];
+    L.Map.addInitHook(function () { layoutMaps.push(this); });
+    const flyTo = L.Map.prototype.flyTo;
+    L.Map.prototype.flyTo = function (...args) {
+      if (this.getContainer().id === "start-map") startFlights.push(this.getZoom());
+      return flyTo.apply(this, args);
+    };
+    return true;
+  })()`);
   await evaluate("change('voiv','28'), change('county','2862'), change('commune','2862011'), id('form').requestSubmit()");
   await check("id('map-caption').textContent.includes('Granica gminy') && document.querySelector('#start-map .leaflet-overlay-pane path')");
+  if (mapLayout) await check("startFlights.length === 1 && startFlights[0] === 6");
   await screenshot("obszar-desktop");
   await evaluate("go('gminy')");
   await check("part('gminy','target')?.value === 'Olsztyn' && !part('gminy','filters').disabled");
@@ -209,6 +226,7 @@ try {
   await check("Array.from(id('street').options).some(x => x.value === '38564')");
   await evaluate("id('form').requestSubmit()");
   await check("id('map-caption').textContent.includes('Punkt orientacyjny miejscowości') && !id('selection').textContent.includes('Warszawska')");
+  if (mapLayout) await check("layoutMaps.at(-1).getZoom() === 13");
   await evaluate("change('street-filter','nieistniejaca ulica','input'), id('form').requestSubmit()");
   await check("id('street').disabled && id('status').textContent.includes('wyczyść filtr')");
   await evaluate("change('street-filter','UL swierk','input')");
@@ -220,9 +238,48 @@ try {
   await screenshot("filtrowanie-ulicy");
   await evaluate("id('form').requestSubmit()");
   await check("id('map-caption').textContent.includes('Punkt orientacyjny ulicy') && id('selection').textContent.includes('Warszawska')");
+  if (mapLayout) await check("startFlights.at(-1) === 13 && layoutMaps.at(-1).getZoom() === 16");
   await screenshot("adres-desktop");
   await evaluate("go('rcn')");
   await check("rcn('city')?.value === 'Olsztyn' && rcn('street').value.includes('Warszawska')");
+  if (mapLayout) {
+    await check("rcn('map')._leaflet_id && layoutMaps.at(-1).getZoom() === 16");
+    const center = await evaluate("layoutMaps.at(-1).getCenter()");
+    const width = await evaluate("rcn('map').clientWidth");
+    const height = await evaluate("rcn('map').clientHeight");
+    assert.ok(width > 700 && height > 900, `Rozmiar mapy RCN: ${width} × ${height}`);
+    mapSizes.rcn = { width, height };
+    assert.ok(await evaluate("rcn('priceChart').getBoundingClientRect().top >= rcn('map').getBoundingClientRect().bottom"));
+    assert.ok(await evaluate(`(() => {
+      const filters = rcn('map').getRootNode().querySelector('.filters');
+      const top = rcn('map').getBoundingClientRect().top;
+      filters.scrollTop = 300;
+      const stable = filters.scrollTop > 0 && rcn('map').getBoundingClientRect().top === top;
+      filters.scrollTop = 0;
+      return stable;
+    })()`));
+    await evaluate(`(() => {
+      const panel = rcn('rcn-map-layers').querySelector('.shared-map-layer-panel');
+      panel.open = true;
+      const select = panel.querySelector('select');
+      select.value = "archive";
+      select.dispatchEvent(new Event("change"));
+      const year = panel.querySelectorAll('select')[1];
+      year.value = "2023";
+      year.dispatchEvent(new Event("change"));
+      const mpzp = panel.querySelector('[data-planning-layer="mpzp"]');
+      mpzp.closest('details').open = true;
+      mpzp.click();
+      return true;
+    })()`);
+    await check("rcn('map').querySelector('.dzialki-planning-tile-mpzp img.leaflet-tile-loaded')");
+    assert.ok([...mapRequests].some((url) => url.includes("StandardResolutionTime") && /time=2023-12-01/i.test(url)));
+    assert.ok([...mapRequests].some((url) => url.includes("KrajowaIntegracjaMiejscowychPlanow") && /(?:crs|srs)=EPSG%3A3857/i.test(url)));
+    await evaluate("window.rcnStreetCenter = " + JSON.stringify(center));
+    await evaluate("rcn('map').scrollIntoView({ block: 'start' })");
+    await screenshot("wariant-a-rcn");
+    await evaluate("scrollTo(0, 0)");
+  }
   await evaluate("rcn('searchBtn').click()");
   await check("rcn('status').textContent.includes('W tabeli:')");
   await leaveRcn();
@@ -232,6 +289,16 @@ try {
   await evaluate("go('podobne')");
   await check("document.querySelector('.similar-subject [data-field=status]')?.textContent.includes('Punkt orientacyjny ulicy')");
   await check("!document.querySelector('[data-part=comparisons] [data-field=form]').hidden");
+  if (mapLayout) {
+    await check("document.querySelector('.similar-map img[src^=\"https://tile.openstreetmap.org/\"]')?.classList.contains('leaflet-tile-loaded')");
+    // Leaflet rounds the pixel origin differently when the canvas dimensions are odd.
+    const centerOffset = await evaluate("layoutMaps.at(-1).getCenter().distanceTo(window.rcnStreetCenter)");
+    assert.ok(centerOffset < 2, `Różnica środków map: ${centerOffset} m`);
+    assert.equal(await evaluate("layoutMaps.at(-1).getZoom()"), 16);
+    assert.deepEqual(await evaluate("Array.from(document.querySelector('.shared-map-layer-panel select').options, option => option.value)"), ["osm", "high", "current", "esri", "archive"]);
+    await evaluate("document.querySelector('.similar-map').scrollIntoView({ block: 'start' })");
+    await screenshot("wariant-a-podobne");
+  }
   await evaluate("go('start')");
   await check("!id('submit')?.disabled");
   await evaluate("change('street',''), id('form').requestSubmit()");
@@ -243,6 +310,16 @@ try {
   await check("id('map-caption').textContent.includes('Obrys działki')");
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-search-numer')?.value === '12/3' && document.querySelector('[class*=\"dzialki-selection-pane\"] path')");
+  if (mapLayout) {
+    const parcelMap = await evaluate(`(() => {
+      const map = document.querySelector('.dzialki-map.leaflet-container');
+      return { width: map.clientWidth, height: map.clientHeight };
+    })()`);
+    mapSizes.dzialki = parcelMap;
+    const rcnMap = mapSizes.rcn;
+    assert.ok(rcnMap.width >= parcelMap.width && rcnMap.height >= parcelMap.height,
+      `RCN ${rcnMap.width} × ${rcnMap.height}, Działki ${parcelMap.width} × ${parcelMap.height}`);
+  }
   assert.equal(await evaluate("getComputedStyle(document.getElementById('dzialki-search-powiat').parentElement).display"), "none");
   await evaluate("go('podobne')");
   await check("document.querySelector('.similar-subject [data-field=status]')?.textContent.includes('" + parcelId + "')");
@@ -299,6 +376,9 @@ try {
   assert.equal(requests.oferty.length, 1);
   assert.match(requests.oferty[0], /^\/api\/live\/combined\?location=Olsztyn&teryt=2862011&simc=0964465&area=/);
   assert.ok(requests.uldk.some((url) => url.includes("GetParcelById&id=286201_1.0001.12%2F3")));
+  for (const { error, networkId } of interceptionErrors) {
+    if (!isCanceledFixtureInterception(error, failedRequests.get(networkId))) errors.push(error.message);
+  }
   assert.deepEqual(errors, []);
   let publicMap = [];
   if (publicFlag) {
@@ -313,9 +393,12 @@ try {
     }, 15_000);
     publicMap = result.value;
   }
-  await writeFile(join(output, "result.json"), JSON.stringify({ requests, sentToExternalServices: sent.size, publicMap }, null, 2));
+  await writeFile(join(output, "result.json"), JSON.stringify({
+    requests, sentToExternalServices: sent.size, publicMap,
+    ...(mapLayout && { mapSizes, distinctMapRequests: mapRequests.size }),
+  }, null, 2));
   if (publicFlag) console.log("Publiczne usługi GUGiK z poziomu Edge:", publicMap);
-  console.log("PASS M3c. " + output);
+  console.log("PASS " + task + ". " + output);
 } finally {
   await browser?.command("Browser.close", {}, 2000).catch(() => {});
   page?.close();

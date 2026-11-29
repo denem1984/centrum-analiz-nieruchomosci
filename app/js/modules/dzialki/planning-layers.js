@@ -32,6 +32,7 @@ function mercator(lng, lat) {
 
 export function mountPlanningLayers(container, options = {}) {
   const document = options.document ?? globalThis.document;
+  const { readState = getDzialkiState, writeState = updateDzialkiState } = options;
   const fetchImpl = options.fetchImpl ?? ((...args) => globalThis.fetch(...args));
   const setTimer = options.setTimeoutFn ?? setTimeout, clearTimer = options.clearTimeoutFn ?? clearTimeout;
   const now = options.nowFn ?? Date.now;
@@ -41,7 +42,7 @@ export function mountPlanningLayers(container, options = {}) {
   let popupBackendStatus = null;
   let activePopup = null;
   let coverageGeneration = 0;
-  const enabled = () => getDzialkiState().planningLayers;
+  const enabled = () => readState().planningLayers;
 
   for (const [id, def] of Object.entries(PLANNING_LAYERS)) {
     const row = node(document, "div", undefined, "dzialki-planning-row");
@@ -54,7 +55,9 @@ export function mountPlanningLayers(container, options = {}) {
     label.htmlFor = input.id;
     row.append(input, label);
     if (HELP[id]) {
-      const help = node(document, "p", HELP[id], "dzialki-planning-help");
+      const help = node(document, "p", options.displayOnly && id === "pogDraftGugik"
+        ? "Legenda stref planistycznych – GUGiK. Oznaczenia wybranego punktu sprawdzisz w module Działki."
+        : HELP[id], "dzialki-planning-help");
       help.id = input.id + "-help";
       help.hidden = true;
       const button = node(document, "button", "?", "dzialki-layer-help-button");
@@ -87,7 +90,7 @@ export function mountPlanningLayers(container, options = {}) {
     const entry = { id, def, input, status, retry, layers: [], retries: [], timer: null, started: null, coverage: "inactive", coverageText: "" };
     entries.set(id, entry);
     input.addEventListener("change", () => {
-      updateDzialkiState({ planningLayers: { ...enabled(), [id]: input.checked } });
+      writeState({ planningLayers: { ...enabled(), [id]: input.checked } });
       sync(entry);
       if (id === "pogAdopted") scheduleCoverage();
     });
@@ -97,7 +100,9 @@ export function mountPlanningLayers(container, options = {}) {
       if (id === "pogAdopted") scheduleCoverage();
     });
   }
-  container.append(node(document, "p", "Wczytanie kafelków potwierdza otrzymanie obrazu usługi, nie kompletność publikacji gminy. Pusty obszar może oznaczać brak opublikowanych danych.", "dzialki-help"));
+  container.append(node(document, "p", options.displayOnly
+    ? "Szczegóły planów dla wskazanego punktu sprawdzisz w module Działki."
+    : "Wczytanie kafelków potwierdza otrzymanie obrazu usługi, nie kompletność publikacji gminy. Pusty obszar może oznaczać brak opublikowanych danych.", "dzialki-help"));
 
   function stopMonitor(entry) {
     if (entry.timer !== null) clearTimer(entry.timer);
@@ -420,7 +425,7 @@ export function mountPlanningLayers(container, options = {}) {
       for (const entry of entries.values()) sync(entry);
       map.on("moveend", resetView);
       map.on("zoomend", resetView);
-      map.on("click", standaloneClick);
+      if (!options.displayOnly) map.on("click", standaloneClick);
       map.on("popupclose", closePopup);
       for (const name of ["dragstart", "zoomstart", "keydown"]) map.on(name, cancelPopupRequests);
       scheduleCoverage();

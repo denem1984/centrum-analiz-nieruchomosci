@@ -10,6 +10,15 @@ export const similarView = `
   <div class="similar-layout">
     <aside class="similar-panel" aria-label="Lista nieruchomości" tabindex="0" data-part="panel">
       <div data-part="subject"></div>
+      <div data-part="mapLayers" class="similar-map-layers"></div>
+      <fieldset class="similar-display">
+        <legend>Wyniki na mapie</legend>
+        <label><input type="checkbox" data-part="lines"> Linie i odległości</label>
+        <label><input type="checkbox" data-part="labels"> Adres lub działka</label>
+        <label><input type="checkbox" data-part="price"> Cena</label>
+        <label><input type="checkbox" data-part="date"> Data transakcji</label>
+      </fieldset>
+      <button type="button" data-part="fit" class="similar-fit" disabled>Pokaż wszystkie</button>
       <section aria-labelledby="similar-properties">
         <div class="similar-section-heading"><h3 id="similar-properties">Nieruchomości porównawcze</h3>
           <button type="button" data-part="add">Dodaj nieruchomość</button></div>
@@ -17,25 +26,12 @@ export const similarView = `
       </section>
     </aside>
     <section class="similar-map-card" aria-label="Mapa nieruchomości">
-      <div class="similar-toolbar">
-        <div class="similar-basemaps" role="group" aria-label="Podkład mapy">
-          <button type="button" data-part="street" aria-pressed="true">Mapa</button>
-          <button type="button" data-part="high" aria-pressed="false" hidden>GUGiK HD</button>
-          <button type="button" data-part="current" aria-pressed="false" hidden>GUGiK standard</button>
-          <button type="button" data-part="satellite" aria-pressed="false">Esri</button>
-        </div>
-        <button type="button" data-part="fit" disabled>Pokaż wszystkie</button>
+      <div class="similar-basemaps" data-part="demoBases" role="group" aria-label="Podkład mapy" hidden>
+        <button type="button" data-part="street" aria-pressed="true">Mapa</button>
+        <button type="button" data-part="satellite" aria-pressed="false">Esri</button>
       </div>
       <div class="similar-map" data-part="map" role="region" aria-label="Położenie nieruchomości"></div>
       <p class="similar-map-message" data-part="mapStatus" role="status">Ładowanie mapy…</p>
-      <div data-part="imageryInfo"></div>
-      <fieldset class="similar-display">
-        <legend>Na mapie</legend>
-        <label><input type="checkbox" data-part="lines"> Linie i odległości</label>
-        <label><input type="checkbox" data-part="labels"> Adres lub działka</label>
-        <label><input type="checkbox" data-part="price"> Cena</label>
-        <label><input type="checkbox" data-part="date"> Data transakcji</label>
-      </fieldset>
       <p class="similar-data-credit" data-part="credit">Lokalizacja adresów i działek: GUGiK (UUG, ULDK)</p>
     </section>
   </div>

@@ -1,7 +1,7 @@
 import { loadLeaflet } from "../dzialki/leaflet-loader.js";
 import { locationNotice, sharedSubject } from "../../location/shared.js";
 import { combinedReport, reportNumber } from "../../location/combined-report.js";
-import { mountImageryInfo } from "../../location/imagery-control.js";
+import { locationMapView } from "../../location/map-view.js";
 import { loadPlanningProjection } from "../dzialki/planning-projection.js";
 import { createSimilarClient } from "./client.js";
 import { demoFields, demoSimilarFetch } from "./demo.js";
@@ -32,7 +32,7 @@ function mountSimilar(container, context) {
   const editors = [];
   let map;
   let nextId = 0;
-  let base = "street";
+  let base = "osm";
   let fitPending = false;
   let examplePending = false;
   let comparisonLocated = false;
@@ -45,7 +45,7 @@ function mountSimilar(container, context) {
   }
   part("demo").hidden = !demo;
   part("credit").hidden = demo;
-  const imageryInfo = demo ? null : mountImageryInfo(part("imageryInfo"));
+  const initialView = context.sharedSearch ? locationMapView(context.location?.point) : null;
 
   function draw() {
     const subject = editors[0]?.location;
@@ -161,7 +161,7 @@ function mountSimilar(container, context) {
     }
   }
 
-  function chooseLocation(editor, location) {
+  function chooseLocation(editor, location, fitMap = true) {
     const candidates = editor.field("candidates");
     candidates.replaceChildren();
     candidates.hidden = true;
@@ -169,7 +169,7 @@ function mountSimilar(container, context) {
     if (editor !== editors[0]) comparisonLocated = true;
     setStatus(editor, [location.title, location.detail].filter(Boolean).join(" · "));
     draw();
-    if (!examplePending) fit();
+    if (fitMap && !examplePending) fit();
   }
 
   async function locate(editor) {
@@ -288,7 +288,7 @@ function mountSimilar(container, context) {
     part("subject").append(locationNotice(document, context, subject
       ? "Nieruchomość analizowana ze Startu."
       : "Nieruchomość analizowana wymaga działki lub adresu z punktem na mapie."));
-    if (subject) chooseLocation(subjectEditor, subject);
+    if (subject) chooseLocation(subjectEditor, subject, false);
   }
   for (let index = 0; index < 3; index += 1) makeEditor(false);
   draw();
@@ -299,13 +299,13 @@ function mountSimilar(container, context) {
   });
   for (const key of overlays) part(key).addEventListener("change", draw);
   part("fit").addEventListener("click", fit);
-  const bases = demo ? ["street", "satellite"] : ["street", "high", "current", "satellite"];
-  for (const key of bases) {
-    part(key).hidden = false;
-    part(key).addEventListener("click", () => {
-      base = key;
-      for (const id of bases) part(id).setAttribute("aria-pressed", String(id === key));
-      map?.selectBase(base);
+  if (demo) {
+    part("demoBases").hidden = false;
+    const bases = { street: "osm", satellite: "esri" };
+    for (const [key, id] of Object.entries(bases)) part(key).addEventListener("click", () => {
+      base = id;
+      for (const button of Object.keys(bases)) part(button).setAttribute("aria-pressed", String(button === key));
+      map?.selectDemoBase(base);
     });
   }
   if (demo) part("example").addEventListener("click", async () => {
@@ -359,8 +359,10 @@ function mountSimilar(container, context) {
   };
   void loadLeaflet({ document, window }).then((L) => {
     if (lifetime.signal.aborted) return;
-    map = createSimilarMap(L, part("map"), { demo, onPick: focusEditor, onTileStatus: mapStatus, imageryInfo });
-    map.selectBase(base);
+    map = createSimilarMap(L, part("map"), {
+      demo, initialView, onPick: focusEditor, onTileStatus: mapStatus, mapLayers: part("mapLayers"),
+    });
+    if (demo) map.selectDemoBase(base);
     mapStatus("");
     draw();
     if (fitPending) fit();

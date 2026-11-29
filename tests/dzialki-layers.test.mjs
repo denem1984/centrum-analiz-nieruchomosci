@@ -6,6 +6,7 @@ import {
   archiveWmsOptionsForYear,
   createBaseLayers,
 } from "../app/js/modules/dzialki/layers-base.js";
+import { BASE_LAYER_OPTIONS as SHARED_BASES, createBaseLayers as createSharedBases } from "../app/js/location/map-basemaps.js";
 
 const expectedUrl = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime";
 const expectedTimes = new Map([
@@ -53,4 +54,16 @@ test("atrybucja OpenStreetMap wskazuje contributors i oficjalną stronę praw au
   assert.match(attribution, /© <a /);
   assert.match(attribution, /href="https:\/\/www\.openstreetmap\.org\/copyright"/);
   assert.match(attribution, />OpenStreetMap contributors<\/a>/);
+});
+
+test("wspólny katalog zachowuje podkłady Działek i wybiera OpenStreetMap jako pierwsze źródło", () => {
+  const tile = (url, options) => ({ url, options });
+  const layers = createSharedBases({ tileLayer: Object.assign(tile, { wms: tile }) });
+  assert.equal(BASE_LAYER_OPTIONS, SHARED_BASES);
+  assert.equal(createBaseLayers, createSharedBases);
+  assert.deepEqual(Object.keys(SHARED_BASES), ["osm", "high", "current", "esri", "archive"]);
+  assert.equal(layers.osm.url, "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+  assert.equal(layers.high.url, "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution");
+  assert.equal(layers.current.url, "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution");
+  assert.equal(layers.esri.url, "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}");
 });

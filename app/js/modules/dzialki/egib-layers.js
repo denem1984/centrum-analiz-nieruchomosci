@@ -195,8 +195,9 @@ function matchesFeatureId(feature, id) {
 }
 
 export function mountEgibLayers(container, options = {}) {
+  const { readState = getDzialkiState, writeState = updateDzialkiState } = options;
   const document = container.ownerDocument;
-  const saved = getDzialkiState();
+  const saved = readState();
   const group = element(document, "details", undefined, "dzialki-layer-group dzialki-layer-group--egib");
   group.dataset.layerGroup = "egib";
   group.open = saved.layerGroups.egib;
@@ -409,7 +410,7 @@ export function mountEgibLayers(container, options = {}) {
   }
 
   function readLayerOptions() {
-    return getDzialkiState().egibLayers;
+    return readState().egibLayers;
   }
 
   function applyVisibility() {
@@ -533,8 +534,9 @@ export function mountEgibLayers(container, options = {}) {
     const collection = { type: "FeatureCollection", features };
     outlineLayer = leaflet.geoJSON(collection, {
       pane: "dzialki-selection-pane",
+      interactive: !options.displayOnly,
       style: () => ({
-        color: getDzialkiState().appearance.outlineColor,
+        color: readState().appearance.outlineColor,
         weight: 2,
         fill: false,
         dashArray: "5,4",
@@ -625,8 +627,8 @@ export function mountEgibLayers(container, options = {}) {
     const layer = leaflet.geoJSON(selection.geometry, {
       pane: "dzialki-selection-pane",
       style: () => ({
-        color: getDzialkiState().appearance.selectionColor, weight: 5, fillColor: getDzialkiState().appearance.selectionColor,
-        fillOpacity: getDzialkiState().thematicLayers.ownership ? 0 : 0.42,
+        color: readState().appearance.selectionColor, weight: 5, fillColor: readState().appearance.selectionColor,
+        fillOpacity: readState().thematicLayers.ownership ? 0 : 0.42,
         className: "dzialki-selected-parcel", bubblingMouseEvents: true,
       }),
     });
@@ -637,7 +639,7 @@ export function mountEgibLayers(container, options = {}) {
   }
 
   function persistSelections() {
-    updateDzialkiState({
+    writeState({
       selectedMapParcels: [...selected.values()].map(({ selection }) => selection),
       mapSelectionInitialized: true,
     });
@@ -676,7 +678,7 @@ export function mountEgibLayers(container, options = {}) {
   }
 
   function refreshAppearance() {
-    const { appearance: { outlineColor, selectionColor }, thematicLayers } = getDzialkiState();
+    const { appearance: { outlineColor, selectionColor }, thematicLayers } = readState();
     outlineLayer?.setStyle({color:outlineColor});
     for (const {layer} of selected.values()) {
       layer.setStyle({ color: selectionColor, fillColor: selectionColor, fillOpacity: thematicLayers.ownership ? 0 : 0.42 });
@@ -823,7 +825,7 @@ export function mountEgibLayers(container, options = {}) {
     map.on("moveend", scheduleRefresh);
     map.on("moveend", resetCompletenessWindow);
     map.on("zoomend", applyVisibility);
-    map.on("click", handleMapClick);
+    if (!options.displayOnly) map.on("click", handleMapClick);
     for (const layer of [parcelWms, buildingWms]) {
       layer.on("tileload", updateCompleteness);
       layer.on("tileerror", updateCompleteness);
@@ -837,13 +839,13 @@ export function mountEgibLayers(container, options = {}) {
 
   for (const [id, input] of inputs) {
     input.addEventListener("change", () => {
-      const current = getDzialkiState().egibLayers;
-      updateDzialkiState({ egibLayers: { ...current, [id]: input.checked } });
+      const current = readState().egibLayers;
+      writeState({ egibLayers: { ...current, [id]: input.checked } });
       applyVisibility();
     });
   }
   group.addEventListener("toggle", () => {
-    updateDzialkiState({ layerGroups: { ...getDzialkiState().layerGroups, egib: group.open } });
+    writeState({ layerGroups: { ...readState().layerGroups, egib: group.open } });
   });
   retry.addEventListener("click", () => {
     completenessRetryVisible = false;

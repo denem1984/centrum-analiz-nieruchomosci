@@ -2,8 +2,8 @@ import { asFiniteNumber, prepareRcnRecords, recordKey } from "./records.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport } from "../../location/market-report.js";
 import { combinedReport, transactionReport } from "../../location/combined-report.js";
-import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES, PHOTO_BASES } from "../../location/imagery.js";
-import { mountImageryInfo } from "../../location/imagery-control.js";
+import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
+import { POLAND_VIEW, locationMapView } from "../../location/map-view.js";
 import { loadXlsx } from "../oferty/export.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
 
@@ -29,6 +29,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     timers.clear();
     priceChart?.destroy();
     histChart?.destroy();
+    unmountMapLayers?.();
     map?.remove();
   }, { once: true });
 
@@ -124,7 +125,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       if (shared) applySharedLocation();
       else if ($("gmina_voivodeship").options.length <= 1) loadVoivodeships();
       if ($("streetFieldWrap")) $("streetFieldWrap").classList.remove("hidden");
-      if (selectedPlace && isValidPolandPoint(selectedPlace.lat, selectedPlace.lon) && map) {
+      if (!shared && selectedPlace && isValidPolandPoint(selectedPlace.lat, selectedPlace.lon) && map) {
         map.setView([Number(selectedPlace.lat), Number(selectedPlace.lon)], 13, { animate: false });
       }
     } else {
@@ -315,6 +316,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   const SEARCH_CACHE_MAX_ENTRIES = 6;
   const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
   let map, markersLayer, radiusLayer, polygonLayer, analysisMarkerLayer, priceChart, histChart;
+  let unmountMapLayers;
   let analysisCenter = null;
   let polygonPoints = [];
   let polygonClosed = false;
@@ -740,93 +742,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function initMap() {
     // zoomSnap 0.5: dopasowanie do trafień jest ciaśniejsze niż przy skoku co pełny poziom.
-    map = L.map($("map"), { zoomSnap: 0.5, zoomDelta: 1 }).setView([52.1, 19.4], 6);
-    const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "© OpenStreetMap"
-    });
-
-    const satelliteLayer = L.tileLayer(ESRI_TILES, {
-      maxZoom: 19,
-      attribution: ESRI_ATTRIBUTION
-    });
-
-    if (!demo) osmLayer.addTo(map);
-    const imageryInfo = !demo ? mountImageryInfo($("rcn-imagery-info")) : null;
-    if (imageryInfo) {
-      imageryInfo.attach(map);
-      signal.addEventListener("abort", () => imageryInfo.cleanup(), { once: true });
-    }
-
-    // Własny przełącznik warstwy mapy — zastępuje generyczny L.control.layers
-    let activeBaseLayer = osmLayer;
-    const baseLayers = [
-      {
-        id: "osm",
-        label: "Mapa",
-        layer: osmLayer,
-        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" xmlns="http://www.w3.org/2000/svg">
-          <path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7z"/>
-          <path d="M9 4v13M15 7v13"/>
-        </svg>`,
-      },
-      {
-        id: "esri",
-        label: PHOTO_BASES.esri.short,
-        layer: satelliteLayer,
-        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>
-          <path d="M3.5 3.5a13.5 13.5 0 0 0 0 17M20.5 3.5a13.5 13.5 0 0 1 0 17"/>
-        </svg>`,
-      },
-    ];
-    if (!demo) {
-      const photos = ["high", "current"].map((id) => ({
-        id, label: PHOTO_BASES[id].short, layer: createOrthoLayer(L, id, 19), icon: baseLayers[1].icon,
-      }));
-      baseLayers.splice(1, 0, ...photos);
-    }
-
-    const layerControl = root.ownerDocument.createElement("div");
-    layerControl.className = "rcn-layer-switcher";
-    (demo ? [] : baseLayers).forEach(({ id, label, layer, icon }) => {
-      const btn = root.ownerDocument.createElement("button");
-      btn.className = "rcn-layer-btn" + (layer === activeBaseLayer ? " active" : "");
-      btn.title = label;
-      btn.dataset.imageryBase = id;
-      btn.setAttribute("aria-pressed", String(layer === activeBaseLayer));
-      btn.innerHTML = `<span class="rcn-layer-icon">${icon}</span><span class="rcn-layer-label">${label}</span>`;
-      btn.addEventListener("click", (e) => {
-        L.DomEvent.stopPropagation(e);
-        L.DomEvent.preventDefault(e);
-        if (layer === activeBaseLayer) return;
-        map.removeLayer(activeBaseLayer);
-        if (!demo) layer.addTo(map);
-        activeBaseLayer = layer;
-        imageryInfo?.select(id);
-        layerControl.querySelectorAll(".rcn-layer-btn").forEach((button) => {
-          button.classList.remove("active");
-          button.setAttribute("aria-pressed", String(button === btn));
-        });
-        btn.classList.add("active");
-      });
-      layerControl.appendChild(btn);
-    });
-
-    const lcContainer = root.ownerDocument.createElement("div");
-    lcContainer.className = "leaflet-top leaflet-right";
-    lcContainer.style.cssText = "pointer-events: none;";
-    const lcWrapper = root.ownerDocument.createElement("div");
-    lcWrapper.className = "leaflet-control";
-    lcWrapper.style.cssText = "pointer-events: auto; margin-top: 10px; margin-right: 10px;";
-    lcWrapper.appendChild(layerControl);
-    lcContainer.appendChild(lcWrapper);
-    if (!demo) map.getContainer().appendChild(lcContainer);
-    // Blokuj propagację kliknięć z kontrolki do mapy — bez tego klik na przycisk
-    // warstwy ustawia też punkt analizy na mapie.
-    L.DomEvent.disableClickPropagation(lcWrapper);
-    L.DomEvent.disableScrollPropagation(lcWrapper);
+    const { center, zoom } = (shared && locationMapView(location?.point)) || POLAND_VIEW;
+    map = L.map($("map"), { zoomSnap: 0.5, zoomDelta: 1, maxZoom: 22, zoomAnimation: false })
+      .setView(center, zoom);
+    if (!demo) unmountMapLayers = mountMapLayerPanel($("rcn-map-layers"), map, L);
     markersLayer = L.layerGroup().addTo(map);
     radiusLayer = L.layerGroup().addTo(map);
     polygonLayer = L.layerGroup().addTo(map);
@@ -1731,66 +1650,16 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     });
   }
 
-  // ── Dopasowanie mapy do trafień ─────────────────────────────────────────────
-  // Mapa ma pokazywać tylko obszar, w którym są transakcje. Dopasowujemy więc nie tylko
-  // przybliżenie, ale też SZEROKOŚĆ panelu mapy do kształtu skupiska trafień (wąskie
-  // skupisko = węższa mapa, a wolne miejsce dostaje wykres obok). Układ nigdy nie jest
-  // szerszy niż dotychczasowe 50/50, a na wąskich ekranach (jedna kolumna) zostaje bez zmian.
-  const MAP_HEIGHT_PX = 360;
-  const MAP_MIN_WIDTH_PX = 460;
   const MAP_FIT_PADDING_PX = 28;
-  const MAP_PANEL_CHROME_PX = 36;   // padding + ramki panelu i mapy
-  const MAP_ROW_GAP_PX = 14;
-  const MAP_MIN_CHART_PX = 380;
-  const MAP_STACK_BREAKPOINT_PX = 1050;
-  let lastMapAspect = null;
-
-  function boundsAspect(b) {
-    const midLat = (b.getNorth() + b.getSouth()) / 2;
-    const dx = Math.abs(b.getEast() - b.getWest()) * Math.cos(midLat * Math.PI / 180);
-    const dy = Math.abs(b.getNorth() - b.getSouth());
-    if (dx < 1e-6 && dy < 1e-6) return 1.4;               // pojedynczy punkt
-    return Math.min(4, Math.max(0.25, dx / Math.max(dy, 1e-9)));
-  }
-
-  function mapPanelWidthFor(aspect, rowWidth) {
-    const wanted = Math.round(MAP_HEIGHT_PX * aspect + 2 * MAP_FIT_PADDING_PX) + MAP_PANEL_CHROME_PX;
-    const minW = MAP_MIN_WIDTH_PX + MAP_PANEL_CHROME_PX;
-    const maxForChart = Math.max(minW, rowWidth - MAP_ROW_GAP_PX - MAP_MIN_CHART_PX);   // wykres zawsze ma miejsce
-    const half = Math.floor((rowWidth - MAP_ROW_GAP_PX) / 2);                           // dotychczasowy układ 50/50
-    return Math.max(minW, Math.min(wanted, maxForChart, Math.max(half, minW)));
-  }
-
-  function applyMapColumns(aspect) {
-    const mapEl = $("map");
-    const row = mapEl ? mapEl.closest(".grid2") : null;
-    if (!row) return;
-    const stacked = window.matchMedia(`(max-width: ${MAP_STACK_BREAKPOINT_PX}px)`).matches;
-    if (aspect == null || stacked) { row.style.gridTemplateColumns = ""; return; }
-    const width = mapPanelWidthFor(aspect, row.clientWidth);
-    row.style.gridTemplateColumns = `${width}px minmax(0, 1fr)`;
-  }
 
   function fitMapToHits(bounds) {
     if (!map || !bounds || !bounds.isValid()) return;
-    lastMapAspect = boundsAspect(bounds);
-    applyMapColumns(lastMapAspect);
     try { map.invalidateSize({ animate: false, pan: false }); } catch (e) {}
     const sw = bounds.getSouthWest();
     const ne = bounds.getNorthEast();
     if (sw.equals(ne)) { map.setView(sw, 17, { animate: false }); return; }
     map.fitBounds(bounds, { padding: [MAP_FIT_PADDING_PX, MAP_FIT_PADDING_PX], maxZoom: 18, animate: false });
   }
-
-  let mapResizeTimer = null;
-  window.addEventListener("resize", () => {
-    cancelLater(mapResizeTimer);
-    mapResizeTimer = later(() => {
-      applyMapColumns(lastMapAspect);
-      try { if (map) map.invalidateSize(true); } catch (e) {}
-      try { if (priceChart) priceChart.resize(); } catch (e) {}
-    }, 150);
-  }, { signal });
 
   function renderMap(records, centerForCircle = null) {
     if (!markersLayer || !radiusLayer) return;
@@ -1897,12 +1766,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     } else if (centerForCircle && isValidPolandPoint(centerForCircle.lat, centerForCircle.lon) && map) {
       // Gdy wyszukiwanie nie zwróci punktów, mapa nadal ma pokazać wybraną miejscowość,
       // a nie zostać w poprzednim miejscu.
-      lastMapAspect = null;
-      applyMapColumns(null);
       map.setView([Number(centerForCircle.lat), Number(centerForCircle.lon)], Math.max(map.getZoom(), 13));
-    } else {
-      lastMapAspect = null;
-      applyMapColumns(null);
     }
     scheduleVisualRefresh();
   }
@@ -2576,7 +2440,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("status").textContent = location
       ? (whole.checked ? "Zakres RCN: cała gmina " + (location.canonicalGmina ?? location.gmina).name + "." : "Zakres RCN: " + place.name + ".")
       : "Wybierz lokalizację w module Start.";
-    if (map && selectedPlace) map.setView([selectedPlace.lat, selectedPlace.lon], Math.max(map.getZoom() || 0, 12), { animate: false });
+    const view = locationMapView(point);
+    if (map && view) map.setView(view.center, view.zoom, { animate: false });
   }
 
   function applyGminaModeVisibility() {

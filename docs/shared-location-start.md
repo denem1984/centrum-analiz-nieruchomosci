@@ -80,8 +80,8 @@ W odbiorze sprawdzić zatwierdzenie samej miejscowości, wyczyszczenie wcześnie
 
 ## Wspólny wygląd modułów
 
-Właściciel wybierze kompozycję po obejrzeniu trzech wariantów Startu. A ma panel narzędzi po lewej, B ma pasek wyszukiwania nad mapą, a C umieszcza panel właściwości po prawej. [Makiety do porównania](http://127.0.0.1:8094/start-layouts.html)
+Właściciel wybrał wariant A „Pulpit analityczny”, z panelem narzędzi po lewej i mapą obok. Pierwszy etap obejmuje mapy i warstwy. [Raport etapu](../reports/shared-maps-layout-a.md)
 
 Po wyborze zastosować wspólny układ i typografię w całej aplikacji. W modułach z mapą poza Startem mapa zajmuje główną część pulpitu. Grupować opcje według zadania, utrzymać przewijanie panelu niezależne od mapy i stosować spójne ikony z podpisami. W Działkach przykłady do odbioru obejmują panel boczny i menu pod prawym przyciskiem myszy.
 
-Utworzyć wspólny katalog podkładów i warstw tematycznych dla modułów z mapą. Ujednolicić nazwy, kolejność, przełączniki i legendy. Wyniki analizy danego modułu mają pozostać czytelne obok wspólnych warstw. Sprawdzić dostępność usług, które będą wyświetlane w dodatkowych modułach.
+Start, Działki, RCN i Podobne korzystają z tego samego katalogu podkładów i tych samych kontrolerów warstw tematycznych. Każda mapa ma własny wybór widocznych warstw. Szczegółowe popupy planowania, zaznaczanie działek i raport PDF obsługuje moduł Działki. RCN zachowuje markery transakcji i narzędzia obszaru analizy, a Podobne zachowują własne punkty i linie. W podglądzie na żywo sprawdzić dostępność usług w nowych modułach.
