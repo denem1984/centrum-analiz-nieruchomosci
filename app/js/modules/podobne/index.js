@@ -1,5 +1,6 @@
 import { loadLeaflet } from "../dzialki/leaflet-loader.js";
 import { locationNotice, sharedSubject } from "../../location/shared.js";
+import { combinedReport, reportNumber } from "../../location/combined-report.js";
 import { loadPlanningProjection } from "../dzialki/planning-projection.js";
 import { createSimilarClient } from "./client.js";
 import { demoFields, demoSimilarFetch } from "./demo.js";
@@ -33,6 +34,7 @@ function mountSimilar(container, context) {
   let satellite = false;
   let fitPending = false;
   let examplePending = false;
+  let comparisonLocated = false;
 
   if (context.localPreview) {
     const link = part("previewLink");
@@ -45,6 +47,7 @@ function mountSimilar(container, context) {
 
   function draw() {
     const subject = editors[0]?.location;
+    const distances = [];
     const values = editors.map((editor, index) => {
       editor.index = index;
       const { id, location, field } = editor;
@@ -53,11 +56,28 @@ function mountSimilar(container, context) {
         field("remove").setAttribute("aria-label", "Usuń nieruchomość " + index);
         const meters = subject && location && map ? map.distance(subject.point, location.point) : null;
         field("distance").textContent = "Odległość: " + distanceLabel(meters);
+        if (Number.isFinite(meters)) distances.push(meters);
       }
       return { index, id, location, price: field("price")?.value ?? "", date: field("date")?.value ?? "" };
     });
     part("fit").disabled = !map || !values.some(({ location }) => location);
     map?.render(values, Object.fromEntries(overlays.map((key) => [key, part(key).checked])));
+    if (comparisonLocated && subject && map && !examplePending) {
+      const rows = [
+        "Nieruchomość analizowana · " + subject.title + ".",
+        "Zlokalizowane nieruchomości porównawcze " + reportNumber(distances.length) + ".",
+      ];
+      if (distances.length) {
+        const min = distances.reduce((left, right) => Math.min(left, right));
+        const max = distances.reduce((left, right) => Math.max(left, right));
+        rows.push("Odległość w linii prostej · najbliższa " + distanceLabel(min) + " · najdalsza " + distanceLabel(max) + ".");
+      }
+      combinedReport.save(context.location, "podobne", {
+        state: distances.length ? "ready" : "empty",
+        source: demo ? "Położenia przykładowe" : "Punkty GUGiK i dane wprowadzone w Podobnych",
+        rows,
+      });
+    }
   }
 
   function fit() {
@@ -144,6 +164,7 @@ function mountSimilar(container, context) {
     candidates.replaceChildren();
     candidates.hidden = true;
     editor.location = location;
+    if (editor !== editors[0]) comparisonLocated = true;
     setStatus(editor, [location.title, location.detail].filter(Boolean).join(" · "));
     draw();
     if (!examplePending) fit();
@@ -289,6 +310,7 @@ function mountSimilar(container, context) {
     part("panel").inert = true;
     examplePending = true;
     for (const editor of editors) {
+      if (context.sharedSearch && editor === editors[0]) continue;
       resetLocation(editor);
       editor.units = null;
       if (editor !== editors[0]) editor.card.remove();
@@ -308,7 +330,8 @@ function mountSimilar(container, context) {
           field("commune").value = data.commune;
           await loadUnits(editor, "region");
           field("region").value = data.region;
-          field("number").value = data.number;
+          const sameParcel = context.location?.parcel?.id === data.region + "." + data.number;
+          field("number").value = sameParcel ? "8/1" : data.number;
         } else {
           field("address").value = data.address;
         }
@@ -323,6 +346,7 @@ function mountSimilar(container, context) {
       examplePending = false;
       part("panel").inert = false;
       part("example").disabled = false;
+      if (!lifetime.signal.aborted) draw();
     }
   });
 

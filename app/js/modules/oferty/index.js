@@ -1,5 +1,6 @@
 import { normalizeQuery } from "../../location/normalize.js";
 import { offersPlace, saveOffersReport, summarizeOffers } from "../../location/market-report.js";
+import { askingPriceReport, combinedReport } from "../../location/combined-report.js";
 import { locationNotice } from "../../location/shared.js";
 import { createOffersClient, searchValues } from "./client.js";
 import { createOffersDemoFetch } from "./demo.js";
@@ -269,7 +270,11 @@ function mountOffers(container, context) {
       const data = await client.search(query, resolved, request.signal);
       if (signal.aborted || request !== search) return;
       const normalized = normalizeResults(data, query, resolved);
-      if (sharedPlace) saveOffersReport(summarizeOffers(normalized, query, sharedPlace, { demo }));
+      if (sharedPlace) {
+        const summary = summarizeOffers(normalized, query, sharedPlace, { demo });
+        saveOffersReport(summary);
+        combinedReport.save(location, "oferty", askingPriceReport(summary));
+      }
       renderResult(normalized, (shared || repeatedName) && query.propertyType !== "mieszkanie");
       announce("Znaleziono " + offerCount(result.offers.length, true) + ".");
     } catch (error) {

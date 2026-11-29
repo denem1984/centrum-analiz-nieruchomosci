@@ -1,5 +1,6 @@
 import { checkBackend, getBackendStatus } from "../../health.js";
 import { contextStore } from "../../context.js";
+import { combinedReport, parcelReport } from "../../location/combined-report.js";
 import { attachTileRetry, resolveTileRetryConfig } from "./tile-retry.js";
 import { archiveTimeForYear, createBaseLayers, createMap, BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { loadLeaflet } from "./leaflet-loader.js";
@@ -121,6 +122,7 @@ export function mountDzialki(container, ctx = {}) {
     } : undefined,
     onSelect: (selection) => { showSelectedParcel(selection); parcelPdf?.refresh(); },
     onEgib: (selection) => { egibLayerController?.updateSearchSelection(selection); parcelPdf?.refresh(); },
+    onReport: (selection) => combinedReport.save(ctx.location, "dzialki", parcelReport(ctx.location, selection, ctx.startDemo)),
   });
 
   const mapLayersPanel = element("section", undefined, "dzialki-map-layers");

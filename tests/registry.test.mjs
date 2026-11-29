@@ -5,7 +5,7 @@ import { MODULES } from "../app/js/modules/registry.js";
 
 test("rejestr ma komplet modułów i wymagane pola", () => {
   assert.deepEqual(MODULES.map((module) => module.id), [
-    "start", "dzialki", "rcn", "oferty", "podobne", "gminy",
+    "start", "dzialki", "rcn", "oferty", "podobne", "gminy", "raport",
   ]);
   const ids = MODULES.map((module) => module.id);
   assert.equal(new Set(ids).size, ids.length);

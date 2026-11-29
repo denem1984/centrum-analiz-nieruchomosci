@@ -1,6 +1,7 @@
 import { APP_STAGE, BACKENDS, BACKEND_IDS } from "./config.js";
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "./health.js";
 import { decodeContext, encodeContext, contextStore } from "./context.js";
+import { combinedReport } from "./location/combined-report.js";
 import { MODULES, MODULE_BY_ID } from "./modules/registry.js";
 
 let activeModuleCleanup = null;
@@ -274,6 +275,7 @@ function init() {
   const version = document.getElementById("app-version");
   if (version) version.textContent = "Centrum Analiz Nieruchomości · wersja " + APP_STAGE;
   contextStore.subscribe((context) => {
+    combinedReport.useLocation(context);
     updateLocationToolbar(context);
     updateNavigationLinks();
   });
