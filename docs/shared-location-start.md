@@ -82,6 +82,12 @@ W odbiorze sprawdzić zatwierdzenie samej miejscowości, wyczyszczenie wcześnie
 
 Właściciel wybrał wariant A „Pulpit analityczny”, z panelem narzędzi po lewej i mapą obok. Pierwszy etap obejmuje mapy i warstwy. [Raport etapu](../reports/shared-maps-layout-a.md)
 
-Po wyborze zastosować wspólny układ i typografię w całej aplikacji. W modułach z mapą poza Startem mapa zajmuje główną część pulpitu. Grupować opcje według zadania, utrzymać przewijanie panelu niezależne od mapy i stosować spójne ikony z podpisami. W Działkach przykłady do odbioru obejmują panel boczny i menu pod prawym przyciskiem myszy.
+Wariant A wprowadza lewy panel ustawień również w Ofertach, Gminach i Raporcie. Wspólny nagłówek, skala typograficzna i ikony obejmują nawigację oraz narzędzia modułów. Na telefonie panele układają się w jednej kolumnie. Do odbioru w Działkach należy także menu pod prawym przyciskiem myszy. [Raport pulpitu](../reports/dashboard-layout-a.md).
 
 Start, Działki, RCN i Podobne korzystają z tego samego katalogu podkładów i tych samych kontrolerów warstw tematycznych. Każda mapa ma własny wybór widocznych warstw. Szczegółowe popupy planowania, zaznaczanie działek i raport PDF obsługuje moduł Działki. RCN zachowuje markery transakcji i narzędzia obszaru analizy, a Podobne zachowują własne punkty i linie. W podglądzie na żywo sprawdzić dostępność usług w nowych modułach.
+
+## Precyzyjne przybliżanie i oddalanie
+
+W kolejnym etapie umożliwić drobniejsze zmiany skali w Starcie, Działkach, RCN i Podobnych. Do sprawdzenia przyjąć **Shift + kółko nad mapą**, z zoomem wokół kursora i skokiem około 0,1 poziomu. Wykorzystać doświadczenie z suwakiem Działek, sprawdzić przyciski lub suwak także bez myszy i na dotyku. Utrzymać przewijanie strony poza mapą i oddzielić skrót od zoomu strony w przeglądarce.
+
+Próba odbioru obejmie płynność na myszy i gładziku, oba kierunki, skrajne skale oraz precyzyjne dopasowanie obrysu działki. Sprawdzić, czy odświeżanie kafli i warstw tematycznych stabilizuje się po zakończeniu gestu, również przy szybkim przełączaniu modułów i przy systemowym ograniczeniu ruchu.

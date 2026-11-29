@@ -2,11 +2,13 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: wariant A i wspólne mapy
+## Obecnie — spójny pulpit wariantu A
+
+Właściciel zaakceptował etap map. [PR #53](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/53) scalono jako `5142df7`. W podglądzie wariantu A Start, Oferty, Gminy i Raport mają ustawienia po lewej oraz mapę lub wyniki po prawej. Powłoka i moduły mają wspólną typografię i oznaczenia narzędzi, w tym w menu Działek. [Ręczny odbiór i podgląd](../reports/dashboard-layout-a.md).
+
+W kolejce jest precyzyjny zoom wspólny dla czterech map. W ręcznym odbiorze pozostaje też sprawdzenie rzeczywistych usług warstw w nowych widokach. [Założenia zoomu](shared-location-start.md#precyzyjne-przybliżanie-i-oddalanie).
 
 Właściciel wybrał wariant A „Pulpit analityczny” i zatwierdził poprawki Startu. [PR #52](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/52) scalono jako `c01464d`. Start, Działki, RCN i Podobne korzystają ze wspólnego katalogu warstw. Mapy analityczne mają panel ustawień po lewej. RCN pokazuje wykres czasu pod mapą, a Podobne otwierają OpenStreetMap. [Raport, test i podgląd map](../reports/shared-maps-layout-a.md)
-
-Do odbioru pozostają warstwy na rzeczywistych usługach w nowych widokach oraz dalsze ujednolicenie paneli, typografii i ikon w całej aplikacji.
 
 Właściciel zaakceptował poprawkę Ofert. [PR #4 backendu](https://github.com/denem1984/Analizator-cen-ofertowych/pull/4) scalono jako `a3db5e7`, a [PR #51 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/51) jako `cd6fda2`. Tryb „Miejscowość lub adres” pozwala teraz zatwierdzić samą miejscowość i filtrować ulice po wpisanej części nazwy. Przygotowano trzy makiety do wyboru. [Wyniki i podglądy](../reports/start-place-street-search.md)
 
@@ -68,7 +70,7 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8092`.
 
-**Szacunkowo około 87,7% rozszerzonego projektu wykonane.** Do szacunku wliczono mapy i przygotowanie paneli mapowych w wariancie A.
+**Szacunkowo około 88,8% rozszerzonego projektu wykonane.** Szacunek uwzględnia ujednolicony pulpit i nowy etap precyzyjnego zoomu.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -85,9 +87,10 @@ Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/s
 | Poprawki wyboru miejscowości i filtrowania ulic w Starcie | 2 | 2 |
 | Rozmiar mapy RCN, podkład Podobnych i widoki ze Startu | 2 | 2 |
 | Wspólny katalog warstw mapowych | 2 | 1,75 |
-| Wspólna kompozycja, typografia, grupy i ikony | 3 | 1 |
+| Wspólna kompozycja, typografia, grupy i ikony | 3 | 3 |
+| Precyzyjny zoom czterech map | 1 | 0 |
 
-Suma robocza 89,5/102, czyli około 87,7%. Etap map dodał 4,25 pkt wykonania. Część dotycząca katalogu obejmuje jeszcze ręczny odbiór działania usług.
+Suma robocza 91,5/103, czyli około 88,8%. Pulpit dodał 2 pkt wykonania, a plan zoomu zwiększył zakres o 1 pkt.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
