@@ -12,7 +12,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| `feat/m9c-combined-report` | Raport zbiorczy pięciu modułów i PDF. | `main` po scaleniu PR #36. |
+| [PR #37](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/37) · `feat/m9c-combined-report` | Raport zbiorczy pięciu modułów i PDF. | `main` po scaleniu PR #36. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 

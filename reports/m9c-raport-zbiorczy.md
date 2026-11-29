@@ -25,8 +25,8 @@ Raport korzysta z ostatnich dostępnych wyników dla bieżącej lokalizacji w te
 ## RAPORT dla kierownika
 
 1. **Status — WYKONANE.** Raport zbiorczy jest gotowy do odbioru lokalnego.
-2. `centrum-analiz-nieruchomosci`, gałąź `feat/m9c-combined-report`. Baza `463464b`, po scaleniu [PR #35](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/35) jako `043d225` i [PR #36](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/36) jako `463464b`.
-3. Zmieniono router, rejestr i adaptery pięciu modułów, dodano widok Raportu, eksport PDF, testy i dokumentację. Dokładne liczby linii podaje PR.
+2. `centrum-analiz-nieruchomosci`, gałąź `feat/m9c-combined-report`, baza `463464b`, implementacja `3c6972e`. [Scalony PR #35](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/35) · [Scalony PR #36](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/36) · [PR #37 do odbioru](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/37)
+3. Implementacja i dokumentacja objęły 24 pliki, `+726/−22` linii. Zmieniono router, rejestr i adaptery pięciu modułów, dodano widok Raportu, eksport PDF, testy i dokumentację.
 4. Spełniono kryteria zebranych pięciu sekcji, zgodności kontekstu, dołączania częściowych wyników, odrębnych statystyk cen i resetu po zmianie lokalizacji. Test z atrapą DOM uruchamia nowy widok.
 5. `node --test` — 200/200. Scenariusz `scripts/combined-report-smoke.mjs` uruchomiono trzy razy, ostatnie dwa zakończyły się PASS. Zero wysłanych żądań zewnętrznych. PDF odczytano i wyrenderowano PDFium. Obejrzano PDF oraz widok desktop i mobilny.
 6. [FAKT] Pierwszy smoke ujawnił reset analizowanej działki przy ładowaniu przykładów w Podobnych. Poprawka zachowuje działkę ze Startu i używa innej działki jako przykładu porównawczego.
