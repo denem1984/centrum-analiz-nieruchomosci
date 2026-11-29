@@ -43,7 +43,7 @@ test("archiwalny WMS odtwarza endpoint i parametry frontu dla lat 1995, 2004, 20
       attribution: "© GUGiK — ortofotomapy archiwalne",
     });
   }
-  assert.equal(calls.length, 4);
+  assert.equal(calls.filter(({ url }) => url === expectedUrl).length, 4);
   assert.deepEqual([...expectedTimes].map(([year]) => archiveWmsOptionsForYear(year).time),
     [...expectedTimes.values()]);
 });

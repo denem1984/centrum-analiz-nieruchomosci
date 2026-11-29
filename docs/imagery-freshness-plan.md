@@ -1,5 +1,7 @@
 # Plan aktualniejszych zdjęć — M4b.4
 
+**Aktualizacja 2026-11-29.** Podkłady GUGiK HD i standardowy oraz porównanie dat są gotowe do odbioru. [Pomiary, ograniczenia i podgląd](../reports/m4b4-ortofotomapa.md).
+
 2026-11-27. Właściciel zgłosił, że Esri wydaje się nieaktualne, i polecił dodać znalezienie lepszego podkładu do planu bez przerywania bieżącej pracy. Nie zmieniono teraz podkładów aplikacji.
 
 **Rekomendacja [HIP do pomiaru w wybranych miejscach]:** dodać „Zdjęcia – aktualna ortofotomapa GUGiK” z datą zobrazowania i rozdzielczością. Zachować Esri i archiwum. Wyboru najnowszego obrazu dokonywać na podstawie metadanych miejsca, nie daty aktualizacji serwisu.

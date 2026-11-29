@@ -1,3 +1,5 @@
+import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES, GUGIK_ATTRIBUTION, PHOTO_BASES } from "../../location/imagery.js";
+
 export const ARCHIVE_WMS_URL =
   "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime";
 
@@ -7,9 +9,11 @@ export const BASE_LAYER_OPTIONS = Object.freeze({
     attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
   }),
   esri: Object.freeze({
-    label: "Satelita – Esri World Imagery",
-    attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+    label: PHOTO_BASES.esri.label,
+    attribution: ESRI_ATTRIBUTION,
   }),
+  high: Object.freeze({ label: PHOTO_BASES.high.label, attribution: GUGIK_ATTRIBUTION }),
+  current: Object.freeze({ label: PHOTO_BASES.current.label, attribution: GUGIK_ATTRIBUTION }),
   archive: Object.freeze({
     label: "Ortofotomapa archiwalna – GUGiK",
     attribution: "© GUGiK — ortofotomapy archiwalne",
@@ -47,9 +51,11 @@ export function createBaseLayers(L) {
       { ...common, attribution: BASE_LAYER_OPTIONS.osm.attribution },
     ),
     esri: L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      ESRI_TILES,
       { ...common, attribution: BASE_LAYER_OPTIONS.esri.attribution },
     ),
+    high: createOrthoLayer(L, "high"),
+    current: createOrthoLayer(L, "current"),
     archive: (year) => L.tileLayer.wms(ARCHIVE_WMS_URL, {
       pane: "tilePane",
       ...archiveWmsOptionsForYear(year),

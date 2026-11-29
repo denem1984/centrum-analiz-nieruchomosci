@@ -1,6 +1,7 @@
 import { checkBackend, getBackendStatus } from "../../health.js";
 import { contextStore } from "../../context.js";
 import { combinedReport, parcelReport } from "../../location/combined-report.js";
+import { mountImageryInfo } from "../../location/imagery-control.js";
 import { attachTileRetry, resolveTileRetryConfig } from "./tile-retry.js";
 import { archiveTimeForYear, createBaseLayers, createMap, BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { loadLeaflet } from "./leaflet-loader.js";
@@ -177,7 +178,7 @@ export function mountDzialki(container, ctx = {}) {
   const baseLegend = element("legend", "Wybierz jeden podkład");
   baseFieldset.append(baseLegend);
   const baseInputs = new Map();
-  for (const id of ["osm", "esri", "archive"]) {
+  for (const id of ["osm", "high", "current", "esri", "archive"]) {
     const row = element("label", undefined, "dzialki-radio-row");
     const input = element("input");
     input.type = "radio";
@@ -191,6 +192,7 @@ export function mountDzialki(container, ctx = {}) {
     baseInputs.set(id, input);
   }
   baseGroup.body.append(baseFieldset);
+  const imageryInfo = ctx.startDemo ? null : mountImageryInfo(baseGroup.body);
 
   const archiveControls = element("div", undefined, "dzialki-archive-controls");
   const yearLabel = element("label", undefined, "dzialki-year-label");
@@ -410,13 +412,14 @@ export function mountDzialki(container, ctx = {}) {
   }
 
   function selectBase(id) {
-    if (!["osm", "esri", "archive"].includes(id) || id === selectedBase && id !== "archive") return;
+    if (!Object.hasOwn(BASE_LAYER_OPTIONS, id) || id === selectedBase && id !== "archive") return;
     detachRetry();
     if (map && activeLayer) map.removeLayer(activeLayer);
     selectedBase = id;
     updateDzialkiState({ baseLayer: id });
     for (const [baseId, input] of baseInputs) input.checked = baseId === id;
     archiveControls.hidden = id !== "archive";
+    imageryInfo?.select(id);
     if (!map || !baseLayers) return;
     activeLayer = buildLayer(id);
     map.addLayer(activeLayer);
@@ -468,6 +471,8 @@ export function mountDzialki(container, ctx = {}) {
     try {
       leaflet = L;
       map = createMap(L, mapContainer, view);
+      imageryInfo?.attach(map);
+      imageryInfo?.select(selectedBase);
       fitOpenMapPopup(map);
       if (typeof globalThis.ResizeObserver === "function") {
         mapResizeObserver = new ResizeObserver(() => {
@@ -520,6 +525,7 @@ export function mountDzialki(container, ctx = {}) {
     detachRetry();
     mapTools?.cleanup();
     parcelPdf?.cleanup();
+    imageryInfo?.cleanup();
     mapResizeObserver?.disconnect();
     egibLayerController?.cleanup();
     planningLayerController?.cleanup();

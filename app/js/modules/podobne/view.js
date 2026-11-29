@@ -20,12 +20,15 @@ export const similarView = `
       <div class="similar-toolbar">
         <div class="similar-basemaps" role="group" aria-label="Podkład mapy">
           <button type="button" data-part="street" aria-pressed="true">Mapa</button>
-          <button type="button" data-part="satellite" aria-pressed="false">Satelita</button>
+          <button type="button" data-part="high" aria-pressed="false" hidden>GUGiK HD</button>
+          <button type="button" data-part="current" aria-pressed="false" hidden>GUGiK standard</button>
+          <button type="button" data-part="satellite" aria-pressed="false">Esri</button>
         </div>
         <button type="button" data-part="fit" disabled>Pokaż wszystkie</button>
       </div>
       <div class="similar-map" data-part="map" role="region" aria-label="Położenie nieruchomości"></div>
       <p class="similar-map-message" data-part="mapStatus" role="status">Ładowanie mapy…</p>
+      <div data-part="imageryInfo"></div>
       <fieldset class="similar-display">
         <legend>Na mapie</legend>
         <label><input type="checkbox" data-part="lines"> Linie i odległości</label>

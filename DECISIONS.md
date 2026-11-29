@@ -274,6 +274,11 @@
 - Gminy są identyfikowane bieżącym TERC i odpowiadającym mu identyfikatorem BDL dla roku danych. Sześć zmian rodzaju od 1 stycznia 2026 r. ma jawne powiązania z 2025 r. Filtr rodzaju i prezentacja statystyk używają klasyfikacji z roku danych. Sprawdzono komplet 2479 gmin. [Wykaz zmian TERC](https://dziennikustaw.gov.pl/D2025000157101.pdf)
 - Gminy z brakami można znaleźć w słowniku. Do rankingu wchodzą gminy z siedmioma wartościami. Wagi i algorytm przepisano z kodu modułu źródłowego. Podobieństwo dotyczy wskaźników w wybranej puli. [Porównanie frontów](docs/parity-gminy.md)
 
+## D42 — Aktualność podkładu fotograficznego (2026-11-29)
+
+- GUGiK HD jest pierwszą opcją fotograficzną w Start, Działkach, RCN i Podobnych. Dostępne są także aktualna warstwa standardowa, Esri oraz archiwum w Działkach.
+- Porównanie środka widoku pokazuje oddzielnie daty arkuszy GUGiK i metadane Esri w danej skali. W trzech zbadanych punktach najnowszy barwny arkusz GUGiK HD wyprzedził datę Esri. [Pomiary i odbiór](reports/m4b4-ortofotomapa.md)
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

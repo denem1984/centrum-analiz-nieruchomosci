@@ -61,7 +61,7 @@ export function updateDzialkiState(patch) {
         && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lng) && Math.abs(p.lng) <= 180)) {
     current.measurement = copyPlain(patch.measurement);
   }
-  if (patch.baseLayer && ["osm", "esri", "archive"].includes(patch.baseLayer)) {
+  if (patch.baseLayer && ["osm", "high", "current", "esri", "archive"].includes(patch.baseLayer)) {
     current.baseLayer = patch.baseLayer;
   }
   if (Number.isInteger(patch.year) && patch.year >= 1995 && patch.year <= 2025) {

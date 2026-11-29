@@ -6,7 +6,7 @@
 
 **Dodatkowy plan właściciela z 2026-11-27:** po bieżącej implementacji M4d.2 przeanalizować i wskazać aktualniejszy podkład niż obecne Esri. Porównać datę zdjęcia w danym miejscu, szczegółowość obrazu, pokrycie i warunki użycia (także aktualną ortofotomapę). Nie przerywać obecnej pracy; nie usuwać istniejących opcji. Szczegółowe kryteria i kolejność w PROJECT_STATE.md. Nie uznawać hipotezy o nieaktualności Esri za potwierdzoną bez daty zobrazowania.
 
-Plan M4b.4 i przegląd oficjalnych źródeł: [docs/imagery-freshness-plan.md](docs/imagery-freshness-plan.md). Kandydat: aktualna ortofotomapa GUGiK z metadanymi; rekomendacja domyślnego źródła dopiero po porównaniu dat i szczegółu. To zaplanowane rozszerzenie, nie wykonana zamiana podkładu.
+M4b.4 dodaje bieżącą ortofotomapę GUGiK HD i standardową oraz porównanie metadanych dla środka mapy. [Pomiar w trzech miejscach i lokalny podgląd](reports/m4b4-ortofotomapa.md).
 
 M4d.2 → M4d.3 → M4e → M4f → M3b (słowniki) → M5–M8 (moduły) → M3c (wspólne wyszukiwanie w Start, D39) → M9 (w tym RCN z opcjonalną analizą Ofert) → M10. Osobne PR-y dla podetapów. M8 odtworzył plik wskaźników z publicznego BDL. D5 ustala aplikację bez logowania.
 

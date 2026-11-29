@@ -1,6 +1,7 @@
 import { loadLeaflet } from "../dzialki/leaflet-loader.js";
 import { locationNotice, sharedSubject } from "../../location/shared.js";
 import { combinedReport, reportNumber } from "../../location/combined-report.js";
+import { mountImageryInfo } from "../../location/imagery-control.js";
 import { loadPlanningProjection } from "../dzialki/planning-projection.js";
 import { createSimilarClient } from "./client.js";
 import { demoFields, demoSimilarFetch } from "./demo.js";
@@ -31,7 +32,7 @@ function mountSimilar(container, context) {
   const editors = [];
   let map;
   let nextId = 0;
-  let satellite = false;
+  let base = "street";
   let fitPending = false;
   let examplePending = false;
   let comparisonLocated = false;
@@ -44,6 +45,7 @@ function mountSimilar(container, context) {
   }
   part("demo").hidden = !demo;
   part("credit").hidden = demo;
+  const imageryInfo = demo ? null : mountImageryInfo(part("imageryInfo"));
 
   function draw() {
     const subject = editors[0]?.location;
@@ -297,12 +299,13 @@ function mountSimilar(container, context) {
   });
   for (const key of overlays) part(key).addEventListener("change", draw);
   part("fit").addEventListener("click", fit);
-  for (const key of ["street", "satellite"]) {
+  const bases = demo ? ["street", "satellite"] : ["street", "high", "current", "satellite"];
+  for (const key of bases) {
+    part(key).hidden = false;
     part(key).addEventListener("click", () => {
-      satellite = key === "satellite";
-      part("street").setAttribute("aria-pressed", String(!satellite));
-      part("satellite").setAttribute("aria-pressed", String(satellite));
-      map?.selectBase(satellite);
+      base = key;
+      for (const id of bases) part(id).setAttribute("aria-pressed", String(id === key));
+      map?.selectBase(base);
     });
   }
   if (demo) part("example").addEventListener("click", async () => {
@@ -356,8 +359,8 @@ function mountSimilar(container, context) {
   };
   void loadLeaflet({ document, window }).then((L) => {
     if (lifetime.signal.aborted) return;
-    map = createSimilarMap(L, part("map"), { demo, onPick: focusEditor, onTileStatus: mapStatus });
-    map.selectBase(satellite);
+    map = createSimilarMap(L, part("map"), { demo, onPick: focusEditor, onTileStatus: mapStatus, imageryInfo });
+    map.selectBase(base);
     mapStatus("");
     draw();
     if (fitPending) fit();
