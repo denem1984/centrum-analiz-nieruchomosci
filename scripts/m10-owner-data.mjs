@@ -9,6 +9,7 @@ import { BACKENDS } from "../app/js/config.js";
 import { encodeContext } from "../app/js/context.js";
 import { formatOfferNumber, normalizeResults } from "../app/js/modules/oferty/results.js";
 import { prepareRcnRecords } from "../app/js/modules/rcn/records.js";
+import { checkWordExportParts } from "./rcn-word-export-check.mjs";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
@@ -352,17 +353,7 @@ async function checkRcnExport(run) {
     return { file, rows: rows.length - 1, sheets: book.SheetNames.length, serverBytesMatch: run.bytes?.equals(bytes) ?? null };
   }
   assert.ok(run.bytes, "Brak bazowego dokumentu Word z API do porównania.");
-  const before = archive(run.bytes);
-  const encodeHashable = contents => Object.fromEntries(contents.FullPaths
-    .map((path, index) => [path.split("/").slice(1).join("/"), contents.FileIndex[index]])
-    .filter(([path, item]) => path && path !== "word/document.xml" && item.type === 2)
-    .map(([path, item]) => [path, Buffer.from(item.content).toString("base64")]));
-  const originalParts = encodeHashable(before);
-  const outputParts = encodeHashable(after);
-  const partNames = Object.keys(originalParts);
-  assert.ok(partNames.length === Object.keys(outputParts).length
-    && partNames.every(key => originalParts[key] === outputParts[key]),
-    "Zmieniły się style, zasoby lub relacje raportu Word.");
+  const packageCheck = checkWordExportParts(archive(run.bytes), after, { combined });
   const xml = Buffer.from(xlsx.CFB.find(after, "/word/document.xml").content).toString("utf8");
   const text = wordText(xml);
   assert.ok(/Olsztyn/i.test(text), "Raport Word nie opisuje Olsztyna.");
@@ -379,10 +370,8 @@ async function checkRcnExport(run) {
       "Zakres RCN · transakcje 2026-01-05 – 2026-01-18"]) {
       assert.ok(text.includes(label), "Brak oczekiwanego podsumowania Ofert: " + label);
     }
-    assert.ok(xml.slice(xml.lastIndexOf("<w:p ", xml.indexOf(heading)), xml.indexOf(heading)).includes("pageBreakBefore")
-      || /<w:pageBreakBefore\s*\/?>[^]*?Analiza cen ofertowych/.test(xml), "Dodatek bez podziału strony.");
   }
-  return { file, selected: exportCount, offers: combined ? offerResult.offers.length : 0, unchangedArchiveParts: partNames.length };
+  return { file, selected: exportCount, offers: combined ? offerResult.offers.length : 0, ...packageCheck };
 }
 
 async function step(key, check) {

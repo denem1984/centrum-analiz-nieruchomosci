@@ -8,6 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
+import { checkWordExportParts } from "./rcn-word-export-check.mjs";
 
 const [headed, browserFlag, browserArg, flag, customTask, baseFlag, baseWord] = process.argv.slice(2);
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg
@@ -144,7 +145,8 @@ try {
   await openRcn();
   await check("rcn('includeOffers').disabled && rcn('reportOffersStatus').textContent.includes('Najpierw wyszukaj Oferty')");
   await evaluate("rcn('pdfBtn').click()");
-  const standard = wordPart(await readDownload("raport_rcn.docx"), "word/document.xml");
+  const standardArchive = await readDownload("raport_rcn.docx");
+  const standard = wordPart(standardArchive, "word/document.xml");
   assert.match(standard, /Raport cen transakcyjnych RCN/);
   assert.match(standard, /Kondygnacja przykładowego lokalu · 1/);
   assert.doesNotMatch(standard, /Analiza cen ofertowych|Gemini/);
@@ -156,6 +158,7 @@ try {
   await check("!rcn('includeOffers').disabled && rcn('reportOffersStatus').textContent.includes('5 ofert')");
   await evaluate("rcn('includeOffers').click(), rcn('pdfBtn').click()");
   const combinedArchive = await readDownload("raport_rcn_z_ofertami.docx");
+  checkWordExportParts(standardArchive, combinedArchive, { combined: true });
   const combined = wordPart(combinedArchive, "word/document.xml");
   for (const text of ["Raport cen transakcyjnych RCN", "Analiza cen ofertowych", "SIMC 0964465", "Liczba ofert po usunięciu duplikatów 5",
     "Ceny ofertowe ogółem", "Ceny ofertowe za metr kwadratowy", "promień 0 km", "osobnych prób"]) {
@@ -225,7 +228,8 @@ try {
       return btoa(binary);
     })()`);
     const updated = Buffer.from(outputBase64, "base64");
-    assert.match(wordPart(cfb.read(updated, { type: "buffer" }), "word/footerOferty1.xml"), /Źródło danych: portale ofertowe/);
+    checkWordExportParts(cfb.read(Buffer.from(base64, "base64"), { type: "buffer" }),
+      cfb.read(updated, { type: "buffer" }), { combined: true });
     await writeFile(join(output, "raport_rcn_z_ofertami_kontrola.docx"), updated);
   }
   await evaluate("rcn('pdfBtn').scrollIntoView({block:'center'})");

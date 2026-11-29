@@ -2,9 +2,11 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: odbiór lokalny eksportów Word i XLSX
+## Obecnie: po lokalnym odbiorze eksportów
 
-Sprawdzono na rzeczywistych danych oba warianty Worda RCN i arkusze XLSX RCN oraz Ofert. W Wordzie z Ofertami dodatek znalazł się na osobnej stronie. Stopka tej strony odziedziczyła opis źródła RCN. Do sprawdzenia pozostają stopka, dostępność Otodom i połączenia z docelowego adresu. [Podgląd lokalny](http://127.0.0.1:8092/#/start) · [Wyniki eksportów](../reports/m10-live-exports.md)
+Sprawdzono na rzeczywistych danych oba warianty Worda RCN oraz XLSX RCN i Ofert. [PR #47](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/47) poprawił stopkę dodatku i został scalony jako `95d658f`. Scenariusz eksportów w #45 sprawdza odrębną sekcję i nową stopkę. [Podgląd lokalny](http://127.0.0.1:8092/#/start) · [Wyniki eksportów](../reports/m10-live-exports.md)
+
+Do odbioru pozostają połączenia z usługami z docelowego adresu i działanie Ofert z pięcioma źródłami po uruchomieniu nowej wersji backendu. Pozostałe przypadki na rzeczywistych danych obejmują warstwy planowania w Działkach i porównania w Podobnych. Udostępnienie Ofert szerszemu gronu nadal wymaga rozstrzygnięcia D12. [Plan M10](../IMPLEMENTATION_PLAN.md)
 
 Właściciel zatwierdził lokalne wyszukiwanie na danych z R2 dla trzech trybów RCN oraz na bieżących danych Ofert. [PR #44](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/44) scalono jako `f85e030`. [Wyniki RCN i Ofert](../reports/m10-owner-data.md)
 
@@ -22,9 +24,7 @@ Właściciel zatwierdził Start i opcjonalną analizę Ofert w raporcie Word RCN
 
 Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/34) scalono jako `a476277`. Lokalny plik GUS BDL zawiera siedem wartości za 2025 r. dla wszystkich 2479 gmin. [Raport Gmin](../reports/m8-gminy.md) · [Porównanie frontów](parity-gminy.md).
 
-| Gałąź | Zakres oczekujący na akceptację | Baza |
-|---|---|---|
-| `docs/m10-live-exports` | Wyniki odbioru Word i XLSX na rzeczywistych danych. | `main` po scaleniu PR #44. |
+Raporty z PR #46 zachowano w ramach PR #45. Do zestawu zmian trafiły raport diagnozy i porównanie wersji. [PR #45](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/45) · [Diagnoza Otodom](../reports/m10-otodom.md) · [Historia integracji](../reports/m10-otodom-historia.md)
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 
@@ -52,14 +52,14 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8092`.
 
-**Szacunkowo około 87% projektu wykonane, około 13% pozostało.** Próba potwierdziła publiczne rejestry lokalizacyjne, dane Gmin i statystyki próbki RCN. Pozostają rzeczywiste usługi RCN i Ofert oraz odbiór na docelowym adresie.
+**Szacunkowo około 88% projektu wykonane.** Potwierdzono publiczne rejestry, wyniki RCN i Ofert oraz eksporty w lokalnym podglądzie.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
 | Powłoka, kontekst v1, zdrowie usług, narzędzia i porządek projektu | 10 | 9 |
 | Słowniki i wspólne elementy potrzebne wyszukiwaniom modułów | 12 | 5 |
 | Działki: mapa, wyszukiwanie, warstwy, narzędzia i PDF | 22 | 22 |
-| RCN: adaptacja istniejącego kodu i prezentacja z obecnym R2 | 12 | 10,5 |
+| RCN: adaptacja istniejącego kodu i prezentacja z obecnym R2 | 12 | 10,75 |
 | Oferty | 9 | 8,25 |
 | Podobne | 9 | 8 |
 | Gminy i dane wskaźników | 10 | 10 |
@@ -67,13 +67,13 @@ Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/s
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
 | Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
 
-Suma robocza 81,5/93, czyli około 88%. Weryfikacja eksportów Word i XLSX na rzeczywistych danych zwiększa ocenę o 0,5 punktu.
+Suma robocza 81,75/93, czyli około 88%. Wynik obejmuje odbiór eksportów i poprawkę stopki dodatku Ofert.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
 ## Odbiór stopki Word
 
-[PR #3 backendu Ofert](https://github.com/denem1984/Analizator-cen-ofertowych/pull/3) scalono jako `b974f05` po wyraźnej zgodzie właściciela. Bez wykonywania wdrożenia. Gałąź Centrum `fix/rcn-offers-word-footer` poprawia stopkę dodatku Ofert i jest niezależna od otwartych PR-ów #45 i #46. W próbie Microsoft Word zachował wygląd dziewięciu stron RCN. Postęp około 88% (81,75/93), łącznie z poprzednim odbiorem eksportów. [Wyniki i podgląd](../reports/rcn-offers-word-footer.md)
+[PR #3 backendu Ofert](https://github.com/denem1984/Analizator-cen-ofertowych/pull/3) scalono jako `b974f05` po wyraźnej zgodzie właściciela. W Centrum stopkę potwierdzono w Microsoft Word na zapisanym pliku RCN, a scenariusz odbioru zaktualizowano w #45. Nie uruchamiano wdrożenia. [Wyniki i podgląd](../reports/rcn-offers-word-footer.md)
 
 ## Cel i zasady odbioru
 
@@ -159,7 +159,7 @@ W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późni
 | M3c | Wspólne wyszukiwanie Start i mapa według D39 | Jedno wskazanie jednostki, adresu lub działki zasila pięć modułów. Testy obejmują powtarzalne nazwy, brak pola, ograniczoną dokładność i zmianę lokalizacji. |
 | M5–M8 | Plan podetapów poniżej; RCN według D32 | RCN wykorzystuje istniejący kod, obliczenia i bazę R2; poprawki prezentacji według przeglądu. Pozostałe moduły zachowują pełny parytet |
 | M9 | Word RCN zaakceptowany, [raport zbiorczy M9c](../reports/m9c-raport-zbiorczy.md) do odbioru | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
-| M10 | Regresja, dane publiczne i wyszukiwanie zaakceptowane. Cztery eksporty zweryfikowane na rzeczywistych danych w podglądzie lokalnym. [Wyniki](../reports/m10-live-exports.md) | Stopka dodatku Ofert, dostępność Otodom i próba z docelowego adresu. |
+| M10 | Regresja, dane publiczne i wyszukiwanie zaakceptowane. Cztery eksporty zweryfikowane lokalnie i test Worda dostosowany do poprawionej stopki. [Wyniki](../reports/m10-live-exports.md) | Odbiór z docelowego adresu i sprawdzenie wersji backendu Ofert z pięcioma źródłami. |
 
 ## Inwentarz i plan M5–M10
 
