@@ -11,15 +11,19 @@ import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugg
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [headed, browserFlag, browserArg, liveFlag] = process.argv.slice(2);
-assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg && (!liveFlag || liveFlag === "--live"),
-  'Użycie: node scripts/imagery-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--live]');
+const [headed, browserFlag, browserArg, ...flags] = process.argv.slice(2);
+const liveFlag = flags[0] === "--live";
+const remaining = liveFlag ? flags.slice(1) : flags;
+assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg
+  && (!remaining.length || remaining.length === 2 && remaining[0] === "--task" && remaining[1]),
+  'Użycie: node scripts/imagery-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--live] [--task nazwa]');
+const task = remaining[1] ?? "m4b4-imagery";
 const browserPath = chooseBrowserPath({ explicitPath: browserArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "m4b4-imagery");
 await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "edge-"));
-const budget = await openSmokeBudget(resolve(".local-results", "budgets", "m4b4-imagery.json"), "m4b4-imagery");
+const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 if (!await budget.reserveLaunch()) {
   await budget.close();
   throw new Error("Wyczerpano budżet pełnych testów M4b.4.");
