@@ -2,9 +2,11 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: dotychczasowe raporty i terminologia RCN do odbioru
+## Obecnie: końcowa regresja lokalna do odbioru
 
-W wycofanym etapie #39 dodano szkice Gemini. Właściciel zrezygnował z AI w raportach i anulował próbę dostawców ([zamknięty PR #40](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/40)). Raporty wracają do formy sprzed #39. RCN używa terminu „kondygnacja” w Wordzie. [Podgląd lokalny](http://127.0.0.1:8092/?start=demo#/start) · [Odbiór poprawki](../reports/rcn-word-levels.md)
+Regresja obejmuje wspólną lokalizację, pięć modułów, trzy tryby RCN, mapę Działek oraz eksporty XLSX, Word i PDF. [Podgląd lokalny](http://127.0.0.1:8092/?start=demo#/start) · [Macierz i dowody](../reports/m10-final-regression.md)
+
+Właściciel zatwierdził raporty bez AI i określenie „kondygnacja” w Wordzie RCN. [PR #41](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/41) scalono jako `9d53716`. Próba dostawców AI została zamknięta w #40. [Odbiór poprawki](../reports/rcn-word-levels.md)
 
 Właściciel zatwierdził M4b.4. Podkłady GUGiK HD i standardowy z porównaniem dat i piksela scalono w [PR #38](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/38). [Pomiary ortofotomapy](../reports/m4b4-ortofotomapa.md)
 
@@ -16,7 +18,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| `fix/rcn-word-condygnacje` | Raporty sprzed Gemini i „Kondygnacja” w Word RCN. | `main` po scaleniu PR #39. |
+| `fix/m10-final-regression` | Dowody regresji oraz uzupełniony scenariusz Start → pięć modułów → eksporty. | `main` po scaleniu PR #41. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 
@@ -44,7 +46,7 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8092`.
 
-**Szacunkowo około 86% projektu wykonane, około 14% pozostało.** Usunięty etap AI zmniejsza zakres projektu o dziewięć punktów. Odbiór poprawki Worda jest otwarty.
+**Szacunkowo około 87% projektu wykonane, około 13% pozostało.** Lokalna regresja jest zakończona. Pozostają ręczny odbiór po stronie właściciela oraz sprawdzenie usług i źródeł na rzeczywistych danych.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -55,11 +57,11 @@ Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/s
 | Oferty | 9 | 8 |
 | Podobne | 9 | 8 |
 | Gminy i dane wskaźników | 10 | 10 |
-| Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 3 |
+| Raport zbiorczy, pełna regresja i odbiór wdrożenia | 4 | 3,5 |
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
 | Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
 
-Suma robocza 80/93, czyli około 86%.
+Suma robocza 80,5/93, czyli około 87%. Lokalna regresja zwiększa ocenę o pół punktu. Druga połowa pozycji M10 zależy od odbioru z docelowego adresu.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
@@ -126,8 +128,8 @@ Sprawdzenie właściciela (opcjonalne dla tej poprawki): w PowerShell w folderze
 
 ## Następna praca
 
-1. Odbiór raportów bez AI i opisu kondygnacji w Wordzie RCN.
-2. Końcowa regresja i odbiór.
+1. Odbiór aplikacji w lokalnym podglądzie według macierzy M10.
+2. Próba rzeczywistych usług z adresu docelowego po decyzji właściciela.
 
 W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późniejszą datę od odczytanej z metadanych Esri. [Źródła, tabela porównawcza i ograniczenia](../reports/m4b4-ortofotomapa.md).
 
@@ -147,7 +149,7 @@ W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późni
 | M3c | Wspólne wyszukiwanie Start i mapa według D39 | Jedno wskazanie jednostki, adresu lub działki zasila pięć modułów. Testy obejmują powtarzalne nazwy, brak pola, ograniczoną dokładność i zmianę lokalizacji. |
 | M5–M8 | Plan podetapów poniżej; RCN według D32 | RCN wykorzystuje istniejący kod, obliczenia i bazę R2; poprawki prezentacji według przeglądu. Pozostałe moduły zachowują pełny parytet |
 | M9 | Word RCN zaakceptowany, [raport zbiorczy M9c](../reports/m9c-raport-zbiorczy.md) do odbioru | Wspólna lokalizacja, osobne ceny transakcyjne i ofertowe, widoczne filtry i braki wyników |
-| M10 | Instrukcja wdrożenia podglądowego i odbiór | Wdrożenie wykonuje właściciel; smoke prawdziwej domeny |
+| M10 | Lokalna regresja zakończona. [Wyniki i odbiór](../reports/m10-final-regression.md) | Odbiór właściciela i próba z rzeczywistej domeny |
 
 ## Inwentarz i plan M5–M10
 

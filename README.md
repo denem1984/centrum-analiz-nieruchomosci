@@ -4,7 +4,7 @@ Samodzielna aplikacja do pracy z modułami analiz nieruchomości: Działki, RCN,
 
 ## Status
 
-**Stan na 2026-11-28.** Moduł Działki ma mapę z warstwami, pomiary i raport PDF z działkami oraz zapisanymi widokami. [Raport i podgląd](reports/m4f-report-pdf.md). Każdy moduł otrzyma własne wyszukiwanie lokalizacji zgodnie z D35.
+**Stan na 2026-11-29.** Wspólna lokalizacja ze Startu zasila pięć modułów. Lokalna regresja obejmuje przepływ do raportu zbiorczego, eksporty oraz główne przypadki RCN i Działek. [Podgląd demonstracyjny](http://127.0.0.1:8092/?start=demo#/start) · [Regresja i odbiór](reports/m10-final-regression.md)
 
 Aktualny stan, dowody, plan i **kolejka PR-ów**: [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md). Agent sam planuje, implementuje, testuje, otwiera i scala sprawdzone PR-y (zgoda właściciela 2026-11-28, D33). Właściciel podejmuje decyzje produktowe i autoryzuje wdrożenia. Po większym etapie agent zatrzymuje pracę do akceptacji kontynuacji.
 
