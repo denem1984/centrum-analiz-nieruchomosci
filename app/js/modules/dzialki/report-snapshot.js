@@ -68,7 +68,7 @@ function collectMapElements(mapNode, frame) {
   return items;
 }
 
-export async function captureReportMap(mapNode, signal) {
+export async function captureReportMap(mapNode, signal, { maxSize = 2000, jpegQuality } = {}) {
   const document = mapNode.ownerDocument;
   const frame = mapNode.getBoundingClientRect();
   if (frame.width < 1 || frame.height < 1) throw new Error("Mapa nie jest widoczna.");
@@ -76,7 +76,7 @@ export async function captureReportMap(mapNode, signal) {
   const attributions = mapNode.querySelector(".leaflet-control-attribution")?.textContent.trim() ?? "";
   const notices = [];
   const canvas = document.createElement("canvas");
-  const ratio = Math.min(2, 2000 / Math.max(frame.width, frame.height));
+  const ratio = Math.min(2, maxSize / Math.max(frame.width, frame.height));
   canvas.width = Math.ceil(frame.width * ratio);
   canvas.height = Math.ceil(frame.height * ratio);
   const ctx = canvas.getContext("2d");
@@ -86,6 +86,7 @@ export async function captureReportMap(mapNode, signal) {
   const imageSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
   let baseCount = 0;
   let missing = 0;
+  let drawn = 0;
   for (let i = 0; i < items.length; i += 8) {
     const batch = items.slice(i, i + 8);
     const images = await Promise.all(batch.map(async item => {
@@ -115,6 +116,7 @@ export async function captureReportMap(mapNode, signal) {
         try {
           ctx.globalAlpha = item.opacity;
           ctx.drawImage(image, x, y, width, height);
+          drawn += 1;
           if (item.base) baseCount += 1;
         } catch { missing += 1; }
         finally { ctx.globalAlpha = 1; }
@@ -123,5 +125,6 @@ export async function captureReportMap(mapNode, signal) {
   }
   if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
   if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
-  return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"), attributions, notices };
+  const image = jpegQuality ? canvas.toDataURL("image/jpeg", jpegQuality) : canvas.toDataURL("image/png");
+  return { width: canvas.width, height: canvas.height, image, attributions, notices, drawn };
 }

@@ -1,0 +1,29 @@
+.ai-report {
+  border: 1px solid #d4dfe6;
+  border-radius: 10px;
+  padding: .75rem;
+  margin: .75rem 0;
+  min-width: 0;
+}
+
+.ai-report summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.ai-report label:not([hidden]) { display: block; margin: .65rem 0; }
+.ai-report textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 10rem;
+  font-family: inherit;
+  font-size: .95rem;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: .55rem;
+}
+.ai-report input[type="checkbox"] { margin-right: .4rem; }
+.ai-report button[type="button"] { width: auto; max-width: 100%; }
+.ai-report [role="status"]:empty { display: none; }

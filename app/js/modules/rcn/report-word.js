@@ -1,4 +1,5 @@
 import { formatOfferNumber as format } from "../oferty/results.js";
+import { AI_SECTIONS } from "../../ai/contract.js";
 
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -42,7 +43,7 @@ function wordParagraph(xml, text, kind) {
   const p = node("p");
   if (kind) {
     const props = node("pPr", p);
-    node("pStyle", props).setAttributeNS(word, "w:val", kind === "title" ? "Title" : "Heading1");
+    node("pStyle", props).setAttributeNS(word, "w:val", { title: "Title", appendix: "Heading1", subheading: "Heading2" }[kind]);
     node("keepNext", props);
     if (kind === "appendix") node("pageBreakBefore", props);
   }
@@ -51,7 +52,7 @@ function wordParagraph(xml, text, kind) {
     const props = node("rPr", run);
     node("b", props);
     node("color", props).setAttributeNS(word, "w:val", "000000");
-    node("sz", props).setAttributeNS(word, "w:val", kind === "title" ? "44" : "36");
+    node("sz", props).setAttributeNS(word, "w:val", { title: "44", appendix: "36", subheading: "25" }[kind]);
   }
   node("t", run).textContent = String(text).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
   return p;
@@ -70,15 +71,19 @@ function zipWord(cfb, archive) {
   return new Blob([cfb.write(archive, { type: "array", fileType: "zip", compression: true })], { type: mime });
 }
 
-export async function appendOffersToWord(base, offers, rcn, cfb, window) {
+export function appendOffersToWord(base, offers, rcn, cfb, window) {
+  return appendWordSection(base, { title: "Analiza cen ofertowych", lines: offerReportLines(offers, rcn) }, cfb, window);
+}
+
+export async function appendWordSection(base, { title, lines }, cfb, window) {
   const archive = cfb.read(new Uint8Array(await base.arrayBuffer()), { type: "array" });
   const part = cfb.find(archive, "/" + documentPath);
   if (!part?.content) throw new Error("Raport RCN nie zawiera dokumentu Word.");
   const { xml, body } = readDocument(new TextDecoder("utf-8", { fatal: true }).decode(part.content), window);
   const section = Array.from(body.children).findLast((item) => item.namespaceURI === word && item.localName === "sectPr") ?? null;
   const paragraphs = [
-    wordParagraph(xml, "Analiza cen ofertowych", "appendix"),
-    ...offerReportLines(offers, rcn).map((line) => wordParagraph(xml, line)),
+    wordParagraph(xml, title, "appendix"),
+    ...lines.map((line) => wordParagraph(xml, line, Object.values(AI_SECTIONS).includes(line) ? "subheading" : undefined)),
   ];
   for (const paragraph of paragraphs) body.insertBefore(paragraph, section);
   const bytes = utf8.encode(new window.XMLSerializer().serializeToString(xml));

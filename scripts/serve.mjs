@@ -64,6 +64,7 @@ export function createStaticServer(options = {}) {
   const realRootPromise = realpath(rootDir);
 
   return createServer(async (request, response) => {
+    if (options.handleRequest && await options.handleRequest(request, response)) return;
     if (request.method !== "GET" && request.method !== "HEAD") {
       sendText(response, 405, "Metoda niedozwolona.");
       return;
