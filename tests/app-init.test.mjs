@@ -49,7 +49,7 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   const links = fake.document.getElementById("module-nav")
     .children.filter((element) => element.tagName === "a");
   assert.equal(links.length, 7);
-  assert.equal(appVersion.textContent, "Centrum Analiz Nieruchomości · wersja M9c");
+  assert.equal(appVersion.textContent, "Centrum Analiz Nieruchomości · wersja M4b.4");
   assert.equal(fake.document.getElementById("location-summary").textContent, "Nie wybrano lokalizacji");
   assert.equal(fake.document.getElementById("clear-location").listeners.get("click")?.length, 1);
 

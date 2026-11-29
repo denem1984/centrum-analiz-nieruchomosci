@@ -3,6 +3,8 @@ import { loadLeaflet } from "../modules/dzialki/leaflet-loader.js";
 import { loadPlanningProjection } from "../modules/dzialki/planning-projection.js";
 import { compareChoices, createStartClient, normalizedName, provinceCodes } from "./start-client.js";
 import { locationLine, parcelParts } from "./shared.js";
+import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES, PHOTO_BASES } from "./imagery.js";
+import { mountImageryInfo } from "./imagery-control.js";
 
 const precision = {
   area: "Granica gminy · Państwowy Rejestr Granic",
@@ -101,6 +103,7 @@ export function mountSharedStart(container, ctx) {
   const canvas = element("div", mapSection, "", "map");
   canvas.setAttribute("aria-label", "Mapa wybranej lokalizacji");
   const caption = element("p", mapSection, "Wybierz lokalizację, aby zobaczyć ją na mapie.", "map-caption");
+  const imageryInfo = ctx.startDemo ? null : mountImageryInfo(mapSection);
 
   function report(text) { status.textContent = text; }
   function cancel() {
@@ -369,9 +372,20 @@ export function mountSharedStart(container, ctx) {
       if (signal.aborted) return;
       leaflet = L;
       map = L.map(canvas, { scrollWheelZoom: false, zoomAnimation: false });
-      if (!ctx.startDemo) L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxNativeZoom: 19, maxZoom: 21, attribution: "&copy; OpenStreetMap contributors",
-      }).addTo(map);
+      if (imageryInfo) {
+        const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxNativeZoom: 19, maxZoom: 22, attribution: "&copy; OpenStreetMap contributors",
+        }).addTo(map);
+        const bases = {
+          high: createOrthoLayer(L, "high"),
+          current: createOrthoLayer(L, "current"),
+          esri: L.tileLayer(ESRI_TILES, { maxNativeZoom: 19, maxZoom: 22, attribution: ESRI_ATTRIBUTION }),
+        };
+        const layers = Object.fromEntries(Object.entries(bases).map(([id, layer]) => [PHOTO_BASES[id].label, layer]));
+        L.control.layers({ OpenStreetMap: osm, ...layers }, {}).addTo(map);
+        imageryInfo.attach(map);
+        map.on("baselayerchange", ({ layer }) => imageryInfo.select(Object.keys(bases).find((id) => bases[id] === layer)));
+      }
       showMap(visible);
     }).catch(() => { if (!signal.aborted) caption.textContent = "Nie udało się załadować mapy."; });
   }
@@ -418,5 +432,5 @@ export function mountSharedStart(container, ctx) {
       } catch { /* The saved identifiers remain available if the map service is unavailable. */ }
     });
   })().catch((error) => { if (!signal.aborted) report(error.message); });
-  return () => { cancel(); lifetime.abort(); unsubscribe(); map?.remove(); };
+  return () => { cancel(); lifetime.abort(); unsubscribe(); imageryInfo?.cleanup(); map?.remove(); };
 }

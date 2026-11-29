@@ -2,6 +2,8 @@ import { asFiniteNumber, prepareRcnRecords, recordKey } from "./records.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport } from "../../location/market-report.js";
 import { combinedReport, transactionReport } from "../../location/combined-report.js";
+import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES, PHOTO_BASES } from "../../location/imagery.js";
+import { mountImageryInfo } from "../../location/imagery-control.js";
 import { loadXlsx } from "../oferty/export.js";
 import { appendOffersToWord, demoRcnWord } from "./report-word.js";
 
@@ -744,12 +746,17 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       attribution: "© OpenStreetMap"
     });
 
-    const satelliteLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    const satelliteLayer = L.tileLayer(ESRI_TILES, {
       maxZoom: 19,
-      attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+      attribution: ESRI_ATTRIBUTION
     });
 
     if (!demo) osmLayer.addTo(map);
+    const imageryInfo = !demo ? mountImageryInfo($("rcn-imagery-info")) : null;
+    if (imageryInfo) {
+      imageryInfo.attach(map);
+      signal.addEventListener("abort", () => imageryInfo.cleanup(), { once: true });
+    }
 
     // Własny przełącznik warstwy mapy — zastępuje generyczny L.control.layers
     let activeBaseLayer = osmLayer;
@@ -764,8 +771,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         </svg>`,
       },
       {
-        id: "satellite",
-        label: "Satelita",
+        id: "esri",
+        label: PHOTO_BASES.esri.short,
         layer: satelliteLayer,
         icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" xmlns="http://www.w3.org/2000/svg">
           <circle cx="12" cy="12" r="3"/>
@@ -774,13 +781,21 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         </svg>`,
       },
     ];
+    if (!demo) {
+      const photos = ["high", "current"].map((id) => ({
+        id, label: PHOTO_BASES[id].short, layer: createOrthoLayer(L, id, 19), icon: baseLayers[1].icon,
+      }));
+      baseLayers.splice(1, 0, ...photos);
+    }
 
     const layerControl = root.ownerDocument.createElement("div");
     layerControl.className = "rcn-layer-switcher";
-    (demo ? [] : baseLayers).forEach(({ label, layer, icon }) => {
+    (demo ? [] : baseLayers).forEach(({ id, label, layer, icon }) => {
       const btn = root.ownerDocument.createElement("button");
       btn.className = "rcn-layer-btn" + (layer === activeBaseLayer ? " active" : "");
       btn.title = label;
+      btn.dataset.imageryBase = id;
+      btn.setAttribute("aria-pressed", String(layer === activeBaseLayer));
       btn.innerHTML = `<span class="rcn-layer-icon">${icon}</span><span class="rcn-layer-label">${label}</span>`;
       btn.addEventListener("click", (e) => {
         L.DomEvent.stopPropagation(e);
@@ -789,7 +804,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         map.removeLayer(activeBaseLayer);
         if (!demo) layer.addTo(map);
         activeBaseLayer = layer;
-        layerControl.querySelectorAll(".rcn-layer-btn").forEach(b => b.classList.remove("active"));
+        imageryInfo?.select(id);
+        layerControl.querySelectorAll(".rcn-layer-btn").forEach((button) => {
+          button.classList.remove("active");
+          button.setAttribute("aria-pressed", String(button === btn));
+        });
         btn.classList.add("active");
       });
       layerControl.appendChild(btn);

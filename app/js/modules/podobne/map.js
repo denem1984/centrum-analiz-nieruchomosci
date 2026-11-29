@@ -1,8 +1,8 @@
-import { BASE_LAYER_OPTIONS } from "../dzialki/layers-base.js";
+import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES } from "../../location/imagery.js";
 import { demoMapLayer } from "./demo.js";
 
 export const STREET_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
-export const SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+export const SATELLITE_TILES = ESRI_TILES;
 const number = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 });
 const currency = new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 2, minimumFractionDigits: 0 });
 const infoOffsets = [[4, -60], [85, -45], [-80, 45]];
@@ -38,7 +38,7 @@ function labelNode(document, className, lines) {
   return card;
 }
 
-export function createSimilarMap(L, element, { demo, onPick, onTileStatus }) {
+export function createSimilarMap(L, element, { demo, onPick, onTileStatus, imageryInfo }) {
   const document = element.ownerDocument;
   const map = L.map(element, { maxZoom: 19, scrollWheelZoom: false })
     .setView(demo ? [53.775, 20.48] : [52.0, 19.0], demo ? 12 : 6);
@@ -48,6 +48,7 @@ export function createSimilarMap(L, element, { demo, onPick, onTileStatus }) {
   const positions = new Map();
   let connections = [];
   let satellite = false;
+  let baseId;
   let base;
   let lastProperties = [];
   let lastOptions = {};
@@ -57,18 +58,21 @@ export function createSimilarMap(L, element, { demo, onPick, onTileStatus }) {
     return { color: satellite ? "#fff" : "#174856", interactive: false };
   }
 
-  function selectBase(isSatellite) {
-    if (base && satellite === isSatellite) return;
+  function selectBase(id) {
+    if (base && baseId === id) return;
     if (base) base.remove();
-    satellite = isSatellite;
+    baseId = id;
+    satellite = id !== "street";
     element.classList.toggle("similar-satellite", satellite);
     currentBaseLoaded = false;
     if (demo) {
       base = demoMapLayer(L, satellite);
     } else {
-      base = L.tileLayer(satellite ? SATELLITE_TILES : STREET_TILES, {
-        maxZoom: 19, attribution: satellite ? BASE_LAYER_OPTIONS.esri.attribution : "Tiles © Esri",
-      });
+      base = id === "high" || id === "current"
+        ? createOrthoLayer(L, id, 19)
+        : L.tileLayer(satellite ? SATELLITE_TILES : STREET_TILES, {
+          maxZoom: 19, attribution: satellite ? ESRI_ATTRIBUTION : "Tiles © Esri",
+        });
       base.on("tileerror", () => {
         if (!currentBaseLoaded) onTileStatus("Podkład mapy jest chwilowo niedostępny.");
       });
@@ -78,6 +82,7 @@ export function createSimilarMap(L, element, { demo, onPick, onTileStatus }) {
         onTileStatus("");
       });
     }
+    imageryInfo?.select(id === "satellite" ? "esri" : id);
     base.addTo(map);
     render(lastProperties, lastOptions);
   }
@@ -146,7 +151,8 @@ export function createSimilarMap(L, element, { demo, onPick, onTileStatus }) {
     connectLabels();
   }
 
-  selectBase(false);
+  imageryInfo?.attach(map);
+  selectBase("street");
   map.on("moveend", () => render(lastProperties, lastOptions));
   const resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => map.invalidateSize({ pan: false })) : null;
   resize?.observe(element);
@@ -166,6 +172,7 @@ export function createSimilarMap(L, element, { demo, onPick, onTileStatus }) {
     },
     destroy() {
       resize?.disconnect();
+      imageryInfo?.cleanup();
       map.remove();
     },
   };

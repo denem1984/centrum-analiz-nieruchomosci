@@ -2,9 +2,11 @@
 
 Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie: raport zbiorczy PDF do odbioru lokalnego
+## Obecnie: aktualna ortofotomapa GUGiK do odbioru lokalnego
 
-M9c zbiera podsumowania Działek, RCN, Ofert, Podobnych i Gmin dla tej samej lokalizacji w karcie Raport. Widok i PDF pokazują dostępność danych i osobne statystyki cen. [Podgląd lokalny](http://localhost:8089/?start=demo#/start) · [Scenariusz odbioru](../reports/m9c-raport-zbiorczy.md).
+M4b.4 dodaje podkłady GUGiK HD i standardowy oraz porównanie dat i piksela źródłowego z Esri. [Podgląd lokalny](http://localhost:8090/#/start) · [Pomiar i scenariusz odbioru](../reports/m4b4-ortofotomapa.md).
+
+Właściciel zatwierdził raport zbiorczy PDF. [PR #37](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/37) scalono jako `ab3bbba`.
 
 Właściciel zatwierdził Start i opcjonalną analizę Ofert w raporcie Word RCN. [PR #35](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/35) scalono jako `043d225`, a [PR #36](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/36) jako `463464b`.
 
@@ -12,7 +14,7 @@ Właściciel zatwierdził Gminy. [PR #34](https://github.com/denem1984/centrum-a
 
 | Gałąź | Zakres oczekujący na akceptację | Baza |
 |---|---|---|
-| [PR #37](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/37) · `feat/m9c-combined-report` | Raport zbiorczy pięciu modułów i PDF. | `main` po scaleniu PR #36. |
+| `feat/m4b4-current-imagery` | Aktualna ortofotomapa i porównanie metadanych. | `main` po scaleniu PR #37. |
 
 Właściciel zatwierdził Podobne. [PR #33](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/33) scalono jako `ee1c113`. Moduł lokalizuje nieruchomości po adresie lub działce i pokazuje odległości w linii prostej. [Raport Podobnych](../reports/m7-podobne.md)
 
@@ -38,15 +40,15 @@ D30 wymaga wyraźnej akceptacji po każdym większym etapie. Scalenie potwierdza
 
 Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalogu projektu uruchomić `node .local/preview-m4d3/scripts/serve.mjs --port 8080`, a następnie otworzyć powyższy adres. Przy zajętym porcie nie uruchamiać drugiej kopii — najpierw sprawdzić działający podgląd.
 
-Podgląd M9c można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8089`.
+Podgląd M4b.4 można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8090`.
 
-**Szacunkowo około 77% projektu wykonane, około 23% pozostało.** Raport zbiorczy dodaje trzy punkty. Odbiór lokalny M9c jest otwarty.
+**Szacunkowo około 78% projektu wykonane, około 22% pozostało.** Aktualniejsza ortofotomapa i metadane dodają jeden punkt. Odbiór M4b.4 jest otwarty.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
 | Powłoka, kontekst v1, zdrowie usług, narzędzia i porządek projektu | 10 | 9 |
 | Słowniki i wspólne elementy potrzebne wyszukiwaniom modułów | 12 | 5 |
-| Działki: mapa, wyszukiwanie, warstwy, narzędzia i PDF | 22 | 21 |
+| Działki: mapa, wyszukiwanie, warstwy, narzędzia i PDF | 22 | 22 |
 | RCN: adaptacja istniejącego kodu i prezentacja z obecnym R2 | 12 | 10 |
 | Oferty | 9 | 8 |
 | Podobne | 9 | 8 |
@@ -56,7 +58,7 @@ Podgląd M9c można wznowić z katalogu projektu poleceniem `node scripts/serve.
 | Wspólne wyszukiwanie Start i podłączenie modułów | 3 | 3 |
 | Dołączenie analizy Ofert do raportu RCN | 2 | 2 |
 
-Suma robocza 79/102, czyli około 77%. Po Wordzie RCN z Ofertami było 76/102.
+Suma robocza 80/102, czyli około 78%. Po raporcie zbiorczym było 79/102.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
@@ -123,11 +125,11 @@ Sprawdzenie właściciela (opcjonalne dla tej poprawki): w PowerShell w folderze
 
 ## Następna praca
 
-1. Odbiór M9c w lokalnym podglądzie.
-2. Po odbiorze ustalić kolejność aktualizacji podkładu i raportów Gemini.
-3. Nowszy podkład, raporty Gemini z danymi z internetu i mapy, regresja projektu oraz odbiór pozostają w planie.
+1. Odbiór podkładu M4b.4 w lokalnym podglądzie.
+2. Raporty Gemini z danymi z internetu i mapy.
+3. Końcowa regresja i odbiór.
 
-Przegląd oficjalnych źródeł wskazuje aktualną ortofotomapę GUGiK jako głównego kandydata [HIP do porównania dat w danym miejscu]. [Plan M4b.4, źródła i kryteria](imagery-freshness-plan.md) rozróżnia datę zdjęcia, publikację serwisu i rozdzielczość. Nie zmieniono jeszcze podkładu i nie wykonano dodatkowego ruchu mapowego.
+W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późniejszą datę od odczytanej z metadanych Esri. [Źródła, tabela porównawcza i ograniczenia](../reports/m4b4-ortofotomapa.md).
 
 ## Roadmapa i warunki zakończenia
 
