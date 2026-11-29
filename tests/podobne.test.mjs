@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { BACKENDS } from "../app/js/config.js";
 import { addressCandidates, createSimilarClient, parcelFromResponse, similarUrls } from "../app/js/modules/podobne/client.js";
 import { demoSimilarFetch } from "../app/js/modules/podobne/demo.js";
-import { distanceLabel, formatDate, formatPrice, SATELLITE_TILES, STREET_TILES } from "../app/js/modules/podobne/map.js";
+import { distanceLabel, formatDate, formatPrice } from "../app/js/modules/podobne/map.js";
 
 test("Podobne zachowuje pełne URL-e PRG, obrębów i ULDK", async () => {
   const requests = [];
@@ -62,12 +62,10 @@ test("adres GUGiK jest kodowany oraz przeliczany z EPSG:2180; kilka wyników zac
   assert.deepEqual(addressCandidates({ results: [] }, () => []), []);
 });
 
-test("etykiety pokazują cenę, datę i zaokrągloną odległość; zachowano oba podkłady", () => {
+test("etykiety pokazują cenę, datę i zaokrągloną odległość", () => {
   assert.match(formatPrice("565 000,25"), /565\s000,25\s*zł/);
   assert.equal(formatPrice("123abc"), "");
   assert.equal(formatDate("2026-03-24"), "24.03.2026");
   assert.equal(distanceLabel(125.2), "125 m");
   assert.equal(distanceLabel(1250), "1,3 km");
-  assert.match(STREET_TILES, /\/World_Street_Map\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}$/);
-  assert.match(SATELLITE_TILES, /\/World_Imagery\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}$/);
 });

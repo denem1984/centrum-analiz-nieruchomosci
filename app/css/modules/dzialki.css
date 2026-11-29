@@ -40,9 +40,9 @@
 
 [data-module="dzialki"] .dzialki-layout {
   display: grid;
-  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
-  gap: 1rem;
-  height: calc(100dvh - 2rem);
+  grid-template-columns: var(--analysis-panel-width) minmax(0, 1fr);
+  gap: var(--analysis-map-gap);
+  height: var(--analysis-map-height);
   min-height: 0;
   align-items: stretch;
 }
@@ -172,22 +172,6 @@
 
 [data-module="dzialki"] .dzialki-egib-retry:not([hidden]) {
   min-height: 2.4rem;
-}
-
-[data-module="dzialki"] .dzialki-egib-label-icon {
-  border: 0;
-  background: transparent;
-}
-
-[data-module="dzialki"] .dzialki-egib-label {
-  display: inline-block;
-  padding: 0.05rem 0.2rem;
-  color: #064d9b;
-  font-size: 0.78rem;
-  font-weight: 750;
-  line-height: 1.1;
-  white-space: nowrap;
-  text-shadow: 0 0 2px #fff, 1px 1px 1px #fff, -1px -1px 1px #fff;
 }
 
 [data-module="dzialki"] .dzialki-egib-popup {
@@ -556,7 +540,6 @@
 .dzialki-planning-popup button { min-height: 2.5rem; }
 [data-module="dzialki"] .dzialki-color-legend-row { display:flex; gap:.5rem; align-items:center; font-size:.875rem; }
 [data-module="dzialki"] .dzialki-color-swatch { display:inline-block; width:1rem; height:1rem; flex:0 0 1rem; border:1px solid #555; }
-.dzialki-kiut-pane img { filter:drop-shadow(0 0 .6px rgba(0,0,0,.85)) drop-shadow(0 0 .6px rgba(0,0,0,.85)) saturate(1.7) contrast(1.25); }
 .dzialki-selection-palette { display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem; }
 .dzialki-selection-palette button { display:grid;place-items:center;width:2.25rem;height:2.25rem;padding:.25rem;background:#fff;border:1px solid #94a3b8;border-radius:.4rem; }
 .dzialki-selection-palette button span { display:block;width:1.3rem;height:1.3rem;border-radius:.2rem; }

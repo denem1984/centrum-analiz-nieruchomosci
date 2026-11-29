@@ -5,6 +5,7 @@ const CHART_URL = new URL("../../../vendor/rcn/chartjs-4.5.1/chart.umd.min.js", 
 const LEAFLET_CSS = new URL("../../../vendor/dzialki/leaflet-1.9.4/leaflet.css", import.meta.url);
 const VIEW_CSS = new URL("./view.css", import.meta.url);
 const IMAGERY_CSS = new URL("../../../css/modules/imagery.css", import.meta.url);
+const MAP_LAYOUT_CSS = new URL("../../../css/modules/map-layout.css", import.meta.url);
 const VIEW_HTML = new URL("./view.html", import.meta.url);
 let chartLoad;
 
@@ -61,6 +62,7 @@ function mountRcn(container, context) {
       addStyles(root, LEAFLET_CSS.href),
       addStyles(root, VIEW_CSS.href),
       addStyles(root, IMAGERY_CSS.href),
+      addStyles(root, MAP_LAYOUT_CSS.href),
     ]);
     if (!response.ok) throw new Error("Nie udało się załadować formularza.");
     const template = document.createElement("template");

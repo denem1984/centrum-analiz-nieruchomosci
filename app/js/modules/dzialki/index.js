@@ -10,6 +10,7 @@ import { mountParcelSearch } from "./search-ui.js";
 import { mountEgibLayers } from "./egib-layers.js";
 import { mountPlanningLayers, MPZP_SYMBOLS_HELP } from "./planning-layers.js";
 import { mountThematicLayers } from "./thematic-layers.js";
+import { locationMapView } from "../../location/map-view.js";
 import { mountParcelAppearance } from "./appearance-tools.js";
 import { mountMapTools } from "./map-tools.js";
 import { mountParcelPdf } from "./report-ui.js";
@@ -178,7 +179,7 @@ export function mountDzialki(container, ctx = {}) {
   const baseLegend = element("legend", "Wybierz jeden podkład");
   baseFieldset.append(baseLegend);
   const baseInputs = new Map();
-  for (const id of ["osm", "high", "current", "esri", "archive"]) {
+  for (const id of Object.keys(BASE_LAYER_OPTIONS)) {
     const row = element("label", undefined, "dzialki-radio-row");
     const input = element("input");
     input.type = "radio";
@@ -368,7 +369,7 @@ export function mountDzialki(container, ctx = {}) {
   const currentPointKey = pointKey(point);
   const applyNewPoint = point && currentPointKey !== saved.appliedPoint;
   let view = applyNewPoint
-    ? { center: [point.lat, point.lon], zoom: { area: 11, place: 13, street: 16, address: 17, parcel: 17 }[point.role] ?? Math.max(16, saved.zoom) }
+    ? locationMapView(point, Math.max(16, saved.zoom))
     : { center: saved.center, zoom: saved.zoom };
   if (applyNewPoint) updateDzialkiState({ appliedPoint: currentPointKey });
 

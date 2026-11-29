@@ -1,0 +1,70 @@
+:root {
+  --analysis-panel-width: minmax(15rem, 20rem);
+  --analysis-map-height: calc(100dvh - 2rem);
+  --analysis-map-gap: 1rem;
+}
+
+.shared-map-layer-panel {
+  margin-block: .65rem;
+  padding: .45rem .65rem;
+  border: 1px solid #cbd9df;
+  border-radius: .5rem;
+  background: #fff;
+  color: #183342;
+  font-size: .84rem;
+}
+.shared-map-layer-panel summary {
+  padding: .3rem 0;
+  cursor: pointer;
+  font-weight: 650;
+}
+.shared-map-layer-panel > details {
+  margin-top: .25rem;
+  border-top: 1px solid #e0e8eb;
+}
+.shared-map-layer-panel label {
+  display: block;
+  margin: .24rem 0;
+  font-size: inherit;
+}
+.shared-map-layer-panel select { display: block; width: 100%; margin: .2rem 0; font: inherit; }
+.shared-map-layer-panel [hidden],
+.shared-map-layer-panel [data-state="inactive"] { display: none !important; }
+.shared-map-layer-panel .dzialki-planning-row,
+.shared-map-layer-panel .dzialki-color-legend-row,
+.shared-map-layer-panel .dzialki-layer-toggle { display: flex; align-items: center; gap: .4rem; }
+.shared-map-layer-panel .dzialki-layer-group-summary { display: list-item; }
+.shared-map-layer-panel .dzialki-layer-group-summary :is(svg, .dzialki-layer-chevron) { display: none; }
+.shared-map-layer-panel .dzialki-planning-row input,
+.shared-map-layer-panel .dzialki-layer-toggle input { width: auto; margin: 0; flex: 0 0 auto; }
+.shared-map-layer-panel .dzialki-layer-help-button { width: 1.75rem; min-height: 1.75rem; margin: 0; padding: 0; }
+.shared-map-layer-panel :is(.dzialki-planning-status, .dzialki-egib-status, .dzialki-kieg-tile-status,
+  .dzialki-egib-completeness, .dzialki-help, .dzialki-planning-help) {
+  margin: .2rem 0 .45rem;
+  color: #415762;
+  font-size: .78rem;
+  line-height: 1.4;
+}
+.shared-map-layer-panel img { display: block; max-width: 100%; height: auto; }
+.shared-map-layer-panel .dzialki-color-swatch {
+  display: inline-block;
+  width: .85rem;
+  height: .85rem;
+  flex: 0 0 auto;
+  border: 1px solid #56636b;
+}
+.dzialki-egib-label-icon { border: 0; background: transparent; }
+.dzialki-egib-label {
+  display: inline-block;
+  padding: .05rem .2rem;
+  color: #064d9b;
+  font-size: .78rem;
+  font-weight: 750;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #fff, 1px 1px 1px #fff, -1px -1px 1px #fff;
+}
+.dzialki-kiut-pane img { filter: drop-shadow(0 0 .6px #000d) drop-shadow(0 0 .6px #000d) saturate(1.7) contrast(1.25); }
+@media (max-width: 840px) {
+  :root { --analysis-mobile-map-height: clamp(20rem, 62dvh, 32rem); }
+}

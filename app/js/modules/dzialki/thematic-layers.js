@@ -28,13 +28,14 @@ function renderRecords(document,container,records) {
 
 export function mountThematicLayers(investmentContainer,infrastructureContainer,options = {}) {
   const document = options.document ?? globalThis.document;
+  const { readState = getDzialkiState, writeState = updateDzialkiState } = options;
   const fetchImpl = options.fetchImpl ?? ((...args) => globalThis.fetch(...args));
   const setTimer = options.setTimeoutFn ?? setTimeout, clearTimer = options.clearTimeoutFn ?? clearTimeout;
   const entries = new Map();
   const cache = options.groupCache ?? groupCache;
   let map,L,disposed = false,ownershipTimer = null,ownershipController = null,popupController = null;
   let ownershipLayer = null,ownershipGeneration = 0,ownershipLoading = false,activePopup = null,activePopupRoot = null,popupWait = null;
-  const enabled = () => getDzialkiState().thematicLayers;
+  const enabled = () => readState().thematicLayers;
 
   function colorLegend(container,items) {
     for (const [color,label] of items) {
@@ -75,7 +76,8 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     const title = element(document,"label",label); title.htmlFor = input.id;
     row.append(input,title); container.append(row);
     const entry = {id,label,container,row,input,monitor:null,legend:null}; entries.set(id,entry);
-    if (id === "rwdz") imageLegend(entry,"Dane obejmują wnioski, decyzje i zgłoszenia. Lokalizacje spraw są widoczne przy skali 1:5 000–1:50 000, obrysy przy 1:5 000 i większym przybliżeniu. Kliknij mapę po szczegóły; obrys rejestru może różnić się od aktualnego EGiB.",THEMATIC_LEGENDS.rwdz);
+    if (id === "rwdz") imageLegend(entry,"Dane obejmują wnioski, decyzje i zgłoszenia. Lokalizacje spraw są widoczne przy skali 1:5 000–1:50 000, obrysy przy 1:5 000 i większym przybliżeniu. "
+      + (options.displayOnly ? "Szczegóły sprawdzisz w module Działki." : "Kliknij mapę po szczegóły; obrys rejestru może różnić się od aktualnego EGiB."),THEMATIC_LEGENDS.rwdz);
     if (id === "flood") mountFloodDialog(entry);
     if (id === "kiut" || id === "ownership") {
       entry.legend = element(document,"div",undefined,"dzialki-thematic-color-legend"); entry.legend.hidden = !input.checked;
@@ -89,7 +91,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     const retry = element(document,"button","Spróbuj ponownie: " + label,"dzialki-thematic-retry"); retry.type = "button"; retry.hidden = true;
     entry.status = status; entry.retry = retry; container.append(status,retry);
     input.addEventListener("change",() => {
-      updateDzialkiState({ thematicLayers:{...enabled(),[id]:input.checked} });
+      writeState({ thematicLayers:{...enabled(),[id]:input.checked} });
       if (id === "ownership") options.onOwnershipChange?.();
       sync(entry);
     });

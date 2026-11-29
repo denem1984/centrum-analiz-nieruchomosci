@@ -3,8 +3,8 @@ import { loadLeaflet } from "../modules/dzialki/leaflet-loader.js";
 import { loadPlanningProjection } from "../modules/dzialki/planning-projection.js";
 import { compareChoices, createStartClient, normalizedName, provinceCodes } from "./start-client.js";
 import { locationLine, parcelParts } from "./shared.js";
-import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES, PHOTO_BASES } from "./imagery.js";
-import { mountImageryInfo } from "./imagery-control.js";
+import { mountMapLayerPanel } from "./map-layer-panel.js";
+import { POLAND_VIEW, locationMapView } from "./map-view.js";
 
 const precision = {
   area: "Granica gminy · Państwowy Rejestr Granic",
@@ -116,7 +116,8 @@ export function mountSharedStart(container, ctx) {
   const canvas = element("div", mapSection, "", "map");
   canvas.setAttribute("aria-label", "Mapa wybranej lokalizacji");
   const caption = element("p", mapSection, "Wybierz lokalizację, aby zobaczyć ją na mapie.", "map-caption");
-  const imageryInfo = ctx.startDemo ? null : mountImageryInfo(mapSection);
+  const mapLayers = element("div", mapSection, "", "map-layers");
+  let unmountLayers;
 
   function report(text) { status.textContent = text; }
   function cancel() {
@@ -221,24 +222,31 @@ export function mountSharedStart(container, ctx) {
     streets = rows;
     refreshStreetOptions(selected);
   }
-  function showMap(result) {
+  function showMap(result, animate = false) {
+    const wasLocated = Boolean(visible?.point || visible?.geometry);
     visible = result;
     caption.textContent = result?.description
       ? (ctx.startDemo ? "Podgląd przykładowy · " : "") + result.description
       : "Wybierz lokalizację, aby zobaczyć ją na mapie.";
     if (!map) return;
+    map.stop();
+    const fly = animate && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (fly && !wasLocated) map.setView(POLAND_VIEW.center, POLAND_VIEW.zoom, { animate: false });
     layer?.remove();
     layer = null;
     if (result?.geometry) {
       layer = leaflet.geoJSON(result.geometry, { style: {
         color: "#006779", weight: 3, fillColor: "#20a3ab", fillOpacity: 0.22,
       } }).addTo(map);
-      map.fitBounds(layer.getBounds(), { padding: [26, 26], maxZoom: 18, animate: false });
+      const options = { padding: [26, 26], maxZoom: 18, animate: fly, duration: 1.5 };
+      if (fly) map.flyToBounds(layer.getBounds(), options);
+      else map.fitBounds(layer.getBounds(), options);
     } else if (result?.point) {
-      const point = [result.point.lat, result.point.lon];
-      layer = leaflet.circleMarker(point, { color: "#fff", weight: 3, fillColor: "#006779", fillOpacity: 1, radius: 10 }).addTo(map);
-      map.setView(point, { area: 10, place: 13, street: 15, address: 17, parcel: 17 }[result.point.role], { animate: false });
-    } else map.setView([52.1, 19.25], 6, { animate: false });
+      const { center, zoom } = locationMapView(result.point);
+      layer = leaflet.circleMarker(center, { color: "#fff", weight: 3, fillColor: "#006779", fillOpacity: 1, radius: 10 }).addTo(map);
+      if (fly) map.flyTo(center, zoom, { duration: 1.5 });
+      else map.setView(center, zoom, { animate: false });
+    } else map.setView(POLAND_VIEW.center, POLAND_VIEW.zoom, { animate: false });
   }
   async function buildResult(request) {
     const raw = direct.node.value.trim();
@@ -405,7 +413,7 @@ export function mountSharedStart(container, ctx) {
       if (!checked.context) throw new Error(checked.reason);
       const result = ctx.setContext(checked.context);
       if (!result.context) throw new Error(result.reason);
-      showMap({ geometry, point: location.point, description: location.point ? precision[location.point.role] : warning });
+      showMap({ geometry, point: location.point, description: location.point ? precision[location.point.role] : warning }, true);
       report(warning ?? "Lokalizacja jest gotowa do użycia w pozostałych modułach.");
     });
   });
@@ -438,22 +446,10 @@ export function mountSharedStart(container, ctx) {
     void loadLeaflet({ document, window }).then((L) => {
       if (signal.aborted) return;
       leaflet = L;
-      map = L.map(canvas, { scrollWheelZoom: false, zoomAnimation: false });
-      if (imageryInfo) {
-        const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxNativeZoom: 19, maxZoom: 22, attribution: "&copy; OpenStreetMap contributors",
-        }).addTo(map);
-        const bases = {
-          high: createOrthoLayer(L, "high"),
-          current: createOrthoLayer(L, "current"),
-          esri: L.tileLayer(ESRI_TILES, { maxNativeZoom: 19, maxZoom: 22, attribution: ESRI_ATTRIBUTION }),
-        };
-        const layers = Object.fromEntries(Object.entries(bases).map(([id, layer]) => [PHOTO_BASES[id].label, layer]));
-        L.control.layers({ OpenStreetMap: osm, ...layers }, {}).addTo(map);
-        imageryInfo.attach(map);
-        map.on("baselayerchange", ({ layer }) => imageryInfo.select(Object.keys(bases).find((id) => bases[id] === layer)));
-      }
+      map = L.map(canvas, { scrollWheelZoom: false, zoomAnimation: false })
+        .setView(POLAND_VIEW.center, POLAND_VIEW.zoom);
       showMap(visible);
+      if (!ctx.startDemo) unmountLayers = mountMapLayerPanel(mapLayers, map, L);
     }).catch(() => { if (!signal.aborted) caption.textContent = "Nie udało się załadować mapy."; });
   }
   void (async () => {
@@ -499,5 +495,5 @@ export function mountSharedStart(container, ctx) {
       } catch { /* The saved identifiers remain available if the map service is unavailable. */ }
     });
   })().catch((error) => { if (!signal.aborted) report(error.message); });
-  return () => { cancel(); lifetime.abort(); unsubscribe(); imageryInfo?.cleanup(); map?.remove(); };
+  return () => { cancel(); lifetime.abort(); unsubscribe(); map?.stop(); unmountLayers?.(); map?.remove(); };
 }

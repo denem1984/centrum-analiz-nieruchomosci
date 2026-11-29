@@ -16,8 +16,9 @@
   </nav>
 
   <div class="layout">
-    <aside class="panel filters">
+    <aside class="panel filters" aria-label="Filtry RCN i warstwy mapy" tabindex="0">
       <h2 id="searchTitle">Wyszukiwanie — lokale</h2>
+      <div id="rcn-map-layers" class="map-layer-tools"></div>
 
       <input id="layer" type="hidden" value="lokale" />
       <input id="property_kind" type="hidden" value="nieruchomoscLokalowa" />
@@ -235,22 +236,18 @@
         </div>
         <div id="auditSamples" class="audit-samples"></div>
       </details>
+      <section class="panel rcn-map-panel">
+        <h2>Mapa</h2>
+        <div class="map-wrap"><div id="map" role="region" aria-label="Mapa transakcji RCN"></div><div id="mapLegend" class="map-legend"></div></div>
+        <p id="rcn-map-count" class="chart-note" aria-live="polite"></p>
+        <p class="chart-note">Ogranicz wyniki promieniem od punktu albo narysuj obszar na mapie. Aby go zamknąć, kliknij pierwszy punkt. Kliknij „Szukaj”, aby pobrać dane dla nowego obszaru.</p>
+      </section>
+      <section class="panel">
+        <h2 id="priceChartTitle">Dynamika cen/m² w czasie</h2>
+        <canvas id="priceChart"></canvas>
+      </section>
       <section class="cards" id="stats"></section>
       <div id="summaryNote" class="summary-note"></div>
-
-      <section class="grid2">
-        <div class="panel">
-          <h2>Mapa</h2>
-          <div class="map-wrap"><div id="map"></div><div id="mapLegend" class="map-legend"></div></div>
-          <div id="rcn-imagery-info"></div>
-          <p id="rcn-map-count" class="chart-note" aria-live="polite"></p>
-          <p class="chart-note">Ogranicz wyniki promieniem od punktu albo narysuj obszar na mapie. Aby go zamknąć, kliknij pierwszy punkt. Kliknij „Szukaj”, aby pobrać dane dla nowego obszaru.</p>
-        </div>
-        <div class="panel">
-          <h2 id="priceChartTitle">Dynamika cen/m² w czasie</h2>
-          <canvas id="priceChart"></canvas>
-        </div>
-      </section>
 
       <section class="panel">
         <h2 id="transactionsTitle">Transakcje</h2>
