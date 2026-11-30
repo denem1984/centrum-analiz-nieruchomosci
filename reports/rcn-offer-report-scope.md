@@ -4,6 +4,8 @@ Opcja **Dołącz analizę ofert do raportu Word** pozwala wybrać **Wszystkie wy
 
 Raport pokazuje zakres, liczbę ofert oraz statystyki cen obliczone dla tej próby. Zachowuje oddzielną stronę i stopkę Ofert. Aplikacja składa dodatek lokalnie z podsumowania. Żądanie eksportu RCN zachowuje dotychczasowe parametry i zawiera transakcje RCN. Raport zbiorczy nadal używa pełnego wyniku Ofert.
 
+Dodatek zawiera tabelę filtrów i liczebności próby, tabelę średnich i median oraz wykresy słupkowe rozkładu cen całkowitych i cen za m². Wykresy wykorzystują tylko prawidłowe ceny. Tabela podaje oddzielną liczebność użytych cen dla każdej miary. Układ oparto na stylach głównego raportu RCN.
+
 ## Sprawdzenie ręczne
 
 1. W [lokalnym podglądzie demonstracyjnym](http://127.0.0.1:8124/?start=demo#/start) wybierz Olsztyn i zatwierdź miejscowość.

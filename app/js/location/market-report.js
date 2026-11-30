@@ -14,8 +14,11 @@ export function offersPlace(location) {
   };
 }
 
-function distribution(values) {
-  const sorted = values.filter((value) => Number.isFinite(value) && value > 0).sort((a, b) => a - b);
+function priced(values) {
+  return values.filter((value) => Number.isFinite(value) && value > 0).sort((a, b) => a - b);
+}
+
+function distribution(sorted) {
   const count = sorted.length;
   if (!count) return { count: 0, mean: null, median: null };
   const middle = Math.floor(count / 2);
@@ -26,11 +29,36 @@ function distribution(values) {
   };
 }
 
+function priceBands(sorted) {
+  if (!sorted.length) return [];
+  const low = sorted[0], high = sorted.at(-1);
+  const rawStep = Math.max((high - low) / Math.min(4, Math.ceil(Math.sqrt(sorted.length))), 0.01);
+  const unit = 10 ** Math.floor(Math.log10(rawStep));
+  const step = ([1, 2, 5, 10].find(scale => scale * unit >= rawStep) ?? 10) * unit;
+  const first = Math.floor(low / step) * step;
+  const size = Math.max(1, Math.ceil((high - first) / step));
+  if (low === high || !Number.isFinite(first + size * step)) {
+    return [{ lower: low, upper: high, count: sorted.length }];
+  }
+  const bands = Array.from({ length: size }, (_, i) => ({
+    lower: first + i * step, upper: first + (i + 1) * step, count: 0,
+  }));
+  let index = 0;
+  for (const value of sorted) {
+    while (index < size - 1 && value >= bands[index].upper) index += 1;
+    bands[index].count += 1;
+  }
+  return bands;
+}
+
 function summarizeOfferPrices(offers) {
+  const totals = priced(offers.map(row => row.price));
+  const rates = priced(offers.map(row => row.priceM2));
   return {
     count: offers.length,
-    totalPrices: distribution(offers.map((row) => row.price)),
-    unitPrices: distribution(offers.map((row) => row.priceM2)),
+    totalPrices: distribution(totals),
+    unitPrices: distribution(rates),
+    priceBands: { total: priceBands(totals), unit: priceBands(rates) },
   };
 }
 

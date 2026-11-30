@@ -104,12 +104,24 @@ function wordPart(archive, part) {
   return new TextDecoder().decode(cfb.find(archive, "/" + part).content);
 }
 
+function checkAnalysis(xml, count, median) {
+  const appendix = xml.slice(xml.indexOf("Analiza cen ofertowych"));
+  assert.equal((appendix.match(/<w:tbl>/g) ?? []).length, 4);
+  assert.match(appendix, /Rozkład cen całkowitych w zł/);
+  assert.match(appendix, /Rozkład cen za m² w zł/);
+  const priceRow = [...appendix.matchAll(/<w:tr>.*?<\/w:tr>/gs)].find(([row]) => row.includes("Cena za m² (zł/m²)"))?.[0];
+  assert.ok(priceRow);
+  const values = [...priceRow.matchAll(/<w:t>([^<]*)<\/w:t>/g)].map(([, value]) => value.replace(/\s/g, ""));
+  assert.deepEqual(values.slice(1), [count, median, median].map(String));
+}
+
 const offersFixture = {
   place: { name: "Przykład & test", simc: "0123456", teryt: "0201011" },
   propertyType: "mieszkanie", at: "2026-10-01T10:00:00Z", areaFilter: "bez filtra powierzchni",
   radius: 0, count: 1, sources: 5, failedSources: 0, limitedRadiusSources: 0,
   totalPrices: { count: 1, mean: 360000, median: 360000 },
   unitPrices: { count: 1, mean: 6000, median: 6000 },
+  priceBands: { total: [{ lower: 360000, upper: 360000, count: 1 }], unit: [{ lower: 6000, upper: 6000, count: 1 }] },
 };
 
 try {
@@ -171,21 +183,19 @@ try {
   const selectedArchive = await readDownload("raport_rcn_z_zaznaczonymi_ofertami.docx");
   checkWordExportParts(standardArchive, selectedArchive, { combined: true });
   const selected = wordPart(selectedArchive, "word/document.xml");
-  assert.match(selected, /Zakres analizy ofert · tylko zaznaczone/);
-  assert.match(selected, /Liczba zaznaczonych ofert 2 z 5/);
-  assert.match(selected, /za metr kwadratowy · liczba cen 2, mediana 7\s?650\s*zł\/m², średnia 7\s?650/);
+  assert.match(selected, /Tylko zaznaczone · 2 z 5/);
+  checkAnalysis(selected, 2, 7650);
 
   await check("!rcn('pdfBtn').disabled");
   await evaluate("change(rcn('reportOffersScope'), 'all'), rcn('pdfBtn').click()");
   const combinedArchive = await readDownload("raport_rcn_z_ofertami.docx");
   checkWordExportParts(standardArchive, combinedArchive, { combined: true });
   const combined = wordPart(combinedArchive, "word/document.xml");
-  for (const text of ["Raport cen transakcyjnych RCN", "Analiza cen ofertowych", "SIMC 0964465", "Liczba ofert po usunięciu duplikatów 5",
-    "Ceny ofertowe ogółem", "Ceny ofertowe za metr kwadratowy", "promień 0 km", "osobnych prób"]) {
+  for (const text of ["Raport cen transakcyjnych RCN", "Analiza cen ofertowych", "SIMC 0964465", "Wszystkie wyniki · 5 ofert po usunięciu duplikatów",
+    "Statystyki cen ofertowych", "promień 0 km", "osobnych prób"]) {
     assert.ok(combined.includes(text), text);
   }
-  assert.match(combined, /Zakres analizy ofert · wszystkie wyniki/);
-  assert.match(combined, /za metr kwadratowy · liczba cen 5, mediana 7\s?900\s*zł\/m², średnia 7\s?900/);
+  checkAnalysis(combined, 5, 7900);
   assert.ok(combined.indexOf("Raport cen transakcyjnych RCN") < combined.indexOf("Analiza cen ofertowych"));
   assert.match(combined, /w:val="nextPage"/);
   assert.match(wordPart(combinedArchive, "word/footerOferty1.xml"), /Źródło danych: portale ofertowe/);
