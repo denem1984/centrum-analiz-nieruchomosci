@@ -14,6 +14,8 @@ test("Narzędzia uruchamiają się z lokalną blokadą i bez wczytywania bibliot
   assert.equal(container.querySelector("#tools-pin").required, true);
   assert.equal(container.querySelector("#tools-pin-confirm"), null);
   assert.equal(container.querySelector("#tools-add-form").hidden, true);
+  assert.equal(container.querySelector("section.tools-library").hidden, true);
+  assert.equal(container.querySelector("iframe"), null);
   assert.equal(opened, false);
   cleanup();
 });

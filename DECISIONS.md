@@ -301,6 +301,10 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Właściciel wybrał jeden jawny kod Narzędzi publikowany w statycznej aplikacji. Od pierwszego wejścia zakładka wymaga tego samego kodu na każdym komputerze. Zastępuje to indywidualne ustawianie kodu z D45.
 - Biblioteka plików i linków pozostaje lokalna dla danej przeglądarki i adresu. Kod blokuje interfejs Narzędzi i nie jest poświadczeniem do konta.
 
+## D47 — Narzędzia w osobnym oknie (2026-11-30)
+
+- Kliknięcie nazwy otwiera narzędzie w osobnym oknie. Dotyczy zapisanych linków i plików HTML. Pliki HTML zachowują izolowaną ramkę i przycisk pobrania. Biblioteka pozostaje lokalna, zgodnie z D46.
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

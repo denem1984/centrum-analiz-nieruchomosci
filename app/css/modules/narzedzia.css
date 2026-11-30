@@ -1,4 +1,5 @@
 .tools-gate { max-inline-size: 27rem; margin-block: 1rem; }
+.tools-library { max-inline-size: 48rem; margin-block: 1rem; }
 .tools-module h3 { margin: 0 0 .75rem; }
 .tools-module form label { display: grid; gap: .3rem; margin: .65rem 0; font-weight: 650; }
 .tools-module :is(input, select) {
@@ -28,15 +29,4 @@
 .tools-list li > :first-child { min-inline-size: 0; }
 .tools-list li > button:first-child { white-space: normal; text-align: left; }
 .tools-list li > :last-child { flex: 0 0 auto; }
-.tools-list a, .tools-viewer-header a { color: var(--accent-dark); }
-.tools-viewer { min-inline-size: 0; align-self: start; }
-.tools-viewer-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; }
-.tools-viewer iframe {
-  display: block;
-  width: 100%;
-  height: max(32rem, 72vh);
-  margin-block-start: .45rem;
-  border: 1px solid var(--border);
-  border-radius: .5rem;
-  background: #fff;
-}
+.tools-list a { color: var(--accent-dark); }
