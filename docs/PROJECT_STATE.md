@@ -2,7 +2,13 @@
 
 Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — odbiór czterech map na rzeczywistych danych
+## Obecnie — końcowy odbiór lokalny aplikacji
+
+Właściciel zatwierdził odbiór map. [PR #56](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/56) scalono jako `33b21e0`. Na tej wersji wykonano przekrojowy odbiór od Startu przez pięć modułów po raport zbiorczy, z kontrolą eksportów i publicznych odczytów RCN oraz Ofert. [Wyniki i instrukcja właściciela](../reports/final-local-app-acceptance.md) · [Podgląd standardowy](http://127.0.0.1:8092/#/start).
+
+Kolejka akceptacji obejmuje raport końcowego odbioru na gałęzi `docs/final-app-acceptance`. Wyniki oczekują na zatwierdzenie właściciela. Kolejny etap dotyczy uruchomienia poprawionego backendu Ofert i sprawdzenia integracji z docelowego adresu, po odrębnej decyzji właściciela.
+
+## Odbiór czterech map na rzeczywistych danych
 
 Właściciel zaakceptował precyzyjny zoom. [PR #55](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/55) scalono jako `a1e486f`. Lokalny Edge potwierdził rzeczywiste podkłady, planowanie, warstwy tematyczne oraz markery RCN i Podobnych. Wynik uwzględnia puste kafelki części usług i nieustalone grupy własności przy dworcu w Olsztynie. [Wyniki, ograniczenia i podgląd](../reports/final-live-maps.md).
 
@@ -74,11 +80,11 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8092`.
 
-**Szacunkowo około 90,0% rozszerzonego projektu wykonane.** Szacunek obejmuje odbiór map na punktowych próbach rzeczywistych usług.
+**Szacunkowo około 90,3% rozszerzonego projektu wykonane.** Szacunek obejmuje odbiór lokalny aplikacji oraz map na punktowych próbach rzeczywistych usług.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
-| Powłoka, kontekst v1, zdrowie usług, narzędzia i porządek projektu | 10 | 9 |
+| Powłoka, kontekst v1, zdrowie usług, narzędzia i porządek projektu | 10 | 9,25 |
 | Słowniki i wspólne elementy potrzebne wyszukiwaniom modułów | 12 | 5 |
 | Działki: mapa, wyszukiwanie, warstwy, narzędzia i PDF | 22 | 22 |
 | RCN: adaptacja istniejącego kodu i prezentacja z obecnym R2 | 12 | 10,75 |
@@ -94,7 +100,7 @@ Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/s
 | Wspólna kompozycja, typografia, grupy i ikony | 3 | 3 |
 | Precyzyjny zoom czterech map | 1 | 1 |
 
-Suma robocza 92,75/103, czyli około 90,0%. Odbiór map i udokumentowanie ograniczeń źródeł dodały 0,25 pkt wykonania.
+Suma robocza 93/103, czyli około 90,3%. Wspólny przebieg końcowy na scalonym kodzie dodał 0,25 pkt w obszarze powłoki i integracji modułów.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
@@ -165,8 +171,8 @@ Sprawdzenie właściciela (opcjonalne dla tej poprawki): w PowerShell w folderze
 
 ## Następna praca
 
-1. Ręczny odbiór RCN z danymi właściciela i bieżących Ofert w podglądzie standardowym.
-2. Próba rzeczywistych usług z adresu docelowego po decyzji właściciela.
+1. Zatwierdzenie przez właściciela końcowego odbioru w podglądzie lokalnym.
+2. Próba rzeczywistych usług z adresu docelowego i odbiór poprawki komercyjnej Ofert po decyzji właściciela.
 
 W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późniejszą datę od odczytanej z metadanych Esri. [Źródła, tabela porównawcza i ograniczenia](../reports/m4b4-ortofotomapa.md).
 

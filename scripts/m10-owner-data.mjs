@@ -14,13 +14,17 @@ import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugg
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const [headed, flag, edge, only, scope] = process.argv.slice(2);
+const [headed, flag, edge, ...options] = process.argv.slice(2);
+const [taskFlag, taskName] = options.slice(-2);
+const customTask = taskFlag === "--task" ? taskName : null;
+const [only, scope, extra] = customTask ? options.slice(0, -2) : options;
 const testExports = only === "--exports";
 const testFiveSources = only === "--five-offer-sources";
 assert.ok(headed === "--headed" && flag === "--browser" && edge
+  && !extra && (!customTask || (!testExports && !testFiveSources))
   && (!only || ["rcn", "oferty", "--exports", "--five-offer-sources"].includes(only))
   && (!scope || (testFiveSources && ["--pozostale-typy", "--komercyjne"].includes(scope))),
-  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [rcn|oferty|--exports|--five-offer-sources [--pozostale-typy|--komercyjne]]');
+  'Użycie: node scripts/m10-owner-data.mjs --headed --browser "ścieżka do Edge" [[rcn|oferty] [--task nazwa] | --exports | --five-offer-sources [--pozostale-typy|--komercyjne]]');
 const browserPath = chooseBrowserPath({ explicitPath: edge });
 assert.ok(browserPath);
 const city = "Olsztyn";
@@ -34,7 +38,8 @@ const { encoded, reason } = encodeContext({
 });
 assert.ok(encoded, reason);
 
-const task = testFiveSources ? "m10-five-offer-sources" : testExports ? "m10-live-exports" : "m10-owner-data";
+const defaultTask = testFiveSources ? "m10-five-offer-sources" : testExports ? "m10-live-exports" : "m10-owner-data";
+const task = customTask ?? defaultTask;
 const profiles = resolve(".local-results", task);
 await mkdir(profiles, { recursive: true });
 const profile = await mkdtemp(join(profiles, "profile-"));

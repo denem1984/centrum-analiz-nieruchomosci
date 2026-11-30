@@ -185,7 +185,7 @@ try {
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await page.command("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
   assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
-  await evaluate("document.querySelector('.combined-title').scrollIntoView()");
+  await evaluate("document.getElementById('combined-location-title').scrollIntoView()");
   await screenshot("raport-mobile");
   const hash = await evaluate("location.hash");
   await evaluate("document.getElementById('clear-location').click()");
