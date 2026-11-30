@@ -24,6 +24,8 @@ M3c według D39 obejmuje formularz i mapę Startu, wspólną lokalizację jednos
 
 **Końcowy odbiór lokalny.** Po scaleniu #56 sprawdzono wspólny przebieg od Startu do raportu zbiorczego, eksporty, prezentację planowania w Działkach i rzeczywiste odczyty RCN oraz Ofert. [Wyniki, zakres i lokalny podgląd](reports/final-local-app-acceptance.md).
 
+**Odbiór z docelowego adresu.** Właściciel zatwierdził odbiór lokalny i polecił scalenie #57. Przygotowano [próbę z docelowego adresu](reports/target-origin-acceptance.md) obejmującą pięć źródeł komercyjnych Ofert, kontrolę odczytu Adresowo oraz połączenia pozostałych modułów. Wykonanie oczekuje na adres i potwierdzenie uruchomionych wersji.
+
 D30 wymaga podsumowania, lokalnego podglądu, estymacji i akceptacji po większych etapach. D31 pomija rodzinę działek opartą na wspólnym numerze. D32 ustala wykorzystanie obecnego kodu i danych RCN z R2, z poprawkami prezentacji. D43 przywraca dotychczasowe raporty bez AI i ujednolica termin „kondygnacja” w Wordzie RCN. [Odbiór poprawki](reports/rcn-word-levels.md)
 
 ## Etapy i zależności

@@ -2,11 +2,15 @@
 
 Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — końcowy odbiór lokalny aplikacji
+## Obecnie — przygotowany odbiór z docelowego adresu
+
+Właściciel zatwierdził odbiór lokalny. [PR #57](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/57) scalono jako `514256c`. [Instrukcja odbioru z docelowego adresu](../reports/target-origin-acceptance.md) obejmuje zależności frontu, próbę komercyjnych Ofert, pięć statusów portali, liczniki i odczyt Adresowo. Zgodność URL i stanów portali sprawdza test z atrapą.
+
+Kolejka akceptacji obejmuje gałąź `docs/target-origin-acceptance`. Próba z docelowego adresu oczekuje na wskazanie adresu HTTPS i potwierdzenie uruchomionych rewizji Centrum oraz backendu Ofert z poprawką #4. Przygotowanie instrukcji zakończono bez wdrożenia.
+
+## Końcowy odbiór lokalny aplikacji
 
 Właściciel zatwierdził odbiór map. [PR #56](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/56) scalono jako `33b21e0`. Na tej wersji wykonano przekrojowy odbiór od Startu przez pięć modułów po raport zbiorczy, z kontrolą eksportów i publicznych odczytów RCN oraz Ofert. [Wyniki i instrukcja właściciela](../reports/final-local-app-acceptance.md) · [Podgląd standardowy](http://127.0.0.1:8092/#/start).
-
-Kolejka akceptacji obejmuje raport końcowego odbioru na gałęzi `docs/final-app-acceptance`. Wyniki oczekują na zatwierdzenie właściciela. Kolejny etap dotyczy uruchomienia poprawionego backendu Ofert i sprawdzenia integracji z docelowego adresu, po odrębnej decyzji właściciela.
 
 ## Odbiór czterech map na rzeczywistych danych
 
@@ -171,8 +175,8 @@ Sprawdzenie właściciela (opcjonalne dla tej poprawki): w PowerShell w folderze
 
 ## Następna praca
 
-1. Zatwierdzenie przez właściciela końcowego odbioru w podglądzie lokalnym.
-2. Próba rzeczywistych usług z adresu docelowego i odbiór poprawki komercyjnej Ofert po decyzji właściciela.
+1. Wskazanie docelowego adresu i potwierdzenie uruchomionych wersji Centrum oraz backendu Ofert.
+2. Próba rzeczywistych usług z tego adresu i odbiór poprawki komercyjnej Ofert zgodnie z [instrukcją](../reports/target-origin-acceptance.md).
 
 W trzech punktach z testu najnowszy arkusz RGB GUGiK miał 5 cm/piksel i późniejszą datę od odczytanej z metadanych Esri. [Źródła, tabela porównawcza i ograniczenia](../reports/m4b4-ortofotomapa.md).
 

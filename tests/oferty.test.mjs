@@ -38,6 +38,39 @@ test("zachowuje kontrakt trybu bez filtra, tolerancji i dokładnego zakresu", ()
   assert.throws(() => searchValues({ ...fields, min: "" }), /Od/);
 });
 
+test("próba odbioru komercyjnych Ofert używa dokładnego URL i rozróżnia stany pięciu źródeł", async () => {
+  const olsztyn = { name: "Olsztyn", teryt: "2862011", simc: "0964465" };
+  const query = searchValues({
+    location: olsztyn.name, propertyType: "Nieruchomość komercyjna",
+    mode: "percent", area: "100", tolerance: "50", radius: "0",
+  });
+  const offers = [
+    { source: "Adresowo", locality: olsztyn.name, area: 90, price: 450000, priceM2: 5000 },
+    { source: "Morizon", locality: olsztyn.name, area: 120, price: 480000, priceM2: 4000 },
+  ];
+  const sources = [
+    { portal: "Adresowo", httpStatus: 200, filtered: 2, crossPortalDuplicatesRemoved: 1, acceptedAfterDedup: 1 },
+    { portal: "Morizon", httpStatus: 200, filtered: 1, crossPortalDuplicatesRemoved: 0, acceptedAfterDedup: 1 },
+    { portal: "Gratka", httpStatus: 200, filtered: 1, crossPortalDuplicatesRemoved: 1, acceptedAfterDedup: 0 },
+    { portal: "Domiporta", httpStatus: 200, filtered: 0, crossPortalDuplicatesRemoved: 0, acceptedAfterDedup: 0 },
+    { portal: "Nieruchomości-online", httpStatus: 403, filtered: 0, crossPortalDuplicatesRemoved: 0, acceptedAfterDedup: 0 },
+  ];
+  const client = createOffersClient({ fetchImpl: async (url, options) => {
+    assert.equal(url, BACKENDS.Oferty.baseUrl + "/api/live/combined?location=Olsztyn&teryt=2862011&simc=0964465&area=100&tolerance=50&radius=0&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna");
+    assert.equal(options.method, "GET");
+    return Response.json({ offers, sources, beforeCrossDedup: 4, duplicatesRemoved: 2, unique: 2 });
+  } });
+  const result = normalizeResults(await client.search(query, olsztyn), query, olsztyn);
+  assert.deepEqual([result.filtered, result.duplicates, result.accepted, result.offers.length], [4, 2, 2, 2]);
+  assert.deepEqual(result.sources.map(({ name, filtered, duplicates, accepted, failed }) => [name, filtered, duplicates, accepted, failed]), [
+    ["Adresowo", 2, 1, 1, false],
+    ["Morizon", 1, 0, 1, false],
+    ["Gratka", 1, 1, 0, false],
+    ["Domiporta", 0, 0, 0, false],
+    ["Nieruchomości-online", 0, 0, 0, true],
+  ]);
+});
+
 test("nie podmienia wybranego SIMC i rozpoznaje błędne odpowiedzi", async () => {
   const client = createOffersClient({ fetchImpl: async () => Response.json({ ...place, simc: "0230112" }) });
   await assert.rejects(client.resolve(place.name, place), /inną miejscowość/);
