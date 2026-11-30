@@ -23,7 +23,10 @@ export function offerReportLines(offers, rcn) {
     "Miejscowość " + place.name + ", SIMC " + place.simc + ", TERC " + place.teryt + ".",
     "Rodzaj nieruchomości " + offers.propertyType + ". Pobranie ofert " + dateTime.format(new Date(offers.at)) + " (czas polski).",
     "Filtry Ofert · promień " + format(offers.radius, " km") + " · " + offers.areaFilter + ".",
-    "Liczba ofert po usunięciu duplikatów " + format(offers.count) + ".",
+    offers.scope === "selected" ? "Zakres analizy ofert · tylko zaznaczone." : "Zakres analizy ofert · wszystkie wyniki.",
+    offers.scope === "selected"
+      ? "Liczba zaznaczonych ofert " + format(offers.count) + " z " + format(offers.resultCount) + " wyników po usunięciu duplikatów."
+      : "Liczba ofert po usunięciu duplikatów " + format(offers.count) + ".",
     "Ceny ofertowe ogółem · " + prices(totalPrices, "\u00a0zł") + ".",
     "Ceny ofertowe za metr kwadratowy · " + prices(unitPrices, "\u00a0zł/m²") + ".",
     "Portale uwzględnione w zapytaniu " + format(offers.sources) + ", niedostępne " + format(offers.failedSources)

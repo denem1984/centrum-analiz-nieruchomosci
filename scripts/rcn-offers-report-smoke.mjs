@@ -70,8 +70,10 @@ async function check(expression) {
 
 async function openRcn() {
   await evaluate("go('rcn')");
-  await check("rcn('status')?.textContent.includes('Wybrano moduł: Lokale') && !rcn('searchBtn').disabled");
-  await evaluate("rcn('searchBtn').click()");
+  await check("rcn('status')?.textContent && !rcn('searchBtn').disabled");
+  if (!await evaluate("rcn('status').textContent.includes('W tabeli: 12')")) {
+    await evaluate("rcn('searchBtn').click()");
+  }
   await check("rcn('status').textContent.includes('W tabeli: 12')");
 }
 
@@ -156,7 +158,25 @@ try {
   await lookupOffers("mieszkanie");
   await openRcn();
   await check("!rcn('includeOffers').disabled && rcn('reportOffersStatus').textContent.includes('5 ofert')");
-  await evaluate("rcn('includeOffers').click(), rcn('pdfBtn').click()");
+  await evaluate("rcn('includeOffers').click()");
+  await check("rcn('reportOffersScope').value === 'all' && !rcn('reportOffersScopeLabel').hidden");
+  await evaluate("change(rcn('reportOffersScope'), 'selected'), rcn('pdfBtn').click()");
+  await check("rcn('status').textContent.includes('Zaznacz co najmniej jedną ofertę')");
+  await evaluate("go('oferty')");
+  await check("offers('offers')?.querySelector('[data-offer]')");
+  await evaluate(`offers('offers').querySelector('[data-offer="0"]').click(),
+    offers('offers').querySelector('[data-offer="2"]').click(), go('rcn')`);
+  await check("rcn('reportOffersStatus')?.textContent.includes('2 oferty') && rcn('reportOffersScope').value === 'selected'");
+  await evaluate("rcn('pdfBtn').click()");
+  const selectedArchive = await readDownload("raport_rcn_z_zaznaczonymi_ofertami.docx");
+  checkWordExportParts(standardArchive, selectedArchive, { combined: true });
+  const selected = wordPart(selectedArchive, "word/document.xml");
+  assert.match(selected, /Zakres analizy ofert · tylko zaznaczone/);
+  assert.match(selected, /Liczba zaznaczonych ofert 2 z 5/);
+  assert.match(selected, /za metr kwadratowy · liczba cen 2, mediana 7\s?650\s*zł\/m², średnia 7\s?650/);
+
+  await check("!rcn('pdfBtn').disabled");
+  await evaluate("change(rcn('reportOffersScope'), 'all'), rcn('pdfBtn').click()");
   const combinedArchive = await readDownload("raport_rcn_z_ofertami.docx");
   checkWordExportParts(standardArchive, combinedArchive, { combined: true });
   const combined = wordPart(combinedArchive, "word/document.xml");
@@ -164,6 +184,8 @@ try {
     "Ceny ofertowe ogółem", "Ceny ofertowe za metr kwadratowy", "promień 0 km", "osobnych prób"]) {
     assert.ok(combined.includes(text), text);
   }
+  assert.match(combined, /Zakres analizy ofert · wszystkie wyniki/);
+  assert.match(combined, /za metr kwadratowy · liczba cen 5, mediana 7\s?900\s*zł\/m², średnia 7\s?900/);
   assert.ok(combined.indexOf("Raport cen transakcyjnych RCN") < combined.indexOf("Analiza cen ofertowych"));
   assert.match(combined, /w:val="nextPage"/);
   assert.match(wordPart(combinedArchive, "word/footerOferty1.xml"), /Źródło danych: portale ofertowe/);
@@ -232,12 +254,16 @@ try {
       cfb.read(updated, { type: "buffer" }), { combined: true });
     await writeFile(join(output, "raport_rcn_z_ofertami_kontrola.docx"), updated);
   }
-  await evaluate("rcn('pdfBtn').scrollIntoView({block:'center'})");
+  await evaluate("change(rcn('reportOffersScope'), 'selected'), rcn('reportOffersScope').scrollIntoView({block:'center'})");
   await screenshot("raport-rcn-z-ofertami");
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
   await evaluate("rcn('includeOffers').scrollIntoView({block:'center'})");
   await screenshot("opcje-raportu-mobile");
+  await lookupOffers("mieszkanie");
+  await openRcn();
+  await evaluate("rcn('includeOffers').click()");
+  await check("rcn('reportOffersScope').options[1].textContent.includes('(0)')");
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   console.log("PASS raport RCN z Ofertami. " + output);

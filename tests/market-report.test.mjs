@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchOffersReport, offersPlace, summarizeOffers } from "../app/js/location/market-report.js";
+import { matchOffersReport, offersPlace, saveOffersReport, saveSelectedOffersReport, summarizeOffers } from "../app/js/location/market-report.js";
 import { offerReportLines } from "../app/js/modules/rcn/report-word.js";
 
 const location = {
@@ -53,10 +53,44 @@ test("zgodność raportu zależy od wyszukania RCN, SIMC, TERC, typu i trybu dan
 
 test("tekst dodatku rozdziela ceny, zasięg, filtry i liczebności", () => {
   const text = offerReportLines(summary, params).join("\n");
+  assert.match(text, /Zakres analizy ofert · wszystkie wyniki/);
   assert.match(text, /Liczba ofert po usunięciu duplikatów 3/);
   assert.match(text, /Ceny ofertowe za metr kwadratowy · liczba cen 2/);
   assert.match(text, /promień 5 km · pow\. 50–80 m²/);
   assert.match(text, /2024-01-01 – 2026-10-31 · ulica lub opis Testowa/);
   assert.match(text, /osobnych prób/);
   assert.doesNotMatch(text, /https?:/);
+});
+
+test("Word może użyć statystyk wybranych ofert, a nowe wyszukiwanie kasuje wybór", () => {
+  const context = { location, params, records: 2, demo: false };
+  saveOffersReport(summary);
+  try {
+    assert.equal(matchOffersReport(context).selectedOffers, undefined);
+
+    saveSelectedOffersReport([result.offers[0], result.offers[2]]);
+    const { offers, selectedOffers } = matchOffersReport(context);
+    assert.equal(offers.count, 3);
+    assert.equal(offers.unitPrices.median, 7500);
+    assert.equal(selectedOffers.count, 2);
+    assert.deepEqual(selectedOffers.unitPrices, { count: 1, mean: 5000, median: 5000 });
+    assert.deepEqual(selectedOffers.totalPrices, { count: 1, mean: 250_000, median: 250_000 });
+    const text = offerReportLines(selectedOffers, params).join("\n");
+    assert.match(text, /Zakres analizy ofert · tylko zaznaczone/);
+    assert.match(text, /Liczba zaznaczonych ofert 2 z 3/);
+    assert.match(text, /za metr kwadratowy · liczba cen 1/);
+    assert.doesNotMatch(text, /https?:/);
+    assert.match(matchOffersReport({ ...context, demo: true }).reason, /wyszukaj Oferty/);
+
+    saveSelectedOffersReport([]);
+    assert.equal(matchOffersReport(context).selectedOffers, undefined);
+    saveSelectedOffersReport([result.offers[0]]);
+    saveOffersReport(undefined);
+    saveSelectedOffersReport([result.offers[0]]);
+    assert.match(matchOffersReport(context).reason, /wyszukaj Oferty/);
+    saveOffersReport(summary);
+    assert.equal(matchOffersReport(context).selectedOffers, undefined);
+  } finally {
+    saveOffersReport(undefined);
+  }
 });

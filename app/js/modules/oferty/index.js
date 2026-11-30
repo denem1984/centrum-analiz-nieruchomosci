@@ -1,23 +1,15 @@
 import { normalizeQuery } from "../../location/normalize.js";
-import { offersPlace, saveOffersReport, summarizeOffers } from "../../location/market-report.js";
+import { offersPlace, saveOffersReport, saveSelectedOffersReport, summarizeOffers } from "../../location/market-report.js";
 import { askingPriceReport, combinedReport } from "../../location/combined-report.js";
 import { locationNotice } from "../../location/shared.js";
 import { createOffersClient, searchValues } from "./client.js";
 import { createOffersDemoFetch } from "./demo.js";
 import { exportOffers } from "./export.js";
-import { comparison, formatOfferNumber as format, normalizeResults, sortOffers } from "./results.js";
+import { comparison, formatOfferNumber as format, normalizeResults, offerCount, sortOffers } from "./results.js";
 import { columns, offersView } from "./view.js";
 
 const inputNames = ["location", "propertyType", "radius", "mode", "area", "tolerance", "min", "max"];
 const locationLabel = (place) => [place.name, place.powiat, place.wojewodztwo].filter(Boolean).join(" · ");
-const offerPlural = new Intl.PluralRules("pl");
-
-function offerCount(count, accusative = false) {
-  const category = offerPlural.select(count);
-  const noun = category === "one" ? (accusative ? "ofertę" : "oferta") : category === "few" ? "oferty" : "ofert";
-  return format(count) + " " + noun;
-}
-
 function mountOffers(container, context) {
   const document = container.ownerDocument ?? globalThis.document;
   const root = document.createElement("section");
@@ -394,6 +386,7 @@ function mountOffers(container, context) {
     part("selectedWrap").hidden = offers.length === 0;
     part("export").disabled = exporting || offers.length === 0;
     renderComparison(offers);
+    if (sharedPlace) saveSelectedOffersReport(offers);
   }
 
   for (const button of root.querySelectorAll("[data-offerty-sort]")) {

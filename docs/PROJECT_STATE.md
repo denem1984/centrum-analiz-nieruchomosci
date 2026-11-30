@@ -2,11 +2,17 @@
 
 Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — zachowanie wyników przy zmianie zakładki
+## Obecnie — wybór Ofert do raportu Word RCN
+
+Właściciel zaakceptował odbiór Render po [PR #59](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/59). W nowym etapie Word RCN pozwala dołączyć wszystkie wyniki Ofert albo tylko pozycje zaznaczone w ich tabeli. Zmiana czeka na lokalny odbiór przed scaleniem. [Scenariusz testowy i podgląd](../reports/rcn-offer-report-scope.md).
+
+Kolejne etapy po akceptacji zakresu Ofert to podkłady mapy w Start oraz moduł Narzędzia z dodawaniem pliku HTML lub linku.
+
+## Zachowanie wyników przy zmianie zakładki
 
 Właściciel zgłosił utratę wyników RCN po przejściu do Ofert i powrocie. Cztery moduły analityczne zachowują teraz wyniki i ustawienia dla tej samej lokalizacji w pamięci bieżącej karty. [Test, zakres i podgląd](../reports/retain-module-results.md).
 
-Poprawka na gałęzi `fix/retain-module-results` czeka na lokalny odbiór. [Render](https://centrum-analiz-nieruchomosci.onrender.com/#/start) i [Cloudflare Pages](https://centrum-analiz-nieruchomosci.pages.dev/#/start) opublikowano na bazie `514256c`. [PR #58](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/58) obejmuje niezależną instrukcję odbioru z docelowego adresu.
+[Render](https://centrum-analiz-nieruchomosci.onrender.com/#/start) przeszedł odbiór po scaleniu PR #59 do `9768f49`. [PR #58](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/58) obejmuje niezależną instrukcję odbioru z docelowego adresu.
 
 ## Końcowy odbiór lokalny aplikacji
 

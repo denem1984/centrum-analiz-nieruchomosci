@@ -6,6 +6,7 @@ import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "../../location/map-view.js";
 import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.js";
 import { loadXlsx } from "../oferty/export.js";
+import { offerCount } from "../oferty/results.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
 
 // Frontend port of denem1984/rcn-web-app static/app.js at 85cb2f91348e10fc1fa3491c5e4e0c07b4a952bb.
@@ -2515,14 +2516,30 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function refreshOffersReport() {
     if (!shared) return null;
-    const { offers, reason } = matchOffersReport({
+    const { offers, selectedOffers, reason } = matchOffersReport({
       location, params: displayedReportParams(), records: lastRecords.length, demo,
     });
-    $("includeOffers").disabled = !offers || exportingWord;
-    if (!offers) $("includeOffers").checked = false;
-    $("reportOffersStatus").textContent = reason
-      ?? ("Gotowe do dołączenia · " + fmtNum(offers.count, 0) + " ofert · " + offers.propertyType + " · " + offers.areaFilter + ".");
-    return offers;
+    const include = $("includeOffers");
+    const scope = $("reportOffersScope");
+    include.disabled = !offers || exportingWord;
+    if (!offers) include.checked = false;
+    $("reportOffersScopeLabel").hidden = !include.checked;
+    scope.disabled = !include.checked || exportingWord;
+    if (offers) {
+      const [allOption, selectedOption] = scope.options;
+      allOption.textContent = "Wszystkie wyniki (" + fmtNum(offers.count, 0) + ")";
+      selectedOption.textContent = "Tylko zaznaczone (" + fmtNum(selectedOffers?.count ?? 0, 0) + ")";
+    }
+    const report = include.checked && scope.value === "selected" ? selectedOffers : offers;
+    $("reportOffersStatus").textContent = reason ?? (report
+      ? "Gotowe do dołączenia · " + offerCount(report.count) + " · " + report.propertyType + " · " + report.areaFilter + "."
+      : "Zaznacz co najmniej jedną ofertę w module Oferty.");
+    return report;
+  }
+
+  if (shared) {
+    $("includeOffers").addEventListener("change", refreshOffersReport);
+    $("reportOffersScope").addEventListener("change", refreshOffersReport);
   }
 
   $("pdfBtn").addEventListener("click", async () => {
@@ -2564,7 +2581,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const url = URL.createObjectURL(blob);
       const a = root.ownerDocument.createElement("a");
       a.href = url;
-      a.download = includeOffers ? "raport_rcn_z_ofertami.docx" : "raport_rcn.docx";
+      a.download = !includeOffers ? "raport_rcn.docx"
+        : offers.scope === "selected" ? "raport_rcn_z_zaznaczonymi_ofertami.docx" : "raport_rcn_z_ofertami.docx";
       root.appendChild(a);
       a.click();
       a.remove();

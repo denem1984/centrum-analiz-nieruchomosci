@@ -26,6 +26,14 @@ function distribution(values) {
   };
 }
 
+function summarizeOfferPrices(offers) {
+  return {
+    count: offers.length,
+    totalPrices: distribution(offers.map((row) => row.price)),
+    unitPrices: distribution(offers.map((row) => row.priceM2)),
+  };
+}
+
 export function summarizeOffers(result, query, place, { demo, now = new Date() }) {
   return {
     place: { ...place },
@@ -34,9 +42,7 @@ export function summarizeOffers(result, query, place, { demo, now = new Date() }
     at: now.toISOString(),
     radius: query.radius,
     areaFilter: query.filterLabel,
-    count: result.offers.length,
-    totalPrices: distribution(result.offers.map((row) => row.price)),
-    unitPrices: distribution(result.offers.map((row) => row.priceM2)),
+    ...summarizeOfferPrices(result.offers),
     sources: result.sources.length,
     failedSources: result.sources.filter((item) => item.failed).length,
     limitedRadiusSources: result.sources.filter((item) => !item.failed && query.radius > 0
@@ -47,6 +53,15 @@ export function summarizeOffers(result, query, place, { demo, now = new Date() }
 export function saveOffersReport(summary) {
   latestOffers = summary;
   for (const listener of listeners) listener();
+}
+
+export function saveSelectedOffersReport(rows) {
+  if (latestOffers) {
+    saveOffersReport({
+      ...latestOffers,
+      selected: rows.length ? summarizeOfferPrices(rows) : undefined,
+    });
+  }
 }
 
 export function subscribeOffersReport(listener) {
@@ -78,5 +93,7 @@ export function matchOffersReport({ location, params, records, demo, offers = la
   }
   if (offers.propertyType !== type) return { reason: "Przeprowadź wyszukiwanie Ofert dla typu „" + type + "”." };
   if (!offers.count) return { reason: "Ostatnie wyszukiwanie Ofert dla tej lokalizacji nie zwróciło wyników." };
-  return { offers };
+  const { selected } = offers;
+  const selectedOffers = selected && { ...offers, ...selected, scope: "selected", resultCount: offers.count };
+  return { offers, selectedOffers };
 }

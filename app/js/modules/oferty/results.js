@@ -90,3 +90,11 @@ export function comparison(offers, price, area) {
 export function formatOfferNumber(value, unit = "") {
   return value == null ? "—" : numberFormat.format(value) + unit;
 }
+
+const offerPlural = new Intl.PluralRules("pl");
+
+export function offerCount(count, accusative = false) {
+  const category = offerPlural.select(count);
+  const noun = category === "one" ? (accusative ? "ofertę" : "oferta") : category === "few" ? "oferty" : "ofert";
+  return formatOfferNumber(count) + " " + noun;
+}
