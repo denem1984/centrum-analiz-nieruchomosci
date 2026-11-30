@@ -268,7 +268,7 @@ try {
   await check("id('voiv')?.options.length === 17 && document.querySelector('#start-map.leaflet-container')");
   if (dashboardLayout) {
     await check("twoColumns(document, '#start-form', '.shared-start-map')");
-    assert.equal(await evaluate("document.querySelectorAll('#module-nav .module-link svg[aria-hidden=true]').length"), 7);
+    assert.equal(await evaluate("document.querySelectorAll('#module-nav .module-link svg[aria-hidden=true]').length"), 8);
     assert.ok(await evaluate("document.querySelector('.site-header').offsetHeight < 60"));
   }
   if (mapLayout || preciseZoom) await evaluate(`(() => {

@@ -6,6 +6,8 @@ const paths = Object.freeze({
   podobne: "M5 4h10v12H5z M9 20h10V8 M8 8h4m-4 4h4",
   gminy: "m3 9 9-5 9 5M4 19h16M6 10v6m4-6v6m4-6v6m4-6v6",
   raport: "M6 3h8l4 4v14H6z M14 3v5h4M9 12h6m-6 4h6",
+  narzedzia: "M4 8h16a1 1 0 0 1 1 1v10H3V9a1 1 0 0 1 1-1Zm4 0V5h8v3M3 12h18m-11 0v3h4v-3",
+  lock: "M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3m-4 4v2",
   location: "M12 21s6-5 6-11a6 6 0 0 0-12 0c0 6 6 11 6 11Z M12 9h.01",
   search: "M15 15l5 5M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z",
   layers: "m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5",
