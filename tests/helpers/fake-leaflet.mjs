@@ -177,6 +177,7 @@ export class FakeMap extends FakeEventTarget {
 
   remove() {
     this.removed = true;
+    this.fire("unload");
     for (const layer of this.layers) delete layer._map;
     this.layers.clear();
     this.events.clear();

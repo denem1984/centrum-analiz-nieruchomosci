@@ -5,6 +5,7 @@ import { compareChoices, createStartClient, normalizedName, provinceCodes } from
 import { locationLine, parcelParts } from "./shared.js";
 import { mountMapLayerPanel } from "./map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "./map-view.js";
+import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "./map-zoom.js";
 import { addDashboardIcon } from "../dashboard-icons.js";
 
 const precision = {
@@ -464,8 +465,9 @@ export function mountSharedStart(container, ctx) {
     void loadLeaflet({ document, window }).then((L) => {
       if (signal.aborted) return;
       leaflet = L;
-      map = L.map(canvas, { scrollWheelZoom: false, zoomAnimation: false })
+      map = L.map(canvas, MAP_ZOOM_OPTIONS)
         .setView(POLAND_VIEW.center, POLAND_VIEW.zoom);
+      enablePreciseMapZoom(map);
       showMap(visible);
       if (!ctx.startDemo) unmountLayers = mountMapLayerPanel(mapLayers, map, L);
     }).catch(() => { if (!signal.aborted) caption.textContent = "Nie udało się załadować mapy."; });

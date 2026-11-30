@@ -11,6 +11,7 @@ import { mountEgibLayers } from "./egib-layers.js";
 import { mountPlanningLayers, MPZP_SYMBOLS_HELP } from "./planning-layers.js";
 import { mountThematicLayers } from "./thematic-layers.js";
 import { locationMapView } from "../../location/map-view.js";
+import { MAP_ZOOM_STEP } from "../../location/map-zoom.js";
 import { mountParcelAppearance } from "./appearance-tools.js";
 import { mountMapTools } from "./map-tools.js";
 import { mountParcelPdf } from "./report-ui.js";
@@ -263,7 +264,7 @@ export function mountDzialki(container, ctx = {}) {
   zoomInput.type = "range";
   zoomInput.min = "0";
   zoomInput.max = "22";
-  zoomInput.step = "0.1";
+  zoomInput.step = String(MAP_ZOOM_STEP);
   zoomInput.value = String(getDzialkiState().zoom);
   zoomInput.setAttribute("aria-label", "Przybliżenie mapy");
   const zoomIn = element("button", "+");
@@ -446,8 +447,8 @@ export function mountDzialki(container, ctx = {}) {
     }
     zoomValue.textContent = zoom.toFixed(1);
   });
-  zoomOut.addEventListener("click", () => map?.zoomOut(0.1, { animate: false }));
-  zoomIn.addEventListener("click", () => map?.zoomIn(0.1, { animate: false }));
+  zoomOut.addEventListener("click", () => map?.zoomOut(MAP_ZOOM_STEP, { animate: false }));
+  zoomIn.addEventListener("click", () => map?.zoomIn(MAP_ZOOM_STEP, { animate: false }));
 
   void loadLeaflet().then((L) => {
     if (disposed) return;
