@@ -70,8 +70,10 @@ async function check(expression) {
 
 async function openRcn() {
   await evaluate("go('rcn')");
-  await check("rcn('status')?.textContent.includes('Wybrano moduł: Lokale') && !rcn('searchBtn').disabled");
-  await evaluate("rcn('searchBtn').click()");
+  await check("rcn('status')?.textContent && !rcn('searchBtn').disabled");
+  if (!await evaluate("rcn('status').textContent.includes('W tabeli: 12')")) {
+    await evaluate("rcn('searchBtn').click()");
+  }
   await check("rcn('status').textContent.includes('W tabeli: 12')");
 }
 
@@ -102,12 +104,24 @@ function wordPart(archive, part) {
   return new TextDecoder().decode(cfb.find(archive, "/" + part).content);
 }
 
+function checkAnalysis(xml, count, median) {
+  const appendix = xml.slice(xml.indexOf("Analiza cen ofertowych"));
+  assert.equal((appendix.match(/<w:tbl>/g) ?? []).length, 4);
+  assert.match(appendix, /Rozkład cen całkowitych w zł/);
+  assert.match(appendix, /Rozkład cen za m² w zł/);
+  const priceRow = [...appendix.matchAll(/<w:tr>.*?<\/w:tr>/gs)].find(([row]) => row.includes("Cena za m² (zł/m²)"))?.[0];
+  assert.ok(priceRow);
+  const values = [...priceRow.matchAll(/<w:t>([^<]*)<\/w:t>/g)].map(([, value]) => value.replace(/\s/g, ""));
+  assert.deepEqual(values.slice(1), [count, median, median].map(String));
+}
+
 const offersFixture = {
   place: { name: "Przykład & test", simc: "0123456", teryt: "0201011" },
   propertyType: "mieszkanie", at: "2026-10-01T10:00:00Z", areaFilter: "bez filtra powierzchni",
   radius: 0, count: 1, sources: 5, failedSources: 0, limitedRadiusSources: 0,
   totalPrices: { count: 1, mean: 360000, median: 360000 },
   unitPrices: { count: 1, mean: 6000, median: 6000 },
+  priceBands: { total: [{ lower: 360000, upper: 360000, count: 1 }], unit: [{ lower: 6000, upper: 6000, count: 1 }] },
 };
 
 try {
@@ -156,14 +170,32 @@ try {
   await lookupOffers("mieszkanie");
   await openRcn();
   await check("!rcn('includeOffers').disabled && rcn('reportOffersStatus').textContent.includes('5 ofert')");
-  await evaluate("rcn('includeOffers').click(), rcn('pdfBtn').click()");
+  await evaluate("rcn('includeOffers').click()");
+  await check("rcn('reportOffersScope').value === 'all' && !rcn('reportOffersScopeLabel').hidden");
+  await evaluate("change(rcn('reportOffersScope'), 'selected'), rcn('pdfBtn').click()");
+  await check("rcn('status').textContent.includes('Zaznacz co najmniej jedną ofertę')");
+  await evaluate("go('oferty')");
+  await check("offers('offers')?.querySelector('[data-offer]')");
+  await evaluate(`offers('offers').querySelector('[data-offer="0"]').click(),
+    offers('offers').querySelector('[data-offer="2"]').click(), go('rcn')`);
+  await check("rcn('reportOffersStatus')?.textContent.includes('2 oferty') && rcn('reportOffersScope').value === 'selected'");
+  await evaluate("rcn('pdfBtn').click()");
+  const selectedArchive = await readDownload("raport_rcn_z_zaznaczonymi_ofertami.docx");
+  checkWordExportParts(standardArchive, selectedArchive, { combined: true });
+  const selected = wordPart(selectedArchive, "word/document.xml");
+  assert.match(selected, /Tylko zaznaczone · 2 z 5/);
+  checkAnalysis(selected, 2, 7650);
+
+  await check("!rcn('pdfBtn').disabled");
+  await evaluate("change(rcn('reportOffersScope'), 'all'), rcn('pdfBtn').click()");
   const combinedArchive = await readDownload("raport_rcn_z_ofertami.docx");
   checkWordExportParts(standardArchive, combinedArchive, { combined: true });
   const combined = wordPart(combinedArchive, "word/document.xml");
-  for (const text of ["Raport cen transakcyjnych RCN", "Analiza cen ofertowych", "SIMC 0964465", "Liczba ofert po usunięciu duplikatów 5",
-    "Ceny ofertowe ogółem", "Ceny ofertowe za metr kwadratowy", "promień 0 km", "osobnych prób"]) {
+  for (const text of ["Raport cen transakcyjnych RCN", "Analiza cen ofertowych", "SIMC 0964465", "Wszystkie wyniki · 5 ofert po usunięciu duplikatów",
+    "Statystyki cen ofertowych", "promień 0 km", "osobnych prób"]) {
     assert.ok(combined.includes(text), text);
   }
+  checkAnalysis(combined, 5, 7900);
   assert.ok(combined.indexOf("Raport cen transakcyjnych RCN") < combined.indexOf("Analiza cen ofertowych"));
   assert.match(combined, /w:val="nextPage"/);
   assert.match(wordPart(combinedArchive, "word/footerOferty1.xml"), /Źródło danych: portale ofertowe/);
@@ -232,12 +264,16 @@ try {
       cfb.read(updated, { type: "buffer" }), { combined: true });
     await writeFile(join(output, "raport_rcn_z_ofertami_kontrola.docx"), updated);
   }
-  await evaluate("rcn('pdfBtn').scrollIntoView({block:'center'})");
+  await evaluate("change(rcn('reportOffersScope'), 'selected'), rcn('reportOffersScope').scrollIntoView({block:'center'})");
   await screenshot("raport-rcn-z-ofertami");
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
   await evaluate("rcn('includeOffers').scrollIntoView({block:'center'})");
   await screenshot("opcje-raportu-mobile");
+  await lookupOffers("mieszkanie");
+  await openRcn();
+  await evaluate("rcn('includeOffers').click()");
+  await check("rcn('reportOffersScope').options[1].textContent.includes('(0)')");
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   console.log("PASS raport RCN z Ofertami. " + output);

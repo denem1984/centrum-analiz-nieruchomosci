@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchOffersReport, offersPlace, summarizeOffers } from "../app/js/location/market-report.js";
-import { offerReportLines } from "../app/js/modules/rcn/report-word.js";
+import { matchOffersReport, offersPlace, saveOffersReport, saveSelectedOffersReport, summarizeOffers } from "../app/js/location/market-report.js";
+import { offerReportContent } from "../app/js/modules/rcn/report-word-offers.js";
 
 const location = {
   place: { name: "Nowa Wieś", simc7: "0123456", terc7: "0201015" },
@@ -52,11 +52,58 @@ test("zgodność raportu zależy od wyszukania RCN, SIMC, TERC, typu i trybu dan
 });
 
 test("tekst dodatku rozdziela ceny, zasięg, filtry i liczebności", () => {
-  const text = offerReportLines(summary, params).join("\n");
-  assert.match(text, /Liczba ofert po usunięciu duplikatów 3/);
-  assert.match(text, /Ceny ofertowe za metr kwadratowy · liczba cen 2/);
+  const report = offerReportContent(summary, params);
+  const text = JSON.stringify(report);
+  assert.match(text, /Wszystkie wyniki · 3 oferty po usunięciu duplikatów/);
+  assert.deepEqual(report.prices[1].slice(0, 2), ["Cena za m² (zł/m²)", "2"]);
   assert.match(text, /promień 5 km · pow\. 50–80 m²/);
   assert.match(text, /2024-01-01 – 2026-10-31 · ulica lub opis Testowa/);
   assert.match(text, /osobnych prób/);
   assert.doesNotMatch(text, /https?:/);
+});
+
+test("Word może użyć statystyk wybranych ofert, a nowe wyszukiwanie kasuje wybór", () => {
+  const context = { location, params, records: 2, demo: false };
+  saveOffersReport(summary);
+  try {
+    assert.equal(matchOffersReport(context).selectedOffers, undefined);
+
+    saveSelectedOffersReport([result.offers[0], result.offers[2]]);
+    const { offers, selectedOffers } = matchOffersReport(context);
+    assert.equal(offers.count, 3);
+    assert.equal(offers.unitPrices.median, 7500);
+    assert.equal(selectedOffers.count, 2);
+    assert.deepEqual(selectedOffers.unitPrices, { count: 1, mean: 5000, median: 5000 });
+    assert.deepEqual(selectedOffers.totalPrices, { count: 1, mean: 250_000, median: 250_000 });
+    const report = offerReportContent(selectedOffers, params);
+    const text = JSON.stringify(report);
+    assert.match(text, /Tylko zaznaczone · 2 z 3 wyników/);
+    assert.deepEqual(report.prices[1].slice(0, 2), ["Cena za m² (zł/m²)", "1"]);
+    assert.deepEqual(selectedOffers.priceBands.unit, [{ lower: 5000, upper: 5000, count: 1 }]);
+    assert.doesNotMatch(text, /https?:/);
+    assert.match(matchOffersReport({ ...context, demo: true }).reason, /wyszukaj Oferty/);
+
+    saveSelectedOffersReport([]);
+    assert.equal(matchOffersReport(context).selectedOffers, undefined);
+    saveSelectedOffersReport([result.offers[0]]);
+    saveOffersReport(undefined);
+    saveSelectedOffersReport([result.offers[0]]);
+    assert.match(matchOffersReport(context).reason, /wyszukaj Oferty/);
+    saveOffersReport(summary);
+    assert.equal(matchOffersReport(context).selectedOffers, undefined);
+  } finally {
+    saveOffersReport(undefined);
+  }
+});
+
+test("przedziały cen liczą każdą poprawną stawkę, również na granicach", () => {
+  const ranges = summarizeOffers({
+    offers: [100, 110, 120, 130, 140, null].map(priceM2 => ({ priceM2 })),
+    sources: [],
+  }, query, offersPlace(location), { demo: true }).priceBands;
+  assert.deepEqual(ranges.total, []);
+  assert.deepEqual(ranges.unit, [
+    { lower: 100, upper: 120, count: 2 },
+    { lower: 120, upper: 140, count: 3 },
+  ]);
 });

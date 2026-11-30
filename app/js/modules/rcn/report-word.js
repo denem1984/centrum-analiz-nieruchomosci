@@ -1,11 +1,11 @@
 import { formatOfferNumber as format } from "../oferty/results.js";
+import { appendOfferAnalysis } from "./report-word-offers.js";
 import { addOffersSection } from "./report-word-footer.js";
 
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const documentPath = "word/document.xml";
 const utf8 = new TextEncoder();
-const dateTime = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
 const levelLabels = [
   ["1–2 piętro", "Kondygnacje 1–2"],
   ["3–4 piętro", "Kondygnacje 3–4"],
@@ -13,33 +13,6 @@ const levelLabels = [
   ["piętrem, ekspozycją", "kondygnacją, ekspozycją"],
   ["ekspozycji, piętra oraz", "ekspozycji, kondygnacji oraz"],
 ];
-
-export function offerReportLines(offers, rcn) {
-  const { place, totalPrices, unitPrices } = offers;
-  const prices = (row, suffix) => (
-    "liczba cen " + format(row.count) + ", mediana " + format(row.median, suffix) + ", średnia " + format(row.mean, suffix)
-  );
-  const lines = [
-    "Miejscowość " + place.name + ", SIMC " + place.simc + ", TERC " + place.teryt + ".",
-    "Rodzaj nieruchomości " + offers.propertyType + ". Pobranie ofert " + dateTime.format(new Date(offers.at)) + " (czas polski).",
-    "Filtry Ofert · promień " + format(offers.radius, " km") + " · " + offers.areaFilter + ".",
-    "Liczba ofert po usunięciu duplikatów " + format(offers.count) + ".",
-    "Ceny ofertowe ogółem · " + prices(totalPrices, "\u00a0zł") + ".",
-    "Ceny ofertowe za metr kwadratowy · " + prices(unitPrices, "\u00a0zł/m²") + ".",
-    "Portale uwzględnione w zapytaniu " + format(offers.sources) + ", niedostępne " + format(offers.failedSources)
-      + ", z ograniczonym promieniem " + format(offers.limitedRadiusSources) + ".",
-    "Zakres RCN · transakcje " + [rcn.date_from || "bez dolnej daty", rcn.date_to || "bez górnej daty"].join(" – ")
-      + (rcn.street ? " · ulica lub opis " + rcn.street : "")
-      + (rcn.use_radius === "true" ? " · promień " + rcn.radius_m + " m" : "")
-      + (rcn.area_mode === "polygon" ? " · obszar wyznaczony na mapie" : "") + ".",
-    "Ceny transakcyjne RCN i ceny ofertowe pochodzą z osobnych prób. Filtry miejscowości, ulicy, okresu i promienia mogą dawać różny zasięg.",
-  ];
-  if (offers.propertyType !== "mieszkanie") {
-    lines.push("Dla tego typu portale filtrują według nazwy. Wyniki mogą obejmować miejscowości o tej samej nazwie.");
-  }
-  if (offers.demo) lines.unshift("Dane przykładowe do sprawdzenia raportu.");
-  return lines;
-}
 
 function wordParagraph(xml, text, kind) {
   function node(name, parent) {
@@ -108,11 +81,7 @@ export async function prepareRcnWord(base, offers, rcn, cfb, window) {
   const updated = updateLevelLabels(body);
   if (offers) {
     const section = addOffersSection(body, cfb, archive, window);
-    const paragraphs = [
-      wordParagraph(xml, "Analiza cen ofertowych", "appendix"),
-      ...offerReportLines(offers, rcn).map((line) => wordParagraph(xml, line)),
-    ];
-    for (const paragraph of paragraphs) body.insertBefore(paragraph, section);
+    appendOfferAnalysis(body, section, offers, rcn);
   } else if (!updated) return base;
   const bytes = utf8.encode(new window.XMLSerializer().serializeToString(xml));
   part.content = bytes;

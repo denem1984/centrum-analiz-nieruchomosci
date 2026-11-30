@@ -286,6 +286,11 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Ustalenie właściciela przy próbie budżetowej: raporty mają wrócić do formy sprzed Gemini. Próba dostawców jest anulowana. Obowiązuje raport Word RCN z opcjonalnym dołączeniem Ofert oraz dotychczasowe eksporty pozostałych modułów.
 - W Word RCN opis kategorii i nagłówek tabeli używają terminu „kondygnacja”, zgodnego z danymi RCN. Zachowujemy wartości i przedziały zwrócone przez źródło oraz układ raportu. [Opis poprawki](reports/rcn-word-levels.md)
 
+## D44 — Zakres Ofert w raporcie Word RCN (2026-11-30)
+
+- Właściciel zatwierdził dwa zakresy. Domyślny obejmuje wszystkie wyniki Ofert po filtrach i usunięciu duplikatów. Drugi obejmuje pozycje zaznaczone w tabeli Ofert. Wymaga zaznaczenia co najmniej jednej pozycji.
+- Word podaje zakres i liczebność próby. Statystyki liczy osobno dla każdego zakresu. Wybór oferty zachowuje się przy zmianie modułu w tej samej lokalizacji. Nowe wyszukiwanie Ofert usuwa poprzednie zaznaczenia. [Test i podgląd](reports/rcn-offer-report-scope.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

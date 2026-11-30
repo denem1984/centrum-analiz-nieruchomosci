@@ -20,6 +20,8 @@ th .sort-button:focus-visible { outline: 2px solid #084b5b; outline-offset: 2px;
   background: #f6f9fc;
 }
 .rcn-report-options .check { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.rcn-report-options .rcn-report-scope { max-inline-size: 18rem; }
+.rcn-report-options .rcn-report-scope[hidden] { display: none; }
 .rcn-report-options p { margin: 4px 0 6px; font-size: .9rem; }
 .rcn-report-options a { color: #075b70; }
 p { margin: 0; }
