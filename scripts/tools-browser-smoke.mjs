@@ -5,6 +5,7 @@ import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { TOOLS_ENTRY_CODE } from "../app/js/modules/narzedzia/index.js";
+import { PUBLISHED_TOOLS } from "../app/js/modules/narzedzia/published.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 import { createStaticServer } from "./serve.mjs";
@@ -19,7 +20,7 @@ await Promise.all(samples.map(sample => access(sample.path)));
 const root = resolve(".local-results", "tools-browser-smoke");
 await mkdir(root, { recursive: true });
 const output = await mkdtemp(join(root, "run-"));
-const task = "tools-new-window";
+const task = "shared-tools-catalog";
 const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 try { assert.ok(await budget.reserveLaunch()); } finally { await budget.close(); }
 const server = createStaticServer();
@@ -41,17 +42,29 @@ async function evaluate(js) {
       el("pin").value = code;
       el("pin").form.requestSubmit();
     };
-    const add = (name, kind) => {
+    const add = (name) => {
       button("Dodaj narzędzie").click();
       el("name").value = name;
-      el("kind").value = kind;
-      el("kind").dispatchEvent(new Event("change"));
     };
     return (${js});
   })()`;
-  const { result, exceptionDetails } = await page.command("Runtime.evaluate", { expression, returnByValue: true, userGesture: true });
+  const { result, exceptionDetails } = await page.command("Runtime.evaluate", {
+    expression, returnByValue: true, awaitPromise: true, userGesture: true,
+  });
   if (exceptionDetails) throw new Error(result.description ?? exceptionDetails.text);
   return result.value;
+}
+
+async function seedExistingHtml(name, filename, content) {
+  const encoded = content.toString("base64");
+  await evaluate(`(async () => {
+    const { createToolsStore } = await import("/js/modules/narzedzia/store.js");
+    const store = createToolsStore(indexedDB);
+    const bytes = Uint8Array.from(atob(${JSON.stringify(encoded)}), char => char.charCodeAt(0));
+    const file = new File([bytes], ${JSON.stringify(filename)}, {type:"text/html"});
+    await store.save({id:crypto.randomUUID(), kind:"html", name:${JSON.stringify(name)}, file});
+    store.close();
+  })()`);
 }
 
 async function screenshot(name, target = page) {
@@ -125,15 +138,14 @@ try {
   await until("text().includes('Nieprawidłowy kod')");
   await evaluate(`enter(${JSON.stringify(TOOLS_ENTRY_CODE)})`);
   await until("text().includes('Brak zapisanych narzędzi')");
-  await evaluate(`(() => {
-    add("Kalkulator próbny", "html");
-    const data = new DataTransfer();
-    data.items.add(new File(['<title>Test</title><h1>Kalkulator próbny</h1><script>addEventListener("message",e=>{if(e.data!=="probe")return;let scope;try{parent.document.body;scope="dostęp"}catch{scope="izolacja"}parent.postMessage(scope,"*")})<\/script>'],
-      "przykład.html", { type: "text/html" }));
-    el("file").files = data.files;
-    el("add-form").requestSubmit();
-  })()`);
-  await until("text().includes('Zapisano „Kalkulator próbny”')");
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.tools-published a'), link => ({name:link.textContent,url:link.href}))"), PUBLISHED_TOOLS);
+  const sampleHtml = '<title>Test</title><h1>Kalkulator próbny</h1><script>addEventListener("message",e=>{if(e.data!=="probe")return;let scope;try{parent.document.body;scope="dostęp"}catch{scope="izolacja"}parent.postMessage(scope,"*")})</script>';
+  await seedExistingHtml("Kalkulator próbny", "przykład.html", Buffer.from(sampleHtml));
+  for (const { name, path } of samples) await seedExistingHtml(name, path.split(/[\\/]/).at(-1), await readFile(path));
+  await page.command("Page.reload");
+  await until("el('pin')");
+  await evaluate(`enter(${JSON.stringify(TOOLS_ENTRY_CODE)})`);
+  await until("button('Kalkulator próbny')");
   await evaluate("(() => {const open=window.open; try {window.open=()=>null; button('Kalkulator próbny').click()} finally {window.open=open}})()");
   await until("text().includes('Przeglądarka zablokowała nowe okno')");
   await evaluate("button('Kalkulator próbny').click()");
@@ -151,14 +163,17 @@ try {
   assert.deepEqual(result, ["null", "izolacja", true, "przykład.html"]);
   assert.equal(await evaluate("document.querySelector('.tools-module iframe')"), null);
   await browser.command("Target.closeTarget", { targetId: htmlPopup.id });
-  await evaluate("add('Adres przykład', 'url'), el('address').value = 'javascript:alert(0)', el('add-form').dispatchEvent(new SubmitEvent('submit', { cancelable: true }))");
+  await evaluate("add('Adres przykład')");
+  assert.deepEqual(await evaluate("Array.from(el('add-form').querySelectorAll('input, select'), input => input.type)"), ["text", "url"]);
+  await screenshot("dodaj-link");
+  await evaluate("el('address').value = 'javascript:alert(0)', el('add-form').dispatchEvent(new SubmitEvent('submit', { cancelable: true }))");
   await until("text().includes('Podaj adres HTTPS lub HTTP')");
   const sampleUrl = origin + "/js/modules/narzedzia/store.js";
   await evaluate(`el('address').value = ${JSON.stringify(sampleUrl)}, el('add-form').requestSubmit()`);
   await until("text().includes('Zapisano „Adres przykład”')");
-  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.tools-list a'), link => [link.textContent, link.target, link.rel])"),
+  assert.deepEqual(await evaluate("Array.from(el('local-list').querySelectorAll('a'), link => [link.textContent, link.target, link.rel])"),
     [["Adres przykład", "_blank", "noopener noreferrer"]]);
-  await evaluate("document.querySelector('.tools-list a').click()");
+  await evaluate("el('local-list').querySelector('a').click()");
   const linkPopup = await findPopup(port, main, tab => tab.url === sampleUrl);
   assert.equal(await popupValue(linkPopup, "window.opener === null"), true);
   await browser.command("Target.closeTarget", { targetId: linkPopup.id });
@@ -176,14 +191,7 @@ try {
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
 
-  if (samples.length) await page.command("DOM.enable");
-  for (const { name, path, marker } of samples) {
-    await evaluate(`add(${JSON.stringify(name)}, "html")`);
-    const { root: dom } = await page.command("DOM.getDocument");
-    const { nodeId } = await page.command("DOM.querySelector", { nodeId: dom.nodeId, selector: "#tools-file" });
-    await page.command("DOM.setFileInputFiles", { files: [resolve(path)], nodeId });
-    await evaluate(`el('name').value = ${JSON.stringify(name)}, el('add-form').requestSubmit()`);
-    await until(`text().includes(${JSON.stringify("Zapisano „" + name + "”")})`);
+  for (const { name, marker } of samples) {
     await evaluate(`button(${JSON.stringify(name)}).click()`);
     const popup = await findPopup(port, main, tab => tab.title === name);
     assert.equal(await popupValue(popup, `new Promise(resolve => {

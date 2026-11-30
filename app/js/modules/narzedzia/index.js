@@ -1,6 +1,7 @@
 import { addDashboardIcon } from "../../dashboard-icons.js";
 import { createToolsStore } from "./store.js";
 import { openHtmlTool, openLinkedTool } from "./window.js";
+import { PUBLISHED_TOOLS } from "./published.js";
 
 export const TOOLS_ENTRY_CODE = "489022";
 let unlocked = false;
@@ -53,8 +54,11 @@ function mountTools(container) {
   add(gate, "p", "Twoje narzędzia są zapisane w tej przeglądarce.", "tools-detail");
 
   const sidebar = add(root, "section", "", "dashboard-card tools-library");
-  add(sidebar, "h3", "Moje narzędzia");
+  add(sidebar, "h3", "Wspólne narzędzia");
   add(sidebar, "p", "Wybierz nazwę, aby otworzyć narzędzie w osobnym oknie.", "tools-detail");
+  const published = add(sidebar, "ul", "", "tools-list tools-published");
+  for (const tool of PUBLISHED_TOOLS) addLink(add(published, "li"), tool);
+  add(sidebar, "h3", "Moje narzędzia");
   const showForm = button(sidebar, "Dodaj narzędzie", "add", "primary");
   showForm.setAttribute("aria-expanded", "false");
   const form = add(sidebar, "form", "", "tools-add");
@@ -64,19 +68,23 @@ function mountTools(container) {
   const name = field(form, "Nazwa narzędzia", "text", "tools-name");
   name.required = true;
   name.maxLength = 80;
-  const kind = add(add(form, "label", "Typ narzędzia"), "select");
-  kind.id = "tools-kind";
-  add(kind, "option", "Plik HTML").value = "html";
-  add(kind, "option", "Link do aplikacji").value = "url";
-  const file = field(form, "Wybierz plik HTML", "file", "tools-file");
-  file.accept = ".html,.htm,text/html";
-  const address = field(form, "Adres aplikacji", "url", "tools-address");
+  const address = field(form, "Link do aplikacji", "url", "tools-address");
   address.placeholder = "https://";
+  address.required = true;
   const save = button(form, "Zapisz narzędzie", "check", "primary");
   save.type = "submit";
   const status = add(sidebar, "p");
   status.setAttribute("role", "status");
   const list = add(sidebar, "ul", "", "tools-list");
+  list.id = "tools-local-list";
+
+  function addLink(parent, tool) {
+    const link = add(parent, "a", tool.name);
+    link.href = tool.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.addEventListener("click", event => openLinkedTool(browser, event, link.href));
+  }
 
   function renderList() {
     list.replaceChildren();
@@ -84,11 +92,7 @@ function mountTools(container) {
     for (const tool of tools) {
       const item = add(list, "li");
       if (tool.kind === "url") {
-        const link = add(item, "a", tool.name);
-        link.href = tool.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.addEventListener("click", event => openLinkedTool(browser, event, link.href));
+        addLink(item, tool);
       } else {
         button(item, tool.name, "external").addEventListener("click", () => openHtmlTool(browser, tool, status));
       }
@@ -151,20 +155,6 @@ function mountTools(container) {
     void showUnlocked();
   });
 
-  function updateKind() {
-    const html = kind.value !== "url";
-    file.parentElement.hidden = !html;
-    file.disabled = !html;
-    file.required = html;
-    address.parentElement.hidden = html;
-    address.disabled = html;
-    address.required = !html;
-  }
-
-  kind.addEventListener("change", updateKind);
-  file.addEventListener("change", () => {
-    if (!name.value && file.files[0]) name.value = file.files[0].name.replace(/\.html?$/i, "").slice(0, name.maxLength);
-  });
   showForm.addEventListener("click", () => {
     form.hidden = !form.hidden;
     showForm.setAttribute("aria-expanded", String(!form.hidden));
@@ -179,21 +169,12 @@ function mountTools(container) {
       name.focus();
       return;
     }
-    const tool = { id: browser.crypto.randomUUID(), kind: kind.value, name: label };
-    if (tool.kind === "url") {
-      const url = URL.canParse(address.value) ? new URL(address.value) : null;
-      if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password) {
-        status.textContent = "Podaj adres HTTPS lub HTTP.";
-        return;
-      }
-      tool.url = url.href;
-    } else {
-      tool.file = file.files[0];
-      if (!tool.file?.size || !/\.html?$/i.test(tool.file.name)) {
-        status.textContent = "Wybierz plik HTML.";
-        return;
-      }
+    const url = URL.canParse(address.value) ? new URL(address.value) : null;
+    if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password) {
+      status.textContent = "Podaj adres HTTPS lub HTTP.";
+      return;
     }
+    const tool = { id: browser.crypto.randomUUID(), kind: "url", name: label, url: url.href };
     save.disabled = true;
     try {
       await store.save(tool);
@@ -202,7 +183,6 @@ function mountTools(container) {
       renderList();
       form.reset();
       form.hidden = true;
-      updateKind();
       showForm.setAttribute("aria-expanded", "false");
       status.textContent = "Zapisano „" + tool.name + "”.";
       showForm.focus();
@@ -213,7 +193,6 @@ function mountTools(container) {
     }
   });
 
-  updateKind();
   if (unlocked) void showUnlocked();
   else showLocked();
   return () => {
@@ -225,7 +204,7 @@ function mountTools(container) {
 export const toolsModule = Object.freeze({
   id: "narzedzia",
   label: "Narzędzia",
-  description: "Lokalna biblioteka plików HTML i linków do aplikacji.",
+  description: "Wspólna lista narzędzi i lokalnie dodawane linki.",
   backend: null,
   mount: mountTools,
 });

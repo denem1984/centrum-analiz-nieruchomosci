@@ -2,11 +2,11 @@
 
 Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — Narzędzia w osobnym oknie
+## Obecnie — wspólny katalog Narzędzi
 
 Render na rewizji `538c3a5` zawiera [PR #60](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/60) z wyborem zakresu i wykresami Ofert w Wordzie RCN oraz [PR #61](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/61) z biblioteką Narzędzi i wspólnym kodem.
 
-Na gałęzi `fix/tools-new-window` pliki HTML i linki otwierają się w osobnych oknach. [Test i podgląd](../reports/local-tools-library.md). Podkłady mapy w Start pozostają w kolejce.
+[PR #62](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/62) otwiera pliki HTML i linki w osobnych oknach. Zależna gałąź `feat/shared-tools-catalog` dodaje katalog pięciu stron Render i ogranicza dodawanie nowych pozycji do linków. Kolejność to PR #62, potem gałąź katalogu. [Test i podgląd](../reports/local-tools-library.md). Podkłady mapy w Start pozostają w kolejce.
 
 ## Zachowanie wyników przy zmianie zakładki
 

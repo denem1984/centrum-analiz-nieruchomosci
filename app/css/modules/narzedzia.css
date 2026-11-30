@@ -30,3 +30,5 @@
 .tools-list li > button:first-child { white-space: normal; text-align: left; }
 .tools-list li > :last-child { flex: 0 0 auto; }
 .tools-list a { color: var(--accent-dark); }
+.tools-published { margin-block-end: 1.15rem; }
+.tools-published a { font-weight: 650; }
