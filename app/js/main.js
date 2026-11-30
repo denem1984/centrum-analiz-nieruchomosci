@@ -2,10 +2,14 @@ import { APP_STAGE, BACKENDS, BACKEND_IDS } from "./config.js";
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "./health.js";
 import { decodeContext, encodeContext, contextStore } from "./context.js";
 import { combinedReport } from "./location/combined-report.js";
+import { saveOffersReport } from "./location/market-report.js";
 import { MODULES, MODULE_BY_ID } from "./modules/registry.js";
 import { addDashboardIcon } from "./dashboard-icons.js";
 
 let activeModuleCleanup = null;
+let retainedLocation = null;
+const retainedModules = new Set(["rcn", "oferty", "podobne", "gminy"]);
+const retainedViews = new Map();
 
 function isLocalPreview() {
   return ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
@@ -236,7 +240,8 @@ function renderCurrentView() {
   const rawHash = window.location.hash;
   loadContextFromHash(rawHash);
   const route = resolveRoute(rawHash);
-  const normalizedHash = hashForRoute(route, encodedCurrentContext());
+  const encodedContext = encodedCurrentContext();
+  const normalizedHash = hashForRoute(route, encodedContext);
   if (rawHash !== normalizedHash) {
     const url = window.location.pathname + window.location.search + normalizedHash;
     window.history.replaceState(null, "", url);
@@ -244,6 +249,11 @@ function renderCurrentView() {
 
   renderNavigation(route);
   const view = document.getElementById("module-view");
+  const retained = retainedViews.get(route);
+  if (retained) {
+    view.replaceChildren(retained.container);
+    return;
+  }
   view.replaceChildren();
   const savedLocation = contextStore.get();
   const startDemo = isModuleDemo("start");
@@ -255,7 +265,7 @@ function renderCurrentView() {
     setContext: setAppContext,
     location: savedLocation.version === "2" ? savedLocation : null,
     sharedSearch: savedLocation.version === "2" || (savedLocation.kind === "nieokreslona" && !isModuleDemo(route)),
-    startHref: hashForRoute("start", encodedCurrentContext()),
+    startHref: hashForRoute("start", encodedContext),
     startDemo,
     rcnDemo: startDemo || isModuleDemo("rcn"),
     ofertyDemo: startDemo || isModuleDemo("oferty"),
@@ -263,8 +273,14 @@ function renderCurrentView() {
     gminyDemo: isModuleDemo("gminy"),
     localPreview: isLocalPreview(),
   };
-  const cleanup = MODULE_BY_ID[route].mount(view, ctx);
-  if (typeof cleanup === "function") activeModuleCleanup = cleanup;
+  if (retainedModules.has(route)) {
+    // Keep only the active module in the document and retain its working view in memory.
+    const container = document.createElement("div");
+    view.append(container);
+    retainedViews.set(route, { container, cleanup: MODULE_BY_ID[route].mount(container, ctx) });
+  } else {
+    activeModuleCleanup = MODULE_BY_ID[route].mount(view, ctx);
+  }
 }
 
 function startHealthChecks() {
@@ -277,6 +293,13 @@ function init() {
   const version = document.getElementById("app-version");
   if (version) version.textContent = "Centrum Analiz Nieruchomości · wersja " + APP_STAGE;
   contextStore.subscribe((context) => {
+    const key = encodedCurrentContext();
+    if (key !== retainedLocation) {
+      retainedLocation = key;
+      for (const { cleanup } of retainedViews.values()) cleanup?.();
+      retainedViews.clear();
+      saveOffersReport(undefined);
+    }
     combinedReport.useLocation(context);
     updateLocationToolbar(context);
     updateNavigationLinks();

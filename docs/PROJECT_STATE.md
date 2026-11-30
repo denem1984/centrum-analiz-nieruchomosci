@@ -2,11 +2,17 @@
 
 Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — końcowy odbiór lokalny aplikacji
+## Obecnie — zachowanie wyników przy zmianie zakładki
+
+Właściciel zgłosił utratę wyników RCN po przejściu do Ofert i powrocie. Cztery moduły analityczne zachowują teraz wyniki i ustawienia dla tej samej lokalizacji w pamięci bieżącej karty. [Test, zakres i podgląd](../reports/retain-module-results.md).
+
+Poprawka na gałęzi `fix/retain-module-results` czeka na lokalny odbiór. [Render](https://centrum-analiz-nieruchomosci.onrender.com/#/start) i [Cloudflare Pages](https://centrum-analiz-nieruchomosci.pages.dev/#/start) opublikowano na bazie `514256c`. [PR #58](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/58) obejmuje niezależną instrukcję odbioru z docelowego adresu.
+
+## Końcowy odbiór lokalny aplikacji
 
 Właściciel zatwierdził odbiór map. [PR #56](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/56) scalono jako `33b21e0`. Na tej wersji wykonano przekrojowy odbiór od Startu przez pięć modułów po raport zbiorczy, z kontrolą eksportów i publicznych odczytów RCN oraz Ofert. [Wyniki i instrukcja właściciela](../reports/final-local-app-acceptance.md) · [Podgląd standardowy](http://127.0.0.1:8092/#/start).
 
-Kolejka akceptacji obejmuje raport końcowego odbioru na gałęzi `docs/final-app-acceptance`. Wyniki oczekują na zatwierdzenie właściciela. Kolejny etap dotyczy uruchomienia poprawionego backendu Ofert i sprawdzenia integracji z docelowego adresu, po odrębnej decyzji właściciela.
+Właściciel zaakceptował odbiór lokalny. [PR #57](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/57) scalono jako `514256c`. Komercyjne Oferty sprawdzono następnie z obu publicznych adresów.
 
 ## Odbiór czterech map na rzeczywistych danych
 

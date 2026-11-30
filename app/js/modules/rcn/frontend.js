@@ -1,6 +1,6 @@
 import { asFiniteNumber, prepareRcnRecords, recordKey } from "./records.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
-import { matchOffersReport } from "../../location/market-report.js";
+import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
 import { combinedReport, transactionReport } from "../../location/combined-report.js";
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "../../location/map-view.js";
@@ -332,7 +332,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     // Leaflet i Chart.js czasem nie przeliczają szerokości po przełączeniu modułu
     // albo po wielokrotnym odświeżaniu wyników. Kilka odświeżeń w krótkich odstępach
     // usuwa szary pas na mapie i rozjechane proporcje wykresów.
+    if (root.isConnected === false) return;
     const refresh = () => {
+      if (root.isConnected === false) return;
       try { if (map) map.invalidateSize(true); } catch (e) {}
       try { if (priceChart) priceChart.resize(); } catch (e) {}
       try { if (histChart) histChart.resize(); } catch (e) {}
@@ -743,7 +745,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function initMap() {
     const { center, zoom } = (shared && locationMapView(location?.point)) || POLAND_VIEW;
-    map = L.map($("map"), MAP_ZOOM_OPTIONS)
+    map = L.map($("map"), { ...MAP_ZOOM_OPTIONS, trackResize: false })
       .setView(center, zoom);
     enablePreciseMapZoom(map);
     if (!demo) unmountMapLayers = mountMapLayerPanel($("rcn-map-layers"), map, L);
@@ -2628,4 +2630,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   // wcześniej uruchamiał się dopiero przy kliknięciu w moduł albo czyszczeniu filtrów,
   // nigdy przy samym otwarciu strony.
   setModule($("layer")?.value === "dzialki" ? activeModuleFromInputs() : "lokale");
+  if (shared) {
+    const unsubscribeOffers = subscribeOffersReport(refreshOffersReport);
+    signal.addEventListener("abort", unsubscribeOffers, { once: true });
+  }
 }

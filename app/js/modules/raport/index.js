@@ -53,8 +53,8 @@ function mountCombinedReport(container, ctx) {
   status.setAttribute("role", "status");
   status.id = "combined-export-status";
   const grid = add(layout, "div", "", "combined-grid");
-  for (const section of snapshot.sections) {
-    const card = add(grid, "section", "", "combined-card dashboard-card");
+  function renderSection(card, section) {
+    card.replaceChildren();
     card.dataset.reportSection = section.id;
     card.dataset.reportState = section.state;
     const cardHeading = add(card, "div", "", "combined-card-heading");
@@ -65,12 +65,24 @@ function mountCombinedReport(container, ctx) {
     for (const row of section.rows) add(rows, "li", row);
     link(card, section.id, "Otwórz moduł " + section.label);
   }
+  const cards = new Map();
+  for (const section of snapshot.sections) {
+    const card = add(grid, "section", "", "combined-card dashboard-card");
+    cards.set(section.id, card);
+    renderSection(card, section);
+  }
+  const unsubscribe = combinedReport.subscribe((id) => {
+    const section = combinedReport.read(ctx.location)?.sections.find((item) => item.id === id);
+    if (section) renderSection(cards.get(id), section);
+  });
   download.addEventListener("click", async () => {
     if (download.disabled) return;
+    const report = combinedReport.read(ctx.location);
+    if (!report) return;
     download.disabled = true;
     status.textContent = "Przygotowywanie raportu PDF…";
     try {
-      await downloadCombinedPdf(snapshot, controller.signal);
+      await downloadCombinedPdf(report, controller.signal);
       status.textContent = "Raport PDF jest gotowy.";
     } catch (error) {
       if (!controller.signal.aborted) status.textContent = error.message || "Nie udało się przygotować raportu PDF.";
@@ -78,7 +90,10 @@ function mountCombinedReport(container, ctx) {
       if (!controller.signal.aborted) download.disabled = false;
     }
   });
-  return () => controller.abort();
+  return () => {
+    unsubscribe();
+    controller.abort();
+  };
 }
 
 export const combinedReportModule = Object.freeze({

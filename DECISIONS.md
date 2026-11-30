@@ -69,9 +69,9 @@
 
 ## D11 — Trwałość analiz (2026-10-26)
 
-- **Status:** otwarte; rozstrzygnąć przed dodaniem zapisu analiz.
-- **Decyzja:** ustalić, czy aplikacja ma przechowywać analizy i gdzie.
-- **Wpływ architektury:** nie wpływa na moduły M0–M8; nie projektować trwałego zapisu bez decyzji.
+- **Status:** zachowanie bieżącej analizy przy przełączaniu zakładek jest wymagane. Trwały zapis analiz pozostaje otwarty.
+- **Decyzja:** RCN, Oferty, Podobne i Gminy zachowują wyniki oraz ustawienia w pamięci bieżącej karty, dopóki lokalizacja jest ta sama. Zmiana lub wyczyszczenie lokalizacji rozpoczyna te analizy od nowa. Działki zachowują swój dotychczasowy stan roboczy.
+- **Wpływ architektury:** ponowne otwarcie modułu przywraca jego widok. Odświeżenie strony kończy sesję analiz. Raport zbiorczy pokazuje wyniki bieżącej lokalizacji.
 
 ## D12 — Zasady prezentowania ofert (2026-10-26)
 

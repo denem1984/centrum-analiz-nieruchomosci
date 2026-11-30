@@ -132,6 +132,7 @@ try {
   await check("document.getElementById('dzialki-parcel-report')?.dataset.egibState === 'demo'");
   await rcnSearch();
   assert.ok(await evaluate("rcn('includeOffers').disabled"));
+  await evaluate("rcn('resultsTable').querySelector('.exclude-row').click()");
   await evaluate("go('oferty')");
   await check("part('oferty','submit') && !part('oferty','submit').disabled");
   await evaluate("part('oferty','form').requestSubmit()");
@@ -143,13 +144,19 @@ try {
   const selectedOffers = xlsx.utils.sheet_to_json(workbook.Sheets["Wybrane oferty"]);
   assert.equal(selectedOffers.length, 1);
   assert.equal(typeof selectedOffers[0]["Cena"], "number");
-  await rcnSearch();
+  await evaluate("go('rcn')");
+  await check("rcn('resultsTable')?.querySelectorAll('.result-row').length === 12 && rcn('resultsTable').querySelector('.exclude-row').checked");
+  await check("rcn('map').clientWidth > 0 && rcn('priceChart').width > 0");
+  await evaluate("rcn('resultsTable').querySelector('.exclude-row').click()");
   await check("!rcn('includeOffers').disabled && rcn('reportOffersStatus').textContent.includes('5 ofert')");
+  await screenshot("rcn-zachowane-wyniki");
   await evaluate("rcn('includeOffers').click(), rcn('pdfBtn').click()");
   const word = xlsx.CFB.read(await download(/^raport_rcn_z_ofertami\.docx$/), { type: "buffer" });
   const documentXml = new TextDecoder().decode(xlsx.CFB.find(word, "/word/document.xml").content);
   assert.match(documentXml, /Kondygnacja przykładowego lokalu.*Analiza cen ofertowych/s);
   assert.doesNotMatch(documentXml, /Gemini/);
+  await evaluate("go('oferty')");
+  await check("part('oferty','offers')?.children.length === 5 && part('oferty','selected').children.length === 1 && !part('oferty','export').disabled");
   await evaluate("go('podobne')");
   await check("part('podobne','example') && !part('podobne','example').disabled");
   await evaluate("part('podobne','example').click()");
@@ -172,6 +179,12 @@ try {
   await check("!part('gminy','export').disabled");
   await evaluate("part('gminy','export').click()");
   await pdf(/^porownanie-gmin-2862011\.pdf$/);
+  await evaluate("go('podobne')");
+  await check("document.querySelectorAll('[data-podobne] .similar-distance').length === 3 && [...document.querySelectorAll('[data-podobne] .similar-distance')].every(item => !item.textContent.endsWith('—'))");
+  await evaluate("go('gminy')");
+  await check("part('gminy','ranking')?.children.length === 20 && !part('gminy','comparison').hidden && !part('gminy','export').disabled");
+  await evaluate("go('dzialki')");
+  await check("document.getElementById('dzialki-parcel-report')?.dataset.egibState === 'demo'");
   await evaluate("go('raport')");
   await check("document.querySelectorAll('[data-report-section]').length === 5 && !document.querySelector('[data-report-state=missing]')");
   assert.match(await evaluate("block('dzialki').textContent"), /Dane niepełne.*286201_1\.0001\.12\/3/);
@@ -192,9 +205,13 @@ try {
   await check("location.hash === '#/raport' && !document.getElementById('combined-download')");
   await evaluate("location.hash = " + JSON.stringify(hash));
   await check("document.querySelectorAll('[data-report-state=missing]').length === 5");
+  await evaluate("go('oferty')");
+  await check("part('oferty','results')?.hidden && part('oferty','offers').children.length === 0");
+  await evaluate("go('rcn')");
+  await check("rcn('status')?.textContent.includes('Wybrano moduł: Lokale') && !rcn('resultsTable').querySelector('.result-row') && rcn('includeOffers').disabled");
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
-  console.log("PASS wspólna lokalizacja, pięć modułów, eksporty XLSX, DOCX i PDF oraz reset raportu. " + output);
+  console.log("PASS wspólna lokalizacja, zachowanie wyników po zmianie zakładki, eksporty XLSX, DOCX i PDF oraz reset. " + output);
 } finally {
   await browser?.command("Browser.close", {}, 2000).catch(() => {});
   page?.close();
