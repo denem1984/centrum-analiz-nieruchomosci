@@ -108,6 +108,11 @@ export class FakeElement {
     this.listeners.set(type, listeners);
   }
 
+  removeEventListener(type, listener) {
+    const listeners = this.listeners.get(type) ?? [];
+    this.listeners.set(type, listeners.filter((item) => item !== listener));
+  }
+
   dispatch(type, properties = {}) {
     const event = {
       type,

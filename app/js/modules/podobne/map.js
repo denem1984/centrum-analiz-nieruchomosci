@@ -1,5 +1,6 @@
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW } from "../../location/map-view.js";
+import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.js";
 import { demoMapLayer } from "./demo.js";
 
 const number = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 });
@@ -40,8 +41,9 @@ function labelNode(document, className, lines) {
 export function createSimilarMap(L, element, { demo, initialView, onPick, onTileStatus, mapLayers }) {
   const document = element.ownerDocument;
   const { center, zoom } = initialView ?? (demo ? { center: [53.775, 20.48], zoom: 12 } : POLAND_VIEW);
-  const map = L.map(element, { maxZoom: 22, scrollWheelZoom: false, zoomAnimation: false })
+  const map = L.map(element, MAP_ZOOM_OPTIONS)
     .setView(center, zoom);
+  enablePreciseMapZoom(map);
   L.control.scale({ imperial: false }).addTo(map);
   const content = L.layerGroup().addTo(map);
   const leaders = L.layerGroup().addTo(map);

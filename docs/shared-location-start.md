@@ -88,6 +88,6 @@ Start, Działki, RCN i Podobne korzystają z tego samego katalogu podkładów i 
 
 ## Precyzyjne przybliżanie i oddalanie
 
-W kolejnym etapie umożliwić drobniejsze zmiany skali w Starcie, Działkach, RCN i Podobnych. Do sprawdzenia przyjąć **Shift + kółko nad mapą**, z zoomem wokół kursora i skokiem około 0,1 poziomu. Wykorzystać doświadczenie z suwakiem Działek, sprawdzić przyciski lub suwak także bez myszy i na dotyku. Utrzymać przewijanie strony poza mapą i oddzielić skrót od zoomu strony w przeglądarce.
+Start, Działki, RCN i Podobne używają standardowego przewijania mapy przy zwykłym scrollu. **Shift + scroll** zmienia skalę wokół kursora w krokach po 0,1 poziomu. Krótkie ruchy sumują się w ramach gestu. Poza mapą rolka przewija stronę. Działki nadal mają przyciski i suwak precyzyjnego zoomu w lewym panelu. [Raport etapu](../reports/precise-map-zoom.md).
 
-Próba odbioru obejmie płynność na myszy i gładziku, oba kierunki, skrajne skale oraz precyzyjne dopasowanie obrysu działki. Sprawdzić, czy odświeżanie kafli i warstw tematycznych stabilizuje się po zakończeniu gestu, również przy szybkim przełączaniu modułów i przy systemowym ograniczeniu ruchu.
+Podczas ręcznego odbioru sprawdzić mysz i gładzik w obu kierunkach oraz dopasowanie obrysu działki przy dużym przybliżeniu. Na rzeczywistych warstwach sprawdzić stabilizację kafli po zakończeniu gestu.

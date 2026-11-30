@@ -15,9 +15,10 @@ const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
 const publicFlag = scenario === "--public-map";
 const mapLayout = scenario === "--maps-layout";
 const dashboardLayout = scenario === "--dashboard-layout";
+const preciseZoom = scenario === "--precise-zoom";
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
-  && (!scenario || publicFlag || mapLayout || dashboardLayout || scenario === "--street-search"),
-  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout]');
+  && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || scenario === "--street-search"),
+  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "start-browser-smoke");
@@ -26,6 +27,7 @@ const output = await mkdtemp(join(artifacts, "run-"));
 const tasks = {
   "--maps-layout": "shared-maps-layout-a",
   "--dashboard-layout": "dashboard-layout-a",
+  "--precise-zoom": "precise-map-zoom",
   "--street-search": "start-place-street-search",
 };
 const task = tasks[scenario] ?? "start-m3c";
@@ -51,6 +53,7 @@ const failedRequests = new Map();
 const requests = { rcn: [], oferty: [], prg: [], uug: [], uldk: [] };
 const mapRequests = new Set();
 const mapSizes = {};
+const wheelResults = {};
 const rcnDemo = createRcnDemo({});
 const ofertyDemo = createOffersDemoFetch();
 const polygon = [[20.47, 53.77], [20.48, 53.77], [20.48, 53.78], [20.47, 53.78], [20.47, 53.77]];
@@ -99,6 +102,66 @@ async function check(code) {
   }
   await screenshot("blad");
   throw new Error(code + " • " + await evaluate("id('status')?.textContent ?? rcn('status')?.textContent ?? document.querySelector('#module-view')?.innerText.slice(0,300)"));
+}
+
+async function checkWheelZoom(route) {
+  await evaluate(`go(${JSON.stringify(route)})`);
+  await check(`layoutMaps.at(-1)?.getContainer().isConnected
+    && Number.isFinite(layoutMaps.at(-1).getZoom())
+    && document.querySelector('[aria-current=page]').dataset.moduleLink === ${JSON.stringify(route)}`);
+  if (route === "start") await check("id('status').textContent.includes('Wczytano wspólną lokalizację')");
+  const point = await evaluate(`(() => {
+    const map = layoutMaps.at(-1);
+    map.getContainer().scrollIntoView({ block: "start" });
+    const bounds = map.getContainer().getBoundingClientRect();
+    return { x: Math.round(bounds.left + bounds.width * .35), y: Math.round(bounds.top + bounds.height * .3) };
+  })()`);
+  const read = () => evaluate("layoutMaps.at(-1).getZoom()");
+  const initial = await read();
+  async function wheel(deltaY, shift = false) {
+    await page.command("Input.dispatchMouseEvent", {
+      type: "mouseWheel", ...point, deltaX: 0, deltaY, modifiers: shift ? 8 : 0,
+    });
+  }
+  await wheel(-100);
+  await check(`layoutMaps.at(-1).getZoom() - ${initial} >= .5`);
+  const normal = await read();
+  const anchor = await evaluate(`(() => {
+    const map = layoutMaps.at(-1);
+    const point = map.mouseEventToContainerPoint(${JSON.stringify({ clientX: point.x, clientY: point.y })});
+    return { position: [point.x, point.y], latlng: map.containerPointToLatLng(point), scrollY };
+  })()`);
+  await wheel(-100, true);
+  await check(`Math.abs(layoutMaps.at(-1).getZoom() - ${normal} - .1) < .001`);
+  const preciseIn = await read();
+  const drift = await evaluate(`layoutMaps.at(-1).latLngToContainerPoint(${JSON.stringify(anchor.latlng)})
+    .distanceTo(L.point(${JSON.stringify(anchor.position)}))`);
+  assert.ok(drift <= 1.5, `${route}: punkt pod kursorem przesunął się o ${drift} px`);
+  await wheel(100, true);
+  await check(`Math.abs(layoutMaps.at(-1).getZoom() - ${normal}) < .001`);
+  const preciseOut = await read();
+  await wheel(100);
+  await check(`${normal} - layoutMaps.at(-1).getZoom() >= .5`);
+  const normalOut = await read();
+  assert.equal(await evaluate("scrollY"), anchor.scrollY, route + ": rolka nad mapą przewinęła stronę");
+  wheelResults[route] = { initial, normal, preciseIn, preciseOut, normalOut, anchorDriftPx: drift };
+  await screenshot("zoom-" + route);
+  if (route === "start") {
+    const max = await evaluate(`(() => {
+      const map = layoutMaps.at(-1);
+      map.setZoom(map.getMaxZoom(), { animate: false });
+      return map.getMaxZoom();
+    })()`);
+    await wheel(-100, true);
+    await sleep(80);
+    assert.equal(await read(), max);
+    for (let i = 0; i < 6; i += 1) await wheel(10, true);
+    await check(`Math.abs(layoutMaps.at(-1).getZoom() - ${max} + .1) < .001`);
+    await evaluate("scrollTo(0, 0)");
+    await page.command("Input.dispatchMouseEvent", { type: "mouseWheel", x: 700, y: 20, deltaX: 0, deltaY: 160 });
+    await check("scrollY > 0");
+    assert.ok(Math.abs(await read() - max + .1) < .001, "Przewijanie poza mapą zmieniło zoom");
+  }
 }
 
 async function leaveRcn() {
@@ -208,10 +271,13 @@ try {
     assert.equal(await evaluate("document.querySelectorAll('#module-nav .module-link svg[aria-hidden=true]').length"), 7);
     assert.ok(await evaluate("document.querySelector('.site-header').offsetHeight < 60"));
   }
-  if (mapLayout) await evaluate(`(() => {
+  if (mapLayout || preciseZoom) await evaluate(`(() => {
     window.layoutMaps = [];
-    window.startFlights = [];
     L.Map.addInitHook(function () { layoutMaps.push(this); });
+    return true;
+  })()`);
+  if (mapLayout) await evaluate(`(() => {
+    window.startFlights = [];
     const flyTo = L.Map.prototype.flyTo;
     L.Map.prototype.flyTo = function (...args) {
       if (this.getContainer().id === "start-map") startFlights.push(this.getZoom());
@@ -405,6 +471,9 @@ try {
   await check("id('street-filter').disabled && !id('submit').disabled && id('status').textContent.includes('Brak ulic')");
   await evaluate("id('form').requestSubmit()");
   await check("id('selection').textContent.includes('Barczewko') && location.hash.includes('ctx=')");
+  if (preciseZoom) {
+    for (const route of ["dzialki", "rcn", "podobne", "start"]) await checkWheelZoom(route);
+  }
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   if (dashboardLayout) {
     for (const route of ["oferty", "gminy", "raport", "rcn", "podobne"]) {
@@ -470,6 +539,7 @@ try {
   await writeFile(join(output, "result.json"), JSON.stringify({
     requests, sentToExternalServices: sent.size, publicMap,
     ...(mapLayout && { mapSizes, distinctMapRequests: mapRequests.size }),
+    ...(preciseZoom && { wheelResults }),
   }, null, 2));
   if (publicFlag) console.log("Publiczne usługi GUGiK z poziomu Edge:", publicMap);
   console.log("PASS " + task + ". " + output);

@@ -4,6 +4,7 @@ import { matchOffersReport } from "../../location/market-report.js";
 import { combinedReport, transactionReport } from "../../location/combined-report.js";
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "../../location/map-view.js";
+import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.js";
 import { loadXlsx } from "../oferty/export.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
 
@@ -741,10 +742,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
 
   function initMap() {
-    // zoomSnap 0.5: dopasowanie do trafień jest ciaśniejsze niż przy skoku co pełny poziom.
     const { center, zoom } = (shared && locationMapView(location?.point)) || POLAND_VIEW;
-    map = L.map($("map"), { zoomSnap: 0.5, zoomDelta: 1, maxZoom: 22, zoomAnimation: false })
+    map = L.map($("map"), MAP_ZOOM_OPTIONS)
       .setView(center, zoom);
+    enablePreciseMapZoom(map);
     if (!demo) unmountMapLayers = mountMapLayerPanel($("rcn-map-layers"), map, L);
     markersLayer = L.layerGroup().addTo(map);
     radiusLayer = L.layerGroup().addTo(map);

@@ -77,6 +77,8 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   assert.equal(firstMap.invalidateCount, 1, "Leaflet aktualizuje rozmiar po zmianie układu");
   assert.equal(firstMap.options.zoomSnap, 0.1);
   assert.equal(firstMap.options.zoomDelta, 0.1);
+  assert.equal(firstMap.options.scrollWheelZoom, true);
+  assert.equal(firstMap.getContainer().listeners.get("wheel")?.length, 1);
   assert.deepEqual(firstMap.getCenter(), { lat: 52.07, lng: 19.48 });
   assert.equal(firstMap.getZoom(), 6);
   assert.equal(firstMap.layers.size, 2, "podkład oraz domyślna warstwa konturów EGiB są aktywne");
@@ -199,6 +201,7 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   fake.window.location.hash = "#/start";
   fake.window.dispatch("hashchange");
   assert.equal(firstMap.removed, true);
+  assert.equal(firstMap.getContainer().listeners.get("wheel")?.length, 0);
   assert.equal(resizeObservers[0].disconnected, true);
   assert.equal(archiveLayer.listenerCount("tileerror"), 0);
 
