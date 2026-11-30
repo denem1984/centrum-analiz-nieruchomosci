@@ -305,6 +305,11 @@ Decyzja historyczna. Zastąpiona przez D43.
 
 - Kliknięcie nazwy otwiera narzędzie w osobnym oknie. Dotyczy zapisanych linków i plików HTML. Pliki HTML zachowują izolowaną ramkę i przycisk pobrania. Biblioteka pozostaje lokalna, zgodnie z D46.
 
+## D48 — Wspólny katalog opublikowanych narzędzi (2026-11-30)
+
+- Amortyzacja, KW, Zobowiązania, Weryfikator operatów i QR Studio mają osobne repozytoria GitHub i strony statyczne na Render. Centrum prezentuje ich adresy w katalogu dostępnym na każdym komputerze.
+- Dodawanie pozycji przyjmuje nazwę i adres strony. Własne linki oraz wcześniej wgrane pliki zachowują się w lokalnym profilu. [Sprawdzenie ręczne](reports/local-tools-library.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.
