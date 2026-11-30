@@ -22,6 +22,8 @@ M3c według D39 obejmuje formularz i mapę Startu, wspólną lokalizację jednos
 
 **Odbiór map na rzeczywistych danych.** Punktowy odbiór wszystkich czterech map obejmuje publiczne podkłady, planowanie, EGiB, warstwy tematyczne oraz transakcje i punkty adresowe. Pokrycie i stany błędów są opisane dla sprawdzonych lokalizacji. [Wyniki i lokalny podgląd](reports/final-live-maps.md).
 
+**Końcowy odbiór lokalny.** Po scaleniu #56 sprawdzono wspólny przebieg od Startu do raportu zbiorczego, eksporty, prezentację planowania w Działkach i rzeczywiste odczyty RCN oraz Ofert. [Wyniki, zakres i lokalny podgląd](reports/final-local-app-acceptance.md).
+
 D30 wymaga podsumowania, lokalnego podglądu, estymacji i akceptacji po większych etapach. D31 pomija rodzinę działek opartą na wspólnym numerze. D32 ustala wykorzystanie obecnego kodu i danych RCN z R2, z poprawkami prezentacji. D43 przywraca dotychczasowe raporty bez AI i ujednolica termin „kondygnacja” w Wordzie RCN. [Odbiór poprawki](reports/rcn-word-levels.md)
 
 ## Etapy i zależności
