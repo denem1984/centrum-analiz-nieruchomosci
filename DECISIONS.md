@@ -310,6 +310,11 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Amortyzacja, KW, Zobowiązania, Weryfikator operatów i QR Studio mają osobne repozytoria GitHub i strony statyczne na Render. Centrum prezentuje ich adresy w katalogu dostępnym na każdym komputerze.
 - Dodawanie pozycji przyjmuje nazwę i adres strony. Własne linki oraz wcześniej wgrane pliki zachowują się w lokalnym profilu. [Sprawdzenie ręczne](reports/local-tools-library.md).
 
+## D49 — Przyłącza i legendy raportu Działek (2026-11-30)
+
+- KIUT jest rysowany przed etykietami działek i po ich wypełnieniach. PDF zachowuje kontrast sieci z mapy.
+- W raporcie legenda MPZP lub POG pojawia się, kiedy odpowiedni raster pozostaje widoczny na zapisanym obrazie. Własność używa dwóch kolumn i planuje miejsce na całą legendę.
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

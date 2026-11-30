@@ -139,7 +139,11 @@ export function mountPlanningLayers(container, options = {}) {
   }
   function watch(entry, layer) {
     entry.layers.push(layer);
-    const start = (event) => { if (event.tile?.dataset) event.tile.dataset.planningPending = "true"; };
+    const start = (event) => {
+      if (!event.tile?.dataset) return;
+      event.tile.dataset.planningPending = "true";
+      event.tile.dataset.reportPlanningLayer = entry.id;
+    };
     const finish = (event) => {
       if (event.tile?.dataset) event.tile.dataset.planningPending = "false";
       monitor(entry);

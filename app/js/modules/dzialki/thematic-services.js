@@ -9,7 +9,7 @@ export const KIUT_WMS = "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegrac
 export const THEMATIC_LAYERS = Object.freeze({
   rwdz: { label: "Pozwolenia na budowę (GUNB RWDZ)", url: RWDZ_WMS, layers: "pozwolenia_pkt,pozwolenia_POLYGON", styles: "", version: "1.3.0", opacity: 0.8 },
   flood: { label: "Zagrożenie powodziowe – ISOK (Wody Polskie)", url: ISOK_WMS, layers: "NZ.Fluvial,NZ.SeaWater", styles: "NZ.HazardArea_r.Default,NZ.HazardArea_sea.Default", version: "1.3.0", opacity: 0.72 },
-  kiut: { label: "Przyłącza i sieci – KIUT", url: KIUT_WMS, layers: "gesut,kgesut_dane,przewod_urzadzenia,przewod_specjalny,przewod_niezidentyfikowany,przewod_elektroenergetyczny,przewod_telekomunikacyjny,przewod_gazowy,przewod_cieplowniczy,przewod_kanalizacyjny,przewod_wodociagowy", styles: "", version: "1.1.1", opacity: 0.9 },
+  kiut: { label: "Przyłącza i sieci – KIUT", url: KIUT_WMS, layers: "gesut,kgesut_dane,przewod_urzadzenia,przewod_specjalny,przewod_niezidentyfikowany,przewod_elektroenergetyczny,przewod_telekomunikacyjny,przewod_gazowy,przewod_cieplowniczy,przewod_kanalizacyjny,przewod_wodociagowy", styles: "", version: "1.1.1", opacity: 1 },
 });
 export const OWNERSHIP_COLORS = Object.freeze({ "1":"#ff7777", "2":"#b30000", "3":"#7f0000", "4":"#90ee90", "5":"#006400", "6":"#808000", "7":"#ffd92f", "8":"#ff9acb", "9":"#a66cff", "10":"#d8b4fe", "11":"#87cefa", "12":"#0047ab", "13":"#ffb366", "14":"#cc6600", "15":"#6ec6ff", "16":"#9ca3af" });
 export const UNKNOWN_OWNERSHIP_COLOR = "#e5e7eb";

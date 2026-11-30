@@ -41,15 +41,21 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
   const dateLabel = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeStyle: "short" }).format(date);
   function nextPage() { doc.addPage(); y = 16; }
   function ensureSpace(height) { if (y + height > bottom) nextPage(); }
-  function paragraph(value, { size = 10, color = "#172b3a", indent = 0, swatch = null } = {}) {
+  function wrap(value, size, availableWidth) {
     doc.setFontSize(size);
+    return doc.splitTextToSize(String(value).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").replace(/[–—]/g, "-"), availableWidth);
+  }
+  function paragraphHeight(value, size, availableWidth) {
+    return wrap(value, size, availableWidth).length * (size * 0.46) + 1.4;
+  }
+  function paragraph(value, { size = 10, color = "#172b3a", indent = 0, swatch = null, x = margin, availableWidth = width } = {}) {
+    const lines = wrap(value, size, availableWidth - indent);
     doc.setTextColor(color);
-    const lines = doc.splitTextToSize(String(value).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").replace(/[–—]/g, "-"), width - indent);
     const lineHeight = size * 0.46;
     for (const [index, line] of lines.entries()) {
       ensureSpace(lineHeight);
-      if (swatch && index === 0) { doc.setFillColor(swatch); doc.rect(margin, y + 0.5, 3, 3, "F"); }
-      doc.text(line, margin + indent, y, { baseline: "top" });
+      if (swatch && index === 0) { doc.setFillColor(swatch); doc.rect(x, y + 0.5, 3, 3, "F"); }
+      doc.text(line, x + indent, y, { baseline: "top" });
       y += lineHeight;
     }
     y += 1.4;
@@ -58,13 +64,30 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
     ensureSpace(16);
     paragraph(label, { size: 15, color: "#084b5b" });
   }
+  function layoutLegend(legend) {
+    const count = legend.columns === 2 ? 2 : 1;
+    const gap = 8;
+    const columnWidth = (width - (count - 1) * gap) / count;
+    const split = Math.ceil(legend.rows.length / count);
+    const columns = Array.from({ length: count }, (_, i) => {
+      const rows = legend.rows.slice(i * split, (i + 1) * split);
+      const height = rows.reduce((total, [swatch, label]) => total + paragraphHeight(label, 9, columnWidth - (swatch ? 6 : 0)), 0);
+      return { rows, height, x: margin + i * (columnWidth + gap) };
+    });
+    const rowsHeight = Math.max(...columns.map(column => column.height));
+    return { label: legend.label, columns, columnWidth, rowsHeight, height: paragraphHeight(legend.label, 15, width) + rowsHeight };
+  }
   function legendBlock(legend) {
-    doc.setFontSize(9);
-    const lines = legend.rows.reduce((count, [swatch, label]) =>
-      count + doc.splitTextToSize(label, width - (swatch ? 6 : 0)).length, 0);
-    ensureSpace(Math.min(95, 9 + lines * 4.14 + legend.rows.length * 1.4));
-    title(legend.label);
-    for (const [swatch, label] of legend.rows) paragraph(label, { size: 9, indent: swatch ? 6 : 0, swatch });
+    ensureSpace(legend.height);
+    paragraph(legend.label, { size: 15, color: "#084b5b" });
+    const top = y;
+    for (const { rows, x } of legend.columns) {
+      y = top;
+      for (const [swatch, label] of rows) {
+        paragraph(label, { size: 9, indent: swatch ? 6 : 0, swatch, x, availableWidth: legend.columnWidth });
+      }
+    }
+    if (legend.columns.length > 1) y = top + legend.rowsHeight;
   }
   function header() {
     paragraph("CENTRUM ANALIZ NIERUCHOMOŚCI", { size: 9, color: "#0b6378" });
@@ -89,14 +112,20 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
     title("Widok mapy " + (index + 1));
     paragraph("Włączone warstwy: " + map.layers.join(", "), { size: 9 });
     for (const notice of map.notices) paragraph(notice, { size: 9, color: "#8a4b08" });
-    const scale = Math.min(width / map.width, 131 / map.height);
+    const legends = map.legends.map(layoutLegend);
+    const captionHeight = map.attributions ? paragraphHeight(map.attributions, 8, width) : 0;
+    const first = legends[0];
+    const imageLimit = first?.columns.length > 1
+      ? Math.min(131, Math.max(60, bottom - y - 7 - captionHeight - first.height - 0.1))
+      : 131;
+    const scale = Math.min(width / map.width, imageLimit / map.height);
     const imageWidth = map.width * scale, imageHeight = map.height * scale;
-    ensureSpace(imageHeight + 12);
+    ensureSpace(imageHeight + captionHeight + 7);
     doc.addImage(map.image, "PNG", margin + (width - imageWidth) / 2, y, imageWidth, imageHeight);
     y += imageHeight + 3;
     if (map.attributions) paragraph(map.attributions, { size: 8, color: "#4c606c" });
     y += 4;
-    for (const legend of map.legends) legendBlock(legend);
+    for (const legend of legends) legendBlock(legend);
   }
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page++) {

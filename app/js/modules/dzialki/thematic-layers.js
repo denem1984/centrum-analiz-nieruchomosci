@@ -2,6 +2,7 @@ import { checkBackend, getBackendStatus, subscribeBackendStatus } from "../../he
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { planningRequest } from "./planning-services.js";
 import { mountRasterMonitor } from "./raster-monitor.js";
+import { createParcelPanes } from "../../location/map-view.js";
 import { THEMATIC_LAYERS, THEMATIC_LEGENDS, OWNERSHIP_LEGEND, ownershipStyle, KIUT_LEGEND,
   buildOwnershipUrl, enrichOwnership, buildRwdzInfoUrl, parseRwdz } from "./thematic-services.js";
 
@@ -82,7 +83,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     if (id === "kiut" || id === "ownership") {
       entry.legend = element(document,"div",undefined,"dzialki-thematic-color-legend"); entry.legend.hidden = !input.checked;
       colorLegend(entry.legend, id === "kiut" ? KIUT_LEGEND : OWNERSHIP_LEGEND);
-      entry.legend.append(element(document, "p", id === "kiut" ? "Urządzenia techniczne mają kolor swojej sieci. Źródło: KIUT."
+      entry.legend.append(element(document, "p", id === "kiut" ? "Przybliż mapę do działki, aby zobaczyć szczegóły. KIUT pokazuje dane publikowane przez powiat. Brak symbolu nie oznacza braku przyłącza."
         : "Kolory oznaczają grupy rejestrowe. Wyłącz mapę własności, aby odsłonić rysunek planu pod działkami.", "dzialki-help"));
       container.append(entry.legend);
     }
@@ -255,11 +256,8 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     onPopupOpen(popup) { activePopup = popup; },
     attach(nextMap,nextL) {
       map = nextMap; L = nextL;
-      for (const [name,zIndex] of [["dzialki-rwdz-pane",420],["dzialki-kiut-pane",410]]) {
-        if (map.createPane && !map.getPane?.(name)) map.createPane(name);
-        const pane = map.getPane?.(name); if (pane) pane.style.zIndex = String(zIndex);
-        if (name === "dzialki-kiut-pane") pane?.classList?.add("dzialki-kiut-pane");
-      }
+      createParcelPanes(map);
+      map.getPane?.("dzialki-kiut-pane")?.classList?.add("dzialki-kiut-pane");
       for (const entry of entries.values()) sync(entry);
       map.on("moveend",viewChanged); map.on("zoomend",viewChanged);
       for (const name of ["dragstart","zoomstart","keydown"]) map.on(name,cancelPopup);
