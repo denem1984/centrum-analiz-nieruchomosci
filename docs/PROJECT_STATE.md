@@ -2,11 +2,11 @@
 
 Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — wybór Ofert do raportu Word RCN
+## Obecnie — Narzędzia w osobnym oknie
 
-Właściciel zaakceptował odbiór Render po [PR #59](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/59). W nowym etapie Word RCN pozwala dołączyć wszystkie wyniki Ofert albo tylko pozycje zaznaczone w ich tabeli. Zmiana czeka na lokalny odbiór przed scaleniem. [Scenariusz testowy i podgląd](../reports/rcn-offer-report-scope.md).
+Render na rewizji `538c3a5` zawiera [PR #60](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/60) z wyborem zakresu i wykresami Ofert w Wordzie RCN oraz [PR #61](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/61) z biblioteką Narzędzi i wspólnym kodem.
 
-Uzupełnienie układu Worda znajduje się w [PR #60](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/60). [PR #61](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/61) dodaje [Narzędzia](../reports/local-tools-library.md) ze wspólnym publicznym kodem (D46). Kolejność publikacji na Render to #60, potem #61. Podkłady mapy w Start pozostają w kolejce.
+Na gałęzi `fix/tools-new-window` pliki HTML i linki otwierają się w osobnych oknach. [Test i podgląd](../reports/local-tools-library.md). Podkłady mapy w Start pozostają w kolejce.
 
 ## Zachowanie wyników przy zmianie zakładki
 

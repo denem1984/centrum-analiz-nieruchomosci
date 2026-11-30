@@ -1,5 +1,6 @@
 import { addDashboardIcon } from "../../dashboard-icons.js";
 import { createToolsStore } from "./store.js";
+import { openHtmlTool, openLinkedTool } from "./window.js";
 
 export const TOOLS_ENTRY_CODE = "489022";
 let unlocked = false;
@@ -9,8 +10,6 @@ function mountTools(container) {
   const browser = document.defaultView;
   const store = createToolsStore(browser.indexedDB);
   let disposed = false;
-  let opening = 0;
-  let downloadUrl = null;
   let tools = [];
 
   function add(parent, tag, text = "", className = "") {
@@ -53,9 +52,9 @@ function mountTools(container) {
   pinStatus.setAttribute("role", "status");
   add(gate, "p", "Twoje narzędzia są zapisane w tej przeglądarce.", "tools-detail");
 
-  const layout = add(root, "div", "", "dashboard-layout tools-layout");
-  const sidebar = add(layout, "aside", "", "dashboard-card dashboard-sidebar");
+  const sidebar = add(root, "section", "", "dashboard-card tools-library");
   add(sidebar, "h3", "Moje narzędzia");
+  add(sidebar, "p", "Wybierz nazwę, aby otworzyć narzędzie w osobnym oknie.", "tools-detail");
   const showForm = button(sidebar, "Dodaj narzędzie", "add", "primary");
   showForm.setAttribute("aria-expanded", "false");
   const form = add(sidebar, "form", "", "tools-add");
@@ -78,39 +77,6 @@ function mountTools(container) {
   const status = add(sidebar, "p");
   status.setAttribute("role", "status");
   const list = add(sidebar, "ul", "", "tools-list");
-  const viewer = add(layout, "section", "", "dashboard-card tools-viewer");
-
-  function clearViewer() {
-    opening += 1;
-    if (downloadUrl) browser.URL.revokeObjectURL(downloadUrl);
-    downloadUrl = null;
-    viewer.replaceChildren();
-    add(viewer, "h3", "Podgląd narzędzia");
-    add(viewer, "p", "Wybierz plik HTML z listy, aby go uruchomić.", "tools-detail");
-  }
-
-  async function displayTool(tool) {
-    clearViewer();
-    const currentOpening = opening;
-    try {
-      const text = await tool.file.text();
-      if (disposed || !unlocked || currentOpening !== opening) return;
-      viewer.replaceChildren();
-      const actions = add(viewer, "header", "", "tools-viewer-header");
-      add(actions, "h3", tool.name);
-      const download = add(actions, "a", "Pobierz HTML", "dashboard-action");
-      downloadUrl = browser.URL.createObjectURL(tool.file);
-      download.href = downloadUrl;
-      download.download = tool.file.name;
-      const frame = add(viewer, "iframe");
-      frame.title = tool.name;
-      frame.setAttribute("sandbox", "allow-scripts allow-forms allow-downloads allow-modals");
-      frame.referrerPolicy = "no-referrer";
-      frame.srcdoc = text;
-    } catch {
-      if (!disposed && currentOpening === opening) status.textContent = "Nie udało się otworzyć pliku HTML.";
-    }
-  }
 
   function renderList() {
     list.replaceChildren();
@@ -122,8 +88,9 @@ function mountTools(container) {
         link.href = tool.url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
+        link.addEventListener("click", event => openLinkedTool(browser, event, link.href));
       } else {
-        button(item, tool.name).addEventListener("click", () => displayTool(tool));
+        button(item, tool.name, "external").addEventListener("click", () => openHtmlTool(browser, tool, status));
       }
       const remove = button(item, "Usuń", "remove");
       remove.setAttribute("aria-label", "Usuń " + tool.name);
@@ -134,7 +101,6 @@ function mountTools(container) {
           await store.remove(tool.id);
           if (disposed || !unlocked) return;
           tools = tools.filter(item => item.id !== tool.id);
-          clearViewer();
           renderList();
           status.textContent = "Usunięto narzędzie.";
         } catch {
@@ -147,8 +113,7 @@ function mountTools(container) {
 
   async function showUnlocked() {
     gate.hidden = true;
-    layout.hidden = lock.hidden = false;
-    clearViewer();
+    sidebar.hidden = lock.hidden = false;
     status.textContent = "Wczytywanie zapisanych narzędzi…";
     try {
       const saved = await store.list();
@@ -163,10 +128,9 @@ function mountTools(container) {
 
   function showLocked() {
     gate.hidden = false;
-    layout.hidden = lock.hidden = true;
+    sidebar.hidden = lock.hidden = true;
     list.replaceChildren();
     tools = [];
-    clearViewer();
     pinStatus.textContent = "";
   }
 
@@ -254,7 +218,6 @@ function mountTools(container) {
   else showLocked();
   return () => {
     disposed = true;
-    clearViewer();
     store.close();
   };
 }
