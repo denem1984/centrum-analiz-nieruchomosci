@@ -57,7 +57,8 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
 
   const links = fake.document.getElementById("module-nav")
     .children.filter((element) => element.tagName === "a");
-  assert.equal(links.length, 7);
+  assert.equal(links.length, 8);
+  assert.ok(links.some(link => link.dataset.moduleLink === "narzedzia" && link.href === "#/narzedzia"));
   assert.ok(links.every(link => link.querySelector("svg")?.getAttribute("aria-hidden") === "true"));
   assert.match(fake.document.getElementById("start-form").className, /dashboard-card/);
   assert.equal(appVersion.textContent, "Centrum Analiz Nieruchomości · wersja M4b.4");

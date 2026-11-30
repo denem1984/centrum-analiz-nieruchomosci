@@ -291,6 +291,16 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Właściciel zatwierdził dwa zakresy. Domyślny obejmuje wszystkie wyniki Ofert po filtrach i usunięciu duplikatów. Drugi obejmuje pozycje zaznaczone w tabeli Ofert. Wymaga zaznaczenia co najmniej jednej pozycji.
 - Word podaje zakres i liczebność próby. Statystyki liczy osobno dla każdego zakresu. Wybór oferty zachowuje się przy zmianie modułu w tej samej lokalizacji. Nowe wyszukiwanie Ofert usuwa poprzednie zaznaczenia. [Test i podgląd](reports/rcn-offer-report-scope.md).
 
+## D45 — Narzędzia z plików i linków (2026-11-30)
+
+- Nazwane pliki HTML i linki użytkownik dodaje we własnej przeglądarce. Pliki są przechowywane lokalnie i otwierane w izolowanej ramce. Linki otwierają się w nowej karcie.
+- Zakładkę otwiera lokalny kod złożony z 4–8 cyfr. Użytkownik ustawia go przy pierwszym wejściu na danym adresie i w danym profilu. Kod blokuje interfejs. Dane przeglądarki nie są przez niego szyfrowane. [Próba ręczna](reports/local-tools-library.md).
+
+## D46 — Wspólny publiczny kod Narzędzi (2026-11-30)
+
+- Właściciel wybrał jeden jawny kod Narzędzi publikowany w statycznej aplikacji. Od pierwszego wejścia zakładka wymaga tego samego kodu na każdym komputerze. Zastępuje to indywidualne ustawianie kodu z D45.
+- Biblioteka plików i linków pozostaje lokalna dla danej przeglądarki i adresu. Kod blokuje interfejs Narzędzi i nie jest poświadczeniem do konta.
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.
