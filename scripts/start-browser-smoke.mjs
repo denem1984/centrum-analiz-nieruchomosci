@@ -13,12 +13,13 @@ import { openSmokeBudget } from "./smoke-budget.mjs";
 
 const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
 const publicFlag = scenario === "--public-map";
-const mapLayout = scenario === "--maps-layout";
+const startBasemaps = scenario === "--start-basemaps";
+const mapLayout = scenario === "--maps-layout" || startBasemaps;
 const dashboardLayout = scenario === "--dashboard-layout";
 const preciseZoom = scenario === "--precise-zoom";
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
   && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || scenario === "--street-search"),
-  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom]');
+  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "start-browser-smoke");
@@ -29,6 +30,7 @@ const tasks = {
   "--dashboard-layout": "dashboard-layout-a",
   "--precise-zoom": "precise-map-zoom",
   "--street-search": "start-place-street-search",
+  "--start-basemaps": "start-podklady-legenda-rcn",
 };
 const task = tasks[scenario] ?? "start-m3c";
 const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
@@ -288,6 +290,35 @@ try {
   await evaluate("change('voiv','28'), change('county','2862'), change('commune','2862011'), id('form').requestSubmit()");
   await check("id('map-caption').textContent.includes('Granica gminy') && document.querySelector('#start-map .leaflet-overlay-pane path')");
   if (mapLayout) await check("startFlights.length === 1 && startFlights[0] === 6");
+  if (startBasemaps) {
+    const select = "id('map-layers').querySelector('select')";
+    const values = ["osm", "topographic", "gray", "high", "current", "esri", "archive"];
+    assert.deepEqual(await evaluate(`Array.from(${select}.options, opt => opt.value)`), values);
+    assert.equal(await evaluate(`(${select}).value`), "osm");
+    assert.ok(await evaluate(`id('map-layers').querySelector('summary').textContent.trim() === 'Podkłady mapy'
+      && id('map-layers').querySelectorAll('summary').length === 1
+      && !id('map-layers').querySelector('input[type=checkbox]')
+      && !id('map').querySelector('[class*=dzialki]')
+      && id('map-layers').getBoundingClientRect().bottom <= id('map').getBoundingClientRect().top`));
+    const setBase = (value) => evaluate(`(${select}).value = "${value}", (${select}).dispatchEvent(new Event('change'))`);
+    const tile = (service) => `id('map').querySelector('img.leaflet-tile-loaded[src*="${service}/MapServer/tile/"]')`;
+    await setBase("topographic");
+    await check(tile("World_Topo_Map"));
+    await setBase("gray");
+    await check(`${tile("World_Light_Gray_Base")} && ${tile("World_Light_Gray_Reference")} && !${tile("World_Topo_Map")}`);
+    await sleep(1500);
+    assert.ok(await evaluate("id('map').querySelector('.leaflet-overlay-pane path')"));
+    assert.ok(await evaluate("id('map').querySelector('.leaflet-control-attribution').textContent.includes('Esri')"));
+    await screenshot("start-podklady");
+    await setBase("archive");
+    await check("!id('map-layers').querySelectorAll('label')[1].hidden && id('map').querySelector('img.leaflet-tile-loaded[src*=\"StandardResolutionTime\"]')");
+    await setBase("osm");
+    await check("id('map-layers').querySelectorAll('label')[1].hidden && id('map').querySelector('img.leaflet-tile-loaded[src*=\"tile.openstreetmap.org\"]')");
+    for (const service of ["World_Topo_Map", "Canvas/World_Light_Gray_Base", "Canvas/World_Light_Gray_Reference"]) {
+      const path = "/ArcGIS/rest/services/" + service + "/MapServer/tile/";
+      assert.ok([...mapRequests].some((url) => new URL(url).origin + new URL(url).pathname.replace(/\d+\/\d+\/\d+$/, "") === "https://server.arcgisonline.com" + path));
+    }
+  }
   await screenshot("obszar-desktop");
   await evaluate("go('gminy')");
   await check("part('gminy','target')?.value === 'Olsztyn' && !part('gminy','filters').disabled");

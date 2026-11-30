@@ -245,13 +245,60 @@ try {
       offersSection.getElementsByTagNameNS(ns, "titlePg").length,
     ];
   })()`), ["RCN bazowy", "sectPr", true, true, true, true, true, true, "rId7", "rIdFooterOferty1", "1", false, 1, 0]);
+  const mapRecords = [
+    { lat: 53.77, lon: 20.48, price_m2: 1000 },
+    { lat: 53.78, lon: 20.49, price_m2: "5000" },
+    { lat: 53.79, lon: 20.5, price_m2: null },
+    { lat: null, lon: null, price_m2: 12000 },
+  ];
+  assert.deepEqual(await evaluate(`await (async () => {
+    const { appendRcnMapLegend } = await import("/js/modules/rcn/report-word-map-legend.js");
+    const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const packageRel = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const drawing = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    const parse = (xml) => new DOMParser().parseFromString(xml, "application/xml");
+    const records = ${JSON.stringify(mapRecords)};
+    const outcomes = [];
+    for (const [width, height, input] of [
+      [980, 560, records], [1200, 700, records], [980, 560, records.slice(0, 1)], [980, 560, records.slice(2)], [980, 559, records],
+    ]) {
+      const doc = parse('<w:body xmlns:w="' + word + '" xmlns:r="' + rel + '" xmlns:a="' + drawing + '">'
+        + '<w:p><w:r><w:drawing><a:blip r:embed="rId3"/></w:drawing></w:r></w:p>'
+        + '<w:p><w:r><w:t>Rys. 3. Rozmieszczenie transakcji przyjętych do analizy</w:t></w:r></w:p>'
+        + '<w:p><w:r><w:t>Opis mapy</w:t></w:r></w:p></w:body>');
+      const cfb = window.XLSX.CFB;
+      const archive = cfb.utils.cfb_new();
+      const canvas = Object.assign(document.createElement("canvas"), { width, height });
+      const png = await new Promise((resolve) => canvas.toBlob(resolve));
+      cfb.utils.cfb_add(archive, "word/media/map.png", new Uint8Array(await png.arrayBuffer()));
+      cfb.utils.cfb_add(archive, "word/_rels/document.xml.rels", new TextEncoder().encode(
+        '<Relationships xmlns="' + packageRel + '"><Relationship Id="rId3" Type="' + rel + '/image" Target="media/map.png"/></Relationships>',
+      ));
+      const added = appendRcnMapLegend(doc.documentElement, input, cfb, archive, window);
+      if (!added) { outcomes.push(false); continue; }
+      const legend = doc.documentElement.children[2];
+      const swatches = Array.from(legend.children).filter(node => node.textContent === "●")
+        .map(node => node.getElementsByTagNameNS(word, "color")[0].getAttributeNS(word, "val"));
+      outcomes.push([swatches, legend.textContent.replace(/\\s+/g, " ").trim(),
+        doc.getElementsByTagNameNS(word, "keepNext").length,
+        appendRcnMapLegend(doc.documentElement, input, cfb, archive, window)]);
+    }
+    return outcomes;
+  })()`), [
+    [["2563EB", "06B6D4", "FACC15", "DC2626", "7C3AED"], "Cena transakcyjna za m² [zł] ● 1000 ● 2400 ● 3600 ● 5000 ● Brak stawki", 2, false],
+    [["286EBE", "895C7D", "EB4B3C", "465A78"], "Cena transakcyjna za m² [zł] ● 1000 ● 3000 ● 5000 ● Brak stawki", 2, false],
+    [["7C3AED"], "Cena transakcyjna za m² [zł] ● 1000 (jedyna stawka na mapie)", 2, false],
+    [["7C3AED"], "Cena transakcyjna za m² [zł] ● Brak stawki", 2, false],
+    false,
+  ]);
   if (baseWord) {
     const base64 = await readFile(baseWord, "base64");
     const outputBase64 = await evaluate(`await (async () => {
       const { prepareRcnWord } = await import("/js/modules/rcn/report-word.js");
       const base = Uint8Array.from(atob(${JSON.stringify(base64)}), char => char.charCodeAt(0));
       const result = await prepareRcnWord(new Blob([base]), ${JSON.stringify(offersFixture)},
-        { date_from: '2026-01-05', date_to: '2026-01-18' }, window.XLSX.CFB, window);
+        { date_from: '2026-01-05', date_to: '2026-01-18' }, window.XLSX.CFB, window, ${JSON.stringify(mapRecords)});
       const bytes = new Uint8Array(await result.arrayBuffer());
       let binary = "";
       for (let start = 0; start < bytes.length; start += 32768) {
@@ -262,6 +309,8 @@ try {
     const updated = Buffer.from(outputBase64, "base64");
     checkWordExportParts(cfb.read(Buffer.from(base64, "base64"), { type: "buffer" }),
       cfb.read(updated, { type: "buffer" }), { combined: true });
+    const xml = wordPart(cfb.read(updated, { type: "buffer" }), "word/document.xml");
+    assert.match(xml, /Rozmieszczenie transakcji przyjętych do analizy[\s\S]*Cena transakcyjna za m² \[zł\][\s\S]*Brak stawki[\s\S]*Analiza cen ofertowych/);
     await writeFile(join(output, "raport_rcn_z_ofertami_kontrola.docx"), updated);
   }
   await evaluate("change(rcn('reportOffersScope'), 'selected'), rcn('reportOffersScope').scrollIntoView({block:'center'})");

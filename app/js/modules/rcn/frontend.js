@@ -2576,7 +2576,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         if (!res.ok) throw new Error(await res.text() || "Błąd raportu Word");
         blob = await res.blob();
       }
-      blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window);
+      blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records);
       signal.throwIfAborted();
       const url = URL.createObjectURL(blob);
       const a = root.ownerDocument.createElement("a");

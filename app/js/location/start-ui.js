@@ -132,10 +132,10 @@ export function mountSharedStart(container, ctx) {
   const mapTitle = element("h3", mapSection, "Lokalizacja na mapie");
   mapTitle.className = "dashboard-section-title";
   addDashboardIcon(mapTitle, "dzialki");
+  const mapLayers = element("div", mapSection, "", "map-layers");
   const canvas = element("div", mapSection, "", "map");
   canvas.setAttribute("aria-label", "Mapa wybranej lokalizacji");
   const caption = element("p", mapSection, "Wybierz lokalizację, aby zobaczyć ją na mapie.", "map-caption");
-  const mapLayers = element("div", mapSection, "", "map-layers");
   let unmountLayers;
 
   function report(text) { status.textContent = text; }
@@ -469,7 +469,7 @@ export function mountSharedStart(container, ctx) {
         .setView(POLAND_VIEW.center, POLAND_VIEW.zoom);
       enablePreciseMapZoom(map);
       showMap(visible);
-      if (!ctx.startDemo) unmountLayers = mountMapLayerPanel(mapLayers, map, L);
+      if (!ctx.startDemo) unmountLayers = mountMapLayerPanel(mapLayers, map, L, { basemapsOnly: true });
     }).catch(() => { if (!signal.aborted) caption.textContent = "Nie udało się załadować mapy."; });
   }
   void (async () => {
