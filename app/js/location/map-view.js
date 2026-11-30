@@ -6,8 +6,8 @@ export function locationMapView(point, fallbackZoom = 16) {
 }
 
 export function createParcelPanes(map) {
-  for (const [name, zIndex] of [["kiut", 410], ["rwdz", 420], ["ownership", 425], ["parcels", 430],
-    ["buildings", 435], ["selection", 440], ["labels", 450]]) {
+  for (const [name, zIndex] of [["rwdz", 420], ["ownership", 425], ["parcels", 430],
+    ["buildings", 435], ["selection", 440], ["kiut", 445], ["labels", 450]]) {
     const id = "dzialki-" + name + "-pane";
     const pane = map.getPane?.(id) ?? map.createPane?.(id);
     if (!pane) continue;

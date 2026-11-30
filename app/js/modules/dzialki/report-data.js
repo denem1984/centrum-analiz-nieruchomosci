@@ -92,18 +92,19 @@ export function reportMapLayers(state) {
   ];
 }
 
-export function reportMapLegends(state, planningHelp) {
+export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []) {
   const legends = [];
   if (state.thematicLayers.ownership) legends.push({
     label: "Mapa własności - grupy rejestrowe",
     rows: OWNERSHIP_LEGEND,
+    columns: 2,
   });
   if (state.thematicLayers.kiut) legends.push({ label: "Sieci uzbrojenia terenu (KIUT)", rows: KIUT_LEGEND });
-  if (state.planningLayers.mpzp) {
+  if (state.planningLayers.mpzp && visiblePlanningLayers.includes("mpzp")) {
     legends.push({ label: "Orientacyjne oznaczenia MPZP", rows: [[null, planningHelp]] });
   }
   const pog = ["pogAdopted", "pogDraftRu", "pogDraftGugik"]
-    .filter(id => state.planningLayers[id]).map(id => PLANNING_LAYERS[id].label);
+    .filter(id => state.planningLayers[id] && visiblePlanningLayers.includes(id)).map(id => PLANNING_LAYERS[id].label);
   if (pog.length) {
     legends.push({
       label: "Oznaczenia stref planu ogólnego (POG)",

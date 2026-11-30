@@ -48,6 +48,7 @@ function collectMapElements(mapNode, frame) {
         if (node.matches(TILE_SELECTOR)) {
           if (!node.classList.contains("leaflet-tile-loaded")) continue;
           items.push({ kind: "tile", node, opacity, bounds, source: node.currentSrc || node.src,
+            filter: computed.filter, planningLayer: node.dataset.reportPlanningLayer,
             base: pane.classList.contains("leaflet-tile-pane") });
         } else if (node.localName === "svg") {
           const vector = node.cloneNode(true);
@@ -68,11 +69,50 @@ function collectMapElements(mapNode, frame) {
   return items;
 }
 
+function planningCoverage(document, frame) {
+  const masks = new Map();
+  const scale = Math.min(1, 512 / Math.max(frame.width, frame.height));
+  function draw(item, image) {
+    const { x, y, width, height } = item.bounds;
+    for (const [layer, mask] of masks) {
+      if (layer === item.planningLayer) continue;
+      mask.globalCompositeOperation = "destination-out";
+      mask.globalAlpha = item.opacity;
+      mask.drawImage(image, x, y, width, height);
+    }
+    if (!item.planningLayer) return;
+    if (!masks.has(item.planningLayer)) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(frame.width * scale);
+      canvas.height = Math.ceil(frame.height * scale);
+      const mask = canvas.getContext("2d", { willReadFrequently: true });
+      mask.scale(scale, scale);
+      masks.set(item.planningLayer, mask);
+    }
+    const mask = masks.get(item.planningLayer);
+    mask.globalCompositeOperation = "source-over";
+    mask.globalAlpha = item.opacity;
+    mask.drawImage(image, x, y, width, height);
+  }
+  function visibleLayers() {
+    return [...masks].flatMap(([layer, mask]) => {
+      const { width, height } = mask.canvas;
+      const pixels = mask.getImageData(0, 0, width, height).data;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] > 0) return [layer];
+      }
+      return [];
+    });
+  }
+  return { draw, visibleLayers };
+}
+
 export async function captureReportMap(mapNode, signal) {
   const document = mapNode.ownerDocument;
   const frame = mapNode.getBoundingClientRect();
   if (frame.width < 1 || frame.height < 1) throw new Error("Mapa nie jest widoczna.");
   const items = collectMapElements(mapNode, frame);
+  const coverage = planningCoverage(document, frame);
   const attributions = mapNode.querySelector(".leaflet-control-attribution")?.textContent.trim() ?? "";
   const notices = [];
   const canvas = document.createElement("canvas");
@@ -114,14 +154,20 @@ export async function captureReportMap(mapNode, signal) {
       } else if (image) {
         try {
           ctx.globalAlpha = item.opacity;
+          ctx.filter = item.filter || "none";
           ctx.drawImage(image, x, y, width, height);
+          coverage.draw(item, image);
           if (item.base) baseCount += 1;
         } catch { missing += 1; }
-        finally { ctx.globalAlpha = 1; }
+        finally {
+          ctx.globalAlpha = 1;
+          ctx.filter = "none";
+        }
       } else missing += 1;
     }
   }
   if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
   if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
-  return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"), attributions, notices };
+  return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"),
+    attributions, notices, visiblePlanningLayers: coverage.visibleLayers() };
 }

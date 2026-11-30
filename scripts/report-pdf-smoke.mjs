@@ -25,6 +25,64 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
   await waitForMap(origin);
   await setZoom();
   const empty = await report();
+  const coverage = await evaluate(`(async () => {
+    const { captureReportMap } = await import("/js/modules/dzialki/report-snapshot.js");
+    const frame = document.createElement("section");
+    frame.style.cssText = "position:fixed;left:0;top:0;width:100px;height:80px;";
+    document.body.append(frame);
+    const signal = new AbortController().signal;
+    function tile(z, planningLayer, base = false) {
+      const pane = document.createElement("div");
+      pane.className = "leaflet-pane" + (base ? " leaflet-tile-pane" : "");
+      pane.style.zIndex = z;
+      const tile = document.createElement("canvas");
+      tile.className = "leaflet-tile leaflet-tile-loaded";
+      tile.width = 100;
+      tile.height = 80;
+      tile.style.cssText = "position:absolute;left:0;top:0;width:100px;height:80px";
+      if (planningLayer) tile.dataset.reportPlanningLayer = planningLayer;
+      pane.append(tile);
+      frame.append(pane);
+      return tile;
+    }
+    function fill(tile, x, y, width, height, color) {
+      const ctx = tile.getContext("2d");
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, width, height);
+    }
+    try {
+      fill(tile(200, null, true), 0, 0, 100, 80, "#fff");
+      const mpzp = tile(400, "mpzp");
+      const noPlan = await captureReportMap(frame, signal);
+      fill(mpzp, 5, 5, 25, 30, "#aaa");
+      fill(tile(401, "pogAdopted"), 50, 5, 30, 30, "#cce");
+      const plan = await captureReportMap(frame, signal);
+      const cover = tile(425);
+      fill(cover, 0, 0, 40, 40, "#fff");
+      const ownership = await captureReportMap(frame, signal);
+      const network = tile(445);
+      fill(network, 10, 10, 5, 10, "#0000ff");
+      network.style.filter = "brightness(0)";
+      const withNetwork = await captureReportMap(frame, signal);
+      const screenshot = new Image();
+      screenshot.src = withNetwork.image;
+      await screenshot.decode();
+      const painted = document.createElement("canvas");
+      painted.width = screenshot.width;
+      painted.height = screenshot.height;
+      const paintedContext = painted.getContext("2d");
+      paintedContext.drawImage(screenshot, 0, 0);
+      const pixel = [...paintedContext.getImageData(24, 24, 1, 1).data];
+      return { empty: noPlan.visiblePlanningLayers, visible: plan.visiblePlanningLayers,
+        covered: ownership.visiblePlanningLayers, pixel };
+    } finally { frame.remove(); }
+  })()`);
+  assertions.push(
+    { name: "Legenda korzysta z widocznego MPZP i POG, a pomija pusty lub zasłonięty raster",
+      pass: JSON.stringify(coverage.empty) === "[]" && JSON.stringify(coverage.visible) === '["mpzp","pogAdopted"]'
+        && JSON.stringify(coverage.covered) === '["pogAdopted"]' },
+    { name: "PNG raportu zachowuje filtr kontrastu warstwy", pass: coverage.pixel.join(",") === "0,0,0,255" },
+  );
   await evaluate(`(()=>{const el=document.querySelector('.dzialki-map'),r=el.getBoundingClientRect();
     el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+r.width/2,clientY:r.top+70}));})()`);
   await click("menu-add-parcel");
@@ -36,10 +94,24 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
   await click("pdf-add-map");
   const captured = await waitFor(state => state.maps === 1);
   let planning = null;
-  const expectedMaps = planningReview ? 2 : 1;
+  const expectedMaps = 2;
   if (planningReview) {
     planning = await inspectPlanningPresentation({ evaluate, command, sleep, capture });
     assertions.push(...planning.assertions);
+    await click("pdf-add-map");
+    await waitFor(state => state.maps === expectedMaps);
+  } else {
+    await evaluate(`(() => {
+      for (const [selector, checked] of [['[data-planning-layer="mpzp"]', false],
+        ['[data-thematic-layer="kiut"]', false], ['[data-thematic-layer="ownership"]', true]]) {
+        const input = document.querySelector(selector);
+        input.checked = checked;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    })()`);
+    for (let i = 0; i < 40 && !await evaluate("document.querySelector('.dzialki-ownership-shape')"); i++) await sleep(250);
+    assertions.push({ name: "Widok własności zawiera fikcyjny poligon grupy rejestrowej",
+      pass: !!await evaluate("document.querySelector('.dzialki-ownership-shape')") });
     await click("pdf-add-map");
     await waitFor(state => state.maps === expectedMaps);
   }

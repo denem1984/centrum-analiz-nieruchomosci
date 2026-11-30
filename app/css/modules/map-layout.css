@@ -65,7 +65,9 @@
   white-space: nowrap;
   text-shadow: 0 0 2px #fff, 1px 1px 1px #fff, -1px -1px 1px #fff;
 }
-.dzialki-kiut-pane img { filter: drop-shadow(0 0 .6px #000d) drop-shadow(0 0 .6px #000d) saturate(1.7) contrast(1.25); }
+.dzialki-kiut-pane img {
+  filter: saturate(1.25) contrast(1.12) drop-shadow(0 0 .6px #fffffff0) drop-shadow(0 0 .5px #172b3ab3);
+}
 @media (max-width: 840px) {
   :root { --analysis-mobile-map-height: clamp(20rem, 62dvh, 32rem); }
 }

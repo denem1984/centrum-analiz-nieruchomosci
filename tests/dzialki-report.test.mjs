@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { collectReportParcel, reportMapLegends } from "../app/js/modules/dzialki/report-data.js";
 import { getDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { buildMapClickFeatureInfoUrl } from "../app/js/modules/dzialki/egib-layers.js";
 import { buildParcelUrl } from "../app/js/modules/dzialki/search.js";
 import { buildMpzpInfoUrl, buildDzinfoUrl } from "../app/js/modules/dzialki/planning-services.js";
+import { createParcelPdf } from "../app/js/modules/dzialki/report-pdf.js";
 
 test("raport mapowy korzysta ze sprawdzonych URL-i i jawnie oznacza niepełny MPZP", async () => {
   const point = { lat: 53.15, lng: 16.74 };
@@ -52,13 +54,32 @@ test("raport odróżnia legendy MPZP od POG dla każdego zapisanego widoku", () 
   assert.deepEqual(reportMapLegends(state, "MN - test"), []);
   for (const key of ["pogAdopted", "pogDraftRu", "pogDraftGugik"]) {
     const pog = { ...state, planningLayers: { [key]: true } };
-    const legends = reportMapLegends(pog, "MN - test");
+    const legends = reportMapLegends(pog, "MN - test", [key]);
     assert.equal(legends.length, 1);
     assert.match(legends[0].label, /POG/);
     assert.match(legends[0].rows[2][1], /^SJ - strefa/);
     assert.equal(legends[0].rows.length, 14);
   }
-  assert.match(reportMapLegends({ ...state, planningLayers: { mpzp: true } }, "MN - test")[0].label, /MPZP/);
-  assert.deepEqual(reportMapLegends({ ...state, planningLayers: { mpzp: true, pogAdopted: true, pogDraftGugik: true } }, "MN")
+  const enabled = { ...state, planningLayers: { mpzp: true, pogAdopted: true, pogDraftGugik: true } };
+  assert.deepEqual(reportMapLegends(enabled, "MN - test", []), []);
+  const onlyPog = reportMapLegends(enabled, "MN", ["pogAdopted"]);
+  assert.equal(onlyPog.length, 1);
+  assert.match(onlyPog[0].rows[0][1], /uchwalony/);
+  assert.doesNotMatch(onlyPog[0].rows[0][1], /projektowany/);
+  assert.deepEqual(reportMapLegends(enabled, "MN", ["mpzp", "pogAdopted", "pogDraftGugik"])
     .map(legend => legend.label), ["Orientacyjne oznaczenia MPZP", "Oznaczenia stref planu ogólnego (POG)"]);
+});
+
+test("widok własności i wszystkie 17 grup mieszczą się na jednej stronie PDF", async () => {
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==";
+  const state = { ...getDzialkiState(), thematicLayers: { ownership: true }, planningLayers: { mpzp: true } };
+  const legends = reportMapLegends(state, "MN", []);
+  assert.equal(legends.length, 1);
+  assert.equal(legends[0].rows.length, 17);
+  const view = { image, width: 900, height: 920, layers: ["OpenStreetMap", "Numery działek", "Mapa własności"],
+    attributions: "Leaflet | OpenStreetMap | GUGiK / Geoportal", notices: ["Niepełny obraz: pominięte elementy mapy: 2."], legends };
+  const doc = createParcelPdf(jsPDF, font.toString("base64"), [{ id: "998877_2.0001.1", fields: [] }], [view]);
+  assert.equal(doc.getNumberOfPages(), 2);
 });

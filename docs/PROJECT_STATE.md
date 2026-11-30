@@ -2,7 +2,11 @@
 
 Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — wspólny katalog Narzędzi
+## Obecnie — przyłącza i legendy PDF w Działkach
+
+Gałąź `fix/dzialki-kiut-pdf` poprawia czytelność sieci KIUT, ogranicza legendy planowania do widocznych warstw i mieści całą legendę własności na stronie z mapą. [Test i podgląd](../reports/dzialki-kiut-pdf.md).
+
+## Wspólny katalog Narzędzi
 
 Render na rewizji `538c3a5` zawiera [PR #60](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/60) z wyborem zakresu i wykresami Ofert w Wordzie RCN oraz [PR #61](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/61) z biblioteką Narzędzi i wspólnym kodem.
 

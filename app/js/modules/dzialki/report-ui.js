@@ -114,7 +114,7 @@ export function mountParcelPdf(container, { getMapNode, planningHelp, getLayerNo
       const map = await capture(mapNode, lifetime.signal);
       lifetime.signal.throwIfAborted();
       map.notices.push(...notices);
-      snapshots.push({ ...map, layers: reportMapLayers(state), legends: reportMapLegends(state, planningHelp) });
+      snapshots.push({ ...map, layers: reportMapLayers(state), legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers) });
       return map.notices.length ? "Dodano niepełny widok mapy. PDF wskaże braki." : "Dodano widok mapy do raportu.";
     }, "Nie udało się zapisać widoku mapy. Spróbuj ponownie po wczytaniu warstw.");
   }
