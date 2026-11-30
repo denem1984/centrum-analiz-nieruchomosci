@@ -27,6 +27,7 @@ function locationKey(location) {
 export function createCombinedReportStore() {
   let activeKey = null;
   const results = new Map();
+  const listeners = new Set();
   return {
     useLocation(location) {
       const key = locationKey(location);
@@ -39,7 +40,12 @@ export function createCombinedReportStore() {
       const { state, source, rows } = result;
       if (!Object.hasOwn(REPORT_STATES, state) || state === "missing") return false;
       results.set(id, { state, source, rows: [...rows] });
+      for (const listener of listeners) listener(id);
       return true;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
     read(location) {
       if (!activeKey || locationKey(location) !== activeKey) return null;

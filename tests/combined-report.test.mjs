@@ -14,6 +14,8 @@ const location = {
 
 test("raport gromadzi pięć modułów dla tego samego kontekstu i odrzuca spóźniony wynik", () => {
   const store = createCombinedReportStore();
+  const saved = [];
+  const unsubscribe = store.subscribe((id) => saved.push(id));
   const result = { state: "ready", source: "Dane przykładowe", rows: ["Dane testowe."] };
   assert.equal(store.read(null), null);
   store.useLocation(location);
@@ -26,7 +28,11 @@ test("raport gromadzi pięć modułów dla tego samego kontekstu i odrzuca spó�
   other.place.simc7 = "0223456";
   store.useLocation(other);
   assert.equal(store.save(location, "gminy", result), false);
+  assert.deepEqual(saved, ["gminy"]);
   assert.ok(store.read(other).sections.every(({ state }) => state === "missing"));
+  unsubscribe();
+  assert.ok(store.save(other, "rcn", result));
+  assert.deepEqual(saved, ["gminy"]);
   store.useLocation(null);
   store.useLocation(location);
   assert.ok(store.read(location).sections.every(({ state }) => state === "missing"));

@@ -1,6 +1,7 @@
 import { normalizeQuery } from "./normalize.js";
 
 let latestOffers;
+const listeners = new Set();
 
 export function offersPlace(location) {
   if (!location?.place) return null;
@@ -45,6 +46,12 @@ export function summarizeOffers(result, query, place, { demo, now = new Date() }
 
 export function saveOffersReport(summary) {
   latestOffers = summary;
+  for (const listener of listeners) listener();
+}
+
+export function subscribeOffersReport(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 function offerType(params) {

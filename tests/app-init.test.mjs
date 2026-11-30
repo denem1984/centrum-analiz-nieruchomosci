@@ -117,10 +117,36 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   assert.equal(fake.document.querySelectorAll("[data-report-section]").length, 5);
   assert.ok(fake.document.getElementById("combined-download"));
   assert.ok(fake.document.getElementById("combined-download").querySelector("svg"));
+  const { combinedReport } = await import("../app/js/location/combined-report.js");
+  const offerSection = fake.document.querySelector('[data-report-section="oferty"]');
+  assert.ok(combinedReport.save(contextStore.get(), "oferty", { state: "ready", rows: ["Wynik z testu."] }));
+  assert.equal(offerSection.dataset.reportState, "ready");
+  assert.match(offerSection.textContent, /Wynik z testu\./);
+
+  const navigate = (route, hash = contextHash) => {
+    fake.window.location.hash = hash.replace("#/start", "#/" + route);
+    fake.window.dispatch("hashchange");
+  };
+  navigate("oferty");
+  const offers = fake.document.querySelector("[data-oferty]");
+  assert.ok(offers);
+  navigate("podobne");
+  assert.equal(fake.document.querySelector("[data-oferty]"), null);
+  navigate("oferty");
+  assert.equal(fake.document.querySelector("[data-oferty]"), offers);
 
   fake.document.getElementById("clear-location").click();
   assert.equal(fake.document.getElementById("location-summary").textContent, "Nie wybrano lokalizacji");
   assert.doesNotMatch(fake.window.location.hash, /\?ctx=/);
+  navigate("oferty");
+  assert.notEqual(fake.document.querySelector("[data-oferty]"), offers);
+  navigate("gminy");
+  const gminy = fake.document.querySelector("[data-gminy]");
+  assert.ok(gminy);
+  navigate("start", "#/start");
+  assert.equal(fake.document.querySelector("[data-gminy]"), null);
+  navigate("gminy");
+  assert.notEqual(fake.document.querySelector("[data-gminy]"), gminy);
 
   fake.window.location.hash = "#/rcn";
   fake.window.dispatch("hashchange");

@@ -41,7 +41,7 @@ function labelNode(document, className, lines) {
 export function createSimilarMap(L, element, { demo, initialView, onPick, onTileStatus, mapLayers }) {
   const document = element.ownerDocument;
   const { center, zoom } = initialView ?? (demo ? { center: [53.775, 20.48], zoom: 12 } : POLAND_VIEW);
-  const map = L.map(element, MAP_ZOOM_OPTIONS)
+  const map = L.map(element, { ...MAP_ZOOM_OPTIONS, trackResize: typeof ResizeObserver !== "function" })
     .setView(center, zoom);
   enablePreciseMapZoom(map);
   L.control.scale({ imperial: false }).addTo(map);
@@ -150,8 +150,11 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
       }
     },
   });
-  map.on("moveend", () => render(lastProperties, lastOptions));
-  const resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => map.invalidateSize({ pan: false })) : null;
+  const redraw = () => render(lastProperties, lastOptions);
+  map.on("moveend", redraw);
+  const resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+    if (element.isConnected) map.invalidateSize({ pan: false });
+  }) : null;
   resize?.observe(element);
 
   return {
@@ -171,6 +174,7 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
       resize?.disconnect();
       stopTileStatus?.();
       unmountLayers?.();
+      map.off("moveend", redraw);
       map.remove();
     },
   };
