@@ -18,7 +18,7 @@ M3c według D39 obejmuje formularz i mapę Startu, wspólną lokalizację jednos
 
 **Wspólny wygląd.** Wariant A obejmuje kompaktową nawigację, panele ustawień po lewej, mapy lub wyniki po prawej oraz wspólną hierarchię tekstu i ikon. [Wyniki i lokalny podgląd](reports/dashboard-layout-a.md).
 
-**Precyzyjny zoom map — kolejny etap.** Porównać drobniejsze kroki przy powiększaniu i pomniejszaniu w Starcie, Działkach, RCN i Podobnych. Propozycja do sprawdzenia to Shift + kółko nad mapą i dostępna z klawiatury regulacja na ekranie. [Kryteria zoomu](docs/shared-location-start.md#precyzyjne-przybliżanie-i-oddalanie).
+**Precyzyjny zoom map.** Start, Działki, RCN i Podobne używają zwykłego scrolla do standardowego zoomu. Shift + scroll robi mniejsze kroki wokół kursora. [Wyniki i lokalny podgląd](reports/precise-map-zoom.md).
 
 D30 wymaga podsumowania, lokalnego podglądu, estymacji i akceptacji po większych etapach. D31 pomija rodzinę działek opartą na wspólnym numerze. D32 ustala wykorzystanie obecnego kodu i danych RCN z R2, z poprawkami prezentacji. D43 przywraca dotychczasowe raporty bez AI i ujednolica termin „kondygnacja” w Wordzie RCN. [Odbiór poprawki](reports/rcn-word-levels.md)
 

@@ -1,12 +1,14 @@
 # Stan projektu — Centrum Analiz Nieruchomości
 
-Aktualizacja: 2026-11-29. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
+Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — spójny pulpit wariantu A
+## Obecnie — precyzyjny zoom czterech map
+
+Właściciel zatwierdził wariant A. [PR #54](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/54) scalono jako `0147000`. Start, Działki, RCN i Podobne obsługują standardowy zoom rolką oraz precyzyjne przybliżanie i oddalanie za pomocą Shift + scroll wokół kursora. [Ręczny odbiór i podgląd](../reports/precise-map-zoom.md).
 
 Właściciel zaakceptował etap map. [PR #53](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/53) scalono jako `5142df7`. W podglądzie wariantu A Start, Oferty, Gminy i Raport mają ustawienia po lewej oraz mapę lub wyniki po prawej. Powłoka i moduły mają wspólną typografię i oznaczenia narzędzi, w tym w menu Działek. [Ręczny odbiór i podgląd](../reports/dashboard-layout-a.md).
 
-W kolejce jest precyzyjny zoom wspólny dla czterech map. W ręcznym odbiorze pozostaje też sprawdzenie rzeczywistych usług warstw w nowych widokach. [Założenia zoomu](shared-location-start.md#precyzyjne-przybliżanie-i-oddalanie).
+Do ręcznego odbioru pozostaje zoom na myszy i gładziku oraz działanie rzeczywistych usług warstw w nowych widokach.
 
 Właściciel wybrał wariant A „Pulpit analityczny” i zatwierdził poprawki Startu. [PR #52](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/52) scalono jako `c01464d`. Start, Działki, RCN i Podobne korzystają ze wspólnego katalogu warstw. Mapy analityczne mają panel ustawień po lewej. RCN pokazuje wykres czasu pod mapą, a Podobne otwierają OpenStreetMap. [Raport, test i podgląd map](../reports/shared-maps-layout-a.md)
 
@@ -70,7 +72,7 @@ Jeśli serwer po zamknięciu komputera przestanie działać: w terminalu katalog
 
 Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/serve.mjs --port 8092`.
 
-**Szacunkowo około 88,8% rozszerzonego projektu wykonane.** Szacunek uwzględnia ujednolicony pulpit i nowy etap precyzyjnego zoomu.
+**Szacunkowo około 89,8% rozszerzonego projektu wykonane.** Szacunek obejmuje precyzyjny zoom czterech map.
 
 | Obszar | Waga w szacunku | Zrealizowana część w punktach całości |
 |---|---:|---:|
@@ -88,9 +90,9 @@ Podgląd poprawki można wznowić z katalogu projektu poleceniem `node scripts/s
 | Rozmiar mapy RCN, podkład Podobnych i widoki ze Startu | 2 | 2 |
 | Wspólny katalog warstw mapowych | 2 | 1,75 |
 | Wspólna kompozycja, typografia, grupy i ikony | 3 | 3 |
-| Precyzyjny zoom czterech map | 1 | 0 |
+| Precyzyjny zoom czterech map | 1 | 1 |
 
-Suma robocza 91,5/103, czyli około 88,8%. Pulpit dodał 2 pkt wykonania, a plan zoomu zwiększył zakres o 1 pkt.
+Suma robocza 92,5/103, czyli około 89,8%. Precyzyjny zoom dodał 1 pkt wykonania.
 
 Test właściciela: podgląd 8082 → Działki → wyszukać działkę lub wskazać ją przez PPM → dodać do raportu → zapisać widok mapy → zmienić zakładkę i wrócić → pobrać PDF. [Scenariusz](../reports/m4f-report-pdf.md).
 
