@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { TOOLS_ENTRY_CODE } from "../app/js/modules/narzedzia/index.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 import { createStaticServer } from "./serve.mjs";
@@ -17,7 +18,7 @@ const samples = sampleFile ? JSON.parse(await readFile(sampleFile, "utf8")) : []
 const root = resolve(".local-results", "tools-browser-smoke");
 await mkdir(root, { recursive: true });
 const output = await mkdtemp(join(root, "run-"));
-const task = "local-tools-library";
+const task = "shared-tools-code";
 const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 try { assert.ok(await budget.reserveLaunch()); } finally { await budget.close(); }
 const server = createStaticServer();
@@ -33,9 +34,8 @@ async function evaluate(js) {
     const el = id => document.getElementById("tools-" + id);
     const button = text => [...document.querySelectorAll(".tools-module button")].find(node => node.textContent.trim() === text);
     const text = () => document.querySelector(".tools-module")?.textContent ?? "";
-    const enter = (code, confirm = "") => {
+    const enter = (code) => {
       el("pin").value = code;
-      el("pin-confirm").value = confirm;
       el("pin").form.requestSubmit();
     };
     const add = (name, kind) => {
@@ -91,11 +91,11 @@ try {
   await page.command("Page.navigate", { url: origin + "/?start=demo" });
   await until("document.querySelector('[data-module-link=\"narzedzia\"]')");
   await evaluate("document.querySelector('[data-module-link=\"narzedzia\"]').click()");
-  await until("text().includes('Ustaw kod dostępu') && !el('pin-confirm').disabled");
-  await screenshot("ustaw-kod");
-  await evaluate("enter('4812', '4821')");
-  await until("text().includes('Wpisane kody się różnią')");
-  await evaluate("enter('4821', '4821')");
+  await until("text().includes('Wpisz kod dostępu') && !el('pin-confirm')");
+  await screenshot("wpisz-kod");
+  await evaluate("enter('4821')");
+  await until("text().includes('Nieprawidłowy kod')");
+  await evaluate(`enter(${JSON.stringify(TOOLS_ENTRY_CODE)})`);
   await until("text().includes('Brak zapisanych narzędzi')");
   await evaluate(`(() => {
     add("Kalkulator próbny", "html");
@@ -120,11 +120,12 @@ try {
   await until("text().includes('Wpisz kod dostępu') && !text().includes('Kalkulator próbny')");
   await evaluate("enter('1111')");
   await until("text().includes('Nieprawidłowy kod')");
-  await evaluate("enter('4821')");
+  await evaluate(`enter(${JSON.stringify(TOOLS_ENTRY_CODE)})`);
   await until("text().includes('Kalkulator próbny')");
+  await evaluate("localStorage.setItem('centrum-narzedzia-kod', 'stary lokalny zapis testowy')");
   await page.command("Page.reload");
   await until("text().includes('Wpisz kod dostępu') && !text().includes('Kalkulator próbny')");
-  await evaluate("enter('4821')");
+  await evaluate(`enter(${JSON.stringify(TOOLS_ENTRY_CODE)})`);
   await until("text().includes('Kalkulator próbny') && text().includes('Adres przykład')");
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);

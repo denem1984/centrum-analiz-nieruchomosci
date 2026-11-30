@@ -1,17 +1,8 @@
 import { addDashboardIcon } from "../../dashboard-icons.js";
 import { createToolsStore } from "./store.js";
 
-const storageSlot = "centrum-narzedzia-kod";
+export const TOOLS_ENTRY_CODE = "489022";
 let unlocked = false;
-
-function hex(bytes) {
-  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function pinDigest(crypto, salt, code) {
-  const bytes = new TextEncoder().encode(salt + ":" + code);
-  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
-}
 
 function mountTools(container) {
   const document = container.ownerDocument;
@@ -50,21 +41,17 @@ function mountTools(container) {
   add(header, "h2", "Narzędzia");
   const lock = button(header, "Zablokuj", "lock");
   const gate = add(root, "section", "", "dashboard-card tools-gate");
-  const gateTitle = add(gate, "h3", "Kod dostępu");
+  add(gate, "h3", "Wpisz kod dostępu");
   const pinForm = add(gate, "form");
-  const pin = field(pinForm, "Kod (4–8 cyfr)", "password", "tools-pin");
-  const confirmPin = field(pinForm, "Powtórz kod", "password", "tools-pin-confirm");
-  for (const input of [pin, confirmPin]) {
-    input.inputMode = "numeric";
-    input.pattern = "[0-9]{4,8}";
-    input.maxLength = 8;
-  }
+  const pin = field(pinForm, "Kod do Narzędzi", "password", "tools-pin");
+  pin.inputMode = "numeric";
+  pin.autocomplete = "off";
   pin.required = true;
   const unlock = button(pinForm, "Otwórz", "lock", "primary");
   unlock.type = "submit";
   const pinStatus = add(gate, "p");
   pinStatus.setAttribute("role", "status");
-  add(gate, "p", "Kod i narzędzia są zapisane w tej przeglądarce.", "tools-detail");
+  add(gate, "p", "Twoje narzędzia są zapisane w tej przeglądarce.", "tools-detail");
 
   const layout = add(root, "div", "", "dashboard-layout tools-layout");
   const sidebar = add(layout, "aside", "", "dashboard-card dashboard-sidebar");
@@ -180,19 +167,7 @@ function mountTools(container) {
     list.replaceChildren();
     tools = [];
     clearViewer();
-    try {
-      const setting = browser.localStorage.getItem(storageSlot) === null;
-      gateTitle.textContent = setting ? "Ustaw kod dostępu" : "Wpisz kod dostępu";
-      confirmPin.parentElement.hidden = !setting;
-      confirmPin.disabled = !setting;
-      confirmPin.required = setting;
-      pin.autocomplete = setting ? "new-password" : "current-password";
-      unlock.textContent = setting ? "Zapisz i otwórz" : "Otwórz";
-      unlock.disabled = false;
-    } catch {
-      unlock.disabled = true;
-      pinStatus.textContent = "Przeglądarka nie udostępniła pamięci kodu.";
-    }
+    pinStatus.textContent = "";
   }
 
   lock.addEventListener("click", () => {
@@ -200,33 +175,16 @@ function mountTools(container) {
     showLocked();
     pin.focus();
   });
-  pinForm.addEventListener("submit", async (event) => {
+  pinForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (unlock.disabled || !/^[0-9]{4,8}$/.test(pin.value)) return;
-    unlock.disabled = true;
-    pinStatus.textContent = "";
-    try {
-      const saved = JSON.parse(browser.localStorage.getItem(storageSlot));
-      if (!saved && pin.value !== confirmPin.value) {
-        pinStatus.textContent = "Wpisane kody się różnią.";
-        return;
-      }
-      const salt = saved?.salt ?? hex(browser.crypto.getRandomValues(new Uint8Array(16)));
-      const digest = await pinDigest(browser.crypto, salt, pin.value);
-      if (disposed) return;
-      if (saved && saved.digest !== digest) {
-        pinStatus.textContent = "Nieprawidłowy kod.";
-        return;
-      }
-      if (!saved) browser.localStorage.setItem(storageSlot, JSON.stringify({ salt, digest }));
-      pinForm.reset();
-      unlocked = true;
-      void showUnlocked();
-    } catch {
-      if (!disposed) pinStatus.textContent = "Nie udało się sprawdzić kodu w tej przeglądarce.";
-    } finally {
-      unlock.disabled = false;
+    if (pin.value.trim() !== TOOLS_ENTRY_CODE) {
+      pinStatus.textContent = "Nieprawidłowy kod.";
+      pin.select();
+      return;
     }
+    pinForm.reset();
+    unlocked = true;
+    void showUnlocked();
   });
 
   function updateKind() {

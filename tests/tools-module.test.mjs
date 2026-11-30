@@ -8,11 +8,11 @@ test("Narzędzia uruchamiają się z lokalną blokadą i bez wczytywania bibliot
   document.defaultView = window;
   let opened = false;
   window.indexedDB = { open() { opened = true; } };
-  window.localStorage = { getItem: () => null };
   const container = document.createElement("main");
   const cleanup = toolsModule.mount(container);
-  assert.match(container.querySelector(".tools-gate")?.textContent ?? container.textContent, /Ustaw kod dostępu/);
-  assert.equal(container.querySelector("#tools-pin-confirm").required, true);
+  assert.match(container.textContent, /Wpisz kod dostępu/);
+  assert.equal(container.querySelector("#tools-pin").required, true);
+  assert.equal(container.querySelector("#tools-pin-confirm"), null);
   assert.equal(container.querySelector("#tools-add-form").hidden, true);
   assert.equal(opened, false);
   cleanup();
