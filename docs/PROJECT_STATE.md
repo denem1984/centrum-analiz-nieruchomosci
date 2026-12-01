@@ -2,15 +2,19 @@
 
 Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — przyłącza i legendy PDF w Działkach
+## Obecnie — podkłady Start i legenda mapy cen RCN
 
-Gałąź `fix/dzialki-kiut-pdf` poprawia czytelność sieci KIUT, ogranicza legendy planowania do widocznych warstw i mieści całą legendę własności na stronie z mapą. [Test i podgląd](../reports/dzialki-kiut-pdf.md).
+Start ma wybór siedmiu podkładów, a raport Word RCN legendę z rzeczywistą skalą cen transakcyjnych na mapie. [Test i podgląd](../reports/start-podklady-legenda-rcn.md).
+
+## Przyłącza i legendy PDF w Działkach
+
+[PR #64](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/64) scalono jako `7982365` po wyłączeniu automatycznego wdrażania przez właściciela. Zmiany poprawiają czytelność KIUT i legendy PDF. [Test i podgląd](../reports/dzialki-kiut-pdf.md).
 
 ## Wspólny katalog Narzędzi
 
 Render na rewizji `538c3a5` zawiera [PR #60](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/60) z wyborem zakresu i wykresami Ofert w Wordzie RCN oraz [PR #61](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/61) z biblioteką Narzędzi i wspólnym kodem.
 
-[PR #62](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/62) otwiera pliki HTML i linki w osobnych oknach. Zależna gałąź `feat/shared-tools-catalog` dodaje katalog pięciu stron Render i ogranicza dodawanie nowych pozycji do linków. Kolejność to PR #62, potem gałąź katalogu. [Test i podgląd](../reports/local-tools-library.md). Podkłady mapy w Start pozostają w kolejce.
+[PR #62](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/62) otwiera pliki HTML i linki w osobnych oknach. [PR #63](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/63) dodaje katalog pięciu stron Render i ogranicza dodawanie nowych pozycji do linków. Oba PR-y scalono. [Test i podgląd](../reports/local-tools-library.md).
 
 ## Zachowanie wyników przy zmianie zakładki
 

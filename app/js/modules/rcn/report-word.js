@@ -1,6 +1,7 @@
 import { formatOfferNumber as format } from "../oferty/results.js";
 import { appendOfferAnalysis } from "./report-word-offers.js";
 import { addOffersSection } from "./report-word-footer.js";
+import { appendRcnMapLegend } from "./report-word-map-legend.js";
 
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -73,16 +74,17 @@ function updateLevelLabels(body) {
   return changed;
 }
 
-export async function prepareRcnWord(base, offers, rcn, cfb, window) {
+export async function prepareRcnWord(base, offers, rcn, cfb, window, records) {
   const archive = cfb.read(new Uint8Array(await base.arrayBuffer()), { type: "array" });
   const part = cfb.find(archive, "/" + documentPath);
   if (!part?.content) throw new Error("Raport RCN nie zawiera dokumentu Word.");
   const { xml, body } = readDocument(new TextDecoder("utf-8", { fatal: true }).decode(part.content), window);
   const updated = updateLevelLabels(body);
+  const legendAdded = appendRcnMapLegend(body, records, cfb, archive, window);
   if (offers) {
     const section = addOffersSection(body, cfb, archive, window);
     appendOfferAnalysis(body, section, offers, rcn);
-  } else if (!updated) return base;
+  } else if (!updated && !legendAdded) return base;
   const bytes = utf8.encode(new window.XMLSerializer().serializeToString(xml));
   part.content = bytes;
   part.size = bytes.length;

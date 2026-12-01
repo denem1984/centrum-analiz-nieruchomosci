@@ -1,4 +1,4 @@
-import { BASE_LAYER_OPTIONS, createBaseLayers } from "./map-basemaps.js";
+import { BASE_LAYER_OPTIONS, createBaseLayers, createStartBaseLayers, START_BASE_LAYER_OPTIONS } from "./map-basemaps.js";
 import { createParcelPanes } from "./map-view.js";
 import { mountImageryInfo } from "./imagery-control.js";
 import { mountEgibLayers } from "../modules/dzialki/egib-layers.js";
@@ -6,7 +6,7 @@ import { mountPlanningLayers } from "../modules/dzialki/planning-layers.js";
 import { mountThematicLayers } from "../modules/dzialki/thematic-layers.js";
 import { addDashboardIcon } from "../dashboard-icons.js";
 
-export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
+export function mountMapLayerPanel(container, map, L, { basemapsOnly = false, onBaseChange } = {}) {
   const document = container.ownerDocument;
   function element(tag, text, parent) {
     const node = document.createElement(tag);
@@ -22,12 +22,13 @@ export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
 
   const panel = element("details", "", container);
   panel.className = "shared-map-layer-panel";
-  addDashboardIcon(element("summary", "Warstwy mapy", panel), "layers");
-  const baseGroup = group("Podkłady mapowe", "layers");
+  addDashboardIcon(element("summary", basemapsOnly ? "Podkłady mapy" : "Warstwy mapy", panel), "layers");
+  const baseGroup = basemapsOnly ? panel : group("Podkłady mapowe", "layers");
   baseGroup.open = true;
   const selectLabel = element("label", "Podkład", baseGroup);
   const select = element("select", "", selectLabel);
-  for (const [id, { label }] of Object.entries(BASE_LAYER_OPTIONS)) {
+  const catalog = basemapsOnly ? START_BASE_LAYER_OPTIONS : BASE_LAYER_OPTIONS;
+  for (const [id, { label }] of Object.entries(catalog)) {
     const option = element("option", label, select);
     option.value = id;
   }
@@ -39,7 +40,7 @@ export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
   }
   const imageryInfo = mountImageryInfo(baseGroup);
   imageryInfo.attach(map);
-  const bases = createBaseLayers(L);
+  const bases = basemapsOnly ? createStartBaseLayers(L) : createBaseLayers(L);
   let current;
   function selectBase() {
     const id = select.value || "osm";
@@ -54,6 +55,13 @@ export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
   select.addEventListener("change", selectBase);
   year.addEventListener("change", selectBase);
   selectBase();
+
+  function cleanupBasemaps() {
+    current?.remove();
+    imageryInfo.cleanup();
+    panel.remove();
+  }
+  if (basemapsOnly) return cleanupBasemaps;
 
   // Overlay visibility belongs to this map. Editing parcel selections remains in Działki.
   const state = {
@@ -76,7 +84,6 @@ export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
   for (const controller of [egib, planning, thematic]) controller.attach(map, L);
   return () => {
     for (const controller of [egib, planning, thematic]) controller.cleanup();
-    imageryInfo.cleanup();
-    panel.remove();
+    cleanupBasemaps();
   };
 }

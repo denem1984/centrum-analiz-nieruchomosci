@@ -20,6 +20,38 @@ export const BASE_LAYER_OPTIONS = Object.freeze({
   }),
 });
 
+const ESRI_MAPS = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+export const START_BASE_LAYER_OPTIONS = Object.freeze({
+  osm: BASE_LAYER_OPTIONS.osm,
+  topographic: {
+    label: "Mapa topograficzna – Esri",
+    attribution: '© <a href="https://support.esri.com/en-us/knowledge-base/what-is-the-correct-way-to-cite-an-arcgis-online-basema-000012040" target="_blank" rel="noopener noreferrer">Esri i dostawcy danych</a>, © OpenStreetMap contributors',
+  },
+  gray: {
+    label: "Mapa jasnoszara – Esri",
+    attribution: "© Esri, HERE, Garmin, OpenStreetMap contributors i społeczność GIS",
+  },
+  high: BASE_LAYER_OPTIONS.high,
+  current: BASE_LAYER_OPTIONS.current,
+  esri: BASE_LAYER_OPTIONS.esri,
+  archive: BASE_LAYER_OPTIONS.archive,
+});
+
+export function createStartBaseLayers(L) {
+  const bases = createBaseLayers(L);
+  const tiles = (service, options) => L.tileLayer(ESRI_MAPS + service + "/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 22, maxNativeZoom: 19, ...options,
+  });
+  return {
+    ...bases,
+    topographic: tiles("World_Topo_Map", { attribution: START_BASE_LAYER_OPTIONS.topographic.attribution }),
+    gray: L.layerGroup([
+      tiles("Canvas/World_Light_Gray_Base", { attribution: START_BASE_LAYER_OPTIONS.gray.attribution }),
+      tiles("Canvas/World_Light_Gray_Reference", { zIndex: 2 }),
+    ]),
+  };
+}
+
 export function archiveTimeForYear(value) {
   const numericYear = Number(value);
   const year = Number.isFinite(numericYear)
