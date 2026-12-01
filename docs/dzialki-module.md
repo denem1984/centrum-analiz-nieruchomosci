@@ -9,6 +9,9 @@ Frontend poprzedniej aplikacji zaczyna mapę w centrum [52.07, 19.48], przy zoom
 ## Podkłady i kontrolki
 
 - **OpenStreetMap** — atrybucja „© OpenStreetMap contributors” z linkiem do strony praw autorskich OSM.
+- **Mapa topograficzna – Esri** — podkład z katalogu wspólnego dla Startu i map analiz.
+- **Cieniowanie terenu – GUGiK** oraz **Wysokość terenu z cieniowaniem – GUGiK** — kafelki NMT. [Źródło i test podkładów](../reports/podklady-terenu-nazwy.md).
+- **Ortofotomapa GUGiK** — osobne warianty standardowy i wysokiej rozdzielczości.
 - **Satelita – Esri World Imagery** — atrybucja Esri wyświetlana przez kontrolkę Leaflet.
 - **Ortofotomapa archiwalna – GUGiK** — suwak „Stan na rok” w zakresie 1995–2025. Od 2012 r. mapa korzysta z archiwum HD. Pokrycie zależy od miejsca i roku.
 - Kontrolki przybliżenia mają krok 0,1; skala metryczna pochodzi z kontrolki Leaflet.
@@ -25,7 +28,7 @@ Stan usługi Działki jest odczytywany z pamięci istniejącej sondy powłoki i 
 
 ## Błędy kafelków
 
-Domyślnie moduł wykonuje najwyżej dwie ponowne próby danego kafelka po błędzie ładowania albo po załadowaniu obrazu o wymiarach 1×1 (heurystyka pustej odpowiedzi), po około 1,5 s i 4 s, z jitterem do 250 ms. Maksymalnie sześć prób może być zaplanowanych lub aktywnych jednocześnie dla warstwy. Odejście kafelka z widoku, przełączenie podkładu albo roku oraz odmontowanie anuluje oczekujące próby. Po wyczerpaniu prób licznik „Niezaładowane kafelki: N”, komunikat live „Usługa GUGiK nie zwróciła obrazu dla N kafelków mimo ponowień. Spróbuj ponownie później lub zmień rok.” i przycisk „Spróbuj ponownie” informują o stanie. Ustawienie `window.__DZIALKI_TILE_RETRY__` jest przeznaczone wyłącznie do pomiaru, walidowane zakresami i bez niego pozostawia domyślną konfigurację.
+Domyślnie moduł wykonuje najwyżej dwie ponowne próby danego kafelka po błędzie ładowania albo po załadowaniu obrazu o wymiarach 1×1 (heurystyka pustej odpowiedzi), po około 1,5 s i 4 s, z jitterem do 250 ms. Maksymalnie sześć prób może być zaplanowanych lub aktywnych jednocześnie dla warstwy. Odejście kafelka z widoku, przełączenie podkładu albo roku oraz odmontowanie anuluje oczekujące próby. Po wyczerpaniu prób panel pokazuje liczbę niezaładowanych kafelków i przycisk „Spróbuj ponownie”. Ustawienie `window.__DZIALKI_TILE_RETRY__` jest przeznaczone wyłącznie do pomiaru, walidowane zakresami i bez niego pozostawia domyślną konfigurację.
 
 ### Pomiar niezawodności — M4b.2 (2026-11-03)
 

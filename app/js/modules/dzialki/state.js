@@ -1,3 +1,5 @@
+import { BASE_LAYER_OPTIONS } from "../../location/map-basemaps.js";
+
 export const SELECTION_COLORS = Object.freeze([
   ["#dc2626","Czerwony"],["#f97316","Pomarańczowy"],["#eab308","Żółty"],["#16a34a","Zielony"],
   ["#2563eb","Niebieski"],["#7c3aed","Fioletowy"],["#db2777","Różowy"],["#475569","Grafitowy"],
@@ -61,7 +63,7 @@ export function updateDzialkiState(patch) {
         && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lng) && Math.abs(p.lng) <= 180)) {
     current.measurement = copyPlain(patch.measurement);
   }
-  if (patch.baseLayer && ["osm", "high", "current", "esri", "archive"].includes(patch.baseLayer)) {
+  if (typeof patch.baseLayer === "string" && Object.hasOwn(BASE_LAYER_OPTIONS, patch.baseLayer)) {
     current.baseLayer = patch.baseLayer;
   }
   if (Number.isInteger(patch.year) && patch.year >= 1995 && patch.year <= 2025) {

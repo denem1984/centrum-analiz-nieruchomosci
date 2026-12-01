@@ -82,7 +82,7 @@ export function mountDzialki(container, ctx = {}) {
   root.setAttribute("aria-labelledby", "dzialki-title");
 
   const header = element("header", undefined, "dashboard-heading dzialki-header");
-  const title = element("h2", "Działki");
+  const title = element("h2", dzialkiModule.label);
   title.id = "dzialki-title";
   header.append(title);
   if (ctx.startDemo) header.append(element("p", "Podgląd przykładowy. Mapa wyświetla obrys działki ze Startu."));
@@ -177,6 +177,9 @@ export function mountDzialki(container, ctx = {}) {
     baseInputs.set(id, input);
   }
   baseGroup.body.append(baseFieldset);
+  const baseDescription = element("p", BASE_LAYER_OPTIONS[getDzialkiState().baseLayer].description, "dzialki-help");
+  baseDescription.hidden = !baseDescription.textContent;
+  baseGroup.body.append(baseDescription);
   const imageryInfo = ctx.startDemo ? null : mountImageryInfo(baseGroup.body);
 
   const archiveControls = element("div", undefined, "dzialki-archive-controls");
@@ -368,8 +371,7 @@ export function mountDzialki(container, ctx = {}) {
     if (typeof window !== "undefined") window.__DZIALKI_TILE_STATS__ = stats;
     const failed = Math.max(0, Number(stats?.finalUnloaded) || 0);
     exhaustedTileStatus.textContent = failed > 0
-      ? "Usługa GUGiK nie zwróciła obrazu dla " + failed
-        + " kafelków mimo ponowień. Spróbuj ponownie później lub zmień rok."
+      ? "Kafelki bez obrazu po ponowieniu (" + failed + "). Spróbuj ponownie później lub zmień podkład."
       : "";
     exhaustedTileStatus.hidden = failed === 0;
   }
@@ -404,6 +406,8 @@ export function mountDzialki(container, ctx = {}) {
     selectedBase = id;
     updateDzialkiState({ baseLayer: id });
     for (const [baseId, input] of baseInputs) input.checked = baseId === id;
+    baseDescription.textContent = BASE_LAYER_OPTIONS[id].description ?? "";
+    baseDescription.hidden = !baseDescription.textContent;
     archiveControls.hidden = id !== "archive";
     imageryInfo?.select(id);
     if (!map || !baseLayers) return;
@@ -530,7 +534,7 @@ export function mountDzialki(container, ctx = {}) {
 
 export const dzialkiModule = Object.freeze({
   id: "dzialki",
-  label: "Działki",
+  label: "Analiza działki",
   description: "Mapa i podkłady działek w natywnej zakładce.",
   backend: "Dzialki",
   mount: mountDzialki,

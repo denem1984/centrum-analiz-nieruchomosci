@@ -23,6 +23,7 @@ test("archiwalny WMS zachowuje starsze lata i wybiera działające archiwum HD o
   const calls = [];
   const leaflet = {
     CRS: { EPSG3857: "EPSG:3857" },
+    GridLayer: { extend: () => class {} },
     tileLayer: Object.assign(
       (url, options) => ({ url, options }),
       { wms: (url, options) => { calls.push({ url, options }); return { url, options }; } },
@@ -63,14 +64,17 @@ test("atrybucja OpenStreetMap wskazuje contributors i oficjalną stronę praw au
   assert.match(attribution, />OpenStreetMap contributors<\/a>/);
 });
 
-test("wspólny katalog zachowuje podkłady Działek i wybiera OpenStreetMap jako pierwsze źródło", () => {
+test("wspólny katalog daje wszystkim mapom osiem podkładów i zaczyna od OpenStreetMap", () => {
   const tile = (url, options) => ({ url, options });
-  const layers = createSharedBases({ tileLayer: Object.assign(tile, { wms: tile }) });
+  const layers = createSharedBases({ tileLayer: Object.assign(tile, { wms: tile }), GridLayer: { extend: () => class {} } });
   assert.equal(BASE_LAYER_OPTIONS, SHARED_BASES);
   assert.equal(createBaseLayers, createSharedBases);
-  assert.deepEqual(Object.keys(SHARED_BASES), ["osm", "high", "current", "esri", "archive"]);
+  const expected = ["osm", "topographic", "relief", "elevation", "high", "current", "esri", "archive"];
+  assert.deepEqual(Object.keys(SHARED_BASES), expected);
+  assert.deepEqual(Object.keys(layers), expected);
   assert.equal(layers.osm.url, "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
   assert.equal(layers.high.url, "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution");
   assert.equal(layers.current.url, "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution");
   assert.equal(layers.esri.url, "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}");
+  assert.equal(layers.topographic.url, "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}");
 });

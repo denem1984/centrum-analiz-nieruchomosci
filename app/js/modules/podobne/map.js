@@ -1,5 +1,6 @@
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW } from "../../location/map-view.js";
+import { PHOTO_BASES } from "../../location/imagery.js";
 import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.js";
 import { demoMapLayer } from "./demo.js";
 
@@ -59,7 +60,7 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
   }
 
   function setBaseStyle(id) {
-    satellite = id !== "osm";
+    satellite = id === "archive" || Object.hasOwn(PHOTO_BASES, id);
     element.classList.toggle("similar-satellite", satellite);
     render(lastProperties, lastOptions);
   }
