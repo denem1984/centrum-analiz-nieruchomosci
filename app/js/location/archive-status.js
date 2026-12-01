@@ -1,6 +1,6 @@
 import { ARCHIVE_HD_FIRST_YEAR, ARCHIVE_HD_MIN_ZOOM, ARCHIVE_HD_WMS_URL, archiveUrlForYear } from "./map-basemaps.js";
 
-export function mountArchiveStatus(parent, { allowRetry = true } = {}) {
+export function mountArchiveStatus(parent, { allowRetry = true, retryLabel = "Wczytaj archiwum ponownie" } = {}) {
   const document = parent.ownerDocument;
   const panel = document.createElement("div");
   panel.hidden = true;
@@ -10,7 +10,7 @@ export function mountArchiveStatus(parent, { allowRetry = true } = {}) {
   const retry = document.createElement("button");
   retry.type = "button";
   retry.className = "dashboard-action";
-  retry.textContent = "Wczytaj archiwum ponownie";
+  retry.textContent = retryLabel;
   retry.hidden = true;
   panel.append(status, retry);
   parent.append(panel);

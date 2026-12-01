@@ -7,6 +7,8 @@ export const ARCHIVE_HD_WMS_URL =
   "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolutionTime";
 export const ARCHIVE_HD_FIRST_YEAR = 2012;
 export const ARCHIVE_HD_MIN_ZOOM = 14;
+export const ARCHIVE_FIRST_YEAR = 1995;
+export const ARCHIVE_LAST_YEAR = 2025;
 const ESRI_MAPS = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const TERRAIN_ATTRIBUTION = '© <a href="https://www.geoportal.gov.pl/pl/dane/numeryczny-model-terenu-nmt/" target="_blank" rel="noopener noreferrer">GUGiK — Numeryczny Model Terenu</a>';
 
@@ -44,8 +46,8 @@ export const BASE_LAYER_OPTIONS = Object.freeze({
 export function archiveTimeForYear(value) {
   const numericYear = Number(value);
   const year = Number.isFinite(numericYear)
-    ? Math.max(1995, Math.min(2025, Math.round(numericYear)))
-    : 1995;
+    ? Math.max(ARCHIVE_FIRST_YEAR, Math.min(ARCHIVE_LAST_YEAR, Math.round(numericYear)))
+    : ARCHIVE_FIRST_YEAR;
   return year === 2025 ? "2025-11-01" : String(year) + "-12-01";
 }
 
@@ -90,8 +92,8 @@ export function createBaseLayers(L) {
       ESRI_TILES,
       { ...common, attribution: BASE_LAYER_OPTIONS.esri.attribution },
     ),
-    archive: (year) => L.tileLayer.wms(archiveUrlForYear(year), {
-      pane: "tilePane",
+    archive: (year, pane = "tilePane") => L.tileLayer.wms(archiveUrlForYear(year), {
+      pane,
       ...archiveWmsOptionsForYear(year),
       crs: L.CRS?.EPSG3857,
       attribution: BASE_LAYER_OPTIONS.archive.attribution,
