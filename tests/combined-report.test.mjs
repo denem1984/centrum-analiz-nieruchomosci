@@ -12,14 +12,14 @@ const location = {
   parcel: { id: "020101_2.0001.10/4" },
 };
 
-test("raport gromadzi pięć modułów dla tego samego kontekstu i odrzuca spóźniony wynik", () => {
+test("raport gromadzi weryfikację i pięć modułów dla tego samego kontekstu i odrzuca spóźniony wynik", () => {
   const store = createCombinedReportStore();
   const saved = [];
   const unsubscribe = store.subscribe((id) => saved.push(id));
   const result = { state: "ready", source: "Dane przykładowe", rows: ["Dane testowe."] };
   assert.equal(store.read(null), null);
   store.useLocation(location);
-  assert.equal(store.read(location).sections.length, 5);
+  assert.equal(store.read(location).sections.length, 6);
   assert.ok(store.read(location).sections.every(({ state }) => state === "missing"));
   assert.ok(store.save(location, "gminy", result));
   store.useLocation(structuredClone(location));

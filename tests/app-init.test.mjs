@@ -32,6 +32,14 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
     if (String(url).startsWith("https://services.gugik.gov.pl/uug/")) {
       return { ok: false, status: 503 };
     }
+    if (String(url).startsWith("https://ryzyko.ios.gov.pl/")) {
+      const hazard = new URL(url).pathname.split("/")[4];
+      return { ok: true, json: async () => ({
+        info: { sector_id: "water", area_type: "gmina", danger_id: hazard,
+          scenario: "rcp85", decade: "2041-2050", variable: "risk" },
+        data: [{ area: "2862011", value: hazard === "flood" ? 1 : 2 }],
+      }) };
+    }
     if (String(url).includes("FeatureServer/0/query")) {
       return { ok: true, json: async () => ({
         spatialReference: { wkid: 4326 },
@@ -84,6 +92,9 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   assert.match(fake.document.getElementById("location-summary").textContent, /Wybrana lokalizacja: Olsztyn/,
     fake.document.getElementById("start-status").textContent);
   assert.match(fake.document.getElementById("start-map-caption").textContent, /Granica gminy/);
+  const climate = fake.document.getElementById("start-climate-result");
+  assert.deepEqual(climate.children.slice(1, 3).map((row) => row.textContent), ["Powodzie · 1/5", "Podtopienia · 2/5"]);
+  assert.doesNotMatch(climate.textContent, /spełnia|próg/i);
   assert.match(fake.window.location.hash, /\?ctx=/);
   const { contextStore } = await import("../app/js/context.js");
   const field = id => fake.document.getElementById("start-" + id);
@@ -115,7 +126,8 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   const contextHash = fake.window.location.hash;
   fake.window.location.hash = contextHash.replace("#/start", "#/raport");
   fake.window.dispatch("hashchange");
-  assert.equal(fake.document.querySelectorAll("[data-report-section]").length, 5);
+  assert.equal(fake.document.querySelectorAll("[data-report-section]").length, 6);
+  assert.match(fake.document.querySelector('[data-report-section="verification"]').textContent, /Podtopienia.*2\/5/);
   assert.ok(fake.document.getElementById("combined-download"));
   assert.ok(fake.document.getElementById("combined-download").querySelector("svg"));
   const { combinedReport } = await import("../app/js/location/combined-report.js");

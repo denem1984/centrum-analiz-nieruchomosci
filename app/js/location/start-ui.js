@@ -7,6 +7,7 @@ import { mountMapLayerPanel } from "./map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "./map-view.js";
 import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "./map-zoom.js";
 import { addDashboardIcon } from "../dashboard-icons.js";
+import { mountVerification } from "./verification-ui.js";
 
 const precision = {
   area: "Granica gminy · Państwowy Rejestr Granic",
@@ -74,7 +75,9 @@ export function mountSharedStart(container, ctx) {
   }
   const layout = element("section", container);
   layout.className = "dashboard-layout";
-  const form = element("form", layout, "", "form");
+  const column = element("div", layout);
+  column.className = "shared-start-sidebar";
+  const form = element("form", column, "", "form");
   form.className = "shared-start-form dashboard-card";
   const formTitle = element("h3", form, "Wyszukiwanie lokalizacji");
   formTitle.className = "dashboard-section-title";
@@ -127,6 +130,7 @@ export function mountSharedStart(container, ctx) {
   status.setAttribute("role", "status");
   const selection = element("p", form, "Nie wybrano lokalizacji.", "selection");
   selection.setAttribute("aria-live", "polite");
+  const unmountVerification = mountVerification(column);
   const mapSection = element("div", layout);
   mapSection.className = "shared-start-map dashboard-card";
   const mapTitle = element("h3", mapSection, "Lokalizacja na mapie");
@@ -515,5 +519,5 @@ export function mountSharedStart(container, ctx) {
       } catch { /* The saved identifiers remain available if the map service is unavailable. */ }
     });
   })().catch((error) => { if (!signal.aborted) report(error.message); });
-  return () => { cancel(); lifetime.abort(); unsubscribe(); map?.stop(); unmountLayers?.(); map?.remove(); };
+  return () => { cancel(); lifetime.abort(); unsubscribe(); unmountVerification(); map?.stop(); unmountLayers?.(); map?.remove(); };
 }

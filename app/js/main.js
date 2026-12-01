@@ -2,6 +2,7 @@ import { APP_STAGE, BACKENDS, BACKEND_IDS } from "./config.js";
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "./health.js";
 import { decodeContext, encodeContext, contextStore } from "./context.js";
 import { combinedReport } from "./location/combined-report.js";
+import { propertyVerification, verificationReport } from "./location/property-verification.js";
 import { saveOffersReport } from "./location/market-report.js";
 import { MODULES, MODULE_BY_ID } from "./modules/registry.js";
 import { addDashboardIcon } from "./dashboard-icons.js";
@@ -292,6 +293,9 @@ function startHealthChecks() {
 function init() {
   const version = document.getElementById("app-version");
   if (version) version.textContent = "Centrum Analiz Nieruchomości · wersja " + APP_STAGE;
+  propertyVerification.subscribe((location, state) => {
+    if (location) combinedReport.save(location, "verification", verificationReport(state));
+  });
   contextStore.subscribe((context) => {
     const key = encodedCurrentContext();
     if (key !== retainedLocation) {
@@ -301,6 +305,7 @@ function init() {
       saveOffersReport(undefined);
     }
     combinedReport.useLocation(context);
+    propertyVerification.useLocation(context, isModuleDemo("start"));
     updateLocationToolbar(context);
     updateNavigationLinks();
   });

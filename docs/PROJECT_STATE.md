@@ -1,10 +1,14 @@
 # Stan projektu — Centrum Analiz Nieruchomości
 
-Aktualizacja: 2026-11-30. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
+Aktualizacja: 2026-12-01. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — podkłady Start i legenda mapy cen RCN
+## Obecnie — weryfikacja nieruchomości w Starcie
 
-Start ma wybór siedmiu podkładów, a raport Word RCN legendę z rzeczywistą skalą cen transakcyjnych na mapie. [Test i podgląd](../reports/start-podklady-legenda-rcn.md).
+Start sprawdza gminę w Klimada 2.0 i przyjmuje dane świadectwa potwierdzone w wykazie MRiT. Raport zbiorczy prezentuje obie weryfikacje. [Test i podgląd](../reports/start-weryfikacja-klimada-energia.md).
+
+## Podkłady Start i legenda mapy cen RCN
+
+[PR #65](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/65) scalono i ręcznie opublikowano na Renderze jako `85e9a64`. Start ma siedem podkładów, a raport Word RCN legendę mapy cen. [Test i podgląd](../reports/start-podklady-legenda-rcn.md).
 
 ## Przyłącza i legendy PDF w Działkach
 

@@ -2,6 +2,7 @@ import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
 
 export const REPORT_MODULES = Object.freeze([
+  { id: "verification", route: "start", label: "Weryfikacja nieruchomości", prompt: "Sprawdź gminę i świadectwo energetyczne w Starcie." },
   { id: "dzialki", label: "Działki", prompt: "Otwórz działkę lub wyszukaj numer w obrębie wybranym w Start." },
   { id: "rcn", label: "RCN", prompt: "Wyszukaj transakcje dla bieżącej lokalizacji." },
   { id: "oferty", label: "Oferty", prompt: "Ustal miejscowość w Start i wyszukaj oferty." },

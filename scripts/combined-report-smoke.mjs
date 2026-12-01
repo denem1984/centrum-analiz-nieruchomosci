@@ -126,8 +126,30 @@ try {
   await check("!id('submit').disabled");
   await evaluate("id('form').requestSubmit()");
   await check("location.hash.includes('ctx=') && id('map-caption').textContent.includes('Obrys działki')");
+  await check("id('climate-result')?.textContent.includes('Powodzie · 1/5')");
+  assert.deepEqual(await evaluate("Array.from(id('climate-result').children, row => row.textContent).slice(1, 3)"),
+    ["Powodzie · 1/5", "Podtopienia · 2/5"]);
+  assert.doesNotMatch(await evaluate("id('climate-result').textContent"), /spełnia|próg|do sprawdzenia/i);
+  await evaluate(`(() => {
+    id("energy").open = true;
+    for (const [field, value] of Object.entries({
+      scope: "unit", number: "SCHE/TEST/1", address: "Przykładowo, ul. Fikcyjna 1", unitNumber: "2A",
+      issued: "2024-02-01", validUntil: "2034-02-01", eu: "20,5", ek: "30", ep: "45,25", oze: "0", co2: "0,00456",
+    })) change(id("energy-" + field), value);
+    id("energy-form").requestSubmit();
+    id("verification").scrollIntoView();
+    return true;
+  })()`);
+  await check("id('energy-saved').textContent.includes('SCHE/TEST/1') && id('energy-co2').value === '0,00456'");
+  await screenshot("start-weryfikacja");
+  await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+  await screenshot("start-weryfikacja-mobile");
+  await page.command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await evaluate("go('raport')");
   await check("document.querySelectorAll('[data-report-state=missing]').length === 5");
+  assert.match(await evaluate("block('verification').textContent"), /RCP 8.5.*Podtopienia.*2\/5.*SCHE\/TEST\/1.*EU 20,5.*0,00456/);
+  assert.doesNotMatch(await evaluate("block('verification').textContent"), /spełnia|próg|do sprawdzenia/i);
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-parcel-report')?.dataset.egibState === 'demo'");
   await rcnSearch();
@@ -186,7 +208,7 @@ try {
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-parcel-report')?.dataset.egibState === 'demo'");
   await evaluate("go('raport')");
-  await check("document.querySelectorAll('[data-report-section]').length === 5 && !document.querySelector('[data-report-state=missing]')");
+  await check("document.querySelectorAll('[data-report-section]').length === 6 && !document.querySelector('[data-report-state=missing]')");
   assert.match(await evaluate("block('dzialki').textContent"), /Dane niepełne.*286201_1\.0001\.12\/3/);
   assert.match(await evaluate("block('rcn').textContent"), /Transakcje w analizie 12.*Ceny transakcyjne/);
   assert.match(await evaluate("block('oferty').textContent"), /Oferty po usunięciu duplikatów 5.*Ceny ofertowe/);
@@ -205,6 +227,7 @@ try {
   await check("location.hash === '#/raport' && !document.getElementById('combined-download')");
   await evaluate("location.hash = " + JSON.stringify(hash));
   await check("document.querySelectorAll('[data-report-state=missing]').length === 5");
+  assert.match(await evaluate("block('verification').textContent"), /Świadectwo energetyczne.*nie sprawdzono/);
   await evaluate("go('oferty')");
   await check("part('oferty','results')?.hidden && part('oferty','offers').children.length === 0");
   await evaluate("go('rcn')");
