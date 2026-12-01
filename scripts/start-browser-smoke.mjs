@@ -311,7 +311,10 @@ try {
   await evaluate("change('voiv','28'), change('county','2862'), change('commune','2862011'), id('form').requestSubmit()");
   await check("id('map-caption').textContent.includes('Granica gminy') && document.querySelector('#start-map .leaflet-overlay-pane path')");
   if (verification) {
-    await check("id('climate-result')?.dataset.state === 'pass' && id('climate-result').textContent.includes('Podtopienia · 2/5')");
+    await check("id('climate-result')?.textContent.includes('Podtopienia · 2/5')");
+    assert.deepEqual(await evaluate("Array.from(id('climate-result').children, row => row.textContent).slice(1, 3)"),
+      ["Powodzie · 1/5", "Podtopienia · 2/5"]);
+    assert.doesNotMatch(await evaluate("id('climate-result').textContent"), /spełnia|próg|do sprawdzenia/i);
     assert.deepEqual(climateRequests.slice().sort(), [
       "https://ryzyko.ios.gov.pl/v1/point/water/flood/risk/rcp85/2041",
       "https://ryzyko.ios.gov.pl/v1/point/water/flooding/risk/rcp85/2041",

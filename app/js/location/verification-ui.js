@@ -112,9 +112,8 @@ export function mountVerification(container, store = propertyVerification) {
     if (!location) return;
     const { climate, energy, demo } = state;
     climateScope.textContent = CLIMATE_SCOPE + (demo ? " · dane przykładowe" : "");
-    risk.dataset.state = climate?.state ?? "loading";
     list(risk, climateRows(climate));
-    retry.hidden = climate?.state !== "review" && !climate?.hazards?.some(({ level }) => level === null);
+    retry.hidden = !climate?.hazards.some(({ level }) => level === null);
     if (lastLocation === location && lastEnergy === energy) return;
     const selected = location.place && location.street?.number
       ? location.place.name + ", " + location.street.name + " " + location.street.number : "";

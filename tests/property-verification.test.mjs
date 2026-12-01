@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assessClimate, climateRows, createClimateClient, createPropertyVerification, energyRows,
+import { climateForMunicipality, climateRows, createClimateClient, createPropertyVerification, energyRows,
   parseEnergy, verificationReport } from "../app/js/location/property-verification.js";
 
 const olsztyn = {
@@ -51,29 +51,33 @@ test("Klimada pobiera i waliduje obie serie, używa cache oraz ponawia tylko bra
   assert.deepEqual(calls, [flood, flooding, flooding]);
 });
 
-test("próg Klimada traktuje osobno 3, 4, brak, kod kanoniczny i potwierdzony kod historyczny", () => {
-  assert.equal(assessClimate(olsztyn, [result(["2862011", 3]), result(["2862011", 3])], date).state, "pass");
-  assert.equal(assessClimate(olsztyn, [result(["2862011", 4]), failed], date).state, "fail");
-  assert.equal(assessClimate(olsztyn, [result(["2862011", 1]), failed], date).state, "review");
+test("Klimada pokazuje klasy liczbowe i braki z obsługą kanonicznego i historycznego TERYT", () => {
+  const classes = climateForMunicipality(olsztyn, [result(["2862011", 3]), result(["2862011", 4])], date);
+  assert.deepEqual(climateRows(classes), [
+    "Olsztyn · TERYT 2862011", "Powodzie · 3/5", "Podtopienia · 4/5", "Odczyt 1 gru 2026 · ocena na poziomie gminy",
+  ]);
+  const incomplete = climateForMunicipality(olsztyn, [result(["2862011", 4]), failed], date);
+  assert.deepEqual(climateRows(incomplete).slice(1, 3), ["Powodzie · 4/5", "Podtopienia · Usługa niedostępna"]);
   const divided = { ...olsztyn, gmina: { terc7: "2404125", name: "Olsztyn – obszar wiejski" },
     canonicalGmina: { terc7: "2404123", name: "Olsztyn" } };
-  const historical = assessClimate(divided, [result(["2404122", 5]), result(["2404122", 3])], date);
-  assert.equal(historical.state, "fail");
+  const historical = climateForMunicipality(divided, [result(["2404122", 5]), result(["2404122", 3])], date);
+  assert.deepEqual(historical.hazards.map(({ level }) => level), [5, 3]);
   assert.match(climateRows(historical).join("\n"), /historyczny TERYT 2404122/);
-  assert.equal(assessClimate(olsztyn, [result(["2404122", 1]), result(["2404122", 2])], date).state, "review");
-  assert.equal(assessClimate(divided, [result(["2404123", null], ["2404122", 5]), failed], date).state, "review");
+  assert.deepEqual(climateForMunicipality(olsztyn, [result(["2404122", 1]), result(["2404122", 2])], date)
+    .hazards.map(({ level }) => level), [null, null]);
+  assert.equal(climateForMunicipality(divided, [result(["2404123", null], ["2404122", 5]), failed], date).hazards[0].level, null);
 });
 
 test("świadectwo zachowuje zakres lokalu, jednostki, polskie ułamki, zero i termin ważności", () => {
   const energy = parseEnergy(wykaz, date);
   assert.deepEqual(energy.values, { eu: 20.5, ek: 30, ep: 45.25, oze: 0, co2: 0.00456 });
   assert.match(energyRows(energy).join("\n"), /Fikcyjna 1 · lokal 2A.*\n.*\n.*EU 20,5.*EP 45,25.*\n.*Udział OZE 0 %.*0,00456/);
-  assert.match(energyRows(parseEnergy({ ...wykaz, validUntil: "2025-03-05" }, date)).join("\n"), /po terminie/);
+  assert.equal(energyRows(parseEnergy({ ...wykaz, validUntil: "2025-03-05" }, date))[2], "Wystawiono 4 mar 2025 · ważne do 5 mar 2025");
   assert.throws(() => parseEnergy({ ...wykaz, issued: "2025-02-29" }, date), /datę wystawienia/);
   assert.throws(() => parseEnergy({ ...wykaz, unitNumber: "" }, date), /numer lokalu/);
   assert.throws(() => parseEnergy({ ...wykaz, oze: "101" }, date), /Udział OZE/);
   assert.equal(parseEnergy({ scope: "vacant" }, date).scope, "vacant");
-  const climate = assessClimate(olsztyn, [result(["2862011", 1]), result(["2862011", 2])], date);
+  const climate = climateForMunicipality(olsztyn, [result(["2862011", 1]), result(["2862011", 2])], date);
   assert.equal(verificationReport({ climate, energy }).state, "ready");
   assert.equal(verificationReport({ climate, energy: parseEnergy({ scope: "unconfirmed" }, date) }).state, "partial");
 });
@@ -92,10 +96,10 @@ test("spóźniona odpowiedź i świadectwo nie przechodzą do kolejnej lokalizac
   assert.equal(store.get().state.energy, null);
   jobs[0]([result(["2862011", 5]), result(["2862011", 5])]);
   await Promise.resolve();
-  assert.equal(store.get().state.climate.state, "loading");
+  assert.equal(store.get().state.climate, null);
   jobs[1]([result(["2862011", 1]), result(["2862011", 3])]);
   await Promise.resolve();
-  assert.equal(store.get().state.climate.state, "pass");
+  assert.deepEqual(store.get().state.climate.hazards.map(({ level }) => level), [1, 3]);
   store.useLocation(null);
   assert.equal(store.get().state, null);
 });

@@ -92,7 +92,9 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   assert.match(fake.document.getElementById("location-summary").textContent, /Wybrana lokalizacja: Olsztyn/,
     fake.document.getElementById("start-status").textContent);
   assert.match(fake.document.getElementById("start-map-caption").textContent, /Granica gminy/);
-  assert.equal(fake.document.getElementById("start-climate-result").dataset.state, "pass");
+  const climate = fake.document.getElementById("start-climate-result");
+  assert.deepEqual(climate.children.slice(1, 3).map((row) => row.textContent), ["Powodzie · 1/5", "Podtopienia · 2/5"]);
+  assert.doesNotMatch(climate.textContent, /spełnia|próg/i);
   assert.match(fake.window.location.hash, /\?ctx=/);
   const { contextStore } = await import("../app/js/context.js");
   const field = id => fake.document.getElementById("start-" + id);

@@ -21,13 +21,6 @@ export const ENERGY_SCOPES = Object.freeze({
   unconfirmed: "Brak potwierdzonego świadectwa",
   vacant: "Nie dotyczy – grunt niezabudowany",
 });
-const verdicts = {
-  pass: "Spełnia warunek",
-  fail: "Nie spełnia warunku",
-  review: "Do sprawdzenia",
-  loading: "Sprawdzanie w Klimadzie…",
-};
-const riskLabels = ["", "bardzo niskie", "niskie", "umiarkowane", "wysokie", "bardzo wysokie"];
 const dateInWarsaw = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" });
 const displayDate = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeZone: "Europe/Warsaw" });
 const displayNumber = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 10 });
@@ -74,7 +67,7 @@ export function createClimateClient({ fetchImpl = (...args) => globalThis.fetch(
   return { read: () => Promise.allSettled(CLIMATE_HAZARDS.map(load)) };
 }
 
-export function assessClimate(location, series, checkedOn = today(), demo = false) {
+export function climateForMunicipality(location, series, checkedOn = today()) {
   const gmina = location.canonicalGmina ?? location.gmina;
   const legacy = changedMunicipalityType.has(gmina.terc7) ? gmina.terc7.slice(0, 6) + "2" : null;
   const hazards = CLIMATE_HAZARDS.map(({ id, label }, index) => {
@@ -85,20 +78,17 @@ export function assessClimate(location, series, checkedOn = today(), demo = fals
     const level = rows.get(code) ?? null;
     return { id, label, level, ...(level === null ? { reason: "Brak wyniku dla gminy" } : { code }) };
   });
-  const state = hazards.some(({ level }) => level >= 4) ? "fail"
-    : hazards.every(({ level }) => level !== null) ? "pass" : "review";
-  return { state, gmina, hazards, checkedOn, demo };
+  return { gmina, hazards, checkedOn };
 }
 
 export function climateRows(climate) {
-  if (!climate || climate.state === "loading") return [verdicts.loading];
-  const { gmina, hazards, state, checkedOn } = climate;
+  if (!climate) return ["Pobieranie danych Klimada…"];
+  const { gmina, hazards, checkedOn } = climate;
   return [
     gmina.name + " · TERYT " + gmina.terc7,
     ...hazards.map(({ label, code, level, reason }) => label + " · "
-      + (level === null ? reason : level + "/5 – " + riskLabels[level])
+      + (level === null ? reason : level + "/5")
       + (code && code !== gmina.terc7 ? " · historyczny TERYT " + code : "")),
-    verdicts[state] + " · próg poniżej 4 dla obu ocen",
     "Odczyt " + dateLabel(checkedOn) + " · ocena na poziomie gminy",
   ];
 }
@@ -138,26 +128,25 @@ export function energyRows(energy) {
   if (!energy) return ["Świadectwo energetyczne · nie sprawdzono"];
   const checked = "Weryfikacja " + dateLabel(energy.checkedOn);
   if (!energy.values) return ["Świadectwo energetyczne · " + ENERGY_SCOPES[energy.scope], checked];
-  const { address, unitNumber, issued, validUntil, checkedOn, values } = energy;
+  const { address, unitNumber, issued, validUntil, values } = energy;
   const indicators = ENERGY_FIELDS.map(({ id, label, unit }) =>
     label + " " + (Object.hasOwn(values, id) ? displayNumber.format(values[id]) + " " + unit : "brak danych"));
   return [
     "Świadectwo energetyczne · " + ENERGY_SCOPES[energy.scope] + " · " + energy.number,
     address + (unitNumber ? " · lokal " + unitNumber : ""),
-    "Wystawiono " + dateLabel(issued) + " · ważne do " + dateLabel(validUntil)
-      + (validUntil < checkedOn ? " · po terminie ważności" : ""),
+    "Wystawiono " + dateLabel(issued) + " · ważne do " + dateLabel(validUntil),
     indicators.slice(0, 3).join(" · "),
     indicators.slice(3).join(" · "),
     checked + " · dane wpisane po sprawdzeniu wykazu MRiT",
   ];
 }
 
-export function verificationReport({ climate, energy }) {
+export function verificationReport({ climate, energy, demo = false }) {
   const complete = climate?.hazards?.every(({ level }) => level !== null)
     && Boolean(energy && (energy.scope === "vacant" || Object.keys(energy.values ?? {}).length === ENERGY_FIELDS.length));
   return {
     state: complete ? "ready" : "partial",
-    source: climate?.demo ? "Klimada 2.0 – dane przykładowe" : "Klimada 2.0 (IOŚ-PIB) i wykaz świadectw MRiT",
+    source: demo ? "Klimada 2.0 – dane przykładowe" : "Klimada 2.0 (IOŚ-PIB) i wykaz świadectw MRiT",
     rows: ["Ryzyko klimatyczne · " + CLIMATE_SCOPE, ...climateRows(climate), ...energyRows(energy)],
   };
 }
@@ -177,11 +166,11 @@ export function createPropertyVerification({ client = createClimateClient() } = 
     const request = ++revision;
     const location = current;
     const demo = state.demo;
-    update({ climate: { state: "loading", demo } });
+    update({ climate: null });
     const series = demo ? [1, 2].map((level) => ({
       status: "fulfilled", value: new Map([["2862011", level]]),
     })) : await client.read();
-    if (request === revision) update({ climate: assessClimate(location, series, today(), demo) });
+    if (request === revision) update({ climate: climateForMunicipality(location, series) });
   }
   return {
     useLocation(location, demo = false) {

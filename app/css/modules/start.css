@@ -88,9 +88,6 @@
   column-gap: .55rem;
 }
 .property-verification-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .65rem; }
-#start-climate-result[data-state="pass"] li:nth-last-child(2) { color: #166534; font-weight: 700; }
-#start-climate-result[data-state="fail"] li:nth-last-child(2) { color: #991b1b; font-weight: 700; }
-#start-climate-result[data-state="review"] li:nth-last-child(2) { color: #92400e; font-weight: 700; }
 .shared-location-notice { line-height: 1.45; overflow-wrap: anywhere; }
 @media (max-width: 840px) {
   .shared-start-map.dashboard-card { position: static; }

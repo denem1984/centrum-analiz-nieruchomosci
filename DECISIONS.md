@@ -322,7 +322,7 @@ Decyzja historyczna. Zastąpiona przez D43.
 
 ## D51 — Weryfikacja ryzyka Klimada i świadectwa energetycznego (2026-12-01)
 
-- Start pokazuje osobno powodzie i podtopienia dla gminy w sektorze Gospodarka wodna, RCP 8.5, 2041–2050, wskaźnik Ryzyko. Obie oceny muszą być poniżej 4. Brak danych nie daje pozytywnego wyniku.
+- Start i raport pokazują osobno wartości dla powodzi i podtopień w gminie. Źródło to sektor Gospodarka wodna, RCP 8.5, 2041–2050, wskaźnik Ryzyko. Prezentacja obejmuje klasy liczbowe, dane odczytu i oznaczenia brakujących wartości.
 - Dane dobieramy po kanonicznym TERYT oraz zweryfikowanych historycznych zmianach rodzaju gminy. Wynik przy starszym kodzie pokazuje kod użyty przez Klimadę.
 - Świadectwo zapisuje się po sprawdzeniu wykazu MRiT. Weryfikacja i raport zbiorczy korzystają z bieżącej lokalizacji oraz wpisów zachowanych w pamięci karty. [Scenariusz odbioru](reports/start-weryfikacja-klimada-energia.md).
 

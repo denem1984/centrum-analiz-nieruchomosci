@@ -126,7 +126,10 @@ try {
   await check("!id('submit').disabled");
   await evaluate("id('form').requestSubmit()");
   await check("location.hash.includes('ctx=') && id('map-caption').textContent.includes('Obrys działki')");
-  await check("id('climate-result').dataset.state === 'pass' && id('climate-result').textContent.includes('Powodzie · 1/5')");
+  await check("id('climate-result')?.textContent.includes('Powodzie · 1/5')");
+  assert.deepEqual(await evaluate("Array.from(id('climate-result').children, row => row.textContent).slice(1, 3)"),
+    ["Powodzie · 1/5", "Podtopienia · 2/5"]);
+  assert.doesNotMatch(await evaluate("id('climate-result').textContent"), /spełnia|próg|do sprawdzenia/i);
   await evaluate(`(() => {
     id("energy").open = true;
     for (const [field, value] of Object.entries({
@@ -146,6 +149,7 @@ try {
   await evaluate("go('raport')");
   await check("document.querySelectorAll('[data-report-state=missing]').length === 5");
   assert.match(await evaluate("block('verification').textContent"), /RCP 8.5.*Podtopienia.*2\/5.*SCHE\/TEST\/1.*EU 20,5.*0,00456/);
+  assert.doesNotMatch(await evaluate("block('verification').textContent"), /spełnia|próg|do sprawdzenia/i);
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-parcel-report')?.dataset.egibState === 'demo'");
   await rcnSearch();
