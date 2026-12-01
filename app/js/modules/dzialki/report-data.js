@@ -84,7 +84,7 @@ export async function collectReportParcel({ selection, point, signal, fetchImpl 
 export function reportMapLayers(state) {
   const base = BASE_LAYER_OPTIONS[state.baseLayer].label;
   return [
-    state.baseLayer === "archive" ? base + " (" + state.year + ")" : base,
+    state.baseLayer === "archive" ? base + " (stan na " + state.year + " r.)" : base,
     ...Object.keys(EGiB_LABELS).filter(id => state.egibLayers[id]).map(id => EGiB_LABELS[id]),
     ...Object.entries(PLANNING_LAYERS).filter(([id]) => state.planningLayers[id]).map(([, item]) => item.label),
     ...Object.entries(THEMATIC_LAYERS).filter(([id]) => state.thematicLayers[id]).map(([, item]) => item.label),

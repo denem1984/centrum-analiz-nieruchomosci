@@ -6,9 +6,10 @@ import {
   archiveWmsOptionsForYear,
   createBaseLayers,
 } from "../app/js/modules/dzialki/layers-base.js";
-import { BASE_LAYER_OPTIONS as SHARED_BASES, createBaseLayers as createSharedBases } from "../app/js/location/map-basemaps.js";
+import { ARCHIVE_HD_WMS_URL, BASE_LAYER_OPTIONS as SHARED_BASES, createBaseLayers as createSharedBases } from "../app/js/location/map-basemaps.js";
 
 const expectedUrl = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime";
+const expectedHdUrl = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolutionTime";
 const expectedTimes = new Map([
   [1995, "1995-12-01"],
   [2004, "2004-12-01"],
@@ -16,8 +17,9 @@ const expectedTimes = new Map([
   [2025, "2025-11-01"],
 ]);
 
-test("archiwalny WMS odtwarza endpoint i parametry frontu dla lat 1995, 2004, 2015 i 2025", () => {
+test("archiwalny WMS zachowuje starsze lata i wybiera działające archiwum HD od 2012 roku", () => {
   assert.equal(ARCHIVE_WMS_URL, expectedUrl);
+  assert.equal(ARCHIVE_HD_WMS_URL, expectedHdUrl);
   const calls = [];
   const leaflet = {
     CRS: { EPSG3857: "EPSG:3857" },
@@ -30,21 +32,26 @@ test("archiwalny WMS odtwarza endpoint i parametry frontu dla lat 1995, 2004, 20
 
   for (const [year, time] of expectedTimes) {
     const layer = layers.archive(year);
-    assert.equal(layer.url, expectedUrl);
+    const high = year >= 2012;
+    assert.equal(layer.url, high ? expectedHdUrl : expectedUrl);
     assert.deepEqual(layer.options, {
       pane: "tilePane",
-      layers: "Raster",
+      layers: high ? "Image" : "Raster",
       styles: "default",
       version: "1.3.0",
       format: "image/png",
       transparent: true,
       time,
+      ...(high && { minZoom: 14 }),
       maxZoom: 22,
       crs: "EPSG:3857",
       attribution: "© GUGiK — ortofotomapy archiwalne",
     });
   }
-  assert.equal(calls.filter(({ url }) => url === expectedUrl).length, 4);
+  assert.equal(calls.filter(({ url }) => url === expectedUrl).length, 2);
+  assert.equal(calls.filter(({ url }) => url === expectedHdUrl).length, 2);
+  assert.equal(layers.archive(2011).url, expectedUrl);
+  assert.equal(layers.archive(2012).url, expectedHdUrl);
   assert.deepEqual([...expectedTimes].map(([year]) => archiveWmsOptionsForYear(year).time),
     [...expectedTimes.values()]);
 });

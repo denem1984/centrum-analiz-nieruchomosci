@@ -2,6 +2,10 @@ import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES, GUGIK_ATTRIBUTION, PHOT
 
 export const ARCHIVE_WMS_URL =
   "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime";
+export const ARCHIVE_HD_WMS_URL =
+  "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolutionTime";
+export const ARCHIVE_HD_FIRST_YEAR = 2012;
+export const ARCHIVE_HD_MIN_ZOOM = 14;
 
 export const BASE_LAYER_OPTIONS = Object.freeze({
   osm: Object.freeze({
@@ -60,14 +64,22 @@ export function archiveTimeForYear(value) {
   return year === 2025 ? "2025-11-01" : String(year) + "-12-01";
 }
 
+export function archiveUrlForYear(year) {
+  return Number(archiveTimeForYear(year).slice(0, 4)) >= ARCHIVE_HD_FIRST_YEAR
+    ? ARCHIVE_HD_WMS_URL
+    : ARCHIVE_WMS_URL;
+}
+
 export function archiveWmsOptionsForYear(year) {
+  const high = archiveUrlForYear(year) === ARCHIVE_HD_WMS_URL;
   return {
-    layers: "Raster",
+    layers: high ? "Image" : "Raster",
     styles: "default",
     version: "1.3.0",
     format: "image/png",
     transparent: true,
     time: archiveTimeForYear(year),
+    ...(high && { minZoom: ARCHIVE_HD_MIN_ZOOM }),
     maxZoom: 22,
   };
 }
@@ -88,7 +100,7 @@ export function createBaseLayers(L) {
     ),
     high: createOrthoLayer(L, "high"),
     current: createOrthoLayer(L, "current"),
-    archive: (year) => L.tileLayer.wms(ARCHIVE_WMS_URL, {
+    archive: (year) => L.tileLayer.wms(archiveUrlForYear(year), {
       pane: "tilePane",
       ...archiveWmsOptionsForYear(year),
       crs: L.CRS?.EPSG3857,

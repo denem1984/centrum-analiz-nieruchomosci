@@ -2,8 +2,9 @@ import { checkBackend, getBackendStatus } from "../../health.js";
 import { contextStore } from "../../context.js";
 import { combinedReport, parcelReport } from "../../location/combined-report.js";
 import { mountImageryInfo } from "../../location/imagery-control.js";
+import { mountArchiveStatus } from "../../location/archive-status.js";
 import { attachTileRetry, resolveTileRetryConfig } from "./tile-retry.js";
-import { archiveTimeForYear, createBaseLayers, createMap, BASE_LAYER_OPTIONS } from "./layers-base.js";
+import { createBaseLayers, createMap, BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { loadLeaflet } from "./leaflet-loader.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { mountParcelSearch } from "./search-ui.js";
@@ -181,7 +182,7 @@ export function mountDzialki(container, ctx = {}) {
   const archiveControls = element("div", undefined, "dzialki-archive-controls");
   const yearLabel = element("label", undefined, "dzialki-year-label");
   yearLabel.htmlFor = "dzialki-year";
-  yearLabel.append(element("span", "Rok zdjęcia"));
+  yearLabel.append(element("span", "Stan na rok"));
   const yearValue = element("output", String(getDzialkiState().year));
   yearValue.htmlFor = "dzialki-year";
   yearLabel.append(yearValue);
@@ -192,13 +193,14 @@ export function mountDzialki(container, ctx = {}) {
   yearInput.max = "2025";
   yearInput.step = "1";
   yearInput.value = String(getDzialkiState().year);
-  yearInput.setAttribute("aria-label", "Rok zdjęcia");
+  yearInput.setAttribute("aria-label", "Stan na rok");
   archiveControls.append(yearLabel, yearInput);
   archiveControls.append(element(
     "p",
-    "Dostępne lata: 1995–2025. W danym miejscu może brakować zdjęcia z wybranego roku.",
+    "Archiwum HD od 2012 r. Wcześniejsze lata korzystają z archiwum standardowego.",
     "dzialki-help",
   ));
+  const archiveStatus = mountArchiveStatus(archiveControls, { allowRetry: false });
   baseGroup.body.append(archiveControls);
 
   function extendMapPopup(content,event,selection) {
@@ -406,6 +408,7 @@ export function mountDzialki(container, ctx = {}) {
     imageryInfo?.select(id);
     if (!map || !baseLayers) return;
     activeLayer = buildLayer(id);
+    archiveStatus.select(id === "archive" && !ctx.startDemo ? activeLayer : null, map, getDzialkiState().year);
     map.addLayer(activeLayer);
     attachRetry(activeLayer);
   }
@@ -466,6 +469,7 @@ export function mountDzialki(container, ctx = {}) {
       }
       baseLayers = createBaseLayers(L);
       activeLayer = buildLayer(selectedBase);
+      archiveStatus.select(selectedBase === "archive" && !ctx.startDemo ? activeLayer : null, map, getDzialkiState().year);
       map.addLayer(activeLayer);
       if (!ctx.startDemo) attachRetry(activeLayer);
       egibLayerController.attach(map, L);
@@ -510,6 +514,7 @@ export function mountDzialki(container, ctx = {}) {
     mapTools?.cleanup();
     parcelPdf?.cleanup();
     imageryInfo?.cleanup();
+    archiveStatus.cleanup();
     mapResizeObserver?.disconnect();
     egibLayerController?.cleanup();
     planningLayerController?.cleanup();

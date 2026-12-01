@@ -59,6 +59,8 @@ export const KIEG_V2_RETRY_CONFIG = Object.freeze({
 const MIN_SETTLE_MS = 6000;
 const ARCHIVE_WMS_HOST = "mapy.geoportal.gov.pl";
 const ARCHIVE_WMS_PATH = "/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime";
+const ARCHIVE_HD_WMS_PATH = "/wss/service/PZGIK/ORTO/WMS/HighResolutionTime";
+const ARCHIVE_WMS_LAYERS = new Map([[ARCHIVE_WMS_PATH, "Raster"], [ARCHIVE_HD_WMS_PATH, "Image"]]);
 const KIEG_WMS_HOST = "integracja.gugik.gov.pl";
 const KIEG_WMS_PATH = "/cgi-bin/KrajowaIntegracjaEwidencjiGruntow";
 const KIEG_WMS_REDIRECT_HOSTS = Object.freeze(["integracja01.gugik.gov.pl", "integracja02.gugik.gov.pl"]);
@@ -92,7 +94,8 @@ const SEARCH_SERVICE_RULES = Object.freeze([
 const TILE_HOST_RULES = Object.freeze([
   { host: "tile.openstreetmap.org", subdomains: true, tilePath: true },
   { host: "server.arcgisonline.com", tilePath: true },
-  { host: "mapy.geoportal.gov.pl", path: "/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime", wmsGetMap: true },
+  { host: ARCHIVE_WMS_HOST, path: ARCHIVE_WMS_PATH, wmsGetMap: true },
+  { host: ARCHIVE_WMS_HOST, path: ARCHIVE_HD_WMS_PATH, wmsGetMap: true },
 ]);
 
 export const TILE_EXPERIMENT_CONFIGS = Object.freeze([
@@ -665,10 +668,10 @@ function isArchiveGetMapUrl(value) {
   try { url = value instanceof URL ? value : new URL(value); } catch { return false; }
   const params = url.searchParams;
   return url.protocol === "https:" && !url.port && !url.username && !url.password && !url.hash
-    && url.hostname === ARCHIVE_WMS_HOST && url.pathname === ARCHIVE_WMS_PATH
+    && url.hostname === ARCHIVE_WMS_HOST && ARCHIVE_WMS_LAYERS.has(url.pathname)
     && params.get("service")?.toUpperCase() === "WMS"
     && params.get("request")?.toUpperCase() === "GETMAP"
-    && params.get("layers") === "Raster";
+    && params.get("layers") === ARCHIVE_WMS_LAYERS.get(url.pathname);
 }
 
 export function aggregateRequests(requests = []) {
@@ -1675,8 +1678,7 @@ async function runBrowserSmoke() {
         if (Number.isFinite(params.timestamp)) {
           record.elapsedMs = Math.max(0, Math.round((params.timestamp - record.startedAt) * 1000));
         }
-        if (record.url.includes("/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime")
-            && !isImageMime(record.mimeType)) {
+        if (isArchiveGetMapUrl(record.url) && !isImageMime(record.mimeType)) {
           void pageCdp.command("Network.getResponseBody", { requestId: record.requestId })
             .then((body) => { record.bodyHint = bodyHint(body); })
             .catch(() => {});

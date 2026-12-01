@@ -2,7 +2,11 @@
 
 Aktualizacja: 2026-12-01. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — weryfikacja nieruchomości w Starcie
+## Obecnie — ortofotomapa archiwalna
+
+Lokalna poprawka kieruje lata 2012–2025 do archiwum HD GUGiK. Edge wyświetlił rzeczywiste zdjęcia Olsztyna dla 2025 i 2023. Starsze lata zależą od dostępności archiwum standardowego. [Wyniki i odbiór](../reports/ortofotomapa-archiwalna.md).
+
+## Weryfikacja nieruchomości w Starcie
 
 Start sprawdza gminę w Klimada 2.0 i przyjmuje dane świadectwa potwierdzone w wykazie MRiT. Raport zbiorczy prezentuje obie weryfikacje. [Test i podgląd](../reports/start-weryfikacja-klimada-energia.md).
 

@@ -95,7 +95,7 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   assert.match(view.textContent, /OpenStreetMap/);
   assert.match(view.textContent, /Satelita – Esri World Imagery/);
   assert.match(view.textContent, /Ortofotomapa archiwalna – GUGiK/);
-  assert.match(view.textContent, /Dostępne lata: 1995–2025\. W danym miejscu może brakować zdjęcia z wybranego roku\./);
+  assert.match(view.textContent, /Archiwum HD od 2012 r\./);
   assert.match(view.textContent, /Niezaładowane kafelki: 0/);
   assert.match(view.textContent, /Stan usługi Działki: Dostępna/);
   assert.match(view.textContent, /Wyczyść zaznaczenie/);
@@ -161,6 +161,7 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   assert.equal(esriLayer.listenerCount("tileerror"), 0);
   let archiveLayer = baseLayer(firstMap);
   assert.equal(archiveLayer.isWms, true);
+  assert.match(archiveLayer.url, /HighResolutionTime$/);
   assert.equal(archiveLayer.options.time, "2025-11-01");
   archiveLayer.fire("tileload", {
     coords: { x: 1, y: 2, z: 8 },
@@ -186,6 +187,7 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   assert.equal(archiveLayer.listenerCount("tileerror"), 0, "zmiana roku odłącza retry poprzedniej warstwy");
   archiveLayer = baseLayer(firstMap);
   assert.equal(archiveLayer.options.time, "2023-12-01");
+  assert.match(archiveLayer.url, /HighResolutionTime$/);
   assert.match(fake.document.getElementById("module-view").textContent, /2023/);
 
   const zoomInput = view.querySelectorAll("input").find((input) => input.type === "range" && input.id !== "dzialki-year");
