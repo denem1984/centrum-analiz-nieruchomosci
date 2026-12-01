@@ -1,4 +1,4 @@
-import { BASE_LAYER_OPTIONS } from "../../location/map-basemaps.js";
+import { ARCHIVE_FIRST_YEAR, ARCHIVE_LAST_YEAR, BASE_LAYER_OPTIONS } from "../../location/map-basemaps.js";
 
 export const SELECTION_COLORS = Object.freeze([
   ["#dc2626","Czerwony"],["#f97316","Pomarańczowy"],["#eab308","Żółty"],["#16a34a","Zielony"],
@@ -6,7 +6,8 @@ export const SELECTION_COLORS = Object.freeze([
 ]);
 const initialState = Object.freeze({
   baseLayer: "osm",
-  year: 2025,
+  year: ARCHIVE_LAST_YEAR,
+  archiveComparison: Object.freeze({ enabled: false, leftYear: 2011, rightYear: ARCHIVE_LAST_YEAR, split: 50 }),
   center: Object.freeze([52.07, 19.48]),
   zoom: 6,
   appliedPoint: null,
@@ -34,6 +35,10 @@ function copyPlain(value) {
   return value === null || value === undefined ? value : JSON.parse(JSON.stringify(value));
 }
 
+function validArchiveYear(year) {
+  return Number.isInteger(year) && year >= ARCHIVE_FIRST_YEAR && year <= ARCHIVE_LAST_YEAR;
+}
+
 let current = {
   ...initialState,
   center: [...initialState.center],
@@ -43,6 +48,7 @@ let current = {
 export function getDzialkiState() {
   return {
     ...current,
+    archiveComparison: { ...current.archiveComparison },
     center: [...current.center],
     search: copyPlain(current.search),
     selectedParcel: copyPlain(current.selectedParcel),
@@ -66,8 +72,15 @@ export function updateDzialkiState(patch) {
   if (typeof patch.baseLayer === "string" && Object.hasOwn(BASE_LAYER_OPTIONS, patch.baseLayer)) {
     current.baseLayer = patch.baseLayer;
   }
-  if (Number.isInteger(patch.year) && patch.year >= 1995 && patch.year <= 2025) {
-    current.year = patch.year;
+  if (validArchiveYear(patch.year)) current.year = patch.year;
+  if (patch.archiveComparison) {
+    const { enabled, leftYear, rightYear, split } = patch.archiveComparison;
+    const comparison = { ...current.archiveComparison };
+    if (typeof enabled === "boolean") comparison.enabled = enabled;
+    if (validArchiveYear(leftYear)) comparison.leftYear = leftYear;
+    if (validArchiveYear(rightYear)) comparison.rightYear = rightYear;
+    if (Number.isFinite(split)) comparison.split = Math.max(0, Math.min(100, split));
+    current.archiveComparison = comparison;
   }
   if (Array.isArray(patch.center) && patch.center.length === 2
       && patch.center.every(Number.isFinite)) {

@@ -337,6 +337,11 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Jasnoszarą mapę Esri zastępują dwa podkłady NMT GUGiK. Cieniowanie pokazuje formy terenu. Hipsometria z cieniowaniem pokazuje wysokość w kolorze i pozwala prześledzić spadek ku obniżeniom.
 - Nazwy w nawigacji i nagłówkach zmieniają się zgodnie z nazwami właściciela. Adresy zakładek pozostają kompatybilne z zapisanymi linkami. [Scenariusz odbioru](reports/podklady-terenu-nazwy.md).
 
+## D54 — Porównanie dwóch lat ortofotomapy (2026-12-01)
+
+- W Analizie działki archiwalny podkład pozwala włączyć porównanie. Każda strona ma własny wybór roku, a obie strony używają tej samej mapy i tego samego powiększenia. Domyślne lata to 2011 i 2025.
+- Separator działa myszą i z klawiatury. Każda połowa korzysta z istniejącej usługi archiwum odpowiedniej dla wybranego okresu. Obrysy i warstwy tematyczne są rysowane ponad zdjęciami. Zapis mapy do PDF uwzględnia położenie podziału i oba lata. [Odbiór](reports/porownanie-ortofotomap.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

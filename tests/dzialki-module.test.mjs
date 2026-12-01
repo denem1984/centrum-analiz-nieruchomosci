@@ -95,6 +95,8 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   assert.match(view.textContent, /OpenStreetMap/);
   assert.match(view.textContent, /Satelita – Esri World Imagery/);
   assert.match(view.textContent, /Ortofotomapa archiwalna – GUGiK/);
+  assert.equal(fake.document.getElementById("dzialki-archive-compare").checked, false);
+  assert.equal(fake.document.getElementById("dzialki-archive-compare-years").hidden, true);
   assert.match(view.textContent, /Archiwum HD od 2012 r\./);
   assert.match(view.textContent, /Niezaładowane kafelki: 0/);
   assert.match(view.textContent, /Stan usługi Działki: Dostępna/);

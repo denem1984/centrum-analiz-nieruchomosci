@@ -22,6 +22,8 @@ Stary front używał WMS `StandardResolutionTime` i warstwy `Raster` dla całego
 
 ## Stan i cykl życia
 
+Po wybraniu archiwalnej ortofotomapy opcja **Porównaj dwa lata** uruchamia dwa zsynchronizowane widoki podzielone separatorem. Wybór każdego roku, położenie separatora i stan opcji są zachowywane w pamięci zakładki. Obrysy działek i włączone warstwy pozostają widoczne na obu częściach mapy. [Odbiór porównania i zapisu do PDF](../reports/porownanie-ortofotomap.md).
+
 Wybrany podkład, rok, środek mapy i zoom są przechowywane w pamięci modułu. Przełączenie zakładki odmontowuje mapę i sprząta jej zdarzenia i timery; ponowne wejście przywraca widok. Odświeżenie strony czyści ten stan. Jeśli DenemContext zawiera punkt, mapa ustawia go jako środek przy zoomie co najmniej 16; moduł nie zmienia wspólnego kontekstu.
 
 Stan usługi Działki jest odczytywany z pamięci istniejącej sondy powłoki i subskrybowany w jej magazynie stanu. Moduł nie wykonuje własnych żądań do API Działek.

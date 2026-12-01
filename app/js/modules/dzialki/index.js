@@ -3,6 +3,8 @@ import { contextStore } from "../../context.js";
 import { combinedReport, parcelReport } from "../../location/combined-report.js";
 import { mountImageryInfo } from "../../location/imagery-control.js";
 import { mountArchiveStatus } from "../../location/archive-status.js";
+import { ARCHIVE_FIRST_YEAR, ARCHIVE_LAST_YEAR } from "../../location/map-basemaps.js";
+import { mountArchiveComparison } from "./archive-comparison.js";
 import { attachTileRetry, resolveTileRetryConfig } from "./tile-retry.js";
 import { createBaseLayers, createMap, BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { loadLeaflet } from "./leaflet-loader.js";
@@ -183,6 +185,9 @@ export function mountDzialki(container, ctx = {}) {
   const imageryInfo = ctx.startDemo ? null : mountImageryInfo(baseGroup.body);
 
   const archiveControls = element("div", undefined, "dzialki-archive-controls");
+  const comparisonFields = element("div");
+  const singleArchive = element("div");
+  archiveControls.append(comparisonFields, singleArchive);
   const yearLabel = element("label", undefined, "dzialki-year-label");
   yearLabel.htmlFor = "dzialki-year";
   yearLabel.append(element("span", "Stan na rok"));
@@ -192,18 +197,18 @@ export function mountDzialki(container, ctx = {}) {
   const yearInput = element("input");
   yearInput.id = "dzialki-year";
   yearInput.type = "range";
-  yearInput.min = "1995";
-  yearInput.max = "2025";
+  yearInput.min = String(ARCHIVE_FIRST_YEAR);
+  yearInput.max = String(ARCHIVE_LAST_YEAR);
   yearInput.step = "1";
   yearInput.value = String(getDzialkiState().year);
   yearInput.setAttribute("aria-label", "Stan na rok");
-  archiveControls.append(yearLabel, yearInput);
+  singleArchive.append(yearLabel, yearInput);
   archiveControls.append(element(
     "p",
     "Archiwum HD od 2012 r. Wcześniejsze lata korzystają z archiwum standardowego.",
     "dzialki-help",
   ));
-  const archiveStatus = mountArchiveStatus(archiveControls, { allowRetry: false });
+  const archiveStatus = mountArchiveStatus(singleArchive, { allowRetry: false });
   baseGroup.body.append(archiveControls);
 
   function extendMapPopup(content,event,selection) {
@@ -307,13 +312,23 @@ export function mountDzialki(container, ctx = {}) {
   mapStatus.setAttribute("role", "status");
   mapStatus.setAttribute("aria-live", "polite");
   mapFrame.append(mapStatus);
+  const archiveComparison = ctx.startDemo ? null : mountArchiveComparison(comparisonFields, mapFrame, mapContainer, {
+    settings: getDzialkiState().archiveComparison,
+    onChange(archiveComparison) {
+      updateDzialkiState({ archiveComparison });
+      renderBaseLayer();
+    },
+    onSplit(split) {
+      updateDzialkiState({ archiveComparison: { split } });
+    },
+  });
   parcelPdf = mountParcelPdf(controls, {
     getMapNode: () => map && mapStatus.hidden ? mapContainer : null,
     planningHelp: MPZP_SYMBOLS_HELP,
     getLayerNotices() {
       const notices = [];
       if (baseFailedTileCount || kiegFailedTileCount) notices.push("Nie wszystkie kafelki podkładu lub EGiB były wczytane.");
-      if (mapContainer.querySelectorAll(".leaflet-tile-pane .leaflet-tile:not(.leaflet-tile-loaded)").length) {
+      if (mapContainer.querySelectorAll(":is(.leaflet-tile-pane, [data-archive-side]) .leaflet-tile:not(.leaflet-tile-loaded)").length) {
         notices.push("Część podkładu jeszcze się wczytuje lub jest niedostępna.");
       }
       for (const status of mapLayersPanel.querySelectorAll("[data-planning-status], [data-thematic-status]")) {
@@ -394,15 +409,35 @@ export function mountDzialki(container, ctx = {}) {
   let baseLayers;
   let selectedBase = saved.baseLayer;
 
-  function buildLayer(id) {
-    if (ctx.startDemo) return leaflet.layerGroup();
-    return id === "archive" ? baseLayers.archive(getDzialkiState().year) : baseLayers[id];
+  function renderBaseLayer() {
+    const state = getDzialkiState();
+    const isArchive = selectedBase === "archive";
+    const compare = archiveComparison && isArchive && state.archiveComparison.enabled;
+    singleArchive.hidden = Boolean(compare);
+    if (!map || !baseLayers) return;
+    if (activeLayer) {
+      detachRetry();
+      map.removeLayer(activeLayer);
+      activeLayer = null;
+    }
+    if (compare) {
+      archiveStatus.select(null);
+      archiveComparison.show(map, baseLayers.archive, state.archiveComparison);
+      return;
+    }
+    archiveComparison?.hide();
+    if (ctx.startDemo) {
+      activeLayer = leaflet.layerGroup();
+    } else {
+      activeLayer = isArchive ? baseLayers.archive(state.year) : baseLayers[selectedBase];
+    }
+    archiveStatus.select(isArchive && !ctx.startDemo ? activeLayer : null, map, state.year);
+    map.addLayer(activeLayer);
+    if (!ctx.startDemo) attachRetry(activeLayer);
   }
 
   function selectBase(id) {
-    if (!Object.hasOwn(BASE_LAYER_OPTIONS, id) || id === selectedBase && id !== "archive") return;
-    detachRetry();
-    if (map && activeLayer) map.removeLayer(activeLayer);
+    if (!Object.hasOwn(BASE_LAYER_OPTIONS, id) || id === selectedBase) return;
     selectedBase = id;
     updateDzialkiState({ baseLayer: id });
     for (const [baseId, input] of baseInputs) input.checked = baseId === id;
@@ -410,11 +445,7 @@ export function mountDzialki(container, ctx = {}) {
     baseDescription.hidden = !baseDescription.textContent;
     archiveControls.hidden = id !== "archive";
     imageryInfo?.select(id);
-    if (!map || !baseLayers) return;
-    activeLayer = buildLayer(id);
-    archiveStatus.select(id === "archive" && !ctx.startDemo ? activeLayer : null, map, getDzialkiState().year);
-    map.addLayer(activeLayer);
-    attachRetry(activeLayer);
+    renderBaseLayer();
   }
 
   if (ctx.startDemo) {
@@ -427,15 +458,15 @@ export function mountDzialki(container, ctx = {}) {
   }
   archiveControls.hidden = selectedBase !== "archive";
   yearInput.addEventListener("input", () => {
-    const year = Math.max(1995, Math.min(2025, Number(yearInput.value) || 1995));
+    const year = Math.max(ARCHIVE_FIRST_YEAR, Math.min(ARCHIVE_LAST_YEAR, Number(yearInput.value) || ARCHIVE_FIRST_YEAR));
     yearValue.textContent = String(year);
   });
   yearInput.addEventListener("change", () => {
-    const year = Math.max(1995, Math.min(2025, Math.round(Number(yearInput.value) || 1995)));
+    const year = Math.max(ARCHIVE_FIRST_YEAR, Math.min(ARCHIVE_LAST_YEAR, Math.round(Number(yearInput.value) || ARCHIVE_FIRST_YEAR)));
     yearInput.value = String(year);
     yearValue.textContent = String(year);
     updateDzialkiState({ year });
-    if (selectedBase === "archive") selectBase("archive");
+    if (selectedBase === "archive") renderBaseLayer();
   });
 
   const syncZoom = () => {
@@ -472,10 +503,7 @@ export function mountDzialki(container, ctx = {}) {
         mapResizeObserver.observe(mapContainer);
       }
       baseLayers = createBaseLayers(L);
-      activeLayer = buildLayer(selectedBase);
-      archiveStatus.select(selectedBase === "archive" && !ctx.startDemo ? activeLayer : null, map, getDzialkiState().year);
-      map.addLayer(activeLayer);
-      if (!ctx.startDemo) attachRetry(activeLayer);
+      renderBaseLayer();
       egibLayerController.attach(map, L);
       if (!ctx.startDemo) {
         planningLayerController.attach(map, L);
@@ -519,6 +547,7 @@ export function mountDzialki(container, ctx = {}) {
     parcelPdf?.cleanup();
     imageryInfo?.cleanup();
     archiveStatus.cleanup();
+    archiveComparison?.hide();
     mapResizeObserver?.disconnect();
     egibLayerController?.cleanup();
     planningLayerController?.cleanup();
