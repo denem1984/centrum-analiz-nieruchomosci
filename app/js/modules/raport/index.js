@@ -58,12 +58,12 @@ function mountCombinedReport(container, ctx) {
     card.dataset.reportSection = section.id;
     card.dataset.reportState = section.state;
     const cardHeading = add(card, "div", "", "combined-card-heading");
-    addDashboardIcon(add(cardHeading, "h3", section.label, "dashboard-section-title"), section.id);
+    addDashboardIcon(add(cardHeading, "h3", section.label, "dashboard-section-title"), section.route ?? section.id);
     add(cardHeading, "p", REPORT_STATES[section.state], "combined-result-state");
     if (section.source) add(card, "p", section.source, "combined-detail");
     const rows = add(card, "ul");
     for (const row of section.rows) add(rows, "li", row);
-    link(card, section.id, "Otwórz moduł " + section.label);
+    link(card, section.route ?? section.id, section.route ? "Otwórz weryfikację w Starcie" : "Otwórz moduł " + section.label);
   }
   const cards = new Map();
   for (const section of snapshot.sections) {
@@ -97,5 +97,5 @@ function mountCombinedReport(container, ctx) {
 }
 
 export const combinedReportModule = Object.freeze({
-  id: "raport", label: "Raport", description: "Wyniki pięciu modułów dla wybranej lokalizacji.", backend: null, mount: mountCombinedReport,
+  id: "raport", label: "Raport", description: "Weryfikacja nieruchomości i wyniki pięciu modułów dla wybranej lokalizacji.", backend: null, mount: mountCombinedReport,
 });

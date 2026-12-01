@@ -14,12 +14,14 @@ import { openSmokeBudget } from "./smoke-budget.mjs";
 const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
 const publicFlag = scenario === "--public-map";
 const startBasemaps = scenario === "--start-basemaps";
+const verificationLive = scenario === "--verification-live";
+const verification = scenario === "--verification" || verificationLive;
 const mapLayout = scenario === "--maps-layout" || startBasemaps;
 const dashboardLayout = scenario === "--dashboard-layout";
 const preciseZoom = scenario === "--precise-zoom";
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
-  && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || scenario === "--street-search"),
-  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps]');
+  && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || verification || scenario === "--street-search"),
+  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps|--verification|--verification-live]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "start-browser-smoke");
@@ -31,6 +33,8 @@ const tasks = {
   "--precise-zoom": "precise-map-zoom",
   "--street-search": "start-place-street-search",
   "--start-basemaps": "start-podklady-legenda-rcn",
+  "--verification": "weryfikacja-klimada-energia",
+  "--verification-live": "weryfikacja-klimada-energia",
 };
 const task = tasks[scenario] ?? "start-m3c";
 const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
@@ -53,6 +57,7 @@ const errors = [];
 const interceptionErrors = [];
 const failedRequests = new Map();
 const requests = { rcn: [], oferty: [], prg: [], uug: [], uldk: [] };
+const climateRequests = [];
 const mapRequests = new Set();
 const mapSizes = {};
 const wheelResults = {};
@@ -191,6 +196,22 @@ async function handle({ requestId, request }) {
     return page.command("Fetch.continueRequest", { requestId });
   }
   const json = (payload) => fulfill(requestId, Response.json(payload));
+  if (url.hostname === "ryzyko.ios.gov.pl") {
+    const match = /^\/v1\/point\/water\/(flood|flooding)\/risk\/rcp85\/2041$/.exec(url.pathname);
+    assert.ok(match && request.method === "GET" && !url.search);
+    const hazard = match[1];
+    climateRequests.push(url.href);
+    if (verificationLive && !sent.has(url.href)) {
+      assert.ok(await budget.reserveRequest(url.href), "Wyczerpano budżet żądań do Klimada");
+      sent.add(url.href);
+      return page.command("Fetch.continueRequest", { requestId });
+    }
+    return json({
+      info: { sector_id: "water", area_type: "gmina", danger_id: hazard,
+        scenario: "rcp85", decade: "2041-2050", variable: "risk" },
+      data: [{ area: "2862011", value: hazard === "flood" ? 1 : 2 }],
+    });
+  }
   if (Object.values(BACKENDS).some((item) => url.origin === item.baseUrl && url.pathname === item.healthPath)) return json({ ok: true });
   if (url.origin === BACKENDS.RCN.baseUrl) {
     const key = url.pathname + url.search;
@@ -289,6 +310,13 @@ try {
   })()`);
   await evaluate("change('voiv','28'), change('county','2862'), change('commune','2862011'), id('form').requestSubmit()");
   await check("id('map-caption').textContent.includes('Granica gminy') && document.querySelector('#start-map .leaflet-overlay-pane path')");
+  if (verification) {
+    await check("id('climate-result')?.dataset.state === 'pass' && id('climate-result').textContent.includes('Podtopienia · 2/5')");
+    assert.deepEqual(climateRequests.slice().sort(), [
+      "https://ryzyko.ios.gov.pl/v1/point/water/flood/risk/rcp85/2041",
+      "https://ryzyko.ios.gov.pl/v1/point/water/flooding/risk/rcp85/2041",
+    ]);
+  }
   if (mapLayout) await check("startFlights.length === 1 && startFlights[0] === 6");
   if (startBasemaps) {
     const select = "id('map-layers').querySelector('select')";
@@ -431,7 +459,7 @@ try {
     await check("twoColumns(document, '.similar-panel', '.similar-map-card')");
     await screenshot("pulpit-podobne");
     await evaluate("go('raport')");
-    await check("document.querySelectorAll('[data-report-section]').length === 5");
+    await check("document.querySelectorAll('[data-report-section]').length === 6");
     assert.ok(await evaluate("twoColumns(document, '.combined-report aside', '.combined-grid') && document.querySelector('#combined-download svg')"));
     assert.equal(await evaluate("document.querySelector('[data-report-section=rcn]').dataset.reportState"), "empty");
     assert.equal(await evaluate("document.querySelector('[data-report-section=oferty]').dataset.reportState"), "partial");

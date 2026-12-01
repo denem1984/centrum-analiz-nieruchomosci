@@ -320,6 +320,12 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Start udostępnia wyłącznie podkłady. Katalog poszerzono o mapy topograficzną i jasnoszarą Esri. Wyszukana lokalizacja zachowuje znacznik lub obrys.
 - Raport Word RCN objaśnia kolory punktów na mapie liczbami w zł za m². Zakres pochodzi z transakcji przekazanych do tej mapy. [Scenariusz odbioru](reports/start-podklady-legenda-rcn.md).
 
+## D51 — Weryfikacja ryzyka Klimada i świadectwa energetycznego (2026-12-01)
+
+- Start pokazuje osobno powodzie i podtopienia dla gminy w sektorze Gospodarka wodna, RCP 8.5, 2041–2050, wskaźnik Ryzyko. Obie oceny muszą być poniżej 4. Brak danych nie daje pozytywnego wyniku.
+- Dane dobieramy po kanonicznym TERYT oraz zweryfikowanych historycznych zmianach rodzaju gminy. Wynik przy starszym kodzie pokazuje kod użyty przez Klimadę.
+- Świadectwo zapisuje się po sprawdzeniu wykazu MRiT. Weryfikacja i raport zbiorczy korzystają z bieżącej lokalizacji oraz wpisów zachowanych w pamięci karty. [Scenariusz odbioru](reports/start-weryfikacja-klimada-energia.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.
