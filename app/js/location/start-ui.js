@@ -473,7 +473,7 @@ export function mountSharedStart(container, ctx) {
         .setView(POLAND_VIEW.center, POLAND_VIEW.zoom);
       enablePreciseMapZoom(map);
       showMap(visible);
-      if (!ctx.startDemo) unmountLayers = mountMapLayerPanel(mapLayers, map, L, { basemapsOnly: true });
+      if (!ctx.startDemo) unmountLayers = mountMapLayerPanel(mapLayers, map, L);
     }).catch(() => { if (!signal.aborted) caption.textContent = "Nie udało się załadować mapy."; });
   }
   void (async () => {

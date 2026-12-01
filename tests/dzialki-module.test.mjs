@@ -91,7 +91,7 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   assert.equal(fake.document.getElementById("dzialki-pdf-add-map").disabled, false);
   assert.equal(fake.document.getElementById("dzialki-menu-add-parcel").textContent, "Dodaj działkę do raportu");
   assert.equal(view.querySelector('aside').getAttribute("tabindex"), "0", "panel można przewijać także z klawiatury");
-  assert.match(view.textContent, /Działki/);
+  assert.match(view.textContent, /Analiza działki/);
   assert.match(view.textContent, /OpenStreetMap/);
   assert.match(view.textContent, /Satelita – Esri World Imagery/);
   assert.match(view.textContent, /Ortofotomapa archiwalna – GUGiK/);
@@ -171,7 +171,7 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   assert.equal(exhaustedMessage.attributes.get("aria-live"), "polite");
   assert.equal(exhaustedMessage.hidden, false);
   assert.equal(exhaustedMessage.textContent,
-    "Usługa GUGiK nie zwróciła obrazu dla 1 kafelków mimo ponowień. Spróbuj ponownie później lub zmień rok.");
+    "Kafelki bez obrazu po ponowieniu (1). Spróbuj ponownie później lub zmień podkład.");
   assert.deepEqual(fake.window.__DZIALKI_TILE_STATS__, {
     errors: 1,
     retries: 0,

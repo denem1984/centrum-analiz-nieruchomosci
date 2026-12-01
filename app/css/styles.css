@@ -98,8 +98,8 @@ a { color: var(--accent-dark); text-underline-offset: .14em; }
 
 .navigation-inner {
   display: flex;
+  flex-wrap: wrap;
   gap: .2rem;
-  overflow-x: auto;
   padding-block: .25rem;
 }
 
@@ -238,8 +238,6 @@ button:disabled {
   .navigation-inner {
     width: 100%;
     padding-inline: 0.75rem;
-    flex-wrap: wrap;
-    overflow: visible;
   }
 
   .module-link { min-height: 2.1rem; padding: .3rem .55rem; font-size: .82rem; }

@@ -7,6 +7,10 @@ test("rejestr ma komplet modułów i wymagane pola", () => {
   assert.deepEqual(MODULES.map((module) => module.id), [
     "start", "dzialki", "rcn", "oferty", "podobne", "gminy", "raport", "narzedzia",
   ]);
+  assert.deepEqual(MODULES.map((module) => module.label), [
+    "Start", "Analiza działki", "Analiza RCN", "Analiza cen ofertowych",
+    "Rozkład nieruchomości podobnych", "Podobieństwo gmin", "Raport", "Narzędzia",
+  ]);
   const ids = MODULES.map((module) => module.id);
   assert.equal(new Set(ids).size, ids.length);
 

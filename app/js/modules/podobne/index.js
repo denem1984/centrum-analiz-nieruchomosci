@@ -376,6 +376,6 @@ function mountSimilar(container, context) {
 }
 
 export const similarModule = Object.freeze({
-  id: "podobne", label: "Podobne", backend: "Podobne",
+  id: "podobne", label: "Rozkład nieruchomości podobnych", backend: "Podobne",
   description: "Mapa nieruchomości porównawczych i odległości.", mount: mountSimilar,
 });

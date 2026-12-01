@@ -2,7 +2,7 @@ import { iconMarkup } from "../../dashboard-icons.js";
 
 export const similarView = `
   <header class="similar-header dashboard-heading">
-    <div><h2>Nieruchomości podobne</h2><p>Porównaj położenie nieruchomości i odległości w linii prostej.</p></div>
+    <div><h2>Rozkład nieruchomości podobnych</h2><p>Porównaj położenie nieruchomości i odległości w linii prostej.</p></div>
     <a data-part="previewLink" hidden></a>
   </header>
   <div class="similar-demo" data-part="demo" hidden>

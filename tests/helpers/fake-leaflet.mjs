@@ -217,6 +217,9 @@ export function createFakeLeaflet() {
   const layers = [];
   const geoJsonLayers = [];
   const fake = {
+    GridLayer: { extend: () => class extends FakeTileLayer {
+      constructor(options) { super("", options); }
+    } },
     layerGroup: () => new FakeLayerGroup(),
     polygon: (points, options) => new FakeVector(points, { ...options, kind: "polygon" }),
     polyline: (points, options) => new FakeVector(points, { ...options, kind: "polyline" }),

@@ -325,5 +325,5 @@ function mountGminy(container, context) {
 }
 
 export const gminyModule = Object.freeze({
-  id: "gminy", label: "Gminy", description: "Ranking podobieństwa gmin na podstawie publicznych wskaźników.", backend: null, mount: mountGminy,
+  id: "gminy", label: "Podobieństwo gmin", description: "Ranking podobieństwa gmin na podstawie publicznych wskaźników.", backend: null, mount: mountGminy,
 });

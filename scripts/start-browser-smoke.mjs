@@ -13,7 +13,8 @@ import { openSmokeBudget } from "./smoke-budget.mjs";
 
 const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
 const publicFlag = scenario === "--public-map";
-const startBasemaps = scenario === "--start-basemaps";
+const terrainLive = scenario === "--terrain-live";
+const startBasemaps = scenario === "--start-basemaps" || terrainLive;
 const archiveScenario = scenario === "--archive-orthophoto";
 const verificationLive = scenario === "--verification-live";
 const verification = scenario === "--verification" || verificationLive;
@@ -22,7 +23,7 @@ const dashboardLayout = scenario === "--dashboard-layout";
 const preciseZoom = scenario === "--precise-zoom";
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
   && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || verification || scenario === "--street-search"),
-  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps|--verification|--verification-live|--archive-orthophoto]');
+  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps|--terrain-live|--verification|--verification-live|--archive-orthophoto]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "start-browser-smoke");
@@ -33,7 +34,8 @@ const tasks = {
   "--dashboard-layout": "dashboard-layout-a",
   "--precise-zoom": "precise-map-zoom",
   "--street-search": "start-place-street-search",
-  "--start-basemaps": "start-podklady-legenda-rcn",
+  "--start-basemaps": "podklady-terenu",
+  "--terrain-live": "podklady-terenu",
   "--archive-orthophoto": "ortofotomapa-archiwalna",
   "--verification": "weryfikacja-klimada-energia",
   "--verification-live": "weryfikacja-klimada-energia",
@@ -61,6 +63,10 @@ const failedRequests = new Map();
 const requests = { rcn: [], oferty: [], prg: [], uug: [], uldk: [] };
 const climateRequests = [];
 const mapRequests = new Set();
+const basemapIds = ["osm", "topographic", "relief", "elevation", "high", "current", "esri", "archive"];
+const terrainPath = "/wss/service/PZGIK/NMT/GRID1/WMTS/";
+const terrainLayers = { ShadedRelief: "Cieniowanie", HypsometryAndShadedRelief: "HipsoCien" };
+let terrainRequests = 0;
 const mapSizes = {};
 const wheelResults = {};
 const rcnDemo = createRcnDemo({});
@@ -257,6 +263,30 @@ async function handle({ requestId, request }) {
   if (url.hostname === "integracja.gugik.gov.pl" && url.searchParams.get("REQUEST")?.toLowerCase() === "getfeatureinfo") {
     return fulfill(requestId, new Response("<FeatureCollection/>", { headers: { "Content-Type": "text/xml" } }));
   }
+  if (url.origin === "https://mapy.geoportal.gov.pl" && url.pathname.startsWith(terrainPath)) {
+    const service = url.pathname.slice(terrainPath.length);
+    const query = url.searchParams;
+    const layer = terrainLayers[service];
+    assert.ok(Object.hasOwn(terrainLayers, service));
+    assert.match(query.get("TILEMATRIX") ?? "", /^EPSG:2180:(?:[0-9]|1[0-2])$/);
+    assert.match(query.get("TILEROW") ?? "", /^\d+$/);
+    assert.match(query.get("TILECOL") ?? "", /^\d+$/);
+    assert.equal(url.href, url.origin + terrainPath + service + "?" + new URLSearchParams({
+      SERVICE: "WMTS", REQUEST: "GetTile", VERSION: "1.0.0", LAYER: layer, STYLE: "default",
+      FORMAT: "image/jpeg", TILEMATRIXSET: "EPSG:2180", TILEMATRIX: query.get("TILEMATRIX"),
+      TILEROW: query.get("TILEROW"), TILECOL: query.get("TILECOL"),
+    }));
+    mapRequests.add(url.href);
+    if (terrainLive) {
+      terrainRequests += 1;
+      assert.ok(terrainRequests <= 100 && await budget.reserveRequest(url.href), "Wyczerpano budżet żądań WMTS");
+      sent.add(url.href);
+      return page.command("Fetch.continueRequest", { requestId });
+    }
+    const fill = service === "ShadedRelief" ? "#a5a5a5" : "#6e9873";
+    const tile = '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="' + fill + '"/></svg>';
+    return fulfill(requestId, new Response(tile, { headers: { "Content-Type": "image/svg+xml" } }));
+  }
   if (request.headers.Accept?.includes("image/") || request.headers.accept?.includes("image/")) {
     if (mapLayout) mapRequests.add(url.href);
     if (archiveScenario && url.pathname === "/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime") {
@@ -308,7 +338,10 @@ try {
     window.startFlights = [];
     const flyTo = L.Map.prototype.flyTo;
     L.Map.prototype.flyTo = function (...args) {
-      if (this.getContainer().id === "start-map") startFlights.push(this.getZoom());
+      if (this.getContainer().id === "start-map") {
+        startFlights.push(this.getZoom());
+        window.startMap = this;
+      }
       return flyTo.apply(this, args);
     };
     return true;
@@ -349,8 +382,11 @@ try {
   }
   if (startBasemaps) {
     const select = "id('map-layers').querySelector('select')";
-    const values = ["osm", "topographic", "gray", "high", "current", "esri", "archive"];
-    assert.deepEqual(await evaluate(`Array.from(${select}.options, opt => opt.value)`), values);
+    assert.deepEqual(await evaluate(`Array.from(${select}.options, opt => opt.value)`), basemapIds);
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#module-nav .module-link'), link => link.textContent.trim())"), [
+      "Start", "Analiza działki", "Analiza RCN", "Analiza cen ofertowych", "Rozkład nieruchomości podobnych",
+      "Podobieństwo gmin", "Raport", "Narzędzia",
+    ]);
     assert.equal(await evaluate(`(${select}).value`), "osm");
     assert.ok(await evaluate(`id('map-layers').querySelector('summary').textContent.trim() === 'Podkłady mapy'
       && id('map-layers').querySelectorAll('summary').length === 1
@@ -361,19 +397,34 @@ try {
     const tile = (service) => `id('map').querySelector('img.leaflet-tile-loaded[src*="${service}/MapServer/tile/"]')`;
     await setBase("topographic");
     await check(tile("World_Topo_Map"));
-    await setBase("gray");
-    await check(`${tile("World_Light_Gray_Base")} && ${tile("World_Light_Gray_Reference")} && !${tile("World_Topo_Map")}`);
-    await sleep(1500);
+    await evaluate("startMap.setView([53.785,20.422], 15, { animate: false }), true");
+    const hasTerrainPixel = (selector, color) => `Array.from(document.querySelectorAll('${selector} .leaflet-tile-pane canvas.leaflet-tile-loaded'), tile => {
+      const [r, g, b, a] = tile.getContext('2d').getImageData(128, 128, 1, 1).data;
+      return a === 255 && ${color ? "(Math.abs(g - r) > 5 || Math.abs(g - b) > 5)" : "Math.abs(g - r) < 3 && Math.abs(g - b) < 3"};
+    }).some(Boolean)`;
+    await setBase("relief");
+    await check(hasTerrainPixel("#start-map", false));
+    await sleep(500);
+    await screenshot("start-cieniowanie");
+    await setBase("elevation");
+    await check(hasTerrainPixel("#start-map", true));
+    await check("id('map-layers').querySelector('.map-basemap-description').textContent.includes('spadku')");
     assert.ok(await evaluate("id('map').querySelector('.leaflet-overlay-pane path')"));
-    assert.ok(await evaluate("id('map').querySelector('.leaflet-control-attribution').textContent.includes('Esri')"));
+    assert.ok(await evaluate("id('map').querySelector('.leaflet-control-attribution').textContent.includes('Numeryczny Model Terenu')"));
+    await sleep(500);
     await screenshot("start-podklady");
     await setBase("archive");
     await check("!id('map-layers').querySelectorAll('label')[1].hidden && id('map').querySelector('img.leaflet-tile-loaded[src*=\"HighResolutionTime\"]')");
     await setBase("osm");
     await check("id('map-layers').querySelectorAll('label')[1].hidden && id('map').querySelector('img.leaflet-tile-loaded[src*=\"tile.openstreetmap.org\"]')");
-    for (const service of ["World_Topo_Map", "Canvas/World_Light_Gray_Base", "Canvas/World_Light_Gray_Reference"]) {
-      const path = "/ArcGIS/rest/services/" + service + "/MapServer/tile/";
-      assert.ok([...mapRequests].some((url) => new URL(url).origin + new URL(url).pathname.replace(/\d+\/\d+\/\d+$/, "") === "https://server.arcgisonline.com" + path));
+    assert.ok([...mapRequests].some((url) => url.startsWith("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/")));
+    assert.ok(![...mapRequests].some((url) => url.includes("World_Light_Gray")));
+    for (const service of Object.keys(terrainLayers)) {
+      assert.ok([...mapRequests].some((value) => {
+        const url = new URL(value);
+        return url.pathname === terrainPath + service
+          && url.search.endsWith("TILEMATRIX=EPSG%3A2180%3A9&TILEROW=140&TILECOL=363");
+      }), service + ": brak oczekiwanego kafelka przy jeziorze Ukiel");
     }
   }
   await screenshot("obszar-desktop");
@@ -455,14 +506,12 @@ try {
       const year = panel.querySelectorAll('select')[1];
       year.value = "2023";
       year.dispatchEvent(new Event("change"));
-      const mpzp = panel.querySelector('[data-planning-layer="mpzp"]');
-      mpzp.closest('details').open = true;
-      mpzp.click();
       return true;
     })()`);
-    await check("rcn('map').querySelector('.dzialki-planning-tile-mpzp img.leaflet-tile-loaded')");
+    await check("rcn('map').querySelector('img.leaflet-tile-loaded[src*=\"HighResolutionTime\"]') && !rcn('rcn-map-layers').querySelector('input[type=checkbox], [data-planning-layer]')");
+    assert.deepEqual(await evaluate("Array.from(rcn('rcn-map-layers').querySelector('select').options, option => option.value)"), basemapIds);
     assert.ok([...mapRequests].some((url) => url.includes("HighResolutionTime") && /time=2023-12-01/i.test(url)));
-    assert.ok([...mapRequests].some((url) => url.includes("KrajowaIntegracjaMiejscowychPlanow") && /(?:crs|srs)=EPSG%3A3857/i.test(url)));
+    assert.ok(![...mapRequests].some((url) => url.includes("KrajowaIntegracjaMiejscowychPlanow")));
     await evaluate("window.rcnStreetCenter = " + JSON.stringify(center));
     await evaluate("rcn('map').scrollIntoView({ block: 'start' })");
     await screenshot("wariant-a-rcn");
@@ -500,7 +549,8 @@ try {
     const centerOffset = await evaluate("layoutMaps.at(-1).getCenter().distanceTo(window.rcnStreetCenter)");
     assert.ok(centerOffset < 2, `Różnica środków map: ${centerOffset} m`);
     assert.equal(await evaluate("layoutMaps.at(-1).getZoom()"), 16);
-    assert.deepEqual(await evaluate("Array.from(document.querySelector('.shared-map-layer-panel select').options, option => option.value)"), ["osm", "high", "current", "esri", "archive"]);
+    assert.deepEqual(await evaluate("Array.from(document.querySelector('.shared-map-layer-panel select').options, option => option.value)"), basemapIds);
+    assert.ok(await evaluate("!document.querySelector('.shared-map-layer-panel input[type=checkbox], .shared-map-layer-panel [data-planning-layer]')"));
     await evaluate("document.querySelector('.similar-map').scrollIntoView({ block: 'start' })");
     await screenshot("wariant-a-podobne");
   }
@@ -515,6 +565,17 @@ try {
   await check("id('map-caption').textContent.includes('Obrys działki')");
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-search-numer')?.value === '12/3' && document.querySelector('[class*=\"dzialki-selection-pane\"] path')");
+  if (startBasemaps) {
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('input[name=dzialki-base-layer]'), option => option.value)"), basemapIds);
+    assert.equal(await evaluate("document.querySelector('.dzialki-header h2').textContent"), "Analiza działki");
+    await evaluate("document.querySelector('[data-base-layer=elevation]').click()");
+    await check("document.querySelector('.dzialki-map .leaflet-tile-pane canvas.leaflet-tile-loaded') && document.querySelector('[data-planning-layer=mpzp]')");
+    await evaluate("document.querySelector('[data-base-layer=elevation]').scrollIntoView({ block: 'center' }), true");
+    await screenshot("analiza-dzialki-podklady");
+    await evaluate("document.querySelector('[data-planning-layer=mpzp]').click()");
+    await check("document.querySelector('.dzialki-planning-tile-mpzp img.leaflet-tile-loaded')");
+    await screenshot("analiza-dzialki-podklady-i-warstwy");
+  }
   if (dashboardLayout) {
     await check("twoColumns(document, '.dzialki-controls', '.dzialki-map-frame')");
     await evaluate(`(() => {
@@ -627,6 +688,7 @@ try {
   await writeFile(join(output, "result.json"), JSON.stringify({
     requests, sentToExternalServices: sent.size, publicMap,
     ...(mapLayout && { mapSizes, distinctMapRequests: mapRequests.size }),
+    ...(startBasemaps && { terrainRequests, terrainUrls: [...mapRequests].filter((url) => url.includes(terrainPath)) }),
     ...(preciseZoom && { wheelResults }),
   }, null, 2));
   if (publicFlag) console.log("Publiczne usługi GUGiK z poziomu Edge:", publicMap);

@@ -13,7 +13,7 @@ const selectedHeader = columns.map(([, title]) => `<th scope="col">${title}</th>
 
 export const offersView = `
   <header class="dashboard-heading">
-    <h2>Oferty</h2>
+    <h2>Analiza cen ofertowych</h2>
     <p data-part="previewMode" class="oferty-help" hidden><a data-part="previewLink"></a></p>
   </header>
   <p data-part="demo" class="oferty-notice" hidden>Dane przykładowe. Wyniki i adresy ogłoszeń służą do testowania interfejsu.</p>

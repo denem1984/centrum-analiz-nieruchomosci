@@ -2,7 +2,12 @@
 
 Aktualizacja: 2026-12-01. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
-## Obecnie — ortofotomapa archiwalna
+## Kolejka akceptacji
+
+1. [PR #67](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/67) poprawia archiwalną ortofotomapę dla lat od 2012. [Wyniki i odbiór](../reports/ortofotomapa-archiwalna.md).
+2. Gałąź `feat/podklady-terenu-i-nazwy` bazuje na PR #67. Ujednolica podkłady, dodaje cieniowanie i hipsometrię GUGiK, ogranicza warstwy tematyczne do Analizy działki i zmienia nazwy zakładek. [Wyniki i odbiór](../reports/podklady-terenu-nazwy.md).
+
+## Ortofotomapa archiwalna
 
 Lokalna poprawka kieruje lata 2012–2025 do archiwum HD GUGiK. Edge wyświetlił rzeczywiste zdjęcia Olsztyna dla 2025 i 2023. Starsze lata zależą od dostępności archiwum standardowego. [Wyniki i odbiór](../reports/ortofotomapa-archiwalna.md).
 

@@ -331,6 +331,12 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Start, Działki, RCN i Podobne odczytują stan z archiwum HD od 2012 r. Wcześniejsze lata korzystają z archiwum standardowego. Przełączenie roku zachowuje datę żądania wynikającą z wyboru użytkownika.
 - Przy małej skali mapa prosi o przybliżenie, a przy błędach ładowania informuje o dostępności zdjęć. [Pomiary i scenariusz odbioru](reports/ortofotomapa-archiwalna.md).
 
+## D53 — Wspólny katalog podkładów i nazwy modułów (2026-12-01)
+
+- Start, Analiza działki, Analiza RCN i Rozkład nieruchomości podobnych korzystają z jednego katalogu ośmiu podkładów. Warstwy EGiB, planowania, inwestycji, zagrożeń, uzbrojenia i własności są dostępne w Analizie działki.
+- Jasnoszarą mapę Esri zastępują dwa podkłady NMT GUGiK. Cieniowanie pokazuje formy terenu. Hipsometria z cieniowaniem pokazuje wysokość w kolorze i pozwala prześledzić spadek ku obniżeniom.
+- Nazwy w nawigacji i nagłówkach zmieniają się zgodnie z nazwami właściciela. Adresy zakładek pozostają kompatybilne z zapisanymi linkami. [Scenariusz odbioru](reports/podklady-terenu-nazwy.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

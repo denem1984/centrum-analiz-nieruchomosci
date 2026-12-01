@@ -1,13 +1,9 @@
-import { BASE_LAYER_OPTIONS, createBaseLayers, createStartBaseLayers, START_BASE_LAYER_OPTIONS } from "./map-basemaps.js";
-import { createParcelPanes } from "./map-view.js";
+import { BASE_LAYER_OPTIONS, createBaseLayers } from "./map-basemaps.js";
 import { mountImageryInfo } from "./imagery-control.js";
-import { mountEgibLayers } from "../modules/dzialki/egib-layers.js";
-import { mountPlanningLayers } from "../modules/dzialki/planning-layers.js";
-import { mountThematicLayers } from "../modules/dzialki/thematic-layers.js";
 import { addDashboardIcon } from "../dashboard-icons.js";
 import { mountArchiveStatus } from "./archive-status.js";
 
-export function mountMapLayerPanel(container, map, L, { basemapsOnly = false, onBaseChange } = {}) {
+export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
   const document = container.ownerDocument;
   function element(tag, text, parent) {
     const node = document.createElement(tag);
@@ -15,43 +11,52 @@ export function mountMapLayerPanel(container, map, L, { basemapsOnly = false, on
     parent.append(node);
     return node;
   }
-  function group(title, icon) {
-    const details = element("details", "", panel);
-    addDashboardIcon(element("summary", title, details), icon);
-    return details;
-  }
-
   const panel = element("details", "", container);
   panel.className = "shared-map-layer-panel";
-  addDashboardIcon(element("summary", basemapsOnly ? "Podkłady mapy" : "Warstwy mapy", panel), "layers");
-  const baseGroup = basemapsOnly ? panel : group("Podkłady mapowe", "layers");
-  baseGroup.open = true;
-  const selectLabel = element("label", "Podkład", baseGroup);
+  addDashboardIcon(element("summary", "Podkłady mapy", panel), "layers");
+  panel.open = true;
+  const selectLabel = element("label", "Podkład", panel);
   const select = element("select", "", selectLabel);
-  const catalog = basemapsOnly ? START_BASE_LAYER_OPTIONS : BASE_LAYER_OPTIONS;
-  for (const [id, { label }] of Object.entries(catalog)) {
+  for (const [id, { label }] of Object.entries(BASE_LAYER_OPTIONS)) {
     const option = element("option", label, select);
     option.value = id;
   }
-  const yearLabel = element("label", "Stan na rok", baseGroup);
+  const yearLabel = element("label", "Stan na rok", panel);
   const year = element("select", "", yearLabel);
   for (let value = 2025; value >= 1995; value -= 1) {
     const option = element("option", String(value), year);
     option.value = String(value);
   }
-  const archiveStatus = mountArchiveStatus(baseGroup);
-  const imageryInfo = mountImageryInfo(baseGroup);
+  const description = element("p", "", panel);
+  description.className = "map-basemap-description";
+  const tileNotice = element("p", "", panel);
+  tileNotice.className = "map-basemap-description";
+  tileNotice.setAttribute("role", "status");
+  const archiveStatus = mountArchiveStatus(panel);
+  const imageryInfo = mountImageryInfo(panel);
   imageryInfo.attach(map);
-  const bases = basemapsOnly ? createStartBaseLayers(L) : createBaseLayers(L);
+  const bases = createBaseLayers(L);
   let current;
+  function showTileError() {
+    tileNotice.hidden = false;
+    tileNotice.textContent = "Nie udało się wczytać wszystkich kafelków terenu.";
+  }
+  function clearTileError() {
+    tileNotice.hidden = true;
+    tileNotice.textContent = "";
+  }
   function selectBase() {
     const id = select.value || "osm";
     const next = id === "archive" ? bases.archive(Number(year.value)) : bases[id];
     if (next === current) return;
     archiveStatus.select(id === "archive" ? next : null, map, Number(year.value));
-    current?.remove();
+    current?.off("tileerror", showTileError).off("loading", clearTileError).remove();
+    clearTileError();
+    if (id === "relief" || id === "elevation") next.on("tileerror", showTileError).on("loading", clearTileError);
     current = next.addTo(map);
     yearLabel.hidden = id !== "archive";
+    description.textContent = BASE_LAYER_OPTIONS[id].description ?? "";
+    description.hidden = !description.textContent;
     imageryInfo.select(id);
     onBaseChange?.(id, next);
   }
@@ -59,35 +64,10 @@ export function mountMapLayerPanel(container, map, L, { basemapsOnly = false, on
   year.addEventListener("change", selectBase);
   selectBase();
 
-  function cleanupBasemaps() {
+  return () => {
     archiveStatus.cleanup();
-    current?.remove();
+    current?.off("tileerror", showTileError).off("loading", clearTileError).remove();
     imageryInfo.cleanup();
     panel.remove();
-  }
-  if (basemapsOnly) return cleanupBasemaps;
-
-  // Overlay visibility belongs to this map. Editing parcel selections remains in Działki.
-  const state = {
-    layerGroups: {}, egibLayers: {}, planningLayers: {}, thematicLayers: {},
-    appearance: { outlineColor: "#2563eb" },
-  };
-  const options = {
-    document, displayOnly: true,
-    readState: () => state,
-    writeState: (update) => Object.assign(state, update),
-  };
-  createParcelPanes(map);
-  const egib = mountEgibLayers(panel, options);
-  const planning = mountPlanningLayers(group("Planowanie przestrzenne", "plan"), options);
-  const investments = group("Inwestycje i zagrożenia", "rcn");
-  const infrastructure = group("Infrastruktura i własność", "infrastructure");
-  const thematic = mountThematicLayers(investments, infrastructure, {
-    ...options, onOwnershipChange: () => egib.refreshAppearance(),
-  });
-  for (const controller of [egib, planning, thematic]) controller.attach(map, L);
-  return () => {
-    for (const controller of [egib, planning, thematic]) controller.cleanup();
-    cleanupBasemaps();
   };
 }

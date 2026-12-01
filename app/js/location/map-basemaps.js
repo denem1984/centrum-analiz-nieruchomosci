@@ -1,4 +1,5 @@
 import { createOrthoLayer, ESRI_ATTRIBUTION, ESRI_TILES, GUGIK_ATTRIBUTION, PHOTO_BASES } from "./imagery.js";
+import { createTerrainLayer } from "./terrain-wmts.js";
 
 export const ARCHIVE_WMS_URL =
   "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime";
@@ -6,11 +7,27 @@ export const ARCHIVE_HD_WMS_URL =
   "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolutionTime";
 export const ARCHIVE_HD_FIRST_YEAR = 2012;
 export const ARCHIVE_HD_MIN_ZOOM = 14;
+const ESRI_MAPS = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const TERRAIN_ATTRIBUTION = '© <a href="https://www.geoportal.gov.pl/pl/dane/numeryczny-model-terenu-nmt/" target="_blank" rel="noopener noreferrer">GUGiK — Numeryczny Model Terenu</a>';
 
 export const BASE_LAYER_OPTIONS = Object.freeze({
   osm: Object.freeze({
     label: "OpenStreetMap",
     attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
+  }),
+  topographic: Object.freeze({
+    label: "Mapa topograficzna – Esri",
+    attribution: '© <a href="https://support.esri.com/en-us/knowledge-base/what-is-the-correct-way-to-cite-an-arcgis-online-basema-000012040" target="_blank" rel="noopener noreferrer">Esri i dostawcy danych</a>, © OpenStreetMap contributors',
+  }),
+  relief: Object.freeze({
+    label: "Cieniowanie terenu – GUGiK",
+    attribution: TERRAIN_ATTRIBUTION,
+    description: "Cieniowanie uwidacznia skarpy, nasypy i zagłębienia. Podkład obejmuje obszar Polski.",
+  }),
+  elevation: Object.freeze({
+    label: "Wysokość terenu z cieniowaniem – GUGiK",
+    attribution: TERRAIN_ATTRIBUTION,
+    description: "Hipsometria z cieniowaniem. Kolory oznaczają wysokość. Kierunek spadku widać od wzniesień ku obniżeniom.",
   }),
   high: Object.freeze({ label: PHOTO_BASES.high.label, attribution: GUGIK_ATTRIBUTION }),
   current: Object.freeze({ label: PHOTO_BASES.current.label, attribution: GUGIK_ATTRIBUTION }),
@@ -23,38 +40,6 @@ export const BASE_LAYER_OPTIONS = Object.freeze({
     attribution: "© GUGiK — ortofotomapy archiwalne",
   }),
 });
-
-const ESRI_MAPS = "https://server.arcgisonline.com/ArcGIS/rest/services/";
-export const START_BASE_LAYER_OPTIONS = Object.freeze({
-  osm: BASE_LAYER_OPTIONS.osm,
-  topographic: {
-    label: "Mapa topograficzna – Esri",
-    attribution: '© <a href="https://support.esri.com/en-us/knowledge-base/what-is-the-correct-way-to-cite-an-arcgis-online-basema-000012040" target="_blank" rel="noopener noreferrer">Esri i dostawcy danych</a>, © OpenStreetMap contributors',
-  },
-  gray: {
-    label: "Mapa jasnoszara – Esri",
-    attribution: "© Esri, HERE, Garmin, OpenStreetMap contributors i społeczność GIS",
-  },
-  high: BASE_LAYER_OPTIONS.high,
-  current: BASE_LAYER_OPTIONS.current,
-  esri: BASE_LAYER_OPTIONS.esri,
-  archive: BASE_LAYER_OPTIONS.archive,
-});
-
-export function createStartBaseLayers(L) {
-  const bases = createBaseLayers(L);
-  const tiles = (service, options) => L.tileLayer(ESRI_MAPS + service + "/MapServer/tile/{z}/{y}/{x}", {
-    maxZoom: 22, maxNativeZoom: 19, ...options,
-  });
-  return {
-    ...bases,
-    topographic: tiles("World_Topo_Map", { attribution: START_BASE_LAYER_OPTIONS.topographic.attribution }),
-    gray: L.layerGroup([
-      tiles("Canvas/World_Light_Gray_Base", { attribution: START_BASE_LAYER_OPTIONS.gray.attribution }),
-      tiles("Canvas/World_Light_Gray_Reference", { zIndex: 2 }),
-    ]),
-  };
-}
 
 export function archiveTimeForYear(value) {
   const numericYear = Number(value);
@@ -94,12 +79,17 @@ export function createBaseLayers(L) {
       "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       { ...common, attribution: BASE_LAYER_OPTIONS.osm.attribution },
     ),
+    topographic: L.tileLayer(ESRI_MAPS + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
+      ...common, attribution: BASE_LAYER_OPTIONS.topographic.attribution,
+    }),
+    relief: createTerrainLayer(L, "relief", TERRAIN_ATTRIBUTION),
+    elevation: createTerrainLayer(L, "elevation", TERRAIN_ATTRIBUTION),
+    high: createOrthoLayer(L, "high"),
+    current: createOrthoLayer(L, "current"),
     esri: L.tileLayer(
       ESRI_TILES,
       { ...common, attribution: BASE_LAYER_OPTIONS.esri.attribution },
     ),
-    high: createOrthoLayer(L, "high"),
-    current: createOrthoLayer(L, "current"),
     archive: (year) => L.tileLayer.wms(archiveUrlForYear(year), {
       pane: "tilePane",
       ...archiveWmsOptionsForYear(year),

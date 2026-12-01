@@ -438,7 +438,7 @@ function mountOffers(container, context) {
 }
 
 export const offersModule = Object.freeze({
-  id: "oferty", label: "Oferty", backend: "Oferty",
+  id: "oferty", label: "Analiza cen ofertowych", backend: "Oferty",
   description: "Wyszukiwanie i porównanie ofert nieruchomości.",
   mount: mountOffers,
 });

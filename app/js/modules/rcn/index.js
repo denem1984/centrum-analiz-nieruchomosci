@@ -96,7 +96,7 @@ function mountRcn(container, context) {
 
 export const rcnModule = Object.freeze({
   id: "rcn",
-  label: "RCN",
+  label: "Analiza RCN",
   description: "Analiza transakcji z Rejestru Cen Nieruchomości.",
   backend: "RCN",
   mount: mountRcn,
