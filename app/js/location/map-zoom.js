@@ -1,6 +1,7 @@
 export const MAP_ZOOM_STEP = 0.1;
 
 export const MAP_ZOOM_OPTIONS = Object.freeze({
+  minZoom: 0,
   maxZoom: 22,
   zoomSnap: MAP_ZOOM_STEP,
   scrollWheelZoom: true,

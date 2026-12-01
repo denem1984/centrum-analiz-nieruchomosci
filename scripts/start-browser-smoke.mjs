@@ -14,14 +14,15 @@ import { openSmokeBudget } from "./smoke-budget.mjs";
 const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
 const publicFlag = scenario === "--public-map";
 const startBasemaps = scenario === "--start-basemaps";
+const archiveScenario = scenario === "--archive-orthophoto";
 const verificationLive = scenario === "--verification-live";
 const verification = scenario === "--verification" || verificationLive;
-const mapLayout = scenario === "--maps-layout" || startBasemaps;
+const mapLayout = scenario === "--maps-layout" || startBasemaps || archiveScenario;
 const dashboardLayout = scenario === "--dashboard-layout";
 const preciseZoom = scenario === "--precise-zoom";
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
   && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || verification || scenario === "--street-search"),
-  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps|--verification|--verification-live]');
+  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps|--verification|--verification-live|--archive-orthophoto]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "start-browser-smoke");
@@ -33,6 +34,7 @@ const tasks = {
   "--precise-zoom": "precise-map-zoom",
   "--street-search": "start-place-street-search",
   "--start-basemaps": "start-podklady-legenda-rcn",
+  "--archive-orthophoto": "ortofotomapa-archiwalna",
   "--verification": "weryfikacja-klimada-energia",
   "--verification-live": "weryfikacja-klimada-energia",
 };
@@ -257,6 +259,9 @@ async function handle({ requestId, request }) {
   }
   if (request.headers.Accept?.includes("image/") || request.headers.accept?.includes("image/")) {
     if (mapLayout) mapRequests.add(url.href);
+    if (archiveScenario && url.pathname === "/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime") {
+      return fulfill(requestId, new Response(null, { status: 404 }));
+    }
     const tile = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#e7eeeb"/><path d="M0 256 256 0 M0 0H256V256" stroke="#c8d6cf" fill="none"/></svg>';
     return fulfill(requestId, new Response(tile, { headers: { "Content-Type": "image/svg+xml" } }));
   }
@@ -308,6 +313,17 @@ try {
     };
     return true;
   })()`);
+  const startLayerSelect = "id('map-layers').querySelectorAll('select')";
+  const changeStartBase = (index, value) => evaluate(`(${startLayerSelect}[${index}].value = "${value}",
+    ${startLayerSelect}[${index}].dispatchEvent(new Event('change')))`);
+  if (archiveScenario) {
+    await changeStartBase(0, "archive");
+    await check("id('map-layers').querySelector('[data-archive-status]').textContent.startsWith('Przybliż mapę')");
+    assert.ok(![...mapRequests].some((url) => url.includes("HighResolutionTime")));
+    await changeStartBase(1, "2004");
+    await check("id('map-layers').querySelector('[data-archive-status]').textContent.includes('nie zwróciło zdjęć')");
+    await changeStartBase(1, "2023");
+  }
   await evaluate("change('voiv','28'), change('county','2862'), change('commune','2862011'), id('form').requestSubmit()");
   await check("id('map-caption').textContent.includes('Granica gminy') && document.querySelector('#start-map .leaflet-overlay-pane path')");
   if (verification) {
@@ -321,6 +337,16 @@ try {
     ]);
   }
   if (mapLayout) await check("startFlights.length === 1 && startFlights[0] === 6");
+  if (archiveScenario) {
+    await check("id('map').querySelector('img.leaflet-tile-loaded[src*=\"HighResolutionTime\"]') && id('map-layers').querySelector('[data-archive-status]').textContent.includes('stan na wybrany okres')");
+    assert.ok([...mapRequests].some((value) => {
+      const url = new URL(value), query = url.searchParams;
+      return url.origin + url.pathname === "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolutionTime"
+        && query.get("request") === "GetMap" && query.get("time") === "2023-12-01"
+        && query.get("layers") === "Image" && query.get("crs") === "EPSG:3857";
+    }));
+    await screenshot("start-archiwum");
+  }
   if (startBasemaps) {
     const select = "id('map-layers').querySelector('select')";
     const values = ["osm", "topographic", "gray", "high", "current", "esri", "archive"];
@@ -342,7 +368,7 @@ try {
     assert.ok(await evaluate("id('map').querySelector('.leaflet-control-attribution').textContent.includes('Esri')"));
     await screenshot("start-podklady");
     await setBase("archive");
-    await check("!id('map-layers').querySelectorAll('label')[1].hidden && id('map').querySelector('img.leaflet-tile-loaded[src*=\"StandardResolutionTime\"]')");
+    await check("!id('map-layers').querySelectorAll('label')[1].hidden && id('map').querySelector('img.leaflet-tile-loaded[src*=\"HighResolutionTime\"]')");
     await setBase("osm");
     await check("id('map-layers').querySelectorAll('label')[1].hidden && id('map').querySelector('img.leaflet-tile-loaded[src*=\"tile.openstreetmap.org\"]')");
     for (const service of ["World_Topo_Map", "Canvas/World_Light_Gray_Base", "Canvas/World_Light_Gray_Reference"]) {
@@ -435,7 +461,7 @@ try {
       return true;
     })()`);
     await check("rcn('map').querySelector('.dzialki-planning-tile-mpzp img.leaflet-tile-loaded')");
-    assert.ok([...mapRequests].some((url) => url.includes("StandardResolutionTime") && /time=2023-12-01/i.test(url)));
+    assert.ok([...mapRequests].some((url) => url.includes("HighResolutionTime") && /time=2023-12-01/i.test(url)));
     assert.ok([...mapRequests].some((url) => url.includes("KrajowaIntegracjaMiejscowychPlanow") && /(?:crs|srs)=EPSG%3A3857/i.test(url)));
     await evaluate("window.rcnStreetCenter = " + JSON.stringify(center));
     await evaluate("rcn('map').scrollIntoView({ block: 'start' })");

@@ -5,6 +5,7 @@ import { mountEgibLayers } from "../modules/dzialki/egib-layers.js";
 import { mountPlanningLayers } from "../modules/dzialki/planning-layers.js";
 import { mountThematicLayers } from "../modules/dzialki/thematic-layers.js";
 import { addDashboardIcon } from "../dashboard-icons.js";
+import { mountArchiveStatus } from "./archive-status.js";
 
 export function mountMapLayerPanel(container, map, L, { basemapsOnly = false, onBaseChange } = {}) {
   const document = container.ownerDocument;
@@ -32,12 +33,13 @@ export function mountMapLayerPanel(container, map, L, { basemapsOnly = false, on
     const option = element("option", label, select);
     option.value = id;
   }
-  const yearLabel = element("label", "Rok zdjęcia", baseGroup);
+  const yearLabel = element("label", "Stan na rok", baseGroup);
   const year = element("select", "", yearLabel);
   for (let value = 2025; value >= 1995; value -= 1) {
     const option = element("option", String(value), year);
     option.value = String(value);
   }
+  const archiveStatus = mountArchiveStatus(baseGroup);
   const imageryInfo = mountImageryInfo(baseGroup);
   imageryInfo.attach(map);
   const bases = basemapsOnly ? createStartBaseLayers(L) : createBaseLayers(L);
@@ -46,6 +48,7 @@ export function mountMapLayerPanel(container, map, L, { basemapsOnly = false, on
     const id = select.value || "osm";
     const next = id === "archive" ? bases.archive(Number(year.value)) : bases[id];
     if (next === current) return;
+    archiveStatus.select(id === "archive" ? next : null, map, Number(year.value));
     current?.remove();
     current = next.addTo(map);
     yearLabel.hidden = id !== "archive";
@@ -57,6 +60,7 @@ export function mountMapLayerPanel(container, map, L, { basemapsOnly = false, on
   selectBase();
 
   function cleanupBasemaps() {
+    archiveStatus.cleanup();
     current?.remove();
     imageryInfo.cleanup();
     panel.remove();

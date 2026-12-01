@@ -10,12 +10,12 @@ Frontend poprzedniej aplikacji zaczyna mapę w centrum [52.07, 19.48], przy zoom
 
 - **OpenStreetMap** — atrybucja „© OpenStreetMap contributors” z linkiem do strony praw autorskich OSM.
 - **Satelita – Esri World Imagery** — atrybucja Esri wyświetlana przez kontrolkę Leaflet.
-- **Ortofotomapa archiwalna – GUGiK** — suwak „Rok zdjęcia” w zakresie 1995–2025. Podpis: „Dostępne lata: 1995–2025. W danym miejscu może brakować zdjęcia z wybranego roku.”
+- **Ortofotomapa archiwalna – GUGiK** — suwak „Stan na rok” w zakresie 1995–2025. Od 2012 r. mapa korzysta z archiwum HD. Pokrycie zależy od miejsca i roku.
 - Kontrolki przybliżenia mają krok 0,1; skala metryczna pochodzi z kontrolki Leaflet.
 
-Nazwy, zakres lat, podpis suwaka i źródłowe atrybucje podkładów są zgodne z widocznym zachowaniem frontu. [FAKT z kodu: index.html:177,211] Przy zmianie podkładu oraz roku aktywny zestaw prób pobierania kafelków jest anulowany i inicjowany ponownie.
+Przy zmianie podkładu oraz roku aktywny zestaw prób pobierania kafelków jest anulowany i inicjowany ponownie.
 
-Warstwa archiwalna wysyła z przeglądarki żądania WMS GetMap do `https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime` bez pośrednictwa backendu. Używa warstwy `Raster`, stylu `default`, WMS 1.3.0, CRS EPSG:3857, formatu `image/png`, przezroczystości oraz parametru czasu: `2025-11-01` dla 2025 i `<rok>-12-01` dla pozostałych lat. Stary publiczny front buduje te parametry w kodzie warstwy archiwalnej. [FAKT z kodu: index.html:211] Moduł nowej aplikacji odtwarza ten zestaw w `layers-base.js` i obejmuje go testem jednostkowym dla lat 1995, 2004, 2015 i 2025.
+Stary front używał WMS `StandardResolutionTime` i warstwy `Raster` dla całego zakresu lat. [FAKT z kodu: index.html:211] Centrum korzysta z tej usługi dla lat 1995–2011, a od 2012 r. z WMS `HighResolutionTime` i warstwy `Image`. Oba źródła używają GetMap, stylu `default`, WMS 1.3.0, EPSG:3857, PNG i przezroczystości. Parametr czasu to `2025-11-01` dla 2025 i `<rok>-12-01` dla pozostałych lat. [Porównanie adresów i test ręczny](../reports/ortofotomapa-archiwalna.md).
 
 ## Stan i cykl życia
 

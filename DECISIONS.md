@@ -326,6 +326,11 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Dane dobieramy po kanonicznym TERYT oraz zweryfikowanych historycznych zmianach rodzaju gminy. Wynik przy starszym kodzie pokazuje kod użyty przez Klimadę.
 - Świadectwo zapisuje się po sprawdzeniu wykazu MRiT. Weryfikacja i raport zbiorczy korzystają z bieżącej lokalizacji oraz wpisów zachowanych w pamięci karty. [Scenariusz odbioru](reports/start-weryfikacja-klimada-energia.md).
 
+## D52 — Archiwalna ortofotomapa GUGiK (2026-12-01)
+
+- Start, Działki, RCN i Podobne odczytują stan z archiwum HD od 2012 r. Wcześniejsze lata korzystają z archiwum standardowego. Przełączenie roku zachowuje datę żądania wynikającą z wyboru użytkownika.
+- Przy małej skali mapa prosi o przybliżenie, a przy błędach ładowania informuje o dostępności zdjęć. [Pomiary i scenariusz odbioru](reports/ortofotomapa-archiwalna.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

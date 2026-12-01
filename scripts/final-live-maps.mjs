@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { BACKENDS } from "../app/js/config.js";
 import { decodeContext, encodeContext } from "../app/js/context.js";
 import { ESRI_MAP, ORTHO_WMS, orthoWmsOptions } from "../app/js/location/imagery.js";
-import { ARCHIVE_WMS_URL, archiveWmsOptionsForYear } from "../app/js/location/map-basemaps.js";
+import { archiveUrlForYear, archiveWmsOptionsForYear } from "../app/js/location/map-basemaps.js";
 import { addressUrl } from "../app/js/location/start-client.js";
 import { KIEG_ENDPOINT } from "../app/js/modules/dzialki/egib.js";
 import { PLANNING_LAYERS } from "../app/js/modules/dzialki/planning-services.js";
@@ -67,7 +67,7 @@ const kiegPath = new URL(KIEG_ENDPOINT).pathname;
 const wmsImages = new Map([
   [ORTHO_WMS + "HighResolution", ["high", orthoWmsOptions("high")]],
   [ORTHO_WMS + "StandardResolution", ["current", orthoWmsOptions("current")]],
-  [ARCHIVE_WMS_URL, ["archive", archiveWmsOptionsForYear(2025)]],
+  [archiveUrlForYear(2025), ["archive", archiveWmsOptionsForYear(2025)]],
 ]);
 
 function nearOlsztyn(lat, lon) {
@@ -115,7 +115,7 @@ function publicRoute(url, method, redirected) {
     const [id, options] = ortho;
     const projection = id === "archive" ? "crs" : "srs";
     const expected = { service: "WMS", request: "GetMap", [projection]: "EPSG:3857", width: "256", height: "256",
-      ...Object.fromEntries(Object.entries(options).filter(([key]) => !["maxZoom", "attribution"].includes(key))) };
+      ...Object.fromEntries(Object.entries(options).filter(([key]) => !["minZoom", "maxZoom", "attribution"].includes(key))) };
     const box = (params.bbox ?? "").split(",").map(Number);
     return [...q].length === Object.keys(expected).length + 1 && Object.entries(expected).every(([key, value]) => params[key] === String(value))
       && box.length === 4 && box.every(Number.isFinite) && box[0] < box[2] && box[1] < box[3] ? id : null;
