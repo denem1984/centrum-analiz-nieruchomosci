@@ -127,9 +127,11 @@ test("formularz szuka działki, rysuje obrys, ustawia kontekst i zachowuje wybó
   assert.ok(selectedLayer);
   assert.equal(selectedLayer.options.style().fillOpacity, 0.42);
   assert.equal(selectedLayer.options.style().weight, 5);
-  assert.match(selectedLayer.popup.textContent, /Działka 289977_6\.0001\.12\/3/);
-  assert.match(selectedLayer.popup.textContent, /Grupa rejestrowa: 7 – osoby fizyczne/);
-  assert.match(selectedLayer.popup.textContent, /Klasoużytki: RVI, B/);
+  const map = leaflet.maps[0];
+  selectedLayer.fire("click", { latlng: map.getCenter(), originalEvent: {} });
+  assert.match(map.popup.content.textContent, /Działka 289977_6\.0001\.12\/3/);
+  assert.match(map.popup.content.textContent, /Grupa rejestrowa: 7 – osoby fizyczne/);
+  assert.match(map.popup.content.textContent, /Klasoużytki: RVI, B/);
   assert.equal(contexts.length, 1);
   assert.equal(contexts[0].source, "dzialki");
   assert.equal(contexts[0].parcel.id, "289977_6.0001.12/3");

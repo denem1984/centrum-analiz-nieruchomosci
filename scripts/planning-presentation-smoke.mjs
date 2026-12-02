@@ -1,8 +1,8 @@
 export async function inspectPlanningPresentation({ evaluate, command, sleep, capture }) {
   const toggle = (selector, checked) => evaluate(`(()=>{const input=document.querySelector(${JSON.stringify(selector)});
     input.checked=${checked};input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-  const mapClick = (type, fraction = 0.5) => evaluate(`(()=>{const map=document.querySelector('.dzialki-map'),r=map.getBoundingClientRect();
-    map.dispatchEvent(new MouseEvent(${JSON.stringify(type)}, {bubbles:true,cancelable:true,button:${type === "contextmenu" ? 2 : 0},
+  const mapClick = (type, fraction = 0.5, targetSelector = ".dzialki-map") => evaluate(`(()=>{const map=document.querySelector('.dzialki-map'),r=map.getBoundingClientRect();
+    document.querySelector(${JSON.stringify(targetSelector)}).dispatchEvent(new MouseEvent(${JSON.stringify(type)}, {bubbles:true,cancelable:true,button:${type === "contextmenu" ? 2 : 0},
       clientX:r.left+r.width/2,clientY:r.top+r.height*${fraction}}));})()`);
   async function waitFor(expression) {
     for (let i = 0; i < 48; i++) {
@@ -23,8 +23,9 @@ export async function inspectPlanningPresentation({ evaluate, command, sleep, ca
     if(!link || !panel.textContent.includes('Projektowany POG'))return null;
     const bounds=panel.getBoundingClientRect(),map=document.querySelector('.dzialki-map').getBoundingClientRect();
     const content=panel.querySelector('.leaflet-popup-content');
-    return {width:bounds.width,top:bounds.top,bottom:bounds.bottom,mapTop:map.top,mapBottom:map.bottom,
-      contained:bounds.top>=map.top+1&&bounds.bottom<=map.bottom-1&&bounds.left>=map.left&&bounds.right<=map.right,
+    const contained=bounds.top>=map.top+1&&bounds.bottom<=map.bottom-1&&bounds.left>=map.left&&bounds.right<=map.right;
+    if(!contained)return null;
+    return {width:bounds.width,top:bounds.top,bottom:bounds.bottom,mapTop:map.top,mapBottom:map.bottom,contained,
       scrollable:content.scrollHeight>content.clientHeight&&getComputedStyle(content).overflowY==='auto',
       message:panel.textContent,link:link.href,selected:document.querySelectorAll('.dzialki-selected-parcel').length};})()`);
   await capture("planning-popup-mobile.png");
@@ -44,8 +45,11 @@ export async function inspectPlanningPresentation({ evaluate, command, sleep, ca
     [...document.querySelectorAll('.dzialki-color-legend-row')].find(el=>el.textContent.startsWith('7 - ')).scrollIntoView({block:'center'})`);
   await sleep(400);
   await capture("planning-ownership.png");
-  await mapClick("click");
-  const leftAgain = await waitFor("Boolean(document.querySelector('.leaflet-popup') && document.querySelector('.dzialki-selected-parcel'))");
+  await mapClick("click", 0.5, "path.dzialki-selected-parcel");
+  const leftAgain = await waitFor(`Boolean(document.querySelector('.leaflet-popup .dzialki-planning-popup')
+    && document.querySelector('.leaflet-popup').textContent.includes('Plan miejscowy')
+    && document.querySelector('.dzialki-selected-parcel'))`);
+  await capture("planning-popup-selected.png");
   await mapClick("contextmenu");
   await evaluate("document.querySelector('#dzialki-menu-deselect-parcel').click()");
   const removed = await waitFor("!document.querySelector('.dzialki-selected-parcel')");

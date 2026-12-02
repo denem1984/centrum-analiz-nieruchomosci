@@ -614,7 +614,17 @@ export function mountEgibLayers(container, options = {}) {
         className: "dzialki-selected-parcel", bubblingMouseEvents: true,
       }),
     });
-    selected.set(id, { selection, layer });
+    const entry = { selection, layer, popup: null };
+    if (!options.displayOnly) layer.on("click", (event) => {
+      if (disposed || options.isMapInteractionBlocked?.()) return;
+      // The selected polygon handles this click before the general map handler.
+      leaflet.DomEvent.stopPropagation(event);
+      clickController?.abort();
+      const content = popupContent(document, entry.selection,
+        "Działka zaznaczona. Opcja odznaczenia jest w menu pod prawym przyciskiem.");
+      entry.popup = openParcelPopup(content, event, entry.selection);
+    });
+    selected.set(id, entry);
     map.addLayer(layer);
     persistSelections();
     return layer;
@@ -627,15 +637,8 @@ export function mountEgibLayers(container, options = {}) {
     });
   }
 
-  function updateBoundPopup(entry) {
-    if (!entry?.layer || typeof entry.layer.bindPopup !== "function") return;
-    entry.layer.bindPopup(popupContent(document, entry.selection,
-      "Działka zaznaczona. Opcja odznaczenia jest w menu pod prawym przyciskiem."), mapPopupOptions(map));
-  }
-
   function addSearchSelection(selection) {
     const layer = addSelected(selection);
-    updateBoundPopup(selected.get(String(selection?.parcel?.id ?? "")));
     if (layer && map && typeof layer.getBounds === "function") {
       map.fitBounds(layer.getBounds(), { padding: [28, 28], maxZoom: 20, animate: false });
     }
@@ -647,16 +650,12 @@ export function mountEgibLayers(container, options = {}) {
     const entry = selected.get(id);
     if (entry) {
       entry.selection = { ...entry.selection, ...selection };
-      updateBoundPopup(entry);
       persistSelections();
     }
   }
 
   function restoreSelections(selections = []) {
-    for (const selection of Array.isArray(selections) ? selections : []) {
-      const layer = addSelected(selection);
-      if (layer) updateBoundPopup(selected.get(String(selection?.parcel?.id ?? "")));
-    }
+    for (const selection of Array.isArray(selections) ? selections : []) addSelected(selection);
   }
 
   function refreshAppearance() {
@@ -697,6 +696,7 @@ export function mountEgibLayers(container, options = {}) {
   }
 
   function removeSelected(id, entry) {
+    entry.popup?.remove();
     map.removeLayer(entry.layer);
     selected.delete(id);
     persistSelections();
@@ -766,6 +766,7 @@ export function mountEgibLayers(container, options = {}) {
     const extended = options.extendPopup ? options.extendPopup(content, event, selection) : content;
     const popup = leaflet.popup(mapPopupOptions(map)).setLatLng(event.latlng).setContent(extended).openOn(map);
     options.onPopupOpen?.(popup);
+    return popup;
   }
 
   function attach(nextMap, nextLeaflet) {

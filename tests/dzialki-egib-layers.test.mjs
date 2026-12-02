@@ -33,6 +33,47 @@ const bounds = {
   getEast: () => 16.9,
 };
 
+test("kliknięcie wyszukanej działki rozszerza popup dla jej ID i bez zmiany zaznaczenia", (t) => {
+  resetDzialkiState();
+  const { document } = createFakeDom();
+  const leaflet = createFakeLeaflet();
+  const container = document.createElement("aside");
+  const map = leaflet.L.map(container, {});
+  const popupCalls = [], opened = [];
+  let measuring = true;
+  const controller = mountEgibLayers(container, {
+    demo: true,
+    document,
+    isMapInteractionBlocked: () => measuring,
+    extendPopup(content, event, selection) {
+      popupCalls.push({ point: event.latlng, id: selection.parcel.id });
+      const details = document.createElement("p");
+      details.textContent = "MPZP · 1MN · 2U";
+      content.append(details);
+      return content;
+    },
+    onPopupOpen: (popup) => opened.push(popup),
+  });
+  t.after(() => { controller.cleanup(); resetDzialkiState(); });
+  controller.attach(map, leaflet.L);
+  const selection = { parcel: { id: idA }, geometry: feature(idA).geometry };
+  const layer = controller.addSearchSelection(selection);
+  controller.addSearchSelection(selection);
+  const latlng = { lat: 53.205, lng: 16.905 };
+  const originalEvent = {};
+  layer.fire("click", { latlng, originalEvent });
+  assert.equal(opened.length, 0);
+  assert.equal(originalEvent._stopped, undefined);
+  measuring = false;
+  layer.fire("click", { latlng, originalEvent });
+  assert.equal(originalEvent._stopped, true);
+  assert.deepEqual(popupCalls, [{ point: latlng, id: idA }]);
+  assert.deepEqual(opened, [map.popup]);
+  assert.match(map.popup.content.textContent, /MPZP · 1MN · 2U/);
+  assert.ok(map.hasLayer(layer));
+  assert.deepEqual(getDzialkiState().selectedMapParcels.map(item => item.parcel.id), [idA]);
+});
+
 test("monitor liczy tylko widoczne obrazy KIEG z poprawnym wymiarem", () => {
   const loaded = { complete: true, naturalWidth: 256, naturalHeight: 256 };
   const empty = { complete: true, naturalWidth: 1, naturalHeight: 1 };

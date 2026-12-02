@@ -197,7 +197,8 @@ class FakePopup {
   setContent(content) { this.content = content; return this; }
   getContent() { return this.content; }
   update() { this.updateCount = (this.updateCount ?? 0) + 1; return this; }
-  openOn(map) { map.openPopup(this); return this; }
+  openOn(map) { this.map = map; map.openPopup(this); return this; }
+  remove() { if (this.map?.popup === this) this.map.popup = null; return this; }
 }
 
 class FakeVector {
@@ -225,6 +226,7 @@ export function createFakeLeaflet() {
     polyline: (points, options) => new FakeVector(points, { ...options, kind: "polyline" }),
     circleMarker: (point, options) => new FakeVector(point, { ...options, kind: "circle" }),
     CRS: { EPSG3857: "EPSG:3857", EPSG4326: "EPSG:4326" },
+    DomEvent: { stopPropagation(event) { event.originalEvent._stopped = true; } },
     map(container, options) {
       const map = new FakeMap(container, options);
       maps.push(map);
