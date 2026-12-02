@@ -355,6 +355,10 @@ W Analizie działki KIMPZP dostarcza rysunek krajowy. Od przybliżenia 13 Centru
 
 Kliknięcie zaznaczonego obrysu korzysta z tego samego składania informacji o działce i warstwach co popup mapy. Dane MPZP pobierają się dla punktu kliknięcia i znanego ID działki. Przeznaczenia są nad linkami do dokumentów. [Odbiór](reports/popup-mpzp-zaznaczonej-dzialki.md).
 
+## D59 — Działka pod adresem, widok PDF i zakres RCN (2026-12-02)
+
+Analiza działki może zaznaczyć parcelę w punkcie dokładnego adresu ze Startu. Adres pozostaje wspólną lokalizacją. PDF zachowuje kontur zaznaczenia i widoczną treść otwartego popupu. Standardowa ortofotomapa korzysta z WMTS GUGiK. Zakres całej miejscowości w RCN pomija ulicę tylko w tym module. [Odbiór](reports/uwagi-pdf-dzialki-rcn.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

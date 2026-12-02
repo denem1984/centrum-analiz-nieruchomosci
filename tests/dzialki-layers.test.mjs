@@ -74,7 +74,8 @@ test("wspólny katalog daje wszystkim mapom osiem podkładów i zaczyna od OpenS
   assert.deepEqual(Object.keys(layers), expected);
   assert.equal(layers.osm.url, "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
   assert.equal(layers.high.url, "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution");
-  assert.equal(layers.current.url, "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution");
+  assert.equal(new URL(layers.current.url).pathname, "/wss/service/PZGIK/ORTO/WMTS/StandardResolution");
+  assert.equal(new URL(layers.current.url).searchParams.get("REQUEST"), "GetTile");
   assert.equal(layers.esri.url, "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}");
   assert.equal(layers.topographic.url, "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}");
 });

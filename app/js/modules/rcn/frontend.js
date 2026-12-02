@@ -914,6 +914,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const val = el.value.trim();
       if (val !== "") p.set(id, val);
     }
+    if (shared && $("layer").value === "lokale" && $("whole_place").checked) p.delete("street");
     // Filtry modułów gruntowych wysyłamy tylko w ich module.
     const landMode = $("land_record_mode")?.value || "";
     if ($("layer")?.value === "dzialki") {
@@ -2142,7 +2143,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("summaryNote").textContent = "";
       const requestedParams = params();
       const activeCity = $("city").value.trim();
-      const activeStreet = $("street").value.trim();
+      const activeStreet = new URLSearchParams(requestedParams).get("street");
       const activeModule = $("layer").value === "dzialki" ? landModeLabel() : "lokale";
       const activeTeryt = $("teryt")?.value || "";
       $("status").textContent = `Odświeżam dane RCN — moduł: ${activeModule}${activeCity ? ", miasto: " + activeCity : ""}${activeStreet ? ", ulica/obręb: " + activeStreet : ""}${activeTeryt ? ", TERYT: " + activeTeryt : ""}...`;
@@ -2182,6 +2183,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         if (searchResultsCache.length > SEARCH_CACHE_MAX_ENTRIES) searchResultsCache.shift();
       }
       refreshFromBaseRecords();
+      if (!baseRecords.length && activeStreet && !$("wholePlaceWrap").classList.contains("hidden")) {
+        $("status").textContent += " Możesz wybrać „Cała miejscowość” i ponowić wyszukiwanie.";
+      }
       if (demo) $("status").textContent += " Dane przykładowe.";
       else if (data.source) $("status").textContent += " Źródło: Rejestr Cen Nieruchomości.";
     } catch (e) {
@@ -2424,6 +2428,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("status").textContent = `Wybrano miejscowość: ${cityName}.${centerNote} Kliknij „Szukaj”, aby pobrać dane.`;
   });
 
+  function applyStreetScope() {
+    const show = Boolean(location?.place && location.street && !$("gmina_mode").checked && $("layer").value === "lokale");
+    $("wholePlaceWrap").classList.toggle("hidden", !show);
+    $("street").disabled = show && $("whole_place").checked;
+  }
+
   function applySharedLocation() {
     $("gminaPickerWrap").classList.add("hidden");
     $("cityFieldWrap").classList.add("hidden");
@@ -2438,6 +2448,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("street").value = place && !land ? streetName(location.street) : "";
     $("street").readOnly = !land;
     $("streetFieldWrap").classList.toggle("hidden", !place || (!land && !location?.street));
+    applyStreetScope();
     const point = location?.point;
     selectedPlace = point && (whole.checked || point.role !== "area")
       ? { lat: point.lat, lon: point.lon, city: place?.name, teryt: $("teryt").value } : null;
@@ -2474,6 +2485,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("gminaModeWrap").classList.toggle("hidden", !location?.place);
   }
   $("gmina_mode")?.addEventListener("change", applyGminaModeVisibility);
+  $("whole_place").addEventListener("change", () => {
+    applyStreetScope();
+    $("status").textContent = "Zmieniono zakres RCN. Kliknij „Szukaj”, aby odświeżyć wynik.";
+  });
   $("gmina_retry").addEventListener("click", loadVoivodeships);
 
   $("searchBtn").addEventListener("click", () => { similarMode = false; search(); });

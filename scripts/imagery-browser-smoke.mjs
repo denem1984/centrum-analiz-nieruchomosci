@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BACKENDS } from "../app/js/config.js";
 import { encodeContext } from "../app/js/context.js";
-import { ESRI_MAP, ORTHO_INDEX, ORTHO_WMS } from "../app/js/location/imagery.js";
+import { ESRI_MAP, ORTHO_INDEX, ORTHO_WMS, STANDARD_ORTHO_WMTS } from "../app/js/location/imagery.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
@@ -91,7 +91,7 @@ async function handle({ requestId, request }) {
   const endpoint = url.origin + url.pathname;
   const op = url.searchParams.get("REQUEST");
   const isHigh = endpoint === ORTHO_WMS + "HighResolution" && op === "GetMap";
-  const isStandard = endpoint === ORTHO_WMS + "StandardResolution" && op === "GetMap";
+  const isStandard = endpoint === STANDARD_ORTHO_WMTS && op === "GetTile";
   const isIndex = endpoint === ORTHO_INDEX && ["GetCapabilities", "GetFeatureInfo"].includes(op);
   const isEsri = endpoint === ESRI_MAP + "/identify";
   if (isHigh || isStandard || isIndex || isEsri) observed.push({ phase, url: url.href });

@@ -1,4 +1,5 @@
 export const ORTHO_WMS = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/";
+export const STANDARD_ORTHO_WMTS = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution";
 export const ORTHO_INDEX = ORTHO_WMS + "SkorowidzeWgAktualnosci";
 export const ESRI_MAP = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer";
 export const ESRI_TILES = ESRI_MAP + "/tile/{z}/{y}/{x}";
@@ -21,6 +22,12 @@ export function orthoWmsOptions(id, maxZoom = 22) {
 }
 
 export function createOrthoLayer(L, id, maxZoom = 22) {
+  if (id === "current") {
+    const url = STANDARD_ORTHO_WMTS + "?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTOFOTOMAPA&STYLE=default"
+      + "&FORMAT=image%2Fjpeg&TILEMATRIXSET=EPSG%3A3857&TILEMATRIX=EPSG%3A3857%3A{z}&TILEROW={y}&TILECOL={x}";
+    return L.tileLayer(url, { maxZoom, maxNativeZoom: 19, updateWhenIdle: true, updateWhenZooming: false,
+      crossOrigin: "anonymous", attribution: GUGIK_ATTRIBUTION });
+  }
   const options = orthoWmsOptions(id, maxZoom);
   return L.tileLayer.wms(ORTHO_WMS + PHOTO_BASES[id].endpoint, { ...options, crs: L.CRS?.EPSG3857, uppercase: true });
 }

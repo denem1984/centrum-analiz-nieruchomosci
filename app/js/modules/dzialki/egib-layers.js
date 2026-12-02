@@ -796,6 +796,7 @@ export function mountEgibLayers(container, options = {}) {
       version: "1.1.1",
       format: "image/png",
       transparent: true,
+      crossOrigin: "anonymous",
       crs: leaflet.CRS.EPSG3857,
       opacity: 0.95,
       maxZoom: 22,

@@ -31,11 +31,13 @@ export const BASE_LAYER_OPTIONS = Object.freeze({
     attribution: TERRAIN_ATTRIBUTION,
     description: "Hipsometria z cieniowaniem. Kolory oznaczają wysokość. Kierunek spadku widać od wzniesień ku obniżeniom.",
   }),
-  high: Object.freeze({ label: PHOTO_BASES.high.label, attribution: GUGIK_ATTRIBUTION }),
+  high: Object.freeze({ label: PHOTO_BASES.high.label, attribution: GUGIK_ATTRIBUTION,
+    description: "Do analizy zabudowy wybierz zdjęcia GUGiK o wysokiej rozdzielczości. Datę zdjęcia sprawdzisz w danych aktualności." }),
   current: Object.freeze({ label: PHOTO_BASES.current.label, attribution: GUGIK_ATTRIBUTION }),
   esri: Object.freeze({
     label: PHOTO_BASES.esri.label,
     attribution: ESRI_ATTRIBUTION,
+    description: "Podkład poglądowy. Szczegółowość zdjęć zależy od miejsca i skali.",
   }),
   archive: Object.freeze({
     label: "Ortofotomapa archiwalna – GUGiK",

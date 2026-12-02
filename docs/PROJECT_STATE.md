@@ -10,7 +10,9 @@ Gałąź `fix/ladowanie-porownania-ortofotomap` ogranicza żądania porównania 
 
 [PR #67](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/67) z poprawką archiwum oraz [PR #68](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/68) z podkładami terenu i nazwami modułów scalono i ręcznie opublikowano na Renderze jako `e93ac25`. Auto-Deploy jest wyłączony. [Wyniki podkładów i nazw](../reports/podklady-terenu-nazwy.md).
 
-Obsługa rysunku MPZP z KIMPZP i WMS gmin oraz informacji punktowej jest na Renderze po scaleniu [PR #72](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/72) jako `ce8f408`. Do odbioru lokalnego jest obsługa MPZP w popupie zaznaczonej działki. [Wyniki i scenariusz ręczny](../reports/popup-mpzp-zaznaczonej-dzialki.md).
+Obsługa rysunku MPZP z KIMPZP i WMS gmin jest na Renderze po scaleniu [PR #72](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/72). [PR #73](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/73) dodał MPZP do popupu zaznaczonej działki i jest opublikowany jako `745e038`.
+
+Do odbioru lokalnego są działka pod adresem ze Startu, poprawki widoków mapy w PDF, standardowa ortofotomapa WMTS i zakres całej miejscowości w RCN. [Wyniki i próba ręczna](../reports/uwagi-pdf-dzialki-rcn.md).
 
 ## Ortofotomapa archiwalna
 
