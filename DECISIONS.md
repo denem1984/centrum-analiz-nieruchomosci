@@ -347,6 +347,10 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Porównanie wysyła żądania dla kafelków przecinających widoczną część każdej strony. Kolejka obsługuje maksymalnie cztery aktywne żądania łącznie i dzieli miejsca między obie strony. Przesunięcie separatora dodaje odsłonięte kafelki do kolejki.
 - Próba kończy się po 10 s bez obrazu. Po błędzie lub przekroczeniu czasu przewidziano jedno automatyczne ponowienie po 1,5 s dla wciąż widocznego kafelka. Ręczne ponowienie wznawia brakujące kafelki bieżącej strony. [Pomiary i odbiór](reports/ladowanie-porownania-ortofotomap.md).
 
+## D57 — Źródła rysunku i opisu MPZP (2026-12-02)
+
+W Analizie działki KIMPZP dostarcza rysunek krajowy. Od przybliżenia 13 Centrum uzupełnia brakujące fragmenty rysunkami gmin wskazanych przez PRG. Adresy usług pobiera z EZiUDP, a warstwy i układy współrzędnych z katalogu WMS. Popup rozróżnia strefę pod kursorem i przeznaczenia występujące na działce. [Wyniki odbioru](reports/mpzp-zrodla-gminne.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

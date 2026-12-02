@@ -1,4 +1,5 @@
 import { BACKENDS } from "../../config.js";
+import { communesAt, municipalInfoUrl, municipalPlans, municipalService, nationalPointPlans, pointInfoUrl } from "./mpzp-municipal.js";
 
 export const MPZP_WMS = "https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego";
 export const POG_RU_WMS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-pog/ows";
@@ -15,6 +16,9 @@ export const PLANNING_LAYERS = Object.freeze({
 
 export const NO_MPZP = "Sprawdzone źródła nie zwróciły szczegółów dla tego punktu. Rysunek MPZP na mapie może nadal pokazywać plan.";
 export const NO_DRAFT_ZONE = "Brak danych projektowanej strefy w tym miejscu.";
+export function nationalInfoUrl(latlng) {
+  return pointInfoUrl(MPZP_WMS, "granice,raster,wektor-str,wektor-lzb,wektor-lin,wektor-pow,wektor-pkt", point(latlng));
+}
 export const RU_PLAN_INFO_RADIUS = 0.00005;
 const RU_ADOPTED = "PrawnieWiazacyLubRealizowany";
 const RU_POG_ZONES = ["SW", "SJ", "SZ", "SU", "SH", "SP", "SR", "SI", "SN", "SC", "SG", "SO", "SK"];
@@ -174,22 +178,63 @@ export async function planningRequest(url, { signal, fetchImpl = globalThis.fetc
 }
 
 export async function loadMpzp(latlng, parcelId, options = {}) {
-  const teryt = /^\d{6}_/.test(parcelId ?? "") ? parcelId.slice(0, 6) : null;
-  let failed = false;
+  const { signal, backendAvailable = true } = options;
+  let failed = !backendAvailable;
+  let teryt = /^\d{6}_/.test(parcelId ?? "") ? parcelId.slice(0, 6) : null;
   const read = (url) => planningRequest(url, options).catch((error) => {
     if (options.signal?.aborted) throw error;
     failed = true;
     return null;
   });
   const plansTask = (async () => {
-    const gmina = teryt ? await read(buildMpzpInfoUrl(latlng, teryt)) : null;
-    if (gmina && !Array.isArray(gmina.plans)) failed = true;
+    if (!teryt) {
+      try {
+        const codes = await communesAt({ x: latlng.lng, y: latlng.lat }, 4326, url => planningRequest(url, options));
+        if (codes.length === 1) teryt = codes[0];
+      } catch { signal?.throwIfAborted(); failed = true; }
+    }
+    const gmina = teryt && backendAvailable ? await read(buildMpzpInfoUrl(latlng, teryt)) : null;
+    if (gmina && (!Array.isArray(gmina.plans) || gmina.error || gmina.exists === null)) failed = true;
     if (Array.isArray(gmina?.plans) && gmina.plans.length) return gmina.plans;
-    const ru = await read(buildMpzpInfoUrl(latlng));
-    if (ru && typeof ru.found !== "boolean") failed = true;
-    return ru?.found && Array.isArray(ru.plany) ? ru.plany.map((p) => ({ tytul: p.tytul, status: p.status,
-      obowiazujeOd: p.wersjaOd, links: p.link ? [{ label: "Rejestr Urbanistyczny", href: p.link }] : [] })) : [];
+    try {
+      const html = await planningRequest(nationalInfoUrl(latlng), { ...options, format: "text" });
+      const plans = nationalPointPlans(html);
+      if (plans.length) return plans;
+    } catch { signal?.throwIfAborted(); failed = true; }
+    const ru = backendAvailable ? await read(buildMpzpInfoUrl(latlng)) : null;
+    if (ru && (typeof ru.found !== "boolean" || ru.error || (ru.found && !Array.isArray(ru.plany)))) failed = true;
+    if (ru?.found && ru.plany?.length) return ru.plany.map((p) => ({ tytul: p.tytul, status: p.status,
+      obowiazujeOd: p.wersjaOd, links: p.link ? [{ label: "Rejestr Urbanistyczny", href: p.link }] : [] }));
+    if (teryt) {
+      const standardUrl = municipalInfoUrl(teryt, latlng);
+      let checkedStandard = false;
+      let checkedRegistered = false;
+      try {
+        const service = await municipalService(teryt, (url, format) => planningRequest(url, { ...options, format }));
+        if (service) {
+          const layers = service.infoLayers.join(",");
+          const url = pointInfoUrl(service.endpoint, layers, latlng);
+          checkedRegistered = true;
+          checkedStandard = url === standardUrl;
+          const html = await planningRequest(url, { ...options, format: "text" });
+          const plans = layers === "app.AktPlanowaniaPrzestrzennego.MPZP" ? municipalPlans(html) : nationalPointPlans(html);
+          if (plans.length) return plans;
+        }
+      } catch { signal?.throwIfAborted(); if (checkedRegistered) failed = true; }
+      if (!checkedStandard) {
+        try {
+          const html = await planningRequest(standardUrl, { ...options, format: "text" });
+          const plans = municipalPlans(html);
+          if (plans.length) return plans;
+        } catch (error) { signal?.throwIfAborted(); if (error.status !== 404) failed = true; }
+      }
+    }
+    try {
+      return (await loadRuPlanInfo("mpzp", latlng, options)).plans;
+    } catch { signal?.throwIfAborted(); failed = true; }
+    return [];
   })();
-  const [plans, details] = await Promise.all([plansTask, parcelId ? read(buildDzinfoUrl(parcelId)) : null]);
+  const [plans, details] = await Promise.all([plansTask, backendAvailable && parcelId ? read(buildDzinfoUrl(parcelId)) : null]);
+  if (details?.error) failed = true;
   return { plans, mpzp: details?.mpzp ?? null, incomplete: failed };
 }

@@ -1,6 +1,7 @@
-import { PLANNING_LAYERS, EMAPA_POG_BASE, buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl,
+import { PLANNING_LAYERS, EMAPA_POG_BASE, nationalInfoUrl, buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl,
   buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
+import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registryUrl, registeredMapUrl, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 
 function sameParameters(left, right) {
   const a = [...left.searchParams.entries()].sort(), b = [...right.searchParams.entries()].sort();
@@ -13,6 +14,39 @@ export function isAllowedPlanningRequest(raw, method) {
   if (Object.values(PLANNING_LEGEND_URLS).includes(url.href)) return true;
   const params = url.searchParams;
   try {
+    if (url.pathname === "/eziudp/api.php") return url.href === registryUrl(params.get("teryt"));
+    const krakow = "https://msip.um.krakow.pl/arcgis/services/Obserwatorium/BP_MPZP/MapServer/WMSServer";
+    if (url.origin + url.pathname === krakow) {
+      if (url.href === capabilitiesUrl("126101",krakow)) return true;
+      const layers = ["5","6","7"];
+      const box = (params.get("bbox") ?? params.get("BBOX") ?? "").split(",").map(Number);
+      if (box.length !== 4 || !box.every(Number.isFinite) || box[0]>=box[2] || box[1]>=box[3]) return false;
+      if (params.get("request")==="GetMap") return url.href === registeredMapUrl({endpoint:krakow,layers,crs:"EPSG:4326"},buildPlanningGetMapUrl("mpzp",box),box);
+      return url.href === pointInfoUrl(krakow,layers.join(","),{ lat:(box[1]+box[3])/2, lng:(box[0]+box[2])/2 });
+    }
+    if (url.origin + url.pathname === PLANNING_LAYERS.mpzp.url && params.get("REQUEST") === "GetFeatureInfo") {
+      const box = (params.get("BBOX") ?? "").split(",").map(Number);
+      return box.length === 4 && box.every(Number.isFinite)
+        && url.href === nationalInfoUrl({ lat: (box[1]+box[3])/2, lng: (box[0]+box[2])/2 });
+    }
+    if (url.origin === "https://mapy.geoportal.gov.pl" && params.has("geometry")) {
+      const { x, y, xmin, ymin, xmax, ymax } = JSON.parse(params.get("geometry"));
+      if ([x,y].every(Number.isFinite)) return url.href === communeQuery({ x, y }, 4326);
+      return [xmin,ymin,xmax,ymax].every(Number.isFinite) && xmin < xmax && ymin < ymax
+        && url.href === communeQuery({ xmin,ymin,xmax,ymax }, 3857);
+    }
+    if (url.origin === "https://vmpzp.igeomap.pl" && /^\/cgi-bin\/plany\/\d{6}$/.test(url.pathname)) {
+      const code = url.pathname.slice(-6);
+      if (url.href === capabilitiesUrl(code)) return true;
+      const box = (params.get("bbox") ?? params.get("BBOX") ?? "").split(",").map(Number);
+      if (box.length !== 4 || !box.every(Number.isFinite) || box[0] >= box[2] || box[1] >= box[3]) return false;
+      if (params.get("request") === "GetMap") {
+        const layers = params.get("layers").split(",");
+        if (!layers.every(name => ["app.RysunkiAktuPlanowania.MPZP","str","pow","lin","pkt","lzb","gra"].includes(name))) return false;
+        return url.href === registeredMapUrl({ endpoint: municipalUrl(code), layers, crs: "EPSG:3857" }, buildPlanningGetMapUrl("mpzp", box), box);
+      }
+      return url.href === municipalInfoUrl(code, { lat: (box[1]+box[3])/2, lng: (box[0]+box[2])/2 });
+    }
     if (url.origin === "https://analizator-nieruchomosci.onrender.com") {
       if (url.pathname === "/api/dzinfo") return url.href === buildDzinfoUrl(params.get("id"));
       if (["/api/mpzp-info", "/api/mpzp-gmina-info"].includes(url.pathname)) {
