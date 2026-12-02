@@ -82,6 +82,7 @@ export function mountPlanningLayers(container, options = {}) {
     } else container.append(row);
     const status = node(document, "p", "Warstwa wyłączona.", "dzialki-planning-status");
     status.dataset.planningStatus = id;
+    status.dataset.reportLayer = def.label;
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
     const retry = node(document, "button", "Spróbuj ponownie: " + def.label, "dzialki-planning-retry");
@@ -118,16 +119,22 @@ export function mountPlanningLayers(container, options = {}) {
     const awaitingCoverage = entry.id === "pogAdopted" && ["loading", "error"].includes(entry.coverage);
     const mpzpTiles = entry.id === "mpzp" ? Object.values(entry.layers[0]?._tiles ?? {}).filter(r => r.current !== false) : [];
     const partialDrawing = mpzpTiles.some(r => r.el?.dataset?.mpzpPartial === "true" && r.el?.complete);
-    const complete = stats.total > 0 && stats.missing === 0 && !awaitingCoverage && !partialDrawing;
+    const allTilesLoaded = stats.total > 0 && stats.missing === 0;
+    const complete = allTilesLoaded && !awaitingCoverage && !partialDrawing;
     const exhausted = now() - entry.started >= 40000 || entry.coverage === "error" || (partialDrawing && stats.missing === 0);
     entry.status.dataset.state = complete ? "complete" : exhausted ? "incomplete" : "loading";
-    entry.status.textContent = (complete ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ")
+    entry.status.textContent = (allTilesLoaded ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ")
       + stats.loaded + "/" + stats.total + (entry.coverageText ? ". " + entry.coverageText : "");
     if (entry.id === "mpzp") {
       const sources = new Set(mpzpTiles.flatMap(r => (r.el?.dataset?.mpzpSource || "").split(" + ")).filter(Boolean));
       if (sources.size) entry.status.textContent += ". Źródło rysunku: " + [...sources].join(", ");
       if (map.getZoom() < 13) entry.status.textContent += ". Rysunki gminne dostępne od przybliżenia 13.";
-      if (partialDrawing) entry.status.textContent += ". Część źródeł dla tego widoku jest niedostępna.";
+      if (partialDrawing) {
+        const issues = [...new Set(mpzpTiles.filter(r => r.el?.dataset?.mpzpPartial === "true")
+          .map(r => r.el.dataset.mpzpIssue).filter(Boolean))];
+        entry.status.textContent += ". Część źródeł dla tego widoku jest niedostępna"
+          + (issues.length ? " (" + issues.join("; ") + ")." : ".");
+      }
     }
     if (entry.id === "buildingLines") entry.status.textContent += ". Linie wymagają dużego zbliżenia (1:5 000 lub bliżej) i danych wektorowych gminy.";
     entry.retry.hidden = complete || !exhausted;

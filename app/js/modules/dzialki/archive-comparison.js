@@ -1,4 +1,4 @@
-import { ARCHIVE_FIRST_YEAR, ARCHIVE_LAST_YEAR } from "../../location/map-basemaps.js";
+import { ARCHIVE_FIRST_YEAR, ARCHIVE_LAST_YEAR, ARCHIVE_HD_FIRST_YEAR, ARCHIVE_HD_MIN_ZOOM } from "../../location/map-basemaps.js";
 import { mountArchiveStatus } from "../../location/archive-status.js";
 import { createArchiveComparisonTiles } from "./archive-comparison-tiles.js";
 
@@ -156,5 +156,21 @@ export function mountArchiveComparison(controls, mapFrame, mapNode, { settings, 
     delete mapNode.dataset.archiveSplit;
   }
 
-  return { show, hide, isIncomplete: tiles.isIncomplete };
+  function getReportStates() {
+    if (!activeMap) return [];
+    const split = Number(slider.value);
+    return sides.filter(side => side.id === "left" ? split > 0 : split < 100).map(side => {
+      const label = "Ortofotomapa archiwalna " + side.year + " · " + (side.id === "left" ? "lewa strona" : "prawa strona");
+      if (side.year >= ARCHIVE_HD_FIRST_YEAR && Math.round(activeMap.getZoom()) < ARCHIVE_HD_MIN_ZOOM) {
+        return { label, state: "incomplete", detail: "zwiększ przybliżenie, aby wczytać archiwum HD." };
+      }
+      const progress = tiles.getProgress(side.layer);
+      if (!progress) return { label, state: "loading", detail: "oczekiwanie na kafelki porównania." };
+      const { loaded, pending, failed } = progress;
+      return { label, state: pending ? "loading" : failed || !loaded ? "incomplete" : "ready",
+        detail: loaded + "/" + (loaded + pending + failed) + " kafelków wczytanych" };
+    });
+  }
+
+  return { show, hide, getReportStates };
 }

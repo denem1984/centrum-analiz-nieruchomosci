@@ -2,12 +2,13 @@ import { getDzialkiState } from "./state.js";
 import { collectReportParcel, reportMapLayers, reportMapLegends } from "./report-data.js";
 import { captureReportMap } from "./report-snapshot.js";
 import { downloadParcelPdf } from "./report-pdf.js";
+import { waitForReportLayers } from "./report-readiness.js";
 
 // Draft belongs to the current application session, including tab changes (D15).
 const parcels = [];
 const snapshots = [];
 
-export function mountParcelPdf(container, { getMapNode, planningHelp, getLayerNotices,
+export function mountParcelPdf(container, { getMapNode, getViewKey, getLayerStates, planningHelp,
   readParcel = collectReportParcel, capture = captureReportMap, download = downloadParcelPdf }) {
   const { ownerDocument: document } = container;
   const lifetime = new AbortController();
@@ -109,8 +110,18 @@ export function mountParcelPdf(container, { getMapNode, planningHelp, getLayerNo
     const mapNode = getMapNode();
     if (!mapNode) return;
     return run("Zapisywanie widoku mapy…", async () => {
+      const viewKey = getViewKey();
+      const notices = await waitForReportLayers(() => getMapNode() === mapNode && getViewKey() === viewKey
+        ? getLayerStates() : null, {
+        signal: lifetime.signal,
+        onWait(layers) {
+          const message = "Czekam na warstwy mapy: " + layers.join(", ") + ".";
+          if (status.textContent !== message) status.textContent = message;
+        },
+      });
+      if (!notices) return "Widok mapy się zmienił. Dodaj go ponownie.";
+      status.textContent = "Zapisywanie widoku mapy…";
       const state = getDzialkiState();
-      const notices = getLayerNotices();
       const map = await capture(mapNode, lifetime.signal);
       lifetime.signal.throwIfAborted();
       map.notices.push(...notices);

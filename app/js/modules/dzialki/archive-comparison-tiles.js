@@ -152,8 +152,6 @@ export function createArchiveComparisonTiles(mapNode) {
       splitRatio = ratio;
       schedule();
     },
-    isIncomplete() {
-      return [...layers.values()].some(({ progress }) => !progress?.loaded || progress.failed || progress.pending);
-    },
+    getProgress: layer => layers.get(layer)?.progress,
   };
 }

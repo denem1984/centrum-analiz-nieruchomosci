@@ -111,7 +111,17 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
   for (let i = 0; i < 40 && !await evaluate("!!document.querySelector('.leaflet-popup .dzialki-planning-popup [data-state=ready], .leaflet-popup .dzialki-planning-popup [data-state=empty]')"); i++) await sleep(250);
   assertions.push({ name: "Otwarty popup z planowaniem jest gotowy do dodania widoku",
     pass: !!await evaluate("document.querySelector('.leaflet-popup .dzialki-planning-popup')") });
+  const previousMpzpState = await evaluate(`(() => {
+    const status = document.querySelector('[data-planning-status="mpzp"]');
+    const previous = status.dataset.state;
+    status.dataset.state = "loading";
+    return previous;
+  })()`);
   await click("pdf-add-map");
+  const waiting = await report();
+  assertions.push({ name: "Zapis czeka na MPZP przed dodaniem widoku",
+    pass: waiting.maps === 0 && /Czekam na warstwy mapy.*MPZP/.test(waiting.text) });
+  await evaluate(`document.querySelector('[data-planning-status="mpzp"]').dataset.state = ${JSON.stringify(previousMpzpState)}`);
   const captured = await waitFor(state => state.maps === 1);
   let planning = null;
   const expectedMaps = 2;
