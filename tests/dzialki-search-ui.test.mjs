@@ -95,6 +95,10 @@ test("formularz szuka działki, rysuje obrys, ustawia kontekst i zachowuje wybó
   cleanup = mountDzialki(mountTarget, ctx);
   await flush();
   assert.match(fake.document.getElementById("dzialki-parcel-report").textContent, /Nie wybrano działki/);
+  assert.equal(fake.document.getElementById("dzialki-slope").disabled, false);
+  assert.equal(fake.document.getElementById("dzialki-draw-profile").disabled, false);
+  assert.equal(fake.document.querySelector("ul.dzialki-slope-legend").children.length, 6);
+  assert.ok(requests.every(({ url }) => !url.includes("/nmt/")));
 
   const county = fake.document.getElementById("dzialki-search-powiat");
   const commune = fake.document.getElementById("dzialki-search-gmina");

@@ -17,6 +17,7 @@ import { locationMapView } from "../../location/map-view.js";
 import { MAP_ZOOM_STEP } from "../../location/map-zoom.js";
 import { mountParcelAppearance } from "./appearance-tools.js";
 import { mountMapTools } from "./map-tools.js";
+import { mountTerrainPanel } from "./terrain-panel.js";
 import { mountParcelPdf } from "./report-ui.js";
 import { EGiB_LABELS, reportMapLayers } from "./report-data.js";
 import { reportTileState } from "./report-readiness.js";
@@ -68,6 +69,7 @@ export function mountDzialki(container, ctx = {}) {
   let planningLayerController = null;
   let thematicLayerController = null;
   let mapTools = null;
+  let terrain = null;
   let parcelPdf = null;
   let mapResizeObserver = null;
   let pendingSearchSelection = null;
@@ -265,6 +267,14 @@ export function mountDzialki(container, ctx = {}) {
     subscribeBackendStatus:ctx.subscribeBackendStatus,
   });
 
+  if (!ctx.startDemo) {
+    const terrainGroup = createGroup("terrain", "Nachylenie i profil terenu", "measure", groups.terrain);
+    mapLayersPanel.append(terrainGroup.details);
+    terrain = mountTerrainPanel(terrainGroup.body, {
+      startDrawing: () => mapTools.startProfile(),
+      clearDrawing: () => mapTools.clearProfile(),
+    });
+  }
   const toolsGroup=createGroup("tools","Wygląd i narzędzia działek","filters",groups.tools);
   mapLayersPanel.append(toolsGroup.details);
   mountParcelAppearance(toolsGroup.body,{
@@ -361,6 +371,7 @@ export function mountDzialki(container, ctx = {}) {
         if (state.egibLayers[id]) layers.push(reportTileState(EGiB_LABELS[id], egib[id], egib.rastersPending));
       }
       for (const status of mapLayersPanel.querySelectorAll("[data-report-layer]")) {
+        if (status.dataset.state === "inactive") continue;
         layers.push({ label: status.dataset.reportLayer, state: status.dataset.state, detail: status.textContent });
       }
       return layers;
@@ -370,6 +381,8 @@ export function mountDzialki(container, ctx = {}) {
     menuContainer: mapFrame,
     resultContainer: mapFrame,
     onChange: (measurement) => updateDzialkiState({ measurement }),
+    onProfile: (points) => terrain?.loadProfile(points),
+    onProfileClear: () => terrain?.removeProfile(),
     onSelection: (point, select) => egibLayerController.setSelectionAt(point, select),
     onAddParcel: (point) => parcelPdf.addParcel({ point }),
     onAddSnapshot: () => parcelPdf.addSnapshot(),
@@ -536,6 +549,7 @@ export function mountDzialki(container, ctx = {}) {
         thematicLayerController.attach(map,L);
       }
       mapTools.attach(map, L, getDzialkiState().measurement);
+      terrain?.attach(map, L);
       map.on("zoomend", syncZoom);
       map.on("moveend", () => {
         if (!map || disposed) return;
@@ -569,6 +583,7 @@ export function mountDzialki(container, ctx = {}) {
     unsubscribeHealth();
     unmountSearch();
     detachRetry();
+    terrain?.cleanup();
     mapTools?.cleanup();
     parcelPdf?.cleanup();
     imageryInfo?.cleanup();

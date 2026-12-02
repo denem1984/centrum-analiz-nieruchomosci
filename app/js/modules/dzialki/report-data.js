@@ -6,6 +6,7 @@ import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { KIUT_LEGEND, OWNERSHIP_LEGEND, THEMATIC_LAYERS } from "./thematic-services.js";
 import { measureGeometry } from "./map-tools.js";
+import { SLOPE_CLASSES, SLOPE_LABEL } from "./terrain-data.js";
 
 export const EGiB_LABELS = { numbers: "Numery działek (EGiB)", parcels: "Kontury działek (EGiB)", buildings: "Kontury budynków (EGiB)" };
 const POG_SYMBOLS = [
@@ -118,11 +119,19 @@ export function reportMapLayers(state) {
     ...Object.entries(PLANNING_LAYERS).filter(([id]) => state.planningLayers[id]).map(([, item]) => item.label),
     ...Object.entries(THEMATIC_LAYERS).filter(([id]) => state.thematicLayers[id]).map(([, item]) => item.label),
     ...(state.thematicLayers.ownership ? ["Mapa własności"] : []),
+    ...(state.terrainSlope ? [SLOPE_LABEL] : []),
   ];
 }
 
 export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []) {
   const legends = [];
+  if (state.terrainSlope && visiblePlanningLayers.includes("slope")) {
+    legends.push({
+      label: SLOPE_LABEL,
+      rows: SLOPE_CLASSES.map(({ rgb, label }) => ["#" + rgb.map(value => value.toString(16).padStart(2, "0")).join(""), label]),
+      columns: 2,
+    });
+  }
   if (state.thematicLayers.ownership) legends.push({
     label: "Mapa własności - grupy rejestrowe",
     rows: OWNERSHIP_LEGEND,

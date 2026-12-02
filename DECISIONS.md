@@ -371,6 +371,10 @@ Start przechowuje opcjonalny numer lokalu w bieżącej karcie, poza lokalizacją
 
 Podgląd i PDF zawierają sekcje z wynikiem zapisanym dla bieżącej lokalizacji. Wykonana analiza bez wyników zachowuje status „Brak wyników”. Statystyki mają postać tabel, a wykresy Ofert i Gmin korzystają z już obliczonych danych. [Odbiór](reports/raport-laczny-czytelnosc.md).
 
+## D63 — Nachylenie i profil terenu w Analizie działki (2026-12-02)
+
+Nachylenie w procentach jest oddzielną, domyślnie wyłączoną warstwą z sześcioma przedziałami legendy. Mapa korzysta z wysokości GUGiK i dostosowuje odstęp punktów do przybliżenia. Profil tej samej powierzchni powstaje po narysowaniu linii, a wskaźnik wykresu pokazuje położenie na mapie. W panelu obowiązuje jeden model gruntu. [Wyniki i odbiór](reports/nachylenie-profil-terenu.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.
