@@ -4,6 +4,8 @@ Aktualizacja: 2026-12-03. Bieżący stan i kolejka akceptacji. Starsze raporty d
 
 ## Kolejka akceptacji
 
+[PR #71](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/71) pokazuje na środku mapy postęp i wynik dodania działki lub widoku mapy do PDF. [Test i odbiór](../reports/dzialki-potwierdzenie-raportu.md).
+
 [PR #83](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/83) dodaje w Starcie opcjonalny numer lokalu i pozwala dołączyć dane weryfikacji do PDF Analizy działki. [Podgląd i testy](../reports/pdf-dane-lokalu.md).
 
 Gałąź `feat/raport-laczny-czytelnosc` jest oparta na #83 i dodaje tabele, wykresy i sekcje tylko dla wykonanych analiz. Najpierw należy odebrać #83. [Podgląd i testy raportu zbiorczego](../reports/raport-laczny-czytelnosc.md).
