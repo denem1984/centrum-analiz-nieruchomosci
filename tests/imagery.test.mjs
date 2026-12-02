@@ -7,17 +7,21 @@ import { createOrthoLayer, describeImagery, esriInfoUrl, indexCapabilitiesUrl, i
 
 const point = { lat: 53.778, lng: 20.48 };
 
-test("warstwy GUGiK używają właściwej trasy Raster i EPSG:3857", () => {
-  const L = { tileLayer: { wms: (url, options) => ({ url, options }) }, CRS: { EPSG3857: { code: "EPSG:3857" } } };
+test("warstwy GUGiK używają WMS Raster dla HD i siatki WMTS EPSG:3857 dla standardu", () => {
+  const tileLayer = (url, options) => ({ url, options });
+  tileLayer.wms = tileLayer;
+  const L = { tileLayer, CRS: { EPSG3857: { code: "EPSG:3857" } } };
   const high = createOrthoLayer(L, "high");
   const standard = createOrthoLayer(L, "current", 19);
   assert.equal(high.url, "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution");
-  assert.equal(standard.url, "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution");
+  assert.equal(standard.url.replace("{z}", "19").replace("{y}", "10").replace("{x}", "20"),
+    "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTOFOTOMAPA&STYLE=default&FORMAT=image%2Fjpeg&TILEMATRIXSET=EPSG%3A3857&TILEMATRIX=EPSG%3A3857%3A19&TILEROW=10&TILECOL=20");
   assert.equal(high.options.layers, "Raster");
   assert.equal(high.options.crs.code, "EPSG:3857");
   assert.equal(high.options.version, "1.1.1");
   assert.equal(high.options.format, "image/png");
-  assert.equal(standard.options.format, "image/jpeg");
+  assert.equal(standard.options.maxNativeZoom, 19);
+  assert.equal(standard.options.crossOrigin, "anonymous");
   assert.equal(standard.options.maxZoom, 19);
 });
 

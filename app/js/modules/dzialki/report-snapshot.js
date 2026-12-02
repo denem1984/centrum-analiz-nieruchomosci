@@ -25,6 +25,65 @@ function position(node, frame) {
   return { x: rect.left - frame.left, y: rect.top - frame.top, width: rect.width, height: rect.height };
 }
 
+function collectPopup(mapNode, frame) {
+  const popup = mapNode.querySelector(".leaflet-popup-pane .leaflet-popup");
+  const wrapper = popup?.querySelector(".leaflet-popup-content-wrapper");
+  const content = popup?.querySelector(".leaflet-popup-content");
+  if (!wrapper || !content) return null;
+  const { ownerDocument: document } = mapNode;
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const clip = position(content, frame);
+  const words = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (parent.closest("button, [hidden]")) continue;
+    const style = document.defaultView.getComputedStyle(parent);
+    if (style.visibility !== "visible" || style.display === "none") continue;
+    for (const match of node.textContent.matchAll(/\S+/gu)) {
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
+      const rect = range.getBoundingClientRect();
+      const x = rect.x - frame.left, y = rect.y - frame.top;
+      if (rect.height && y < clip.y + clip.height && y + rect.height > clip.y) {
+        words.push({ text: match[0], x, y: y + rect.height / 2, color: style.color,
+          font: [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(" ") });
+      }
+    }
+  }
+  const tip = popup.querySelector(".leaflet-popup-tip");
+  return { box: position(wrapper, frame), clip, words, tip: tip ? position(tip, frame) : null };
+}
+
+function drawPopup(ctx, popup) {
+  const { box, clip, words, tip } = popup;
+  ctx.save();
+  ctx.fillStyle = "#fff";
+  ctx.shadowColor = "rgba(0,0,0,0.28)";
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.width, box.height, 12);
+  if (tip) {
+    const center = tip.x + tip.width / 2;
+    ctx.moveTo(center - 9, box.y + box.height - 1);
+    ctx.lineTo(center + 9, box.y + box.height - 1);
+    ctx.lineTo(center, tip.y + tip.height);
+    ctx.closePath();
+  }
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.rect(clip.x, clip.y, clip.width, clip.height);
+  ctx.clip();
+  ctx.textBaseline = "middle";
+  for (const word of words) {
+    ctx.font = word.font;
+    ctx.fillStyle = word.color;
+    ctx.fillText(word.text, word.x, word.y);
+  }
+  ctx.restore();
+}
+
 // Freeze geometry and styles synchronously before any optional tile reads.
 function collectMapElements(mapNode, frame, split) {
   const { defaultView } = mapNode.ownerDocument;
@@ -57,8 +116,10 @@ function collectMapElements(mapNode, frame, split) {
             clip, base: Boolean(side) || pane.classList.contains("leaflet-tile-pane") });
         } else if (node.localName === "svg") {
           const vector = node.cloneNode(true);
-          vector.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          // XMLSerializer supplies the namespace. A second xmlns from setAttribute can make the SVG undecodable.
           vector.removeAttribute("style");
+          vector.setAttribute("width", bounds.width);
+          vector.setAttribute("height", bounds.height);
           items.push({ kind: "svg", opacity, bounds, source: "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(vector)) });
         } else if (node.textContent.trim()) {
           items.push({ kind: "label", bounds, text: node.textContent.trim(), color: computed.color, font: computed.font });
@@ -119,6 +180,7 @@ export async function captureReportMap(mapNode, signal) {
   const ratioSplit = Number(mapNode.dataset.archiveSplit);
   const split = ratioSplit > 0 && ratioSplit < 1 ? ratioSplit * frame.width : null;
   const items = collectMapElements(mapNode, frame, split);
+  const popup = collectPopup(mapNode, frame);
   const coverage = planningCoverage(document, frame);
   const attributions = mapNode.querySelector(".leaflet-control-attribution")?.textContent.trim() ?? "";
   const notices = [];
@@ -182,6 +244,7 @@ export async function captureReportMap(mapNode, signal) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(split - 0.5, 0, 1, frame.height);
   }
+  if (popup) drawPopup(ctx, popup);
   if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
   if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
   return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"),

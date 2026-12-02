@@ -124,6 +124,13 @@ export function mountDzialki(container, ctx = {}) {
 
   unmountSearch = mountParcelSearch(searchArea, {
     ...ctx,
+    selectAddressParcel: !ctx.startDemo && ctx.location?.kind === "adres" && ctx.location.point?.role === "address"
+      ? () => {
+        if (!map || mapTools?.isMeasuring()) return;
+        const { lat, lon: lng } = ctx.location.point;
+        map.setView([lat, lng], Math.max(17, map.getZoom()), { animate: false });
+        return egibLayerController.setSelectionAt({ lat, lng }, true);
+      } : null,
     api: ctx.startDemo ? {
       parcel: async (district, number) => (await import("../../location/start-demo.js")).demoParcel(district, number),
     } : undefined,

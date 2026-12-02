@@ -21,15 +21,17 @@ const verification = scenario === "--verification" || verificationLive;
 const mapLayout = scenario === "--maps-layout" || startBasemaps || archiveScenario;
 const dashboardLayout = scenario === "--dashboard-layout";
 const preciseZoom = scenario === "--precise-zoom";
+const rcnStreetScope = scenario === "--rcn-street-scope";
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
-  && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || verification || scenario === "--street-search"),
-  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps|--terrain-live|--verification|--verification-live|--archive-orthophoto]');
+  && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || verification || rcnStreetScope || scenario === "--street-search"),
+  'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--rcn-street-scope|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps|--terrain-live|--verification|--verification-live|--archive-orthophoto]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
 const artifacts = resolve(".local-results", "start-browser-smoke");
 await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "run-"));
 const tasks = {
+  "--rcn-street-scope": "uwagi-pdf",
   "--maps-layout": "shared-maps-layout-a",
   "--dashboard-layout": "dashboard-layout-a",
   "--precise-zoom": "precise-map-zoom",
@@ -519,6 +521,14 @@ try {
   }
   await evaluate("rcn('searchBtn').click()");
   await check("rcn('status').textContent.includes('W tabeli:')");
+  if (rcnStreetScope) {
+    await check("rcn('status').textContent.includes('Cała miejscowość')");
+    await evaluate("rcn('whole_place').click(), rcn('searchBtn').click()");
+    await check("rcn('status').textContent.includes('W tabeli:') && rcn('street').value.includes('Warszawska')");
+    await screenshot("rcn-cala-miejscowosc");
+    await evaluate("rcn('whole_place').click(), rcn('searchBtn').click()");
+    await check("rcn('status').textContent.includes('Cała miejscowość')");
+  }
   await leaveRcn();
   await check("part('oferty','location')?.value === 'Olsztyn' && !part('oferty','submit').disabled");
   await evaluate("part('oferty','form').requestSubmit()");
@@ -657,7 +667,7 @@ try {
   }
 
   const searches = requests.rcn.map((path) => new URL(path, BACKENDS.RCN.baseUrl));
-  assert.equal(searches.length, 2);
+  assert.equal(searches.length, rcnStreetScope ? 4 : 2);
   assert.equal(searches[0].pathname, "/api/search");
   assert.equal(searches[0].searchParams.get("area_admin_level"), "gmina");
   assert.equal(searches[0].searchParams.get("gmina_teryt6"), "286201");
@@ -665,6 +675,12 @@ try {
   assert.equal(searches[1].searchParams.get("city"), "Olsztyn");
   assert.equal(searches[1].searchParams.get("teryt"), "286201");
   assert.match(searches[1].searchParams.get("street"), /Warszawska/);
+  if (rcnStreetScope) {
+    assert.equal(searches[2].searchParams.get("city"), "Olsztyn");
+    assert.equal(searches[2].searchParams.get("teryt"), "286201");
+    assert.equal(searches[2].searchParams.get("street"), null);
+    assert.match(searches[3].searchParams.get("street"), /Warszawska/);
+  }
   assert.equal(requests.oferty.length, 1);
   assert.match(requests.oferty[0], /^\/api\/live\/combined\?location=Olsztyn&teryt=2862011&simc=0964465&area=/);
   assert.ok(requests.uldk.some((url) => url.includes("GetParcelById&id=286201_1.0001.12%2F3")));

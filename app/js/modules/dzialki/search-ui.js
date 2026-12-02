@@ -181,7 +181,20 @@ export function mountParcelSearch(container, options = {}) {
   if (shared) {
     root.append(locationNotice(document, options, location?.district
       ? "Obręb ze Startu: " + location.district.name + " · " + location.district.id + "."
-      : "Wybierz działkę lub obręb w Start. Działkę możesz też wskazać na mapie."));
+      : options.selectAddressParcel ? "Adres ze Startu. Działkę możesz wskazać pod punktem adresowym lub wybrać na mapie."
+        : "Wybierz działkę lub obręb w Start. Działkę możesz też wskazać na mapie."));
+    if (options.selectAddressParcel) {
+      const selectAtAddress = makeElement(document, "button", "Zaznacz działkę pod adresem", "dashboard-action");
+      selectAtAddress.type = "button";
+      selectAtAddress.id = "dzialki-select-address-parcel";
+      addDashboardIcon(selectAtAddress, "target");
+      selectAtAddress.addEventListener("click", async () => {
+        selectAtAddress.disabled = true;
+        try { await options.selectAddressParcel(); }
+        finally { selectAtAddress.disabled = false; }
+      });
+      root.append(selectAtAddress);
+    }
     for (const label of [countyLabel, communeLabel, precinctLabel]) label.hidden = true;
     numberLabel.hidden = searchButton.hidden = !location?.district;
     const previous = getDzialkiState().selectedParcel;
@@ -446,7 +459,8 @@ export function mountParcelSearch(container, options = {}) {
 
   if (shared) {
     setBusy(false);
-    if (!location?.district) setStatus("Brak obrębu we wspólnej lokalizacji.");
+    if (options.selectAddressParcel) setStatus("Po zaznaczeniu możesz dodać działkę i widoki mapy do PDF z menu pod prawym przyciskiem.");
+    else if (!location?.district) setStatus("Brak obrębu we wspólnej lokalizacji.");
     else if (!parts) setStatus("Wpisz numer działki w wybranym obrębie.");
     else if (savedState.selectedParcel?.parcel.id === location.parcel.id && savedState.selectedParcel.egibState !== "loading") {
       setStatus("Wczytano działkę wybraną w Start.");

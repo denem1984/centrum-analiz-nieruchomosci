@@ -64,6 +64,15 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
       fill(network, 10, 10, 5, 10, "#0000ff");
       network.style.filter = "brightness(0)";
       const withNetwork = await captureReportMap(frame, signal);
+      const popupPane = document.createElement("div");
+      popupPane.className = "leaflet-pane leaflet-popup-pane";
+      popupPane.innerHTML = '<div class="leaflet-popup" style="position:absolute;left:45px;top:40px;width:50px"><div class="leaflet-popup-content-wrapper"><div class="leaflet-popup-content" style="margin:0">MPZP</div></div></div>';
+      frame.append(popupPane);
+      const progress = document.createElement("div");
+      progress.style.cssText = "position:absolute;left:0;top:40px;width:10px;height:10px;background:red";
+      progress.textContent = "Zapisywanie widoku mapy…";
+      frame.append(progress);
+      const popupMap = await captureReportMap(frame, signal);
       const screenshot = new Image();
       screenshot.src = withNetwork.image;
       await screenshot.decode();
@@ -73,8 +82,13 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
       const paintedContext = painted.getContext("2d");
       paintedContext.drawImage(screenshot, 0, 0);
       const pixel = [...paintedContext.getImageData(24, 24, 1, 1).data];
+      screenshot.src = popupMap.image;
+      await screenshot.decode();
+      paintedContext.drawImage(screenshot, 0, 0);
+      const popupText = [...paintedContext.getImageData(92, 82, 72, 32).data].some((value, i) => i % 4 === 0 && value < 170);
+      const progressPixel = [...paintedContext.getImageData(4, 88, 1, 1).data];
       return { empty: noPlan.visiblePlanningLayers, visible: plan.visiblePlanningLayers,
-        covered: ownership.visiblePlanningLayers, pixel };
+        covered: ownership.visiblePlanningLayers, pixel, popupText, progressPixel };
     } finally { frame.remove(); }
   })()`);
   assertions.push(
@@ -82,6 +96,7 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
       pass: JSON.stringify(coverage.empty) === "[]" && JSON.stringify(coverage.visible) === '["mpzp","pogAdopted"]'
         && JSON.stringify(coverage.covered) === '["pogAdopted"]' },
     { name: "PNG raportu zachowuje filtr kontrastu warstwy", pass: coverage.pixel.join(",") === "0,0,0,255" },
+    { name: "PNG raportu zawiera treść popupu i pomija komunikat zapisu", pass: coverage.popupText && coverage.progressPixel.join(",") === "255,255,255,255" },
   );
   await evaluate(`(()=>{const el=document.querySelector('.dzialki-map'),r=el.getBoundingClientRect();
     el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+r.width/2,clientY:r.top+70}));})()`);
@@ -91,6 +106,11 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
     toggle(document.querySelector('[data-planning-layer="mpzp"]'));toggle(document.querySelector('[data-thematic-layer="kiut"]'));
     const note=document.createElement('p');note.textContent='TEST OFFLINE - dane fikcyjne';document.querySelector('.dzialki-header').append(note);})()`);
   await sleep(1700);
+  await evaluate(`(()=>{const el=document.querySelector('.dzialki-map'),r=el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));})()`);
+  for (let i = 0; i < 40 && !await evaluate("!!document.querySelector('.leaflet-popup .dzialki-planning-popup [data-state=ready], .leaflet-popup .dzialki-planning-popup [data-state=empty]')"); i++) await sleep(250);
+  assertions.push({ name: "Otwarty popup z planowaniem jest gotowy do dodania widoku",
+    pass: !!await evaluate("document.querySelector('.leaflet-popup .dzialki-planning-popup')") });
   await click("pdf-add-map");
   const captured = await waitFor(state => state.maps === 1);
   let planning = null;
