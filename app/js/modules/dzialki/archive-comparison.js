@@ -1,5 +1,6 @@
 import { ARCHIVE_FIRST_YEAR, ARCHIVE_LAST_YEAR } from "../../location/map-basemaps.js";
 import { mountArchiveStatus } from "../../location/archive-status.js";
+import { createArchiveComparisonTiles } from "./archive-comparison-tiles.js";
 
 const SIDES = [
   { id: "left", key: "leftYear", label: "Rok po lewej", retryLabel: "Wczytaj ponownie lewą stronę" },
@@ -9,6 +10,7 @@ const HANDLE_RADIUS = 20;
 
 export function mountArchiveComparison(controls, mapFrame, mapNode, { settings, onChange, onSplit }) {
   const document = controls.ownerDocument;
+  const tiles = createArchiveComparisonTiles(mapNode);
   const node = (tag, text) => {
     const element = document.createElement(tag);
     if (text) element.textContent = text;
@@ -92,7 +94,11 @@ export function mountArchiveComparison(controls, mapFrame, mapNode, { settings, 
       pane.style.clipPath = `polygon(${left}px ${origin.y}px, ${right}px ${origin.y}px, ${right}px ${bottom}px, ${left}px ${bottom}px)`;
     }
     divider.style.left = split + "px";
-    if (width > 0) mapNode.dataset.archiveSplit = String(split / width);
+    if (width > 0) {
+      const ratio = split / width;
+      mapNode.dataset.archiveSplit = String(ratio);
+      tiles.updateView(activeMap.getZoom(), ratio);
+    }
   }
 
   slider.addEventListener("input", () => {
@@ -117,8 +123,15 @@ export function mountArchiveComparison(controls, mapFrame, mapNode, { settings, 
       const year = values[side.key];
       if (side.year === year) continue;
       const layer = createLayer(year, side.paneName);
-      side.status.select(layer, map, year);
-      if (side.layer) map.removeLayer(side.layer);
+      layer.options.updateWhenIdle = true;
+      layer.options.updateWhenZooming = false;
+      layer.options.keepBuffer = 1;
+      tiles.add(layer, side.id);
+      side.status.select(layer, map, year, { retryMissing: () => tiles.retry(layer) });
+      if (side.layer) {
+        tiles.remove(side.layer);
+        map.removeLayer(side.layer);
+      }
       side.year = year;
       side.badge.textContent = String(year);
       side.layer = layer;
@@ -131,7 +144,10 @@ export function mountArchiveComparison(controls, mapFrame, mapNode, { settings, 
     activeMap.off(events, updateClip);
     for (const side of sides) {
       side.status.select(null);
-      if (side.layer) activeMap.removeLayer(side.layer);
+      if (side.layer) {
+        tiles.remove(side.layer);
+        activeMap.removeLayer(side.layer);
+      }
       side.layer = null;
       side.year = null;
     }
@@ -140,5 +156,5 @@ export function mountArchiveComparison(controls, mapFrame, mapNode, { settings, 
     delete mapNode.dataset.archiveSplit;
   }
 
-  return { show, hide };
+  return { show, hide, isIncomplete: tiles.isIncomplete };
 }

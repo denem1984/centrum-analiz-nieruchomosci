@@ -13,7 +13,7 @@ const [headed, browserFlag, browserPathArg, mode] = process.argv.slice(2);
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg && (!mode || mode === "--live"),
   'Użycie: node scripts/archive-comparison-smoke.mjs --headed --browser "ścieżka do Edge" [--live]');
 const live = mode === "--live";
-const task = "porownanie-ortofotomap";
+const task = "porownanie-kafelki";
 const parent = resolve(".local-results", task);
 await mkdir(parent, { recursive: true });
 const out = await mkdtemp(join(parent, "run-"));
@@ -35,6 +35,8 @@ assert.ok(context);
 const sent = new Map([["2004-12-01", 0], ["2023-12-01", 0]]);
 const layers = new Map([["StandardResolutionTime", "Raster"], ["HighResolutionTime", "Image"]]);
 const requests = new Set();
+const attemptCounts = new Map();
+let hungFixtureUrl, faultFixtureUrl;
 const visibleImages = new Map();
 const responses = new Map();
 const errors = [];
@@ -49,12 +51,12 @@ async function evaluate(expression) {
 }
 
 async function waitFor(expression, description = expression) {
-  for (let i = 0; i < (live ? 330 : 90); i += 1) {
+  for (let i = 0; i < (live ? 330 : 240); i += 1) {
     if (await evaluate(expression)) return;
     await sleep(70);
   }
   await screenshot("blad");
-  assert.fail(description + " · " + JSON.stringify({ sent: [...sent], responses: [...responses] }));
+  assert.fail(description + " · " + JSON.stringify({ sent: [...sent], responses: [...responses], hungFixture: attemptCounts.get(hungFixtureUrl), faultFixture: attemptCounts.get(faultFixtureUrl) }));
 }
 
 async function screenshot(name) {
@@ -83,12 +85,24 @@ async function serve(params) {
     }) + "&bbox=" + bbox);
     assert.equal(isStandard, Number(time.slice(0, 4)) < 2012);
     requests.add(url.href);
+    const attempt = (attemptCounts.get(url.href) ?? 0) + 1;
+    attemptCounts.set(url.href, attempt);
     if (live) {
       if (sent.has(time) && sent.get(time) < 22 && await budget.reserveRequest(url.href)) {
         sent.set(time, sent.get(time) + 1);
         return page.command("Fetch.continueRequest", { requestId });
       }
       return page.command("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
+    }
+    if (time === "2005-12-01") {
+      hungFixtureUrl ??= url.href;
+      if (url.href === hungFixtureUrl && attempt === 1) return;
+    }
+    if (time === "2024-12-01") {
+      faultFixtureUrl ??= url.href;
+      if (url.href === faultFixtureUrl && attempt < 3) {
+        return page.command("Fetch.failRequest", { requestId, errorReason: "ConnectionReset" });
+      }
     }
     return fulfill(svg(isStandard ? "#a27e5c" : "#376b62"), "image/svg+xml");
   }
@@ -160,6 +174,29 @@ try {
       assert.ok(urls.some(src => visibleImages.get(src) > 5000), side + ": brak rzeczywistego obrazu");
     }
   }
+  if (!live) {
+    await waitFor("Array.from(document.querySelectorAll('#dzialki-archive-compare-years [data-archive-status]')).every(node => node.textContent.includes('Pokrycie zależy'))");
+    const coverage = await evaluate(`(() => {
+      const map = document.querySelector(".dzialki-map");
+      const bounds = map.getBoundingClientRect();
+      const split = bounds.left + bounds.width * Number(map.dataset.archiveSplit);
+      const tiles = Array.from(map.querySelectorAll("[data-archive-side] .leaflet-tile"));
+      return tiles.map(tile => {
+        const side = tile.closest("[data-archive-side]").dataset.archiveSide;
+        const tileBounds = tile.getBoundingClientRect();
+        const left = side === "left" ? bounds.left : split;
+        const right = side === "right" ? bounds.right : split;
+        return {
+          requested: tile.hasAttribute("src"),
+          visible: tileBounds.left < right && tileBounds.right > left && tileBounds.top < bounds.bottom && tileBounds.bottom > bounds.top,
+        };
+      });
+    })()`);
+    assert.ok(coverage.some(({ visible }) => !visible));
+    assert.ok(coverage.every(({ requested, visible }) => requested === visible), "Zażądano tylko widocznych kafelków");
+  }
+  const initialUnique = [...requests].filter(value => /time=(2004|2023)-12-01/.test(value)).length;
+  assert.ok(initialUnique < 24, "Nie pobrano całej siatki kafelków obu połówek");
   const input = "document.querySelector('.dzialki-archive-compare-map input')";
   const line = "document.querySelector('.dzialki-archive-compare-divider')";
   const box = await evaluate(`(() => {
@@ -178,7 +215,7 @@ try {
   await page.command("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
   await waitFor(`Number(${input}.value) === ${split - 1}`, "Separator reaguje na strzałkę");
   if (!live) {
-    await evaluate("parcelMap.panBy([61,34], {animate:false}), parcelMap.setZoom(16.1, {animate:false}), true");
+    await evaluate("parcelMap.panBy([61,34], {animate:false}), parcelMap.setZoom(17.1, {animate:false}), true");
     await waitFor(`${tileSrc("left")}.length > 0 && ${tileSrc("right")}.length > 0`);
     await sleep(450);
     await screenshot("porownanie-po-przesunieciu");
@@ -204,6 +241,21 @@ try {
     assert.ok(pixels.delta < 1, "Przesunięcie i zoom przesuwają równo podkłady oraz separator");
     assert.deepEqual(pixels.left, [162, 126, 92, 255], JSON.stringify(pixels));
     assert.deepEqual(pixels.right, [55, 107, 98, 255], JSON.stringify(pixels));
+    await change("dzialki-archive-year-left", "2005");
+    await change("dzialki-archive-year-right", "2024");
+    const retryRight = "Array.from(document.querySelectorAll('#dzialki-archive-compare-years button'))[1]";
+    await waitFor(`!${retryRight}.hidden`, "Błąd po wyczerpaniu automatycznego ponowienia");
+    await waitFor("document.querySelector('#dzialki-archive-compare-years [data-archive-status]').textContent.includes('Pokrycie zależy')",
+      "Automatyczne odzyskanie kafelka po przekroczeniu czasu");
+    assert.equal(attemptCounts.get(hungFixtureUrl), 2);
+    assert.equal(attemptCounts.get(faultFixtureUrl), 2);
+    const unchanged = [...attemptCounts].filter(([url]) => url.includes("time=2024-12-01") && url !== faultFixtureUrl);
+    assert.ok(unchanged.length > 0);
+    await evaluate(`${retryRight}.click(), true`);
+    await waitFor(`${retryRight}.hidden && document.querySelectorAll('#dzialki-archive-compare-years [data-archive-status]')[1].textContent.includes('Pokrycie zależy')`);
+    assert.equal(attemptCounts.get(faultFixtureUrl), 3);
+    assert.equal(await evaluate(`getComputedStyle(${retryRight}).display`), "none");
+    for (const [url, count] of unchanged) assert.equal(attemptCounts.get(url), count, "Działający kafelek zachowany po ręcznym ponowieniu");
   }
   if (live) {
     await sleep(1250);
@@ -213,7 +265,8 @@ try {
   await waitFor("document.querySelector('.dzialki-archive-compare-map').hidden && document.querySelector('#dzialki-year').offsetParent !== null");
   assert.equal(await evaluate("document.querySelectorAll('[data-archive-side] .leaflet-tile').length"), 0);
   assert.deepEqual(errors, []);
-  await writeFile(join(out, "result.json"), JSON.stringify({ live, sent: [...sent], responses: [...responses], requests: [...requests], split: split - 1 }, null, 2));
+  await writeFile(join(out, "result.json"), JSON.stringify({ live, sent: [...sent], responses: [...responses], initialUnique,
+    requests: [...requests], split: split - 1, timeoutAttempts: attemptCounts.get(hungFixtureUrl), errorAttempts: attemptCounts.get(faultFixtureUrl) }, null, 2));
   console.log("PASS " + task + (live ? " (GUGiK) " : " (atrapy) ") + out);
 } finally {
   await browser?.command("Browser.close", {}, 2000).catch(() => {});

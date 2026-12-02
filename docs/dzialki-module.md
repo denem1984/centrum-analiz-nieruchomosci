@@ -30,6 +30,8 @@ Stan usługi Działki jest odczytywany z pamięci istniejącej sondy powłoki i 
 
 ## Błędy kafelków
 
+W porównaniu ortofotomap obie strony współdzielą kolejkę czterech żądań. Do pobrania kwalifikują się kafelki widoczne po danej stronie separatora. Po błędzie lub 10 s bez obrazu kolejka może ponowić kafelek raz. Ręczne wczytanie strony zachowuje poprawnie wyświetlone kafelki. [Pomiar i scenariusz](../reports/ladowanie-porownania-ortofotomap.md).
+
 Domyślnie moduł wykonuje najwyżej dwie ponowne próby danego kafelka po błędzie ładowania albo po załadowaniu obrazu o wymiarach 1×1 (heurystyka pustej odpowiedzi), po około 1,5 s i 4 s, z jitterem do 250 ms. Maksymalnie sześć prób może być zaplanowanych lub aktywnych jednocześnie dla warstwy. Odejście kafelka z widoku, przełączenie podkładu albo roku oraz odmontowanie anuluje oczekujące próby. Po wyczerpaniu prób panel pokazuje liczbę niezaładowanych kafelków i przycisk „Spróbuj ponownie”. Ustawienie `window.__DZIALKI_TILE_RETRY__` jest przeznaczone wyłącznie do pomiaru, walidowane zakresami i bez niego pozostawia domyślną konfigurację.
 
 ### Pomiar niezawodności — M4b.2 (2026-11-03)
