@@ -351,6 +351,10 @@ Decyzja historyczna. Zastąpiona przez D43.
 
 W Analizie działki KIMPZP dostarcza rysunek krajowy. Od przybliżenia 13 Centrum uzupełnia brakujące fragmenty rysunkami gmin wskazanych przez PRG. Adresy usług pobiera z EZiUDP, a warstwy i układy współrzędnych z katalogu WMS. Popup rozróżnia strefę pod kursorem i przeznaczenia występujące na działce. [Wyniki odbioru](reports/mpzp-zrodla-gminne.md).
 
+## D58 — Popup zaznaczonej działki (2026-12-02)
+
+Kliknięcie zaznaczonego obrysu korzysta z tego samego składania informacji o działce i warstwach co popup mapy. Dane MPZP pobierają się dla punktu kliknięcia i znanego ID działki. Przeznaczenia są nad linkami do dokumentów. [Odbiór](reports/popup-mpzp-zaznaczonej-dzialki.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

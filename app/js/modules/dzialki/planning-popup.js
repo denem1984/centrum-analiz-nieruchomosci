@@ -23,13 +23,14 @@ export function renderMpzp(document, container, data) {
   const plans = Array.isArray(data?.plans) ? data.plans : [];
   const details = data?.mpzp;
   if (!plans.length && !details) return false;
+  const links = [];
   for (const plan of plans) {
     line(document, container, "MPZP", plan.tytul || "plan miejscowy");
     line(document, container, "Uchwała", plan.uchwala);
     line(document, container, "Przeznaczenie we wskazanym punkcie", plan.zone);
     line(document, container, "Status", plan.status);
     line(document, container, plan.obowiazujeOd ? "Obowiązuje od" : "Uchwała z dnia", plan.obowiazujeOd || plan.data);
-    for (const item of Array.isArray(plan.links) ? plan.links : []) link(document, container, item.label, item.href);
+    if (Array.isArray(plan.links)) links.push(...plan.links);
   }
   if (details) {
     if (!plans.length) line(document, container, "MPZP", details.nazwaAktu || "plan miejscowy");
@@ -37,11 +38,13 @@ export function renderMpzp(document, container, data) {
     line(document, container, "Data uchwały", details.dataUchwaly);
     for (const zone of Array.isArray(details.strefy) ? details.strefy : []) {
       line(document, container, "Przeznaczenie na działce", [zone.etykieta, zone.opis].filter(Boolean).join(" – "));
-      link(document, container, "Ustalenia szczegółowe", zone.ustalenia);
+      links.push({ label: ["Ustalenia szczegółowe", zone.etykieta].filter(Boolean).join(" – "), href: zone.ustalenia });
     }
-    link(document, container, "Legenda", details.linki?.legenda);
-    for (const [key, label] of [["uchwala", "Uchwała"], ["rysunek", "Rysunek"], ["gml", "GML"]]) link(document, container, label, details.linki?.[key]);
+    for (const [key, label] of [["legenda", "Legenda"], ["uchwala", "Uchwała"], ["rysunek", "Rysunek"], ["gml", "GML"]]) {
+      links.push({ label, href: details.linki?.[key] });
+    }
   }
+  for (const item of links) link(document, container, item.label, item.href);
   return true;
 }
 
