@@ -70,6 +70,7 @@ export function installMpzpTileFallback(layer, { document, fetchImpl }) {
       }
       if (coords.z < 13) throw new Error("Niedostępny rysunek krajowy.");
       const request = url => planningRequest(url, { fetchImpl, signal });
+      tile.dataset.mpzpIssue = "ustalenie gmin w PRG";
       const codes = await communesAt({ xmin, ymin, xmax, ymax }, 3857, request);
       context.globalCompositeOperation = "destination-over";
       const sources = await Promise.allSettled(codes.map(async code => {
@@ -83,14 +84,17 @@ export function installMpzpTileFallback(layer, { document, fetchImpl }) {
       signal.throwIfAborted();
       const municipal = sources.some(s => s.status === "fulfilled" && s.value);
       if (municipal) tile.dataset.mpzpSource = nationalMarks ? "KIMPZP + WMS gminny" : "WMS gminny";
+      const missing = codes.filter((_, i) => sources[i].status === "rejected" || (!national && !sources[i].value));
+      tile.dataset.mpzpIssue = missing.length ? "WMS gminny (TERYT: " + missing.join(", ") + ")" : "";
       if (!national && !municipal) throw new Error("Brak dostępnej usługi rysunku MPZP.");
-      tile.dataset.mpzpPartial = String(sources.some(s => s.status === "rejected" || (!national && !s.value)));
+      tile.dataset.mpzpPartial = String(missing.length > 0);
     }
     function start() {
       const controller = new AbortController();
       active = controller;
       tile.dataset.tileState = "loading";
       tile.dataset.mpzpPartial = "false";
+      tile.dataset.mpzpIssue = "";
       render(controller.signal).then(() => finish(null), error => {
         // Keep a valid national image even when auxiliary municipal discovery fails.
         if (controller.signal.aborted) return;

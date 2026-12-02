@@ -36,7 +36,7 @@ export function countVisibleKiegTiles(layers = [], map = null) {
             || rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
       }
       total += 1;
-      if (isLoadedKiegTileImage(image)) loaded += 1;
+      if (isLoadedKiegTileImage(image) || (image?.localName === "canvas" && image.classList.contains("leaflet-tile-loaded"))) loaded += 1;
     }
   }
   return Object.freeze({ active: activeLayers.length > 0, total, loaded, missing: total - loaded });
@@ -239,6 +239,7 @@ export function mountEgibLayers(container, options = {}) {
   let leaflet = null;
   let parcelWms = null;
   let buildingWms = null;
+  let labelReportState = "idle";
   let parcelTileRetry = null;
   let buildingTileRetry = null;
   let outlineLayer = null;
@@ -415,6 +416,7 @@ export function mountEgibLayers(container, options = {}) {
     }
     if (layers.numbers || layers.parcels) scheduleRefresh();
     else {
+      labelReportState = "idle";
       generation += 1;
       activeController?.abort();
       if (debounceHandle !== null) clearTimeoutFn(debounceHandle);
@@ -549,7 +551,12 @@ export function mountEgibLayers(container, options = {}) {
       setStatus("Przybliż mapę co najmniej do poziomu 13, aby wczytać warstwy EGiB.");
       return;
     }
-    if (!await ensureBackendReady(forceHealth) || disposed || token !== generation) return;
+    const ready = await ensureBackendReady(forceHealth);
+    if (disposed || token !== generation) return;
+    if (!ready) {
+      labelReportState = "error";
+      return;
+    }
     const controller = new AbortController();
     activeController = controller;
     const task = (async () => {
@@ -568,9 +575,11 @@ export function mountEgibLayers(container, options = {}) {
         }
         if (disposed || token !== generation || controller.signal.aborted) return;
         renderFeatures(nextFeatures);
+        labelReportState = "ready";
         setStatus("Warstwy EGiB wczytane. Obiekty: " + nextFeatures.length + ".", "ready");
       } catch (error) {
-        if (disposed || controller.signal.aborted || error?.name === "AbortError") return;
+        if (disposed || token !== generation || controller.signal.aborted || error?.name === "AbortError") return;
+        labelReportState = "error";
         setStatus(error?.message || "Nie udało się pobrać warstw EGiB.", "error", true);
       } finally {
         if (activeController === controller) activeController = null;
@@ -583,6 +592,7 @@ export function mountEgibLayers(container, options = {}) {
 
   function scheduleRefresh(forceHealth = false) {
     if (disposed) return;
+    labelReportState = "loading";
     generation += 1;
     const token = generation;
     activeController?.abort();
@@ -890,6 +900,14 @@ export function mountEgibLayers(container, options = {}) {
     },
     getKiegTileStats: readKiegTileStats,
     getVisibleKiegTiles: readVisibleKiegTiles,
+    getReportCoverage() {
+      return {
+        labels: labelReportState,
+        rastersPending: completenessStatus.dataset.state === "loading",
+        parcels: countVisibleKiegTiles([parcelWms], map),
+        buildings: countVisibleKiegTiles([buildingWms], map),
+      };
+    },
     inputs,
     group,
     status,

@@ -6,7 +6,7 @@ import { BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { KIUT_LEGEND, OWNERSHIP_LEGEND, THEMATIC_LAYERS } from "./thematic-services.js";
 import { measureGeometry } from "./map-tools.js";
 
-const EGiB_LABELS = { numbers: "Numery działek (EGiB)", parcels: "Kontury działek (EGiB)", buildings: "Kontury budynków (EGiB)" };
+export const EGiB_LABELS = { numbers: "Numery działek (EGiB)", parcels: "Kontury działek (EGiB)", buildings: "Kontury budynków (EGiB)" };
 const POG_SYMBOLS = [
   ["SW", "wielofunkcyjna z zabudową mieszkaniową wielorodzinną"],
   ["SJ", "wielofunkcyjna z zabudową mieszkaniową jednorodzinną"],

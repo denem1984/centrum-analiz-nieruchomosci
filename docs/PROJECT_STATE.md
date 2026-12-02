@@ -12,7 +12,7 @@ Gałąź `fix/ladowanie-porownania-ortofotomap` ogranicza żądania porównania 
 
 Obsługa rysunku MPZP z KIMPZP i WMS gmin jest na Renderze po scaleniu [PR #72](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/72). [PR #73](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/73) dodał MPZP do popupu zaznaczonej działki i jest opublikowany jako `745e038`.
 
-Do odbioru lokalnego są działka pod adresem ze Startu, poprawki widoków mapy w PDF, standardowa ortofotomapa WMTS i zakres całej miejscowości w RCN. [Wyniki i próba ręczna](../reports/uwagi-pdf-dzialki-rcn.md).
+Działka pod adresem, poprawki widoków w PDF, ortofotomapa WMTS i zakres całej miejscowości w RCN są opublikowane po [PR #74](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/74) jako `d5327f4`. Do odbioru lokalnego jest oczekiwanie na aktywne warstwy przed zapisem widoku. [Wyniki i próba ręczna](../reports/pdf-czekaj-na-warstwy.md).
 
 ## Ortofotomapa archiwalna
 

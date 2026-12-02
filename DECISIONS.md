@@ -359,6 +359,10 @@ Kliknięcie zaznaczonego obrysu korzysta z tego samego składania informacji o d
 
 Analiza działki może zaznaczyć parcelę w punkcie dokładnego adresu ze Startu. Adres pozostaje wspólną lokalizacją. PDF zachowuje kontur zaznaczenia i widoczną treść otwartego popupu. Standardowa ortofotomapa korzysta z WMTS GUGiK. Zakres całej miejscowości w RCN pomija ulicę tylko w tym module. [Odbiór](reports/uwagi-pdf-dzialki-rcn.md).
 
+## D60 — Oczekiwanie na warstwy przed zapisem mapy w PDF (2026-12-02)
+
+Zapis widoku czeka na aktywne warstwy do 42 sekund. Rozróżnia opóźnienie kafelków od niepełnego pokrycia usług. Po przekroczeniu limitu zapisuje dostępny obraz i wymienia braki. Zmiana widoku podczas oczekiwania anuluje zapis. [Odbiór](reports/pdf-czekaj-na-warstwy.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

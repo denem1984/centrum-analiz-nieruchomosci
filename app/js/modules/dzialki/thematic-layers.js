@@ -88,6 +88,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
       container.append(entry.legend);
     }
     const status = element(document,"p","Warstwa wyłączona.","dzialki-planning-status"); status.dataset.thematicStatus = id;
+    status.dataset.reportLayer = label;
     status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
     const retry = element(document,"button","Spróbuj ponownie: " + label,"dzialki-thematic-retry"); retry.type = "button"; retry.hidden = true;
     entry.status = status; entry.retry = retry; container.append(status,retry);

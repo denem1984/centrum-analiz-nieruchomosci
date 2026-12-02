@@ -10,7 +10,7 @@ import { createBaseLayers, createMap, BASE_LAYER_OPTIONS } from "./layers-base.j
 import { loadLeaflet } from "./leaflet-loader.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { mountParcelSearch } from "./search-ui.js";
-import { mountEgibLayers } from "./egib-layers.js";
+import { countVisibleKiegTiles, EGiB_MIN_ZOOM, mountEgibLayers } from "./egib-layers.js";
 import { mountPlanningLayers, MPZP_SYMBOLS_HELP } from "./planning-layers.js";
 import { mountThematicLayers } from "./thematic-layers.js";
 import { locationMapView } from "../../location/map-view.js";
@@ -18,6 +18,8 @@ import { MAP_ZOOM_STEP } from "../../location/map-zoom.js";
 import { mountParcelAppearance } from "./appearance-tools.js";
 import { mountMapTools } from "./map-tools.js";
 import { mountParcelPdf } from "./report-ui.js";
+import { EGiB_LABELS, reportMapLayers } from "./report-data.js";
+import { reportTileState } from "./report-readiness.js";
 import { fitOpenMapPopup } from "./map-popup.js";
 import { addDashboardIcon } from "../../dashboard-icons.js";
 
@@ -332,19 +334,36 @@ export function mountDzialki(container, ctx = {}) {
   parcelPdf = mountParcelPdf(controls, {
     getMapNode: () => map && mapStatus.hidden ? mapContainer : null,
     planningHelp: MPZP_SYMBOLS_HELP,
-    getLayerNotices() {
-      const notices = [];
-      if (baseFailedTileCount || kiegFailedTileCount) notices.push("Nie wszystkie kafelki podkładu lub EGiB były wczytane.");
-      if (archiveComparison?.isIncomplete() || mapContainer.querySelectorAll(".leaflet-tile-pane .leaflet-tile:not(.leaflet-tile-loaded)").length) {
-        notices.push("Część podkładu jeszcze się wczytuje lub jest niedostępna.");
+    getViewKey() {
+      const { lat, lng } = map.getCenter();
+      const size = map.getSize();
+      const state = getDzialkiState();
+      return JSON.stringify([lat, lng, map.getZoom(), size.x, size.y, mapContainer.dataset.archiveSplit,
+        reportMapLayers(state), state.selectedMapParcels.map(item => item.parcel.id), state.appearance]);
+    },
+    getLayerStates() {
+      if (ctx.startDemo) return [];
+      const state = getDzialkiState();
+      const layers = archiveComparison?.getReportStates() ?? [];
+      if (activeLayer) {
+        const label = reportMapLayers(state)[0];
+        const stats = countVisibleKiegTiles([activeLayer], map);
+        const loading = activeLayer.isLoading?.() || retryController?.getStats().pending > 0;
+        layers.push(reportTileState(label, stats, loading));
       }
-      for (const status of mapLayersPanel.querySelectorAll("[data-planning-status], [data-thematic-status]")) {
-        if (["incomplete", "loading", "error"].includes(status.dataset.state)) {
-          notices.push("Część włączonych warstw jest w trakcie wczytywania lub ma braki.");
-          break;
-        }
+      const egib = egibLayerController.getReportCoverage();
+      if (state.egibLayers.numbers) {
+        layers.push(map.getZoom() < EGiB_MIN_ZOOM
+          ? { label: EGiB_LABELS.numbers, state: "incomplete", detail: "zwiększ przybliżenie, aby wczytać numery." }
+          : { label: EGiB_LABELS.numbers, state: egib.labels, detail: "brak danych wektorowych EGiB dla tego widoku." });
       }
-      return notices;
+      for (const id of ["parcels", "buildings"]) {
+        if (state.egibLayers[id]) layers.push(reportTileState(EGiB_LABELS[id], egib[id], egib.rastersPending));
+      }
+      for (const status of mapLayersPanel.querySelectorAll("[data-report-layer]")) {
+        layers.push({ label: status.dataset.reportLayer, state: status.dataset.state, detail: status.textContent });
+      }
+      return layers;
     },
   });
   mapTools = mountMapTools(toolsGroup.body, {
