@@ -1,0 +1,113 @@
+import { communesAt, municipalService, registeredMapUrl } from "./mpzp-municipal.js";
+import { planningRequest } from "./planning-services.js";
+
+// Compose in the tile's original EPSG:3857 extent, including every intersecting commune.
+export function installMpzpTileFallback(layer, { document, fetchImpl }) {
+  const catalogs = new Map();
+  function catalog(code) {
+    if (!catalogs.has(code)) {
+      if (catalogs.size >= 64) catalogs.delete(catalogs.keys().next().value);
+      const task = municipalService(code, (url, format) => planningRequest(url, { fetchImpl, format }))
+        .catch(error => {
+          if (catalogs.get(code) === task) catalogs.delete(code);
+          throw error;
+        });
+      catalogs.set(code, task);
+    }
+    return catalogs.get(code);
+  }
+
+  layer.createTile = function(coords, done) {
+    const tile = document.createElement("canvas");
+    const size = layer.options.tileSize;
+    tile.width = tile.height = size;
+    const context = tile.getContext("2d", { willReadFrequently: true });
+    const nationalUrl = new URL(layer.getTileUrl(coords));
+    const box = nationalUrl.searchParams.get("bbox").split(",").map(Number);
+    const [xmin, ymin, xmax, ymax] = box;
+    const degrees = 180 / Math.PI;
+    const lat = y => Math.atan(Math.sinh(y / 6378137)) * degrees;
+    const geoBox = [xmin / 6378137 * degrees, lat(ymin), xmax / 6378137 * degrees, lat(ymax)];
+    let active;
+    Object.defineProperties(tile, {
+      complete: { get: () => tile.dataset.tileState === "loaded" },
+      naturalWidth: { get: () => tile.complete ? size : 0 }, naturalHeight: { get: () => tile.complete ? size : 0 },
+    });
+    async function draw(url, signal, geographic = false) {
+      const response = await fetchImpl(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
+      if (!response.ok) throw new Error("Błąd usługi rysunku MPZP.");
+      const bitmap = await createImageBitmap(await response.blob());
+      try {
+        signal.throwIfAborted();
+        if (bitmap.width !== size || bitmap.height !== size) throw new Error("Nieprawidłowy rozmiar kafelka MPZP.");
+        if (geographic) {
+          // Each destination scanline has uniform Mercator spacing; the WMS image has uniform latitude spacing.
+          const row = i => (geoBox[3] - lat(ymax - i / size * (ymax - ymin))) * size / (geoBox[3] - geoBox[1]);
+          let top = 0;
+          for (let i = 0; i < size; i++) {
+            const bottom = row(i + 1);
+            context.drawImage(bitmap, 0, top, size, bottom - top, 0, i, size, 1);
+            top = bottom;
+          }
+        } else context.drawImage(bitmap, 0, 0);
+      } finally { bitmap.close(); }
+    }
+    async function render(signal) {
+      let national = false;
+      let nationalMarks = false;
+      context.clearRect(0, 0, size, size);
+      context.globalCompositeOperation = "source-over";
+      try {
+        await draw(nationalUrl.href, signal);
+        national = true;
+      } catch { signal.throwIfAborted(); }
+      tile.dataset.mpzpSource = national ? "KIMPZP" : "";
+      if (national) {
+        if (coords.z < 13) return;
+        const pixels = new Uint32Array(context.getImageData(0, 0, size, size).data.buffer);
+        if (!pixels.includes(0)) return;
+        nationalMarks = pixels.some(pixel => pixel !== 0);
+      }
+      if (coords.z < 13) throw new Error("Niedostępny rysunek krajowy.");
+      const request = url => planningRequest(url, { fetchImpl, signal });
+      const codes = await communesAt({ xmin, ymin, xmax, ymax }, 3857, request);
+      context.globalCompositeOperation = "destination-over";
+      const sources = await Promise.allSettled(codes.map(async code => {
+        const service = await catalog(code);
+        signal.throwIfAborted();
+        if (!service) return false;
+        const geographic = service.crs === "EPSG:4326";
+        await draw(registeredMapUrl(service, nationalUrl, geographic ? geoBox : box), signal, geographic);
+        return true;
+      }));
+      signal.throwIfAborted();
+      const municipal = sources.some(s => s.status === "fulfilled" && s.value);
+      if (municipal) tile.dataset.mpzpSource = nationalMarks ? "KIMPZP + WMS gminny" : "WMS gminny";
+      if (!national && !municipal) throw new Error("Brak dostępnej usługi rysunku MPZP.");
+      tile.dataset.mpzpPartial = String(sources.some(s => s.status === "rejected" || (!national && !s.value)));
+    }
+    function start() {
+      const controller = new AbortController();
+      active = controller;
+      tile.dataset.tileState = "loading";
+      tile.dataset.mpzpPartial = "false";
+      render(controller.signal).then(() => finish(null), error => {
+        // Keep a valid national image even when auxiliary municipal discovery fails.
+        if (controller.signal.aborted) return;
+        tile.dataset.mpzpPartial = "true";
+        finish(tile.dataset.mpzpSource === "KIMPZP" ? null : error);
+      });
+      function finish(error) {
+        if (controller.signal.aborted) return;
+        tile.dataset.tileState = error ? "error" : "loaded";
+        done(error, tile);
+      }
+    }
+    tile.retryPlanningTile = () => { if (tile.dataset.tileState === "error") start(); };
+    tile.cancelPlanningTile = () => { active.abort(); tile.dataset.tileState = "cancelled"; };
+    start();
+    return tile;
+  };
+  layer.on("tileunload tileabort", e => e.tile?.cancelPlanningTile?.());
+  return layer;
+}

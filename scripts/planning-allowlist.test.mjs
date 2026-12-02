@@ -5,9 +5,13 @@ import { isAllowedBrowserRequest } from "./browser-smoke.mjs";
 import { buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl, buildEmapaCapabilitiesUrl,
   buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl } from "../app/js/modules/dzialki/planning-services.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
+import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registeredMapUrl, registryUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 
 test("allowlista planowania dopuszcza wyłącznie używane URL-e GET i wymaga scenariusza planowania", () => {
   const urls = [
+    capabilitiesUrl("998877"), communeQuery({ x: 17, y: 53 }, 4326),
+    communeQuery({ xmin: 1, ymin: 2, xmax: 3, ymax: 4 }, 3857), municipalInfoUrl("998877", { lat: 53, lng: 17 }),
+    registryUrl("998877"), registeredMapUrl({endpoint:municipalUrl("998877"),layers:["str","pow"],crs:"EPSG:3857"}, buildPlanningGetMapUrl("mpzp",[1,2,3,4]),[1,2,3,4]),
     ...["mpzp", "buildingLines", "pogAdopted", "pogDraftRu", "pogDraftGugik"].map((id) => buildPlanningGetMapUrl(id, [1,2,3,4])),
     buildMpzpInfoUrl({lat:53,lng:17}, "998877"), buildMpzpInfoUrl({lat:53,lng:17}),
     buildDzinfoUrl("998877_2.0001.12/3"), buildEmapaCapabilitiesUrl("998877"), buildEmapaInfoUrl("998877", [500000,600000]),

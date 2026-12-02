@@ -60,6 +60,7 @@ test("MPZP zachowuje priorytet gminy, fallback RU i równoległe szczegóły dzi
   const read = async (url, options) => {
     calls.push(url);
     assert.equal(options.method, "GET");
+    if (url.startsWith(MPZP)) return new Response("brak wyniku dla wskazanego obszaru");
     if (url.includes("mpzp-gmina")) return { ok: true, json: async () => ({ plans: [] }) };
     if (url.includes("/dzinfo")) return { ok: true, json: async () => ({ mpzp: { nazwaAktu: "Fikcyjny plan" } }) };
     return { ok: true, json: async () => ({ found: true, plany: [{ tytul: "Plan RU", wersjaOd: "2026-01-01" }] }) };
@@ -68,7 +69,7 @@ test("MPZP zachowuje priorytet gminy, fallback RU i równoległe szczegóły dzi
   assert.equal(result.plans[0].tytul, "Plan RU");
   assert.equal(result.mpzp.nazwaAktu, "Fikcyjny plan");
   assert.equal(result.incomplete, false);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.ok(calls.findIndex((url) => url.includes("mpzp-gmina")) < calls.findIndex((url) => url.includes("/api/mpzp-info")));
   const partial = await loadMpzp({ lat: 53, lng: 17 }, null, { fetchImpl: async () => ({ ok: false, status: 503 }) });
   assert.equal(partial.incomplete, true);
@@ -166,7 +167,8 @@ test("popup odróżnia poprawny brak danych od niepełnego sprawdzenia źródeł
   let fail = false;
   const fake = setup(t, { loadProjection: async () => () => [660000, 486500],
     fetchImpl: async (url) => fail ? { ok: false, status: 503 }
-    : { ok: true, json: async () => url.includes("gmina") ? { plans: [] } : url.includes("/dzinfo") ? { mpzp: null } : { found: false, plany: [] } } });
+    : { ok: true, text: async () => "brak wyniku dla wskazanego obszaru", json: async () => url.includes("gmina") ? { exists: false, plans: [] } : url.includes("/dzinfo") ? { mpzp: null }
+      : url.includes("wms-mpzp") ? { type: "FeatureCollection", features: [] } : { found: false, plany: [] } } });
   fake.change("mpzp", true);
   const event = { latlng: { lat: 53, lng: 17 } }, selection = { parcel: { id: "998877_2.0001.12/3" } };
   const empty = fake.controller.extendPopup("Działka testowa", event, selection);
@@ -191,8 +193,8 @@ test("popup Olsztyna odczytuje uchwaloną strefę z RU i uzupełnia pusty wynik 
       { properties: { Tytuł: "Przykładowy POG", "Wersja obowiązuje od": "03.07.2026", "Link do Rejestru Urbanistycznego": "https://example.org/plan" } },
       { properties: { Oznaczenie: "18SU", Nazwa: "Strefa usługowa", "Maksymalna wysokość zabudowy": "12 m" } },
     ] } : url.includes("wms-mpzp") ? { type: "FeatureCollection", features: mpzp }
-      : url.includes("mpzp-gmina") ? { plans: [] } : url.includes("/dzinfo") ? { mpzp: null } : { found: false, plany: [] };
-    return { ok: true, json: async () => data };
+      : url.includes("mpzp-gmina") ? { exists: false, plans: [] } : url.includes("/dzinfo") ? { mpzp: null } : { found: false, plany: [] };
+    return { ok: true, text: async () => "brak wyniku dla wskazanego obszaru", json: async () => data };
   } });
   fake.change("mpzp", true);
   fake.change("pogAdopted", true);

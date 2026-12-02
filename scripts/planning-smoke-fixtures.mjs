@@ -54,7 +54,9 @@ export function planningSmokeFixture(raw, { planningReview = false } = {}) {
   } }] });
   if (url.pathname.includes("FeatureServer")) return json({ features: [{ attributes: { teryt: "9988", nazwa: "Fikcyjny powiat" } }] });
   if (url.pathname.includes("KrajowaIntegracjaEwidencjiGruntow")) return result("text/xml", `<FeatureInfoResponse><Attribute Name="Identyfikator działki">${id}</Attribute><Attribute Name="Pole pow. w ewidencji gruntów">0,1234 ha</Attribute><Attribute Name="Grupa rejestrowa">7</Attribute><Attribute Name="Oznaczenie użytku">B</Attribute></FeatureInfoResponse>`);
-  if (url.pathname === "/api/mpzp-gmina-info") return json({ plans: planningReview ? [] : [{ tytul: "Fikcyjny plan testowy", status: "Test", links: [{ label: "Fikcyjna uchwała", href: "https://example.org/plan" }] }] });
+  if (url.pathname === "/api/mpzp-gmina-info") return json({ exists: !planningReview, plans: planningReview ? [] : [{ tytul: "Fikcyjny plan testowy", status: "Test", links: [{ label: "Fikcyjna uchwała", href: "https://example.org/plan" }] }] });
+  if (url.pathname.endsWith("/wms-mpzp/ows")) return json({ type: "FeatureCollection", features: [] });
+  if (request === "getfeatureinfo" && (url.hostname === "vmpzp.igeomap.pl" || url.pathname.endsWith("KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego"))) return result("text/html", "brak wyniku dla wskazanego obszaru");
   if (url.pathname === "/api/mpzp-info") return json({ found: false, plany: [] });
   if (url.pathname === "/api/dzinfo") return json({ mpzp: planningReview ? null : { nazwaAktu: "Plan testowy", strefy: [{ etykieta: "MN", opis: "Dane fikcyjne" }] } });
   if (url.pathname === "/api/rwdz-feature-info") return result("text/xml",'<FeatureInfoResponse><Feature><Attribute Name="nazwa_zamierzenia">Fikcyjna inwestycja testowa</Attribute><Attribute Name="stan_sprawy">Test</Attribute></Feature></FeatureInfoResponse>');

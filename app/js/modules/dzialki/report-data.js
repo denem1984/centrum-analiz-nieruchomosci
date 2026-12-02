@@ -49,8 +49,11 @@ export async function collectReportParcel({ selection, point, signal, fetchImpl 
       : { incomplete: true },
   ]);
   signal?.throwIfAborted();
-  const plan = (planning.plans ?? []).filter(Boolean).map(item => [item.tytul, item.status, item.obowiazujeOd || item.data].filter(Boolean).join(" · "));
-  if (planning.mpzp?.nazwaAktu && !plan.includes(planning.mpzp.nazwaAktu)) plan.push(planning.mpzp.nazwaAktu);
+  const plan = (planning.plans ?? []).filter(Boolean).map(item => [item.tytul, item.uchwala, item.status, item.obowiazujeOd || item.data,
+    item.zone && "W punkcie: " + item.zone].filter(Boolean).join(" · "));
+  if (planning.mpzp?.nazwaAktu && !(planning.plans ?? []).some(item => item?.tytul?.trim() === planning.mpzp.nazwaAktu.trim())) {
+    plan.push(planning.mpzp.nazwaAktu);
+  }
   const zones = planning.mpzp?.strefy;
   for (const zone of Array.isArray(zones) ? zones : []) {
     if (!zone) continue;

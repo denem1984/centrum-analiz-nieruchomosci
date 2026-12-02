@@ -7,6 +7,7 @@ import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP, NO_DRAFT_ZONE, build
   buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
 import { mapPopupOptions } from "./map-popup.js";
+import { installMpzpTileFallback } from "./mpzp-tiles.js";
 
 const HELP = {
   mpzp: "Typowe oznaczenia MPZP — dokładne znaczenie ustala konkretna uchwała: MN – zabudowa jednorodzinna; MW – wielorodzinna; MU – mieszkaniowo-usługowa; U – usługi; UC – handel wielkopowierzchniowy; UO – oświata; UZ – zdrowie; US – sport/rekreacja; P – produkcja, składy, magazyny; PU – produkcyjno-usługowa; R – rolnictwo; RM – zabudowa zagrodowa; ZL/LS – lasy; ZP – parki; ZN – zieleń nieurządzona; ZC – cmentarze; ZD – ogrody działkowe; WS – wody; KDG/KDZ/KDL/KDD – drogi; KK – kolej; KS – parkingi; E/W/K/G/C – infrastruktura techniczna.",
@@ -115,11 +116,19 @@ export function mountPlanningLayers(container, options = {}) {
     entry.status.dataset.loaded = String(stats.loaded);
     entry.status.dataset.total = String(stats.total);
     const awaitingCoverage = entry.id === "pogAdopted" && ["loading", "error"].includes(entry.coverage);
-    const complete = stats.total > 0 && stats.missing === 0 && !awaitingCoverage;
-    const exhausted = now() - entry.started >= 40000 || entry.coverage === "error";
+    const mpzpTiles = entry.id === "mpzp" ? Object.values(entry.layers[0]?._tiles ?? {}).filter(r => r.current !== false) : [];
+    const partialDrawing = mpzpTiles.some(r => r.el?.dataset?.mpzpPartial === "true" && r.el?.complete);
+    const complete = stats.total > 0 && stats.missing === 0 && !awaitingCoverage && !partialDrawing;
+    const exhausted = now() - entry.started >= 40000 || entry.coverage === "error" || (partialDrawing && stats.missing === 0);
     entry.status.dataset.state = complete ? "complete" : exhausted ? "incomplete" : "loading";
     entry.status.textContent = (complete ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ")
       + stats.loaded + "/" + stats.total + (entry.coverageText ? ". " + entry.coverageText : "");
+    if (entry.id === "mpzp") {
+      const sources = new Set(mpzpTiles.flatMap(r => (r.el?.dataset?.mpzpSource || "").split(" + ")).filter(Boolean));
+      if (sources.size) entry.status.textContent += ". Źródło rysunku: " + [...sources].join(", ");
+      if (map.getZoom() < 13) entry.status.textContent += ". Rysunki gminne dostępne od przybliżenia 13.";
+      if (partialDrawing) entry.status.textContent += ". Część źródeł dla tego widoku jest niedostępna.";
+    }
     if (entry.id === "buildingLines") entry.status.textContent += ". Linie wymagają dużego zbliżenia (1:5 000 lub bliżej) i danych wektorowych gminy.";
     entry.retry.hidden = complete || !exhausted;
     if (!complete && !exhausted) entry.timer = setTimer(() => {
@@ -183,12 +192,14 @@ export function mountPlanningLayers(container, options = {}) {
     entry.started = now();
     if (!entry.layers.length) {
       const def = entry.def;
-      watch(entry, L.tileLayer.wms(def.url, { pane: "overlayPane", layers: def.layers, styles: def.styles,
+      const layer = L.tileLayer.wms(def.url, { pane: "overlayPane", layers: def.layers, styles: def.styles,
         version: def.version, crs: L.CRS[def.crs], format: "image/png", transparent: true, opacity: def.opacity,
         tileSize: def.tileSize, maxZoom: 22, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1,
         attribution: "© " + (def.url.includes("rejestr-urbanistyczny") ? "Rejestr Urbanistyczny" : "GUGiK / Geoportal"),
         className: "dzialki-planning-tile-" + entry.id,
-      }));
+      });
+      if (entry.id === "mpzp") installMpzpTileFallback(layer, { document, fetchImpl });
+      watch(entry, layer);
     }
     monitor(entry);
   }
@@ -365,24 +376,14 @@ export function mountPlanningLayers(container, options = {}) {
         parcelFailed = true;
         return null;
       });
-      const olsztyn = id?.startsWith(OLSZTYN_CITY + "_");
-      let result;
+      let backendAvailable = true;
       try {
         await backendReady(signal);
-        result = await loadMpzp(event.latlng, id, requestOptions);
       } catch (error) {
-        if (signal.aborted || !olsztyn) throw error;
-        result = { plans: [], mpzp: null, incomplete: true };
+        if (signal.aborted) throw error;
+        backendAvailable = false;
       }
-      if (olsztyn && !result.plans.length && !result.mpzp) {
-        try {
-          const { plans } = await loadRuPlanInfo("mpzp", event.latlng, requestOptions);
-          result.plans = plans;
-        } catch (error) {
-          if (signal.aborted) throw error;
-          result.incomplete = true;
-        }
-      }
+      const result = await loadMpzp(event.latlng, id, { ...requestOptions, backendAvailable });
       return { ...result, incomplete: result.incomplete || parcelFailed };
     }, renderMpzp, NO_MPZP, true);
     if (enabled().pogAdopted) section("Uchwalony plan ogólny", async () => {

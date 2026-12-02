@@ -10,6 +10,8 @@ Gałąź `fix/ladowanie-porownania-ortofotomap` ogranicza żądania porównania 
 
 [PR #67](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/67) z poprawką archiwum oraz [PR #68](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/68) z podkładami terenu i nazwami modułów scalono i ręcznie opublikowano na Renderze jako `e93ac25`. Auto-Deploy jest wyłączony. [Wyniki podkładów i nazw](../reports/podklady-terenu-nazwy.md).
 
+Do odbioru lokalnego jest również niezależna gałąź `fix/mpzp-zrodla-gminne`. Obsługuje rysunek planu z KIMPZP i WMS gmin oraz informację punktową. [Próby rysunku, popupu i obrazu raportu](../reports/mpzp-zrodla-gminne.md).
+
 ## Ortofotomapa archiwalna
 
 Lata 2012–2025 są obsługiwane przez archiwum HD GUGiK. Edge wyświetlił rzeczywiste zdjęcia Olsztyna dla 2025 i 2023. Ponowny test archiwum standardowego potwierdził obrazy w Olsztynie dla 2004 i 2011. Część żądań pozostała bez odpowiedzi. [Wyniki pierwotnego odbioru](../reports/ortofotomapa-archiwalna.md).
