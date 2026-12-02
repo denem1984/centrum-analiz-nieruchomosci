@@ -1,10 +1,12 @@
 # Stan projektu — Centrum Analiz Nieruchomości
 
-Aktualizacja: 2026-12-01. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
+Aktualizacja: 2026-12-02. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
 ## Kolejka akceptacji
 
-Gałąź `feat/porownanie-ortofotomap` dodaje wybór dwóch lat i separator zdjęć w Analizie działki. [Wyniki i odbiór](../reports/porownanie-ortofotomap.md).
+Gałąź `fix/ladowanie-porownania-ortofotomap` ogranicza żądania porównania do widocznych kafelków. Przerywa zawieszone odczyty i ponawia brakujące kafelki. [Pomiary i odbiór](../reports/ladowanie-porownania-ortofotomap.md).
+
+[PR #69](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/69) z wyborem dwóch lat i separatorem scalono oraz opublikowano na Renderze jako `541d6ad`. [Scenariusz odbioru porównania](../reports/porownanie-ortofotomap.md).
 
 [PR #67](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/67) z poprawką archiwum oraz [PR #68](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/68) z podkładami terenu i nazwami modułów scalono i ręcznie opublikowano na Renderze jako `e93ac25`. Auto-Deploy jest wyłączony. [Wyniki podkładów i nazw](../reports/podklady-terenu-nazwy.md).
 

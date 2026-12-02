@@ -328,7 +328,7 @@ export function mountDzialki(container, ctx = {}) {
     getLayerNotices() {
       const notices = [];
       if (baseFailedTileCount || kiegFailedTileCount) notices.push("Nie wszystkie kafelki podkładu lub EGiB były wczytane.");
-      if (mapContainer.querySelectorAll(":is(.leaflet-tile-pane, [data-archive-side]) .leaflet-tile:not(.leaflet-tile-loaded)").length) {
+      if (archiveComparison?.isIncomplete() || mapContainer.querySelectorAll(".leaflet-tile-pane .leaflet-tile:not(.leaflet-tile-loaded)").length) {
         notices.push("Część podkładu jeszcze się wczytuje lub jest niedostępna.");
       }
       for (const status of mapLayersPanel.querySelectorAll("[data-planning-status], [data-thematic-status]")) {

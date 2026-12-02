@@ -403,6 +403,10 @@
   font-size: 0.8rem;
 }
 
+[data-module="dzialki"] .dzialki-archive-compare-fields button[hidden] {
+  display: none;
+}
+
 [data-module="dzialki"] .dzialki-archive-compare-map {
   position: absolute;
   inset: 0;

@@ -342,6 +342,11 @@ Decyzja historyczna. Zastąpiona przez D43.
 - W Analizie działki archiwalny podkład pozwala włączyć porównanie. Każda strona ma własny wybór roku, a obie strony używają tej samej mapy i tego samego powiększenia. Domyślne lata to 2011 i 2025.
 - Separator działa myszą i z klawiatury. Każda połowa korzysta z istniejącej usługi archiwum odpowiedniej dla wybranego okresu. Obrysy i warstwy tematyczne są rysowane ponad zdjęciami. Zapis mapy do PDF uwzględnia położenie podziału i oba lata. [Odbiór](reports/porownanie-ortofotomap.md).
 
+## D55 — Kafelki widoczne w porównaniu ortofotomap (2026-12-02)
+
+- Porównanie wysyła żądania dla kafelków przecinających widoczną część każdej strony. Kolejka obsługuje maksymalnie cztery aktywne żądania łącznie i dzieli miejsca między obie strony. Przesunięcie separatora dodaje odsłonięte kafelki do kolejki.
+- Próba kończy się po 10 s bez obrazu. Po błędzie lub przekroczeniu czasu przewidziano jedno automatyczne ponowienie po 1,5 s dla wciąż widocznego kafelka. Ręczne ponowienie wznawia brakujące kafelki bieżącej strony. [Pomiary i odbiór](reports/ladowanie-porownania-ortofotomap.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.
