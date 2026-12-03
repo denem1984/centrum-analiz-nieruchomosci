@@ -1,13 +1,16 @@
 import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
+import { buildMapClickFeatureInfoUrl } from "../app/js/modules/dzialki/egib-layers.js";
+import { buildParcelUrl } from "../app/js/modules/dzialki/search.js";
+import { buildDzinfoUrl, buildMpzpInfoUrl } from "../app/js/modules/dzialki/planning-services.js";
 
 const [headed, browserFlag, browserArg, flag, customTask] = process.argv.slice(2);
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg && (!flag || flag === "--task" && customTask),
@@ -28,6 +31,22 @@ await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
 const errors = [];
 const external = [];
+const fixtureParcel = "286201_1.0001.12/3";
+const fixturePoint = { lat: 53.7745, lng: 20.4781 };
+const endpoint = (value) => {
+  const url = new URL(value);
+  return url.origin + url.pathname;
+};
+const parcelFixtures = new Map([
+  [endpoint(buildMapClickFeatureInfoUrl(fixturePoint)), ["text/xml",
+    '<FeatureInfoResponse><Attribute Name="Identyfikator działki">' + fixtureParcel + '</Attribute></FeatureInfoResponse>']],
+  [endpoint(buildParcelUrl("286201_1.0001", "12/3")), ["text/plain",
+    "0\n" + fixtureParcel + "|286201_1|12/3|Olsztyn|Olsztyn|Obręb testowy|POLYGON((20.4778 53.7742,20.4784 53.7742,20.4784 53.7747,20.4778 53.7747,20.4778 53.7742))"]],
+  [endpoint(buildMpzpInfoUrl(fixturePoint, "286201")), ["application/json", '{"plans":[{"tytul":"Plan testowy"}]}']],
+  [endpoint(buildDzinfoUrl(fixtureParcel)), ["application/json", "{}"]],
+]);
+const fixtureHits = [];
+let mockParcelReport = false;
 const xlsx = createRequire(import.meta.url)("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js");
 let browser;
 let page;
@@ -36,6 +55,7 @@ async function evaluate(expression) {
   const { result, exceptionDetails } = await page.command("Runtime.evaluate", {
     expression: `(() => {
       const id = (name) => document.getElementById("start-" + name);
+      const parcelPdf = (name) => document.getElementById("dzialki-pdf-" + name);
       const rcn = (name) => document.querySelector("[data-rcn]")?.shadowRoot?.getElementById(name);
       const part = (scope, name) => document.querySelector("[data-" + scope + "]")?.querySelector('[data-part="' + name + '"]');
       const go = (route) => document.querySelector('[data-module-link="' + route + '"]').click();
@@ -63,7 +83,7 @@ async function check(expression) {
   }
   await screenshot("blad");
   throw new Error(expression + " · " + await evaluate(
-    "document.getElementById('module-view')?.innerText.slice(0,420) ?? ''",
+    "[document.getElementById('module-view')?.innerText.slice(0,420), parcelPdf('status')?.textContent].filter(Boolean).join(' · ')",
   ));
 }
 
@@ -103,6 +123,21 @@ try {
     if (method === "Fetch.requestPaused") {
       const url = new URL(params.request.url);
       const local = url.origin === origin;
+      const fixture = mockParcelReport && !local && params.request.method === "GET" && parcelFixtures.get(endpoint(url));
+      if (fixture) {
+        fixtureHits.push(endpoint(url));
+        const [type, body] = fixture;
+        void page.command("Fetch.fulfillRequest", {
+          requestId: params.requestId,
+          responseCode: 200,
+          responseHeaders: [
+            { name: "Content-Type", value: type + "; charset=utf-8" },
+            { name: "Access-Control-Allow-Origin", value: origin },
+          ],
+          body: Buffer.from(body).toString("base64"),
+        }).catch((error) => errors.push(error.message));
+        return;
+      }
       if (!local) external.push(url.hostname + url.pathname);
       void page.command(local ? "Fetch.continueRequest" : "Fetch.failRequest", {
         requestId: params.requestId, ...(!local && { errorReason: "BlockedByClient" }),
@@ -232,9 +267,71 @@ try {
   await check("part('oferty','results')?.hidden && part('oferty','offers').children.length === 0");
   await evaluate("go('rcn')");
   await check("rcn('status')?.textContent.includes('Wybrano moduł: Lokale') && !rcn('resultsTable').querySelector('.result-row') && rcn('includeOffers').disabled");
+  await page.command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await evaluate("go('start')");
+  await check("id('submit') && !id('submit').disabled");
+  await evaluate("change(id('mode'), 'address'), change(id('place-query'), 'Olsztyn', 'input'), id('find-place').click()");
+  await check("Array.from(id('place').options).some(x => x.value === '0964465')");
+  await evaluate("change(id('place'), '0964465')");
+  await check("Array.from(id('street').options).some(x => x.value === '38564')");
+  await evaluate("change(id('street'), '38564'), change(id('house'), '1', 'input'), id('form').requestSubmit()");
+  await check("!id('unit-number').closest('div').hidden && id('map-caption').textContent.includes('Punkt adresowy')");
+  const buildingHash = await evaluate("location.hash");
+  await evaluate("change(id('unit-number'), '12B'), id('verification').scrollIntoView()");
+  assert.equal(await evaluate("location.hash"), buildingHash);
+  assert.equal(await evaluate("id('energy-unitNumber').value"), "12B");
+  await evaluate(`(() => {
+    id("energy").open = true;
+    for (const [field, value] of Object.entries({
+      scope: "unit", number: "SCHE/TEST/LOKAL", issued: "2024-02-01", validUntil: "2034-02-01", ep: "45,25",
+    })) change(id("energy-" + field), value);
+    id("energy-form").requestSubmit();
+    return true;
+  })()`);
+  await check("id('energy-saved').textContent.includes('SCHE/TEST/LOKAL')");
+  await screenshot("start-numer-lokalu");
+  await evaluate("go('dzialki')");
+  await check("parcelPdf('add-map') && !parcelPdf('add-map').disabled");
+  await check("document.querySelector('.dzialki-selected-parcel')");
+  await delay(350);
+  await evaluate("parcelPdf('add-map').click()");
+  await check("parcelPdf('snapshots').textContent.includes('Widok 1')");
+  assert.equal(await evaluate("parcelPdf('include-unit').checked"), false);
+  assert.match(await evaluate("parcelPdf('unit-address').textContent"), / 1 · lokal 12B$/);
+  mockParcelReport = true;
+  await evaluate(`(() => {
+    const map = document.querySelector(".dzialki-map");
+    const rect = map.getBoundingClientRect();
+    return map.dispatchEvent(new MouseEvent("contextmenu", {
+      bubbles: true, cancelable: true, button: 2,
+      clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+    }));
+  })()`);
+  await check("!document.getElementById('dzialki-map-menu').hidden");
+  await evaluate("document.getElementById('dzialki-menu-add-parcel').click()");
+  await check("parcelPdf('parcels').textContent.includes('286201_1.0001.12/3')");
+  mockParcelReport = false;
+  assert.deepEqual(fixtureHits.sort(), [...parcelFixtures.keys()].sort());
+  assert.equal(await evaluate("parcelPdf('include-unit').checked"), true);
+  const parcelFile = /^raport-nieruchomosc-\d{4}-\d{2}-\d{2}\.pdf$/;
+  for (const include of [true, false]) {
+    assert.equal(await evaluate("parcelPdf('include-unit').checked"), include);
+    if (include) {
+      await evaluate("parcelPdf('include-unit').scrollIntoView({ block: 'center' })");
+      await screenshot("dzialki-dane-lokalu");
+    }
+    await evaluate("parcelPdf('save').click()");
+    await pdf(parcelFile);
+    const name = (await readdir(output)).find(file => parcelFile.test(file));
+    await rename(join(output, name), join(output, include ? "dzialka-z-lokalem.pdf" : "dzialka-bez-lokalu.pdf"));
+    await check("parcelPdf('status').textContent.includes('PDF gotowy')");
+    if (include) await evaluate("parcelPdf('include-unit').click()");
+  }
+  await evaluate("go('start')");
+  await check("id('unit-number').value === '12B' && id('energy-saved').textContent.includes('SCHE/TEST/LOKAL')");
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
-  console.log("PASS wspólna lokalizacja, zachowanie wyników po zmianie zakładki, eksporty XLSX, DOCX i PDF oraz reset. " + output);
+  console.log("PASS wspólna lokalizacja, eksporty XLSX, DOCX i PDF z lokalem lub bez, zachowanie wyników oraz reset. " + output);
 } finally {
   await browser?.command("Browser.close", {}, 2000).catch(() => {});
   page?.close();
