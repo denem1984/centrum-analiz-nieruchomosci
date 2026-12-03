@@ -14,6 +14,7 @@ import { openSmokeBudget } from "./smoke-budget.mjs";
 const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
 const publicFlag = scenario === "--public-map";
 const terrainLive = scenario === "--terrain-live";
+const rcnTerrain = scenario === "--rcn-terrain";
 const startBasemaps = scenario === "--start-basemaps" || terrainLive;
 const archiveScenario = scenario === "--archive-orthophoto";
 const verificationLive = scenario === "--verification-live";
@@ -23,7 +24,7 @@ const dashboardLayout = scenario === "--dashboard-layout";
 const preciseZoom = scenario === "--precise-zoom";
 const rcnStreetScope = scenario === "--rcn-street-scope";
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserPathArg
-  && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || verification || rcnStreetScope || scenario === "--street-search"),
+  && (!scenario || publicFlag || mapLayout || dashboardLayout || preciseZoom || verification || rcnStreetScope || rcnTerrain || scenario === "--street-search"),
   'Użycie: node scripts/start-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--public-map|--street-search|--rcn-street-scope|--maps-layout|--dashboard-layout|--precise-zoom|--start-basemaps|--terrain-live|--verification|--verification-live|--archive-orthophoto]');
 const browserPath = chooseBrowserPath({ explicitPath: browserPathArg });
 assert.ok(browserPath);
@@ -31,6 +32,7 @@ const artifacts = resolve(".local-results", "start-browser-smoke");
 await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "run-"));
 const tasks = {
+  "--rcn-terrain": "audyt-rcn-podklady-terenu",
   "--rcn-street-scope": "uwagi-pdf",
   "--maps-layout": "shared-maps-layout-a",
   "--dashboard-layout": "dashboard-layout-a",
@@ -518,6 +520,21 @@ try {
     await evaluate("rcn('map').scrollIntoView({ block: 'start' })");
     await screenshot("wariant-a-rcn");
     await evaluate("scrollTo(0, 0)");
+  }
+  if (rcnTerrain) {
+    for (const id of ["relief", "elevation"]) {
+      await evaluate(`(() => {
+        const select = rcn('rcn-map-layers').querySelector('select');
+        select.value = "${id}";
+        select.dispatchEvent(new Event('change'));
+      })()`);
+      await check(`[...rcn('map').querySelectorAll('canvas.leaflet-tile-loaded')].some(tile => {
+        const { width, height } = tile.getBoundingClientRect();
+        return width === 256 && height === 256;
+      })`);
+      await evaluate("rcn('map').scrollIntoView({ block: 'center' })");
+      await screenshot("rcn-podklad-" + id);
+    }
   }
   await evaluate("rcn('searchBtn').click()");
   await check("rcn('status').textContent.includes('W tabeli:')");
