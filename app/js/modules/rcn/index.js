@@ -57,7 +57,7 @@ function mountRcn(container, context) {
   async function start() {
     const root = host.attachShadow({ mode: "open" });
     const [response, { mountRcnFrontend }, L, Chart] = await Promise.all([
-      globalThis.fetch(VIEW_HTML, { signal }),
+      globalThis.fetch(VIEW_HTML, { signal, redirect: "error" }),
       import("./frontend.js"),
       loadLeaflet({ document, window: document.defaultView }),
       loadCharts(document),

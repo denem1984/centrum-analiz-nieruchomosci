@@ -380,6 +380,10 @@ Podgląd i PDF zawierają sekcje z wynikiem zapisanym dla bieżącej lokalizacji
 
 Nachylenie w procentach jest oddzielną, domyślnie wyłączoną warstwą z sześcioma przedziałami legendy. Mapa korzysta z wysokości GUGiK i dostosowuje odstęp punktów do przybliżenia. Profil tej samej powierzchni powstaje po narysowaniu linii, a wskaźnik wykresu pokazuje położenie na mapie. W panelu obowiązuje jeden model gruntu. [Wyniki i odbiór](reports/nachylenie-profil-terenu.md).
 
+## D64 — Lokalny odbiór polityki CSP (2026-12-04)
+
+Lokalny podgląd może wysyłać nagłówek CSP Report-Only. Scenariusze Edge zapisują naruszenia podczas testów z atrapami usług. Decyzja o egzekwowaniu polityki na Renderze wymaga osobnego sprawdzenia źródeł gminnych i historycznych narzędzi HTML. [Polityka i wyniki](docs/hosting-headers.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

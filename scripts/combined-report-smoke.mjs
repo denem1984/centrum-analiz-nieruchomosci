@@ -12,9 +12,10 @@ import { buildMapClickFeatureInfoUrl } from "../app/js/modules/dzialki/egib-laye
 import { buildParcelUrl } from "../app/js/modules/dzialki/search.js";
 import { buildDzinfoUrl, buildMpzpInfoUrl } from "../app/js/modules/dzialki/planning-services.js";
 
-const [headed, browserFlag, browserArg, flag, customTask] = process.argv.slice(2);
+const cspReportOnly = process.argv.includes("--csp-report-only");
+const [headed, browserFlag, browserArg, flag, customTask] = process.argv.slice(2).filter(value => value !== "--csp-report-only");
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg && (!flag || flag === "--task" && customTask),
-  'Użycie: node scripts/combined-report-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa]');
+  'Użycie: node scripts/combined-report-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa] [--csp-report-only]');
 const task = customTask ?? "m9c-report";
 const browserPath = chooseBrowserPath({ explicitPath: browserArg });
 assert.ok(browserPath);
@@ -25,7 +26,7 @@ const budget = await openSmokeBudget(resolve(".local-results", "budgets", task +
 try { assert.ok(await budget.reserveLaunch(), "Wyczerpano budżet scenariusza"); } finally { await budget.close(); }
 const profile = join(output, "profile");
 const child = spawn(browserPath, buildBrowserLaunchArgs({ headed: true, profile }), { stdio: "ignore" });
-const server = createStaticServer();
+const server = createStaticServer({ cspReportOnly });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
@@ -47,6 +48,9 @@ const parcelFixtures = new Map([
 ]);
 const fixtureHits = [];
 let mockParcelReport = false;
+const htmlFixture = '<strong data-audit-marker="tekst">Żółć & opis</strong>';
+const fixtureSource = cspReportOnly ? (await readFile(new URL("../app/js/modules/rcn/demo.js", import.meta.url), "utf8"))
+  .replace('const street = index % 2 ? "ul. Przykładowa" : "ul. Testowa";', "const street = " + JSON.stringify(htmlFixture) + ";") : "";
 const xlsx = createRequire(import.meta.url)("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js");
 let browser;
 let page;
@@ -138,6 +142,14 @@ try {
         }).catch((error) => errors.push(error.message));
         return;
       }
+      if (cspReportOnly && local && url.pathname === "/js/modules/rcn/demo.js") {
+        void page.command("Fetch.fulfillRequest", {
+          requestId: params.requestId, responseCode: 200,
+          responseHeaders: [{ name: "Content-Type", value: "text/javascript; charset=utf-8" }],
+          body: Buffer.from(fixtureSource).toString("base64"),
+        }).catch(error => errors.push(error.message));
+        return;
+      }
       if (!local) external.push(url.hostname + url.pathname);
       void page.command(local ? "Fetch.continueRequest" : "Fetch.failRequest", {
         requestId: params.requestId, ...(!local && { errorReason: "BlockedByClient" }),
@@ -148,6 +160,12 @@ try {
   await page.command("Page.enable");
   await page.command("Page.bringToFront");
   await page.command("Runtime.enable");
+  if (cspReportOnly) await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
+    window.auditPolicyViolations = [];
+    document.addEventListener("securitypolicyviolation", event => window.auditPolicyViolations.push({
+      directive: event.effectiveDirective, blocked: event.blockedURI, disposition: event.disposition,
+    }));
+  ` });
   await page.command("Fetch.enable", { patterns: [{ urlPattern: "http*" }] });
   await page.command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: output });
   await page.command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -193,7 +211,18 @@ try {
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-parcel-report')?.dataset.egibState === 'demo'");
   await rcnSearch();
+  if (cspReportOnly) {
+    await check(`rcn('resultsTable').textContent.includes(${JSON.stringify(htmlFixture)})`);
+    assert.ok(await evaluate("!rcn('resultsTable').querySelector('[data-audit-marker]')"));
+    assert.ok(await evaluate("!rcn('streetsTable').querySelector('[data-audit-marker]')"));
+    await evaluate("rcn('resultsTable').querySelector('.result-row').click()");
+    await check(`rcn('map').querySelector('.leaflet-popup-content')?.textContent.includes(${JSON.stringify(htmlFixture)})`);
+    assert.ok(await evaluate("!rcn('map').querySelector('.leaflet-popup-content [data-audit-marker]')"));
+  }
   assert.ok(await evaluate("rcn('includeOffers').disabled"));
+  await evaluate("rcn('pdfBtn').click()");
+  const onlyRcn = xlsx.CFB.read(await download(/^raport_rcn\.docx$/), { type: "buffer" });
+  assert.doesNotMatch(new TextDecoder().decode(xlsx.CFB.find(onlyRcn, "/word/document.xml").content), /Analiza cen ofertowych/);
   await evaluate("rcn('resultsTable').querySelector('.exclude-row').click()");
   await evaluate("go('oferty')");
   await check("part('oferty','submit') && !part('oferty','submit').disabled");
@@ -337,6 +366,13 @@ try {
   }
   await evaluate("go('start')");
   await check("id('unit-number').value === '12B' && id('energy-saved').textContent.includes('SCHE/TEST/LOKAL')");
+  await evaluate("go('narzedzia')");
+  await check("document.getElementById('tools-pin') !== null");
+  if (cspReportOnly) {
+    const violations = await evaluate("window.auditPolicyViolations");
+    await writeFile(join(output, "csp-violations.json"), JSON.stringify(violations, null, 2));
+    assert.deepEqual(violations, []);
+  }
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   console.log("PASS wspólna lokalizacja, eksporty XLSX, DOCX i PDF z lokalem lub bez, zachowanie wyników oraz reset. " + output);

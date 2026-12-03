@@ -2321,7 +2321,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function resetGminaSelect(selectId, placeholderText) {
     const sel = $(selectId);
-    sel.innerHTML = `<option value="">${placeholderText}</option>`;
+    const placeholder = root.ownerDocument.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = placeholderText;
+    sel.replaceChildren(placeholder);
     sel.disabled = true;
   }
 
