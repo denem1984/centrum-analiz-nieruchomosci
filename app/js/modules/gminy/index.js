@@ -249,12 +249,20 @@ function mountGminy(container, context) {
     combinedReport.save(location, "gminy", {
       state: results.length ? "ready" : "empty",
       source: demo ? "Wskaźniki przykładowe" : "GUS Bank Danych Lokalnych (CC BY 4.0)",
-      rows: [
-        target.name + " · TERC " + target.terc + " · rok wskaźników " + data.year + ".",
-        "Profil · " + PROFILES[profile] + ". Zakres · " + scopeLabel + (analysis.same ? " · ten sam typ gminy" : "") + ".",
-        "Gminy w rankingu " + formatValue(results.length) + ".",
-        ...results.slice(0, 3).map((row, index) => (index + 1) + ". " + row.name + " · " + row.county + " · " + formatScore(row.score) + "."),
+      facts: [
+        ["Gmina", target.name + " · TERC " + target.terc],
+        ["Rok wskaźników", data.year],
+        ["Profil", PROFILES[profile]],
+        ["Zakres", scopeLabel + (analysis.same ? " · ten sam typ gminy" : "")],
+        ["Gminy w rankingu", formatValue(results.length)],
       ],
+      chart: results.length ? {
+        title: "Najbardziej podobne gminy",
+        max: 100,
+        rows: results.slice(0, 3).map(row => ({
+          label: row.name + " · " + row.county, value: row.score, display: formatScore(row.score),
+        })),
+      } : null,
     });
     part("targetName").textContent = target.name;
     part("count").textContent = formatValue(results.length);

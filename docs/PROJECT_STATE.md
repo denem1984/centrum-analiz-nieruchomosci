@@ -1,10 +1,12 @@
 # Stan projektu — Centrum Analiz Nieruchomości
 
-Aktualizacja: 2026-12-02. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
+Aktualizacja: 2026-12-03. Bieżący stan i kolejka akceptacji. Starsze raporty dokumentują poprzednie etapy.
 
 ## Kolejka akceptacji
 
-Gałąź `feat/pdf-dane-lokalu` dodaje w Starcie opcjonalny numer lokalu i pozwala dołączyć dane weryfikacji do PDF Analizy działki. [Podgląd i testy](../reports/pdf-dane-lokalu.md).
+[PR #83](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/83) dodaje w Starcie opcjonalny numer lokalu i pozwala dołączyć dane weryfikacji do PDF Analizy działki. [Podgląd i testy](../reports/pdf-dane-lokalu.md).
+
+Gałąź `feat/raport-laczny-czytelnosc` jest oparta na #83 i dodaje tabele, wykresy i sekcje tylko dla wykonanych analiz. Najpierw należy odebrać #83. [Podgląd i testy raportu zbiorczego](../reports/raport-laczny-czytelnosc.md).
 
 Gałąź `fix/ladowanie-porownania-ortofotomap` ogranicza żądania porównania do widocznych kafelków. Przerywa zawieszone odczyty i ponawia brakujące kafelki. [Pomiary i odbiór](../reports/ladowanie-porownania-ortofotomap.md).
 

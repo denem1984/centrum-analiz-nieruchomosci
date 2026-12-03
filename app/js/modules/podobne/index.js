@@ -65,19 +65,19 @@ function mountSimilar(container, context) {
     part("fit").disabled = !map || !values.some(({ location }) => location);
     map?.render(values, Object.fromEntries(overlays.map((key) => [key, part(key).checked])));
     if (comparisonLocated && subject && map && !examplePending) {
-      const rows = [
-        "Nieruchomość analizowana · " + subject.title + ".",
-        "Zlokalizowane nieruchomości porównawcze " + reportNumber(distances.length) + ".",
+      const facts = [
+        ["Nieruchomość analizowana", subject.title],
+        ["Zlokalizowane nieruchomości porównawcze", reportNumber(distances.length)],
       ];
       if (distances.length) {
         const min = distances.reduce((left, right) => Math.min(left, right));
         const max = distances.reduce((left, right) => Math.max(left, right));
-        rows.push("Odległość w linii prostej · najbliższa " + distanceLabel(min) + " · najdalsza " + distanceLabel(max) + ".");
+        facts.push(["Najbliższa w linii prostej", distanceLabel(min)], ["Najdalsza w linii prostej", distanceLabel(max)]);
       }
       combinedReport.save(context.location, "podobne", {
         state: distances.length ? "ready" : "empty",
         source: demo ? "Położenia przykładowe" : "Punkty GUGiK i dane wprowadzone w Podobnych",
-        rows,
+        facts,
       });
     }
   }

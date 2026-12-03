@@ -138,14 +138,16 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   const contextHash = fake.window.location.hash;
   fake.window.location.hash = contextHash.replace("#/start", "#/raport");
   fake.window.dispatch("hashchange");
-  assert.equal(fake.document.querySelectorAll("[data-report-section]").length, 6);
+  assert.equal(fake.document.querySelectorAll("[data-report-section]").length, 1);
   assert.match(fake.document.querySelector('[data-report-section="verification"]').textContent, /Podtopienia.*2\/5/);
   assert.ok(fake.document.getElementById("combined-download"));
   assert.ok(fake.document.getElementById("combined-download").querySelector("svg"));
   const { combinedReport } = await import("../app/js/location/combined-report.js");
+  assert.equal(fake.document.querySelector('[data-report-section="oferty"]'), null);
+  assert.ok(combinedReport.save(contextStore.get(), "oferty", { state: "ready", facts: [["Próba", "Wynik z testu."]] }));
   const offerSection = fake.document.querySelector('[data-report-section="oferty"]');
-  assert.ok(combinedReport.save(contextStore.get(), "oferty", { state: "ready", rows: ["Wynik z testu."] }));
   assert.equal(offerSection.dataset.reportState, "ready");
+  assert.equal(offerSection.querySelectorAll("table").length, 1);
   assert.match(offerSection.textContent, /Wynik z testu\./);
 
   const navigate = (route, hash = contextHash) => {

@@ -19,8 +19,7 @@ test("raport gromadzi weryfikację i pięć modułów dla tego samego kontekstu 
   const result = { state: "ready", source: "Dane przykładowe", rows: ["Dane testowe."] };
   assert.equal(store.read(null), null);
   store.useLocation(location);
-  assert.equal(store.read(location).sections.length, 6);
-  assert.ok(store.read(location).sections.every(({ state }) => state === "missing"));
+  assert.deepEqual(store.read(location).sections, []);
   assert.ok(store.save(location, "gminy", result));
   store.useLocation(structuredClone(location));
   assert.equal(store.read(location).sections.find(({ id }) => id === "gminy").state, "ready");
@@ -29,13 +28,14 @@ test("raport gromadzi weryfikację i pięć modułów dla tego samego kontekstu 
   store.useLocation(other);
   assert.equal(store.save(location, "gminy", result), false);
   assert.deepEqual(saved, ["gminy"]);
-  assert.ok(store.read(other).sections.every(({ state }) => state === "missing"));
+  assert.deepEqual(store.read(other).sections, []);
   unsubscribe();
-  assert.ok(store.save(other, "rcn", result));
+  assert.ok(store.save(other, "rcn", { ...result, state: "empty" }));
+  assert.deepEqual(store.read(other).sections.map(({ id, state }) => [id, state]), [["rcn", "empty"]]);
   assert.deepEqual(saved, ["gminy"]);
   store.useLocation(null);
   store.useLocation(location);
-  assert.ok(store.read(location).sections.every(({ state }) => state === "missing"));
+  assert.deepEqual(store.read(location).sections, []);
 });
 
 test("Działki zapisują obrys tylko w wybranym obrębie i oznaczają braki EGiB", () => {
@@ -46,12 +46,13 @@ test("Działki zapisują obrys tylko w wybranym obrębie i oznaczają braki EGiB
     egibState: "error",
   };
   assert.equal(parcelReport(location, candidate, false).state, "partial");
-  assert.match(parcelReport(location, candidate, false).rows[1], /nie powiodło się/);
+  assert.match(parcelReport(location, candidate, false).rows[0], /nie powiodło się/);
   assert.equal(parcelReport(location, { ...candidate, parcel: { id: "020101_2.0001.8" } }, false), null);
   const egib = { area: "750 m²", classUse: [{ code: "RIIIb" }] };
   const ready = parcelReport(location, { ...candidate, egib, egibState: "ready" }, false);
   assert.equal(ready.state, "ready");
-  assert.match(ready.rows.join("\n"), /750 m².*\n.*RIIIb/);
+  assert.equal(Object.fromEntries(ready.facts).Powierzchnia, "750 m²");
+  assert.equal(Object.fromEntries(ready.facts).Klasoużytki, "RIIIb");
 });
 
 test("RCN i Oferty rozróżniają braki i liczą ceny w odrębnych próbach", () => {
@@ -60,13 +61,17 @@ test("RCN i Oferty rozróżniają braki i liczą ceny w odrębnych próbach", ()
   const labels = { property: "lokale", rateLabel: "Ceny transakcyjne", source: "RCN" };
   const transactions = transactionReport(location, params, stats, labels);
   assert.equal(transactions.state, "partial");
-  assert.match(transactions.rows.join(" "), /Ceny transakcyjne.*mediana 5000 zł\/m²/);
+  assert.equal(Object.fromEntries(transactions.facts)["Mediana transakcyjna"], "5000 zł/m²");
   assert.equal(transactionReport(location, { ...params, teryt: "022202" }, stats, labels), null);
   assert.equal(transactionReport(location, params, { count: 0, price_m2_count: 0 }, labels).state, "empty");
   const offers = askingPriceReport({
     place: location.place, propertyType: "mieszkanie", count: 2, radius: 1, areaFilter: "bez filtra powierzchni",
     unitPrices: { count: 2, median: 6000, mean: 6150 }, failedSources: 0, limitedRadiusSources: 0,
+    priceBands: { unit: [{ lower: 5500, upper: 6000, count: 1 }, { lower: 6000, upper: 6500, count: 1 }] },
   });
   assert.equal(offers.state, "ready");
-  assert.match(offers.rows.join(" "), /Ceny ofertowe.*mediana 6000 zł\/m²/);
+  assert.equal(Object.fromEntries(offers.facts)["Mediana ofertowa"], "6000 zł/m²");
+  assert.deepEqual(offers.chart.rows.map(({ label, value }) => [label, value]), [
+    ["5500 – 6000 zł/m²", 1], ["6000 – 6500 zł/m²", 1],
+  ]);
 });

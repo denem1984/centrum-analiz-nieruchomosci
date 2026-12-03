@@ -367,6 +367,10 @@ Zapis widoku czeka na aktywne warstwy do 42 sekund. Rozróżnia opóźnienie kaf
 
 Start przechowuje opcjonalny numer lokalu w bieżącej karcie, poza lokalizacją używaną do wyszukiwania. PDF Analizy działki może zawierać adres, dane Klimady i zapis świadectwa ze Startu. Dołączenie włącza się domyślnie, gdy punkt adresowy należy do jedynej działki dodanej do raportu. [Odbiór](reports/pdf-dane-lokalu.md).
 
+## D62 — Układ i zakres raportu zbiorczego (2026-12-03)
+
+Podgląd i PDF zawierają sekcje z wynikiem zapisanym dla bieżącej lokalizacji. Wykonana analiza bez wyników zachowuje status „Brak wyników”. Statystyki mają postać tabel, a wykresy Ofert i Gmin korzystają z już obliczonych danych. [Odbiór](reports/raport-laczny-czytelnosc.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

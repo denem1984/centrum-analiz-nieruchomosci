@@ -87,11 +87,14 @@ export function climateRows(climate) {
   const { gmina, hazards, checkedOn } = climate;
   return [
     gmina.name + " · TERYT " + gmina.terc7,
-    ...hazards.map(({ label, code, level, reason }) => label + " · "
-      + (level === null ? reason : level + "/5")
-      + (code && code !== gmina.terc7 ? " · historyczny TERYT " + code : "")),
+    ...hazards.map(hazard => hazard.label + " · " + climateValue(hazard, gmina)),
     "Odczyt " + dateLabel(checkedOn) + " · ocena na poziomie gminy",
   ];
+}
+
+function climateValue({ code, level, reason }, gmina) {
+  return (level === null ? reason : level + "/5")
+    + (code && code !== gmina.terc7 ? " · historyczny TERYT " + code : "");
 }
 
 function isoDate(raw) {
@@ -154,10 +157,16 @@ export function energyRows(energy) {
 export function verificationReport({ climate, energy, demo = false }) {
   const complete = climate?.hazards?.every(({ level }) => level !== null)
     && Boolean(energy && (energy.scope === "vacant" || Object.keys(energy.values ?? {}).length === ENERGY_FIELDS.length));
+  const climateDetails = climateRows(climate);
   return {
     state: complete ? "ready" : "partial",
     source: demo ? "Klimada 2.0 – dane przykładowe" : "Klimada 2.0 (IOŚ-PIB) i wykaz świadectw MRiT",
-    rows: ["Ryzyko klimatyczne · " + CLIMATE_SCOPE, ...climateRows(climate), ...energyRows(energy)],
+    facts: climate ? [
+      ["Ryzyko klimatyczne", CLIMATE_SCOPE],
+      ["Gmina", climateDetails[0]],
+      ...climate.hazards.map(hazard => [hazard.label, climateValue(hazard, climate.gmina)]),
+    ] : [["Ryzyko klimatyczne", CLIMATE_SCOPE]],
+    rows: [climateDetails.at(-1), ...energyRows(energy)],
   };
 }
 
