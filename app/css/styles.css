@@ -240,7 +240,7 @@ button:disabled {
     padding-inline: 0.75rem;
   }
 
-  .module-link { min-height: 2.1rem; padding: .3rem .55rem; font-size: .82rem; }
+  .module-link { padding: .3rem .55rem; font-size: .82rem; }
 
   .page-content {
     padding-top: 1.25rem;
@@ -249,6 +249,10 @@ button:disabled {
   .backend-grid {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 38rem), (any-pointer: coarse) {
+  .module-link { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
