@@ -52,7 +52,37 @@ function mountCombinedReport(container, ctx) {
   const status = add(actions, "p", "", "combined-export-status");
   status.setAttribute("role", "status");
   status.id = "combined-export-status";
-  const grid = add(layout, "div", "", "combined-grid");
+  const contents = add(layout, "div");
+  const empty = add(contents, "section", "", "dashboard-card dashboard-empty");
+  add(empty, "h3", "Brak wyników do raportu", "dashboard-section-title");
+  add(empty, "p", "Wykonaj analizę w wybranym module. Jej wynik pojawi się tutaj.");
+  const grid = add(contents, "div", "", "combined-grid");
+
+  function renderTable(card, facts) {
+    const table = add(card, "table", "", "combined-facts");
+    const heading = add(add(table, "thead"), "tr");
+    for (const label of ["Pozycja", "Wartość"]) add(heading, "th", label).scope = "col";
+    const body = add(table, "tbody");
+    for (const [label, value] of facts) {
+      const row = add(body, "tr");
+      add(row, "th", label).scope = "row";
+      add(row, "td", String(value));
+    }
+  }
+  function renderChart(card, chart) {
+    const figure = add(card, "figure", "", "combined-chart");
+    add(figure, "figcaption", chart.title);
+    for (const { label, value, display } of chart.rows) {
+      const bar = add(figure, "div", "", "combined-chart-bar");
+      add(bar, "span", label);
+      add(bar, "strong", display);
+      const scale = add(bar, "progress");
+      scale.max = chart.max;
+      scale.value = value;
+      scale.setAttribute("aria-label", label);
+      scale.setAttribute("aria-valuetext", display);
+    }
+  }
   function renderSection(card, section) {
     card.replaceChildren();
     card.dataset.reportSection = section.id;
@@ -61,24 +91,41 @@ function mountCombinedReport(container, ctx) {
     addDashboardIcon(add(cardHeading, "h3", section.label, "dashboard-section-title"), section.route ?? section.id);
     add(cardHeading, "p", REPORT_STATES[section.state], "combined-result-state");
     if (section.source) add(card, "p", section.source, "combined-detail");
-    const rows = add(card, "ul");
-    for (const row of section.rows) add(rows, "li", row);
+    if (section.facts.length) renderTable(card, section.facts);
+    if (section.rows.length) {
+      const rows = add(card, "ul");
+      for (const row of section.rows) add(rows, "li", row);
+    }
+    if (section.chart) renderChart(card, section.chart);
     link(card, section.route ?? section.id, section.route ? "Otwórz weryfikację w Starcie" : "Otwórz moduł " + section.label);
   }
   const cards = new Map();
-  for (const section of snapshot.sections) {
-    const card = add(grid, "section", "", "combined-card dashboard-card");
-    cards.set(section.id, card);
-    renderSection(card, section);
+  let exporting = false;
+  function render(sections, updatedId) {
+    empty.hidden = sections.length > 0;
+    download.disabled = exporting || !sections.length;
+    let orderChanged = false;
+    for (const section of sections) {
+      let card = cards.get(section.id);
+      if (!card) {
+        card = add(grid, "section", "", "combined-card dashboard-card");
+        cards.set(section.id, card);
+        orderChanged = true;
+      }
+      if (!updatedId || updatedId === section.id) renderSection(card, section);
+    }
+    if (orderChanged) grid.replaceChildren(...sections.map(section => cards.get(section.id)));
   }
+  render(snapshot.sections);
   const unsubscribe = combinedReport.subscribe((id) => {
-    const section = combinedReport.read(ctx.location)?.sections.find((item) => item.id === id);
-    if (section) renderSection(cards.get(id), section);
+    const report = combinedReport.read(ctx.location);
+    if (report) render(report.sections, id);
   });
   download.addEventListener("click", async () => {
     if (download.disabled) return;
     const report = combinedReport.read(ctx.location);
-    if (!report) return;
+    if (!report?.sections.length) return;
+    exporting = true;
     download.disabled = true;
     status.textContent = "Przygotowywanie raportu PDF…";
     try {
@@ -87,6 +134,7 @@ function mountCombinedReport(container, ctx) {
     } catch (error) {
       if (!controller.signal.aborted) status.textContent = error.message || "Nie udało się przygotować raportu PDF.";
     } finally {
+      exporting = false;
       if (!controller.signal.aborted) download.disabled = false;
     }
   });

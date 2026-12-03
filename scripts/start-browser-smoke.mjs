@@ -547,7 +547,8 @@ try {
     await check("twoColumns(document, '.similar-panel', '.similar-map-card')");
     await screenshot("pulpit-podobne");
     await evaluate("go('raport')");
-    await check("document.querySelectorAll('[data-report-section]').length === 6");
+    await check("document.querySelector('[data-report-section=rcn]') && document.querySelector('[data-report-section=oferty]')");
+    assert.ok(await evaluate("!document.querySelector('[data-report-section=gminy], [data-report-section=podobne]')"));
     assert.ok(await evaluate("twoColumns(document, '.combined-report aside', '.combined-grid') && document.querySelector('#combined-download svg')"));
     assert.equal(await evaluate("document.querySelector('[data-report-section=rcn]').dataset.reportState"), "empty");
     assert.equal(await evaluate("document.querySelector('[data-report-section=oferty]').dataset.reportState"), "partial");

@@ -2,19 +2,18 @@ import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
 
 export const REPORT_MODULES = Object.freeze([
-  { id: "verification", route: "start", label: "Weryfikacja nieruchomości", prompt: "Sprawdź gminę i świadectwo energetyczne w Starcie." },
-  { id: "dzialki", label: "Działki", prompt: "Otwórz działkę lub wyszukaj numer w obrębie wybranym w Start." },
-  { id: "rcn", label: "RCN", prompt: "Wyszukaj transakcje dla bieżącej lokalizacji." },
-  { id: "oferty", label: "Oferty", prompt: "Ustal miejscowość w Start i wyszukaj oferty." },
-  { id: "podobne", label: "Podobne", prompt: "Wskaż działkę lub adres w Start i dodaj nieruchomość porównawczą." },
-  { id: "gminy", label: "Gminy", prompt: "Oblicz podobieństwo dla gminy wybranej w Start." },
+  { id: "verification", route: "start", label: "Weryfikacja nieruchomości" },
+  { id: "dzialki", label: "Analiza działki" },
+  { id: "rcn", label: "Analiza RCN" },
+  { id: "oferty", label: "Analiza cen ofertowych" },
+  { id: "podobne", label: "Rozkład nieruchomości podobnych" },
+  { id: "gminy", label: "Podobieństwo gmin" },
 ]);
 
 export const REPORT_STATES = Object.freeze({
   ready: "Wynik gotowy",
   partial: "Dane niepełne",
   empty: "Brak wyników",
-  missing: "Do wykonania",
 });
 
 const modulesById = new Set(REPORT_MODULES.map(({ id }) => id));
@@ -23,6 +22,13 @@ export const reportNumber = (value, unit = "") => Number.isFinite(value) ? numbe
 
 function locationKey(location) {
   return location?.version === "2" ? encodeContext(location).encoded : null;
+}
+
+function copyReportSection({ state, source, rows = [], facts = [], chart }) {
+  return {
+    state, source, rows: [...rows], facts: facts.map(pair => [...pair]),
+    ...(chart && { chart: { ...chart, rows: chart.rows.map(row => ({ ...row })) } }),
+  };
 }
 
 export function createCombinedReportStore() {
@@ -38,9 +44,8 @@ export function createCombinedReportStore() {
     save(location, id, result) {
       if (!activeKey || locationKey(location) !== activeKey || !modulesById.has(id)) return false;
       if (!result) return false;
-      const { state, source, rows } = result;
-      if (!Object.hasOwn(REPORT_STATES, state) || state === "missing") return false;
-      results.set(id, { state, source, rows: [...rows] });
+      if (!Object.hasOwn(REPORT_STATES, result.state)) return false;
+      results.set(id, copyReportSection(result));
       for (const listener of listeners) listener(id);
       return true;
     },
@@ -50,11 +55,8 @@ export function createCombinedReportStore() {
     },
     read(location) {
       if (!activeKey || locationKey(location) !== activeKey) return null;
-      const sections = REPORT_MODULES.map((module) => {
-        const result = results.get(module.id);
-        if (!result) return { ...module, state: "missing", rows: [module.prompt] };
-        return { ...module, ...result, rows: [...result.rows] };
-      });
+      const sections = REPORT_MODULES.filter(({ id }) => results.has(id))
+        .map(module => ({ ...module, ...copyReportSection(results.get(module.id)) }));
       return { location, sections };
     },
   };
@@ -67,15 +69,15 @@ export function parcelReport(location, selection, demo) {
   if (!id || !location?.district || selection.region?.code !== location.district.id
       || (location.parcel && location.parcel.id !== id)) return null;
   const { egib, egibState } = selection;
-  const rows = ["Działka " + id + " · obręb " + selection.region.name + "."];
-  if (egib?.area) rows.push("Powierzchnia " + egib.area + ".");
-  if (egib?.groupDescription) rows.push("Grupa rejestrowa " + egib.group + " · " + egib.groupDescription + ".");
-  if (egib?.classUse?.length) rows.push("Klasoużytki " + egib.classUse.map(({ code }) => code).join(", ") + ".");
+  const rows = [];
+  const facts = [["Numer działki", id], ["Obręb", selection.region.name], ["Powierzchnia", egib?.area || "Brak danych"]];
+  if (egib?.groupDescription) facts.push(["Grupa rejestrowa", egib.group + " · " + egib.groupDescription]);
+  if (egib?.classUse?.length) facts.push(["Klasoużytki", egib.classUse.map(({ code }) => code).join(", ")]);
   if (egibState === "loading") rows.push("Obrys jest dostępny. Pobieranie danych ewidencyjnych w toku.");
   if (egibState === "error") rows.push("Obrys jest dostępny. Pobranie danych ewidencyjnych nie powiodło się.");
   if (egibState === "demo") rows.push("Podgląd obejmuje przykładowy obrys działki.");
   const complete = egibState === "ready" && egib?.area && egib.area !== "brak danych";
-  return { state: complete ? "ready" : "partial", source: demo ? "Obrys przykładowy" : "GUGiK ULDK i EGiB/KIEG", rows };
+  return { state: complete ? "ready" : "partial", source: demo ? "Obrys przykładowy" : "GUGiK ULDK i EGiB/KIEG", rows, facts };
 }
 
 export function transactionReport(location, params, stats, { property, rateLabel, source, demo, fallback, limited }) {
@@ -88,31 +90,47 @@ export function transactionReport(location, params, stats, { property, rateLabel
   const scope = whole ? "gmina " + gmina.name : location.place.name + (params.street ? " · " + params.street : "");
   const area = params.area_mode === "polygon" ? " · obszar z mapy"
     : params.use_radius === "true" ? " · promień " + params.radius_m + " m" : "";
-  const rows = [
-    "Rodzaj · " + property + ". Zakres · " + scope + area + ".",
-    "Daty transakcji · " + (params.date_from || "brak daty od") + " – " + (params.date_to || "brak daty do") + ".",
-    "Transakcje w analizie " + reportNumber(stats.count) + " · stawki w statystykach " + reportNumber(stats.price_m2_count) + ".",
+  const rows = [];
+  const facts = [
+    ["Rodzaj", property],
+    ["Zakres", scope + area],
+    ["Daty transakcji", (params.date_from || "brak daty od") + " – " + (params.date_to || "brak daty do")],
+    ["Transakcje w analizie", reportNumber(stats.count)],
+    ["Stawki w statystykach", reportNumber(stats.price_m2_count)],
   ];
   if (stats.price_m2_count) {
-    rows.push(rateLabel + " · mediana " + reportNumber(stats.median_price_m2, " zł/m²")
-      + " · średnia " + reportNumber(stats.avg_price_m2, " zł/m²") + ".");
+    rows.push(rateLabel);
+    facts.push(["Mediana transakcyjna", reportNumber(stats.median_price_m2, " zł/m²")],
+      ["Średnia transakcyjna", reportNumber(stats.avg_price_m2, " zł/m²")]);
   }
   if (fallback) rows.push("API rozszerzyło zakres miejscowości na całą gminę.");
   if (limited) rows.push("Wynik ograniczony limitem liczby rekordów.");
   const state = !stats.count ? "empty" : fallback || limited || stats.price_m2_count < stats.count ? "partial" : "ready";
-  return { state, source: demo ? "Transakcje przykładowe" : source, rows };
+  return { state, source: demo ? "Transakcje przykładowe" : source, rows, facts };
 }
 
-export function askingPriceReport({ propertyType, place, count, unitPrices, radius, areaFilter, failedSources, limitedRadiusSources, demo }) {
-  const rows = [
-    place.name + " · " + propertyType + " · promień " + reportNumber(radius, " km") + " · " + areaFilter + ".",
-    "Oferty po usunięciu duplikatów " + reportNumber(count) + " · stawki w statystykach " + reportNumber(unitPrices.count) + ".",
+export function askingPriceReport({ propertyType, place, count, unitPrices, priceBands, radius, areaFilter, failedSources, limitedRadiusSources, demo }) {
+  const rows = [];
+  const facts = [
+    ["Zakres", place.name + " · " + propertyType + " · promień " + reportNumber(radius, " km")],
+    ["Powierzchnia", areaFilter],
+    ["Oferty po usunięciu duplikatów", reportNumber(count)],
+    ["Stawki w statystykach", reportNumber(unitPrices.count)],
   ];
-  if (unitPrices.count) rows.push("Ceny ofertowe · mediana " + reportNumber(unitPrices.median, " zł/m²")
-    + " · średnia " + reportNumber(unitPrices.mean, " zł/m²") + ".");
+  if (unitPrices.count) facts.push(["Mediana ofertowa", reportNumber(unitPrices.median, " zł/m²")],
+    ["Średnia ofertowa", reportNumber(unitPrices.mean, " zł/m²")]);
   if (failedSources) rows.push("Niedostępne portale " + reportNumber(failedSources) + ".");
   if (limitedRadiusSources) rows.push("Portale z ograniczonym promieniem " + reportNumber(limitedRadiusSources) + ".");
   if (propertyType !== "mieszkanie") rows.push("Portale mogą uwzględnić miejscowości o tej samej nazwie.");
   const state = !count ? "empty" : failedSources || limitedRadiusSources || unitPrices.count < count ? "partial" : "ready";
-  return { state, source: demo ? "Oferty przykładowe" : "Portale uwzględnione w analizie Ofert", rows };
+  const bands = priceBands?.unit ?? [];
+  const chart = bands.length ? {
+    title: "Liczba ofert według stawki za m²",
+    max: bands.reduce((largest, band) => Math.max(largest, band.count), 1),
+    rows: bands.map(({ lower, upper, count }) => ({
+      label: reportNumber(lower) + (lower === upper ? "" : " – " + reportNumber(upper)) + " zł/m²",
+      value: count, display: reportNumber(count),
+    })),
+  } : null;
+  return { state, source: demo ? "Oferty przykładowe" : "Portale uwzględnione w analizie Ofert", rows, facts, chart };
 }

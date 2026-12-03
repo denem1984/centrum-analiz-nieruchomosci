@@ -294,7 +294,7 @@ function init() {
   const version = document.getElementById("app-version");
   if (version) version.textContent = "Centrum Analiz Nieruchomości · wersja " + APP_STAGE;
   propertyVerification.subscribe((location, state) => {
-    if (location) combinedReport.save(location, "verification", verificationReport(state));
+    if (location && (state.climate || state.energy)) combinedReport.save(location, "verification", verificationReport(state));
   });
   contextStore.subscribe((context) => {
     const key = encodedCurrentContext();
