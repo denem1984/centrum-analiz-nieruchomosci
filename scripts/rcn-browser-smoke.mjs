@@ -109,6 +109,13 @@ async function respond({ requestId, request }) {
       { headers: { "content-type": "image/png" } });
   } else if (backend && url.pathname === backend.healthPath && request.method === "GET") {
     response = Response.json({ ok: true });
+  } else if (request.method === "GET" && [
+    "https://ryzyko.ios.gov.pl/v1/point/water/flood/risk/rcp85/2041",
+    "https://ryzyko.ios.gov.pl/v1/point/water/flooding/risk/rcp85/2041",
+    "https://services.gugik.gov.pl/uug/",
+    "https://mapy.geoportal.gov.pl/wss/ims/maps/PRG_gugik_wyszukiwarka/FeatureServer/0/query",
+  ].includes(url.origin + url.pathname)) {
+    response = Response.json({}, { status: 503 });
   } else if (backend?.id === "RCN" || isReverse) {
     requests.push({ path: url.pathname + url.search, method: request.method, body: request.postData });
     if (request.method === "OPTIONS") {
@@ -249,23 +256,20 @@ try {
   await evaluate("el('searchBtn').click()");
   await check("el('stats').textContent.includes('Mediana cena/m² gruntu')");
   assert.ok(requests.some(({ path }) => path.includes("land_record_mode=unbuilt_land")));
-  await check("el('summaryNote').textContent.includes('Stawka dostępna dla 11 z 12')");
-  await check("el('resultsTable').textContent.includes('Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki')");
+  await check("el('status').textContent.includes('Wykluczone: 1') && el('status').textContent.includes('Cena z aktu lub nieruchomości')");
+  await check("el('resultsTable').tBodies[0].rows.length === 11");
+  await check("el('rcn-map-count').textContent.includes('W analizie 11')");
   await evaluate("el('exportBtn').click()");
-  await check("el('status').textContent.includes('Wyeksportowano XLSX: 12')");
+  await check("el('status').textContent.includes('Wyeksportowano XLSX: 11')");
   const landExport = requests.filter(({ path, method }) => path === "/api/export_current.xlsx" && method === "POST").at(-1);
   const landRows = JSON.parse(landExport.body).records;
-  assert.equal(landRows.find((row) => row.price === 900000).price_m2, null);
-  assert.equal(landRows.filter((row) => row.price_m2 != null).length, 11);
-  await evaluate(`[...el('resultsTable').querySelectorAll('.result-row')]
-    .find((row) => row.textContent.includes('Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki'))
-    ?.scrollIntoView({ block: 'center' })`);
+  assert.equal(landRows.length, 11);
+  assert.ok(landRows.every((row) => row.price_m2 > 0 && row.price !== 900000));
+  await evaluate("el('stats').scrollIntoView({ block: 'center' })");
   await capture("rcn-grunt-weryfikacja.png");
-  await evaluate(`[...el('resultsTable').querySelectorAll('.result-row')]
-    .find((row) => row.textContent.includes('Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki'))
-    ?.querySelector('input.exclude-row').click()`);
+  await evaluate("el('resultsTable').querySelector('input.exclude-row').click()");
   await check("el('resultsTable').querySelectorAll('.result-row.excluded').length === 1");
-  await check("el('summaryNote').textContent.includes('Stawka dostępna dla 11 z 11')");
+  await check("el('rcn-map-count').textContent.includes('W analizie 10')");
   await evaluate("el('price_m2_max').value = '200'");
   await evaluate("el('similarBtn').click()");
   await check("el('resultsTable').tBodies[0].rows.length === 2");
@@ -307,6 +311,8 @@ try {
   assert.ok(await evaluate("document.documentElement.scrollWidth <= window.innerWidth"));
   await evaluate("document.querySelector('[data-module-link=start]').click()");
   await check("!document.querySelector('[data-rcn]')");
+  await check("document.querySelector('#start-form') !== null");
+  await delay(350); // Allow pending Start fixtures to settle before the route aborts them.
   await evaluate("document.querySelector('[data-module-link=rcn]').click()");
   await check("el('map')?.classList.contains('leaflet-container')");
   assert.deepEqual(unexpected, []);
