@@ -4,6 +4,8 @@ Aktualizacja: 2026-12-02. Bieżący stan i kolejka akceptacji. Starsze raporty d
 
 ## Kolejka akceptacji
 
+Gałąź `feat/pdf-dane-lokalu` dodaje w Starcie opcjonalny numer lokalu i pozwala dołączyć dane weryfikacji do PDF Analizy działki. [Podgląd i testy](../reports/pdf-dane-lokalu.md).
+
 Gałąź `fix/ladowanie-porownania-ortofotomap` ogranicza żądania porównania do widocznych kafelków. Przerywa zawieszone odczyty i ponawia brakujące kafelki. [Pomiary i odbiór](../reports/ladowanie-porownania-ortofotomap.md).
 
 [PR #69](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/69) z wyborem dwóch lat i separatorem scalono oraz opublikowano na Renderze jako `541d6ad`. [Scenariusz odbioru porównania](../reports/porownanie-ortofotomap.md).

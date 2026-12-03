@@ -671,4 +671,8 @@
 .dzialki-pdf li { margin-bottom: .35rem; }
 .dzialki-pdf button { margin: .2rem; }
 .dzialki-pdf li button { padding: .35rem .6rem; min-height: 2rem; }
+.dzialki-pdf-unit { margin: .75rem 0 .45rem; overflow-wrap: anywhere; }
+.dzialki-pdf-unit label { display: flex; align-items: baseline; gap: .45rem; font-weight: 650; }
+.dzialki-pdf-unit input { flex: 0 0 auto; margin: 0; }
+.dzialki-pdf-unit p { margin: .22rem 0 0 1.3rem; }
 .dzialki-map-menu { max-height: calc(100dvh - 12px); overflow-y: auto; }

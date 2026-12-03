@@ -363,6 +363,10 @@ Analiza działki może zaznaczyć parcelę w punkcie dokładnego adresu ze Start
 
 Zapis widoku czeka na aktywne warstwy do 42 sekund. Rozróżnia opóźnienie kafelków od niepełnego pokrycia usług. Po przekroczeniu limitu zapisuje dostępny obraz i wymienia braki. Zmiana widoku podczas oczekiwania anuluje zapis. [Odbiór](reports/pdf-czekaj-na-warstwy.md).
 
+## D61 — Dane lokalu w PDF Analizy działki (2026-12-03)
+
+Start przechowuje opcjonalny numer lokalu w bieżącej karcie, poza lokalizacją używaną do wyszukiwania. PDF Analizy działki może zawierać adres, dane Klimady i zapis świadectwa ze Startu. Dołączenie włącza się domyślnie, gdy punkt adresowy należy do jedynej działki dodanej do raportu. [Odbiór](reports/pdf-dane-lokalu.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

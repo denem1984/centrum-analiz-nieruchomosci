@@ -1,6 +1,6 @@
 import { addDashboardIcon } from "../dashboard-icons.js";
-import { CLIMATE_SCOPE, ENERGY_FIELDS, ENERGY_REGISTER, ENERGY_SCOPES, KLIMADA_PORTAL,
-  climateRows, energyRows, propertyVerification } from "./property-verification.js";
+import { CLIMATE_SCOPE, ENERGY_FIELDS, ENERGY_REGISTER, ENERGY_SCOPES, KLIMADA_PORTAL, MAX_UNIT_NUMBER_LENGTH,
+  buildingAddress, climateRows, energyRows, propertyVerification } from "./property-verification.js";
 
 export function mountVerification(container, store = propertyVerification) {
   const document = container.ownerDocument;
@@ -36,6 +36,20 @@ export function mountVerification(container, store = propertyVerification) {
   addDashboardIcon(title, "check");
   const empty = add(card, "p", "Ustal lokalizację, aby sprawdzić gminę.");
   const content = add(card, "div");
+  const unitBlock = add(content, "div");
+  const unitLabel = add(unitBlock, "label", "Numer lokalu (opcjonalny)");
+  const unitNumberInput = add(unitLabel, "input");
+  unitNumberInput.id = "start-unit-number";
+  unitNumberInput.type = "text";
+  unitNumberInput.maxLength = MAX_UNIT_NUMBER_LENGTH;
+  unitNumberInput.autocomplete = "off";
+  const unitHint = add(unitBlock, "p", "Do raportu. Numer lokalu nie wpływa na wyszukiwanie ani położenie na mapie.");
+  unitHint.id = "start-unit-number-hint";
+  unitNumberInput.setAttribute("aria-describedby", unitHint.id);
+  unitNumberInput.addEventListener("change", () => {
+    store.setUnitNumber(unitNumberInput.value);
+    unitNumberInput.value = store.get().state?.unitNumber ?? "";
+  });
   add(content, "h4", "Ryzyko klimatyczne");
   const climateScope = add(content, "p", CLIMATE_SCOPE);
   const risk = add(content, "ul");
@@ -69,7 +83,7 @@ export function mountVerification(container, store = propertyVerification) {
   const fields = add(form, "div");
   field(fields, "number", "Numer świadectwa", "text", 70);
   field(fields, "address", "Adres ze świadectwa", "text", 180);
-  const unit = field(fields, "unitNumber", "Numer lokalu", "text", 24);
+  const unit = field(fields, "unitNumber", "Numer lokalu ze świadectwa", "text", MAX_UNIT_NUMBER_LENGTH);
   const dates = add(fields, "div");
   dates.className = "property-verification-fields";
   field(dates, "issued", "Wystawiono", "date");
@@ -105,19 +119,24 @@ export function mountVerification(container, store = propertyVerification) {
     store.clearEnergy();
     feedback.textContent = "Usunięto zapis z raportu.";
   });
-  let lastLocation, lastEnergy;
+  let lastLocation, lastEnergy, lastUnitNumber;
   function render(location, state) {
     empty.hidden = Boolean(location);
     content.hidden = !location;
     if (!location) return;
-    const { climate, energy, demo } = state;
+    const { climate, energy, demo, unitNumber } = state;
+    const selected = buildingAddress(location);
+    unitBlock.hidden = location.kind !== "adres" || !selected;
+    if (lastLocation !== location || document.activeElement !== unitNumberInput) unitNumberInput.value = unitNumber;
     climateScope.textContent = CLIMATE_SCOPE + (demo ? " · dane przykładowe" : "");
     list(risk, climateRows(climate));
     retry.hidden = !climate?.hazards.some(({ level }) => level === null);
-    if (lastLocation === location && lastEnergy === energy) return;
-    const selected = location.place && location.street?.number
-      ? location.place.name + ", " + location.street.name + " " + location.street.number : "";
-    const data = { address: selected, ...energy, ...energy?.values };
+    if (lastLocation === location && lastEnergy === energy) {
+      if (!energy && (!unit.value || unit.value === lastUnitNumber)) unit.value = unitNumber;
+      lastUnitNumber = unitNumber;
+      return;
+    }
+    const data = { address: selected, unitNumber, ...energy, ...energy?.values };
     for (const [id, input] of Object.entries(inputs)) {
       const value = data[id];
       input.value = typeof value === "number" ? String(value).replace(".", ",") : value ?? "";
@@ -131,6 +150,7 @@ export function mountVerification(container, store = propertyVerification) {
     showFields();
     lastLocation = location;
     lastEnergy = energy;
+    lastUnitNumber = unitNumber;
   }
   const unsubscribe = store.subscribe(render);
   const { location, state } = store.get();

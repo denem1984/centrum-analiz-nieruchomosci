@@ -21,6 +21,7 @@ export const ENERGY_SCOPES = Object.freeze({
   unconfirmed: "Brak potwierdzonego świadectwa",
   vacant: "Nie dotyczy – grunt niezabudowany",
 });
+export const MAX_UNIT_NUMBER_LENGTH = 24;
 const dateInWarsaw = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" });
 const displayDate = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeZone: "Europe/Warsaw" });
 const displayNumber = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 10 });
@@ -99,16 +100,25 @@ function isoDate(raw) {
   return !Number.isNaN(+value) && value.toISOString().slice(0, 10) === raw;
 }
 
+export function buildingAddress(location) {
+  if (!location?.place || !location.street?.number) return "";
+  return location.place.name + ", " + location.street.name + " " + location.street.number;
+}
+
+function tidyText(value) {
+  return String(value ?? "").trim().replace(/\s+/g, " ");
+}
+
 export function parseEnergy(raw, checkedOn = today()) {
   const scope = raw.scope;
   if (!Object.hasOwn(ENERGY_SCOPES, scope)) throw new Error("Wybierz wynik weryfikacji świadectwa.");
   if (scope === "vacant" || scope === "unconfirmed") return { scope, checkedOn };
-  const tidy = (id) => String(raw[id] ?? "").trim().replace(/\s+/g, " ");
+  const tidy = (id) => tidyText(raw[id]);
   const number = tidy("number"), address = tidy("address"), unitNumber = tidy("unitNumber");
   const issued = tidy("issued"), validUntil = tidy("validUntil");
   if (!/^[\p{L}\p{N}][\p{L}\p{N} ._/-]{1,69}$/u.test(number)) throw new Error("Podaj numer świadectwa zgodny z rejestrem.");
   if (!address || address.length > 180) throw new Error("Podaj adres ze świadectwa.");
-  if (scope === "unit" && (!unitNumber || unitNumber.length > 24)) throw new Error("Podaj numer lokalu ze świadectwa.");
+  if (scope === "unit" && (!unitNumber || unitNumber.length > MAX_UNIT_NUMBER_LENGTH)) throw new Error("Podaj numer lokalu ze świadectwa.");
   if (!isoDate(issued) || !isoDate(validUntil) || issued > checkedOn || issued > validUntil) {
     throw new Error("Sprawdź datę wystawienia i termin ważności świadectwa.");
   }
@@ -179,11 +189,16 @@ export function createPropertyVerification({ client = createClimateClient() } = 
       revision += 1;
       key = next;
       current = next ? location : null;
-      state = current ? { climate: null, energy: null, demo } : null;
+      state = current ? { climate: null, energy: null, demo, unitNumber: "" } : null;
       if (current) void checkClimate();
       else for (const listener of listeners) listener(null, null);
     },
     retryClimate: checkClimate,
+    setUnitNumber(value) {
+      if (current?.kind !== "adres" || !buildingAddress(current)) return;
+      const unitNumber = tidyText(value).slice(0, MAX_UNIT_NUMBER_LENGTH);
+      if (state.unitNumber !== unitNumber) update({ unitNumber });
+    },
     saveEnergy(raw) {
       if (!current) return;
       const energy = parseEnergy(raw);

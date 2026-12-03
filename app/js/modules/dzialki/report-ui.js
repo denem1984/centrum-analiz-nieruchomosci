@@ -1,5 +1,7 @@
+import { encodeContext } from "../../context.js";
+import { propertyVerification } from "../../location/property-verification.js";
 import { getDzialkiState } from "./state.js";
-import { collectReportParcel, reportMapLayers, reportMapLegends } from "./report-data.js";
+import { collectReportParcel, parcelUnitReport, reportMapLayers, reportMapLegends } from "./report-data.js";
 import { captureReportMap } from "./report-snapshot.js";
 import { downloadParcelPdf } from "./report-pdf.js";
 import { waitForReportLayers } from "./report-readiness.js";
@@ -7,9 +9,11 @@ import { waitForReportLayers } from "./report-readiness.js";
 // Draft belongs to the current application session, including tab changes (D15).
 const parcels = [];
 const snapshots = [];
+let unitChoice = { key: null, checked: false };
 
 export function mountParcelPdf(container, { getMapNode, getViewKey, getLayerStates, planningHelp,
-  readParcel = collectReportParcel, capture = captureReportMap, download = downloadParcelPdf }) {
+  readParcel = collectReportParcel, capture = captureReportMap, download = downloadParcelPdf,
+  verification = propertyVerification }) {
   const { ownerDocument: document } = container;
   const lifetime = new AbortController();
   let busy = false;
@@ -41,8 +45,24 @@ export function mountParcelPdf(container, { getMapNode, getViewKey, getLayerStat
   parcelList.id = "dzialki-pdf-parcels";
   snapshotList.id = "dzialki-pdf-snapshots";
   root.append(node("h4", "Działki"), parcelList, node("h4", "Widoki mapy"), snapshotList);
+  const unitBlock = node("div");
+  unitBlock.className = "dzialki-pdf-unit";
+  const unitLabel = node("label");
+  const includeUnit = node("input");
+  includeUnit.type = "checkbox";
+  includeUnit.id = "dzialki-pdf-include-unit";
+  includeUnit.setAttribute("aria-describedby", "dzialki-pdf-unit-address dzialki-pdf-unit-hint");
+  includeUnit.addEventListener("change", () => { unitChoice.checked = includeUnit.checked; });
+  unitLabel.append(includeUnit, node("span", "Dołącz dane lokalu ze Startu"));
+  const unitAddress = node("p"), unitHint = node("p");
+  unitAddress.id = "dzialki-pdf-unit-address";
+  unitHint.id = "dzialki-pdf-unit-hint";
+  unitBlock.append(unitLabel, unitAddress, unitHint);
+  root.append(unitBlock);
   const save = button(root, "dzialki-pdf-save", "Pobierz PDF", () => run("Tworzenie PDF…", async () => {
-    await download(parcels, snapshots, lifetime.signal);
+    const { location, state } = verification.get();
+    const unit = !unitBlock.hidden && includeUnit.checked ? parcelUnitReport(location, state) : null;
+    await download(parcels, snapshots, lifetime.signal, unit);
     return "PDF gotowy do pobrania.";
   }, "Nie udało się utworzyć PDF. Spróbuj ponownie."));
   const clear = button(root, "dzialki-pdf-clear", "Wyczyść listę", () => {
@@ -73,12 +93,31 @@ export function mountParcelPdf(container, { getMapNode, getViewKey, getLayerStat
       list.append(li);
     }
   }
+  function renderUnit() {
+    const { location, state } = verification.get();
+    const unit = parcelUnitReport(location, state);
+    unitBlock.hidden = !unit;
+    if (!unit) {
+      unitChoice = { key: null, checked: false };
+      return;
+    }
+    const addressContext = encodeContext(location).encoded;
+    const match = parcels.length === 1 && parcels[0].addressContext === addressContext;
+    const key = JSON.stringify([addressContext, state.unitNumber, parcels.map(parcel => parcel.id), match]);
+    if (unitChoice.key !== key) unitChoice = { key, checked: match };
+    includeUnit.checked = unitChoice.checked;
+    includeUnit.disabled = busy || save.disabled;
+    unitAddress.textContent = unit.address;
+    unitHint.textContent = match ? "Punkt adresowy leży na działce dodanej do raportu."
+      : "Zaznacz, jeśli raport dotyczy działki lub widoku mapy dla tego adresu.";
+  }
   function render() {
     add.disabled = busy || !getDzialkiState().selectedParcel;
     addMap.disabled = busy || !getMapNode();
     save.disabled = clear.disabled = busy || (!parcels.length && !snapshots.length);
     renderList(parcelList, parcels, "parcel", parcel => parcel.id);
     renderList(snapshotList, snapshots, "map", (map, i) => "Widok " + (i + 1) + " · " + map.layers[0] + (map.notices.length ? " · niepełny" : ""));
+    renderUnit();
   }
   async function run(progress, operation, failure) {
     if (busy || lifetime.signal.aborted) return;
@@ -97,12 +136,16 @@ export function mountParcelPdf(container, { getMapNode, getViewKey, getLayerStat
   }
   function addParcel(input) {
     return run("Pobieranie danych działki do raportu…", async () => {
-      const parcel = await readParcel({ ...input, signal: lifetime.signal });
+      const { location } = verification.get();
+      const point = location?.kind === "adres" ? location.point : null;
+      const addressPoint = point?.role === "address" ? { lat: point.lat, lng: point.lon } : undefined;
+      const parcel = await readParcel({ ...input, addressPoint, signal: lifetime.signal });
       lifetime.signal.throwIfAborted();
       if (!parcel) return "Nie znaleziono działki w tym miejscu.";
+      const entry = { ...parcel, addressContext: parcel.matchesAddress ? encodeContext(location).encoded : null };
       const existing = parcels.findIndex(item => item.id === parcel.id);
-      if (existing >= 0) parcels[existing] = parcel;
-      else parcels.push(parcel);
+      if (existing >= 0) parcels[existing] = entry;
+      else parcels.push(entry);
       return "Działka " + parcel.id + " jest na liście raportu.";
     }, "Nie udało się pobrać działki do raportu. Spróbuj ponownie.");
   }
@@ -129,6 +172,7 @@ export function mountParcelPdf(container, { getMapNode, getViewKey, getLayerStat
       return map.notices.length ? "Dodano niepełny widok mapy. PDF wskaże braki." : "Dodano widok mapy do raportu.";
     }, "Nie udało się zapisać widoku mapy. Spróbuj ponownie po wczytaniu warstw.");
   }
+  const unsubscribe = verification.subscribe(renderUnit);
   render();
-  return { refresh: render, addParcel, addSnapshot, cleanup() { lifetime.abort(); } };
+  return { refresh: render, addParcel, addSnapshot, cleanup() { lifetime.abort(); unsubscribe(); } };
 }

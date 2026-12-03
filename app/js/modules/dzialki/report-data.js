@@ -1,5 +1,6 @@
 import { buildMapClickFeatureInfoUrl } from "./egib-layers.js";
-import { parseKiegFeatureInfo, readKiegParcelId, interiorPoint } from "./egib.js";
+import { parseKiegFeatureInfo, readKiegParcelId, interiorPoint, parcelContainsPoint } from "./egib.js";
+import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRows } from "../../location/property-verification.js";
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
@@ -23,7 +24,7 @@ const POG_SYMBOLS = [
   ["SK", "komunikacyjna"],
 ];
 
-export async function collectReportParcel({ selection, point, signal, fetchImpl = globalThis.fetch }) {
+export async function collectReportParcel({ selection, point, addressPoint, signal, fetchImpl = globalThis.fetch }) {
   const api = createSearchApi({ fetchImpl, timeoutMs: 20000, retries: 0 });
   let id = selection?.parcel?.id;
   let xml;
@@ -70,6 +71,7 @@ export async function collectReportParcel({ selection, point, signal, fetchImpl 
   const area = recordedArea || (approximateArea > 0 ? "ok. " + Math.round(approximateArea).toLocaleString("pl-PL") + " m² (z geometrii)" : "");
   return {
     id,
+    matchesAddress: Boolean(addressPoint && parcelContainsPoint(geometry, addressPoint)),
     fields: [
       ["Województwo", selection?.voivodeshipName || names.voivodeshipName],
       ["Powiat", selection?.countyName || names.countyName],
@@ -81,6 +83,26 @@ export async function collectReportParcel({ selection, point, signal, fetchImpl 
       ["Klasoużytki", egib?.classUse?.map(item => [item.code, item.description].filter(Boolean).join(" - ")).join(", ")],
       ["Zagospodarowanie (MPZP)", plan.filter(Boolean).join("\n") || "Sprawdzone źródła nie zwróciły szczegółów. Rysunek MPZP może nadal pokazywać plan."],
     ],
+  };
+}
+
+export function parcelUnitReport(location, verification) {
+  const address = location?.kind === "adres" ? buildingAddress(location) : "";
+  if (!address || !verification) return null;
+  const { climate, energy, unitNumber, demo } = verification;
+  const differentUnit = unitNumber && energy?.scope === "unit"
+    && energy.unitNumber.toLocaleLowerCase("pl") !== unitNumber.toLocaleLowerCase("pl");
+  const gmina = location.canonicalGmina ?? location.gmina;
+  return {
+    address: address + (unitNumber ? " · lokal " + unitNumber : ""),
+    climateTitle: "Klimada 2.0 · " + CLIMATE_SCOPE + (demo ? " · dane przykładowe" : ""),
+    climate: climate ? climateRows(climate) : [
+      gmina.name + " · TERYT " + gmina.terc7,
+      ...CLIMATE_HAZARDS.map(({ label }) => label + " · Brak danych przy zapisie PDF"),
+    ],
+    energy: differentUnit
+      ? ["Świadectwo energetyczne · zapis dotyczy innego numeru lokalu. Brak danych dla tego lokalu."]
+      : energyRows(energy),
   };
 }
 

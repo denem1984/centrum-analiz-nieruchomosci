@@ -29,7 +29,7 @@ function loadFont() {
   return fontTask;
 }
 
-export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date()) {
+export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date(), unitReport = null) {
   if (!parcels.length && !snapshots.length) throw new Error("Raport jest pusty.");
   const doc = new JsPDF({ unit: "mm", format: "a4", compress: true, putOnlyUsedFonts: true });
   doc.setProperties({ title: "Raport o nieruchomości", author: "Centrum Analiz Nieruchomości" });
@@ -107,8 +107,20 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
       y += 5;
     }
   }
+  if (unitReport) {
+    ensureSpace(31);
+    title("Lokal mieszkalny");
+    paragraph("Adres: " + unitReport.address);
+    ensureSpace(16);
+    paragraph(unitReport.climateTitle, { size: 11, color: "#084b5b" });
+    for (const row of unitReport.climate) paragraph(row);
+    ensureSpace(14);
+    for (const [index, row] of unitReport.energy.entries()) {
+      paragraph(row, index === 0 ? { size: 11, color: "#084b5b" } : {});
+    }
+  }
   for (const [index, map] of snapshots.entries()) {
-    if (parcels.length || index > 0) nextPage();
+    if (parcels.length || unitReport || index > 0) nextPage();
     title("Widok mapy " + (index + 1));
     paragraph("Włączone warstwy: " + map.layers.join(", "), { size: 9 });
     for (const notice of map.notices) paragraph(notice, { size: 9, color: "#8a4b08" });
@@ -146,8 +158,8 @@ export async function loadPdfResources(signal) {
   return { JsPDF, font };
 }
 
-export async function downloadParcelPdf(parcels, snapshots, signal) {
+export async function downloadParcelPdf(parcels, snapshots, signal, unitReport) {
   const { JsPDF, font } = await loadPdfResources(signal);
-  const doc = createParcelPdf(JsPDF, font, parcels, snapshots);
+  const doc = createParcelPdf(JsPDF, font, parcels, snapshots, new Date(), unitReport);
   doc.save("raport-nieruchomosc-" + new Date().toISOString().slice(0, 10) + ".pdf");
 }

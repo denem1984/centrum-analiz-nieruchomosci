@@ -97,6 +97,7 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   assert.doesNotMatch(climate.textContent, /spełnia|próg/i);
   assert.match(fake.window.location.hash, /\?ctx=/);
   const { contextStore } = await import("../app/js/context.js");
+  const { propertyVerification } = await import("../app/js/location/property-verification.js");
   const field = id => fake.document.getElementById("start-" + id);
   const change = (id, value, event = "change") => { field(id).value = value; field(id).dispatch(event); };
   const turn = () => new Promise(resolve => setImmediate(resolve));
@@ -114,6 +115,15 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   field("form").dispatch("submit");
   await turn();
   assert.equal(contextStore.get().street?.number, "1A", field("status").textContent);
+  const addressContext = contextStore.get();
+  const addressHash = fake.window.location.hash;
+  assert.equal(field("unit-number").parentElement.parentElement.hidden, false);
+  change("unit-number", " 12B ");
+  assert.equal(propertyVerification.get().state.unitNumber, "12B");
+  assert.equal(field("unit-number").value, "12B");
+  assert.equal(field("energy-unitNumber").value, "12B");
+  assert.equal(contextStore.get(), addressContext);
+  assert.equal(fake.window.location.hash, addressHash);
   change("street", "");
   assert.equal(field("house").value, "");
   assert.equal(field("street-filter").value, "");
@@ -121,6 +131,8 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   field("form").dispatch("submit");
   await turn();
   assert.equal(contextStore.get().kind, "miejscowosc");
+  assert.equal(field("unit-number").parentElement.parentElement.hidden, true);
+  assert.equal(propertyVerification.get().state.unitNumber, "");
   assert.equal(contextStore.get().place.simc7, "0000011");
   assert.equal(contextStore.get().street, undefined);
   const contextHash = fake.window.location.hash;
