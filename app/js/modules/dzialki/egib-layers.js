@@ -3,7 +3,7 @@ import { checkBackend, getBackendStatus, subscribeBackendStatus } from "../../he
 import { addDashboardIcon } from "../../dashboard-icons.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { KIEG_ENDPOINT, parseKiegFeatureInfo, readKiegParcelId, parcelContainsPoint } from "./egib.js";
-import { mapPopupOptions } from "./map-popup.js";
+import { mapPopupOptions } from "../../location/map-popup.js";
 import { createSearchApi } from "./search.js";
 import { attachTileRetry, resolveTileRetryConfig } from "./tile-retry.js";
 

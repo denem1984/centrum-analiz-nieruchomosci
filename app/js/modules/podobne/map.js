@@ -2,6 +2,7 @@ import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW } from "../../location/map-view.js";
 import { PHOTO_BASES } from "../../location/imagery.js";
 import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.js";
+import { fitOpenMapPopup, mapPopupOptions } from "../../location/map-popup.js";
 import { demoMapLayer } from "./demo.js";
 
 const number = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 });
@@ -45,6 +46,7 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
   const map = L.map(element, { ...MAP_ZOOM_OPTIONS, trackResize: typeof ResizeObserver !== "function" })
     .setView(center, zoom);
   enablePreciseMapZoom(map);
+  fitOpenMapPopup(map);
   L.control.scale({ imperial: false }).addTo(map);
   const content = L.layerGroup().addTo(map);
   const leaders = L.layerGroup().addTo(map);
@@ -54,6 +56,7 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
   let demoBase;
   let lastProperties = [];
   let lastOptions = {};
+  let subjectMarker, lastSubject;
 
   function lineStyle() {
     return { color: satellite ? "#fff" : "#174856", interactive: false };
@@ -103,6 +106,9 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
     lastOptions = options;
     const valid = properties.filter(({ location }) => location);
     const subject = properties[0]?.location;
+    const reopen = subject && subject === lastSubject && subjectMarker?.isPopupOpen?.();
+    lastSubject = subject;
+    subjectMarker = null;
     content.clearLayers();
     connections = [];
     for (const property of valid) {
@@ -119,7 +125,11 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
         onPick(id);
         if (!subjectPoint) map.setView(point, Math.max(map.getZoom(), 14), { animate: false });
       });
-      if (subjectPoint) marker.bindPopup(labelNode(document, "similar-subject-popup", [location.title, location.detail].filter(Boolean)), { autoPan: false });
+      if (subjectPoint) {
+        subjectMarker = marker;
+        marker.bindPopup(labelNode(document, "similar-subject-popup", [location.title, location.detail].filter(Boolean)), mapPopupOptions(map));
+        if (reopen) marker.openPopup();
+      }
       if (options.lines && subject && !subjectPoint) {
         L.polyline([subject.point, point], { ...lineStyle(), dashArray: "6 6", weight: 2 }).addTo(content);
         const middle = map.layerPointToLatLng(map.latLngToLayerPoint(subject.point).add(map.latLngToLayerPoint(point)).divideBy(2));

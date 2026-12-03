@@ -20,7 +20,7 @@ import { mountMapTools } from "./map-tools.js";
 import { mountParcelPdf } from "./report-ui.js";
 import { EGiB_LABELS, reportMapLayers } from "./report-data.js";
 import { reportTileState } from "./report-readiness.js";
-import { fitOpenMapPopup } from "./map-popup.js";
+import { fitOpenMapPopup } from "../../location/map-popup.js";
 import { addDashboardIcon } from "../../dashboard-icons.js";
 
 const STATUS_LABELS = Object.freeze({

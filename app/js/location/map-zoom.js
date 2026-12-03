@@ -47,7 +47,7 @@ export function enablePreciseMapZoom(map) {
     const unitsPerStep = DELTA_PER_STEP[event.deltaMode] ?? DELTA_PER_STEP[0];
     // Some platforms deliver shifted wheel motion as a horizontal delta.
     const delta = event.deltaY || event.deltaX;
-    if (!Number.isFinite(delta) || !delta || event.target?.closest?.(".leaflet-control")) return;
+    if (!Number.isFinite(delta) || !delta || event.target?.closest?.(".leaflet-control, .leaflet-popup")) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (event.timeStamp - lastWheel > GESTURE_GAP_MS) movement = 0;
