@@ -93,3 +93,11 @@
   .shared-start-map.dashboard-card { position: static; }
   #start-map { height: clamp(19rem, 56vh, 32rem); }
 }
+
+@media (max-width: 38rem), (any-pointer: coarse) {
+  .shared-start-form select,
+  .shared-start-form input:not([type="checkbox"]),
+  .shared-start-form button,
+  .shared-start-form .shared-check,
+  .property-verification :is(input, select, button) { min-height: 44px; }
+}
