@@ -384,6 +384,10 @@ Nachylenie w procentach jest oddzielną, domyślnie wyłączoną warstwą z sze�
 
 Lokalny podgląd może wysyłać nagłówek CSP Report-Only. Scenariusze Edge zapisują naruszenia podczas testów z atrapami usług. Decyzja o egzekwowaniu polityki na Renderze wymaga osobnego sprawdzenia źródeł gminnych i historycznych narzędzi HTML. [Polityka i wyniki](docs/hosting-headers.md).
 
+## D65 — Rysunek MPZP w PDF podczas animacji kafelków (2026-12-04)
+
+Zapis obrazu korzysta z przezroczystości warstwy dla gotowych kafelków MPZP rysowanych na canvasie. Przejściowa przezroczystość kafelka w animacji Leaflet nie decyduje o obrazie raportu. Nadal rozróżniamy kafelki w trakcie pobierania, puste rastry i rysunki zasłonięte przez inne warstwy.
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

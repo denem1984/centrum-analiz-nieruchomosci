@@ -67,8 +67,21 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
     try {
       fill(tile(200, null, true), 0, 0, 100, 80, "#fff");
       const mpzp = tile(400, "mpzp");
+      const layer = document.createElement("div");
+      layer.className = "leaflet-layer";
+      layer.style.opacity = "0.6";
+      mpzp.replaceWith(layer);
+      layer.append(mpzp);
+      mpzp.style.opacity = "0";
+      mpzp.dataset.tileState = "loaded";
+      mpzp.dataset.planningPending = "false";
       const noPlan = await captureReportMap(frame, signal);
-      fill(mpzp, 5, 5, 25, 30, "#aaa");
+      fill(mpzp, 5, 5, 25, 30, "#f00");
+      mpzp.dataset.tileState = "loading";
+      mpzp.dataset.planningPending = "true";
+      const pendingPlan = await captureReportMap(frame, signal);
+      mpzp.dataset.tileState = "loaded";
+      mpzp.dataset.planningPending = "false";
       fill(tile(401, "pogAdopted"), 50, 5, 30, 30, "#cce");
       const plan = await captureReportMap(frame, signal);
       const cover = tile(425);
@@ -96,19 +109,26 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
       const paintedContext = painted.getContext("2d");
       paintedContext.drawImage(screenshot, 0, 0);
       const pixel = [...paintedContext.getImageData(24, 24, 1, 1).data];
+      screenshot.src = plan.image;
+      await screenshot.decode();
+      paintedContext.drawImage(screenshot, 0, 0);
+      const mpzpPixel = [...paintedContext.getImageData(32, 32, 1, 1).data];
       screenshot.src = popupMap.image;
       await screenshot.decode();
       paintedContext.drawImage(screenshot, 0, 0);
       const popupText = [...paintedContext.getImageData(92, 82, 72, 32).data].some((value, i) => i % 4 === 0 && value < 170);
       const progressPixel = [...paintedContext.getImageData(4, 88, 1, 1).data];
       return { empty: noPlan.visiblePlanningLayers, visible: plan.visiblePlanningLayers,
-        covered: ownership.visiblePlanningLayers, pixel, popupText, progressPixel };
+        covered: ownership.visiblePlanningLayers, pending: pendingPlan.visiblePlanningLayers,
+        mpzpPixel, pixel, popupText, progressPixel };
     } finally { frame.remove(); }
   })()`);
   assertions.push(
     { name: "Legenda korzysta z widocznego MPZP i POG, a pomija pusty lub zasłonięty raster",
       pass: JSON.stringify(coverage.empty) === "[]" && JSON.stringify(coverage.visible) === '["mpzp","pogAdopted"]'
         && JSON.stringify(coverage.covered) === '["pogAdopted"]' },
+    { name: "Gotowy MPZP jest zapisany z przezroczystością warstwy mimo zatrzymanego pojawiania się kafelka",
+      pass: coverage.pending.length === 0 && coverage.mpzpPixel.join(",") === "255,102,102,255" },
     { name: "PNG raportu zachowuje filtr kontrastu warstwy", pass: coverage.pixel.join(",") === "0,0,0,255" },
     { name: "PNG raportu zawiera treść popupu i pomija komunikat zapisu", pass: coverage.popupText && coverage.progressPixel.join(",") === "255,255,255,255" },
   );

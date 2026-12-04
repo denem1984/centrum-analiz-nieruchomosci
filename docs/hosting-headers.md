@@ -15,7 +15,7 @@ W Edge otwórz DevTools → Console. Oba scenariusze zapisują zdarzenia `securi
 
 [FAKT] 4 grudnia 2026 na bazie `eb3c2e4` przeszły Start, Działki, RCN, Oferty, Podobne, Gminy, Raport i ekran wejścia do Narzędzi. Sprawdzono Word RCN z Ofertami i bez nich, XLSX Ofert, PDF działki z danymi lokalu i bez nich, PDF Gmin i PDF zbiorczy. Oddzielny test przeszedł ścieżkę Word i XLSX RCN przez atrapę API i potwierdził liczbę wybranych rekordów. Próba XLSX sprawdza pobranie odpowiedzi i parametry eksportu. Zawartość rzeczywistego skoroszytu zależy od backendu RCN. W obu scenariuszach Edge zapisał zero zdarzeń CSP.
 
-[NIEZWERYFIKOWANE] Pod CSP wciąż trzeba sprawdzić rzeczywiste odpowiedzi z gminnych WMS oraz otwieranie historycznych Narzędzi HTML w ramce. Test na fiksturach sprawdza lokalny nagłówek i zachowanie interfejsu. Nagłówki produkcyjne wymagają odrębnego odbioru.
+[FAKT] Na Renderze w trybie Report-Only Edge odczytał rzeczywiste WMS Marek i Krakowa. Otworzył również fikcyjny plik w formacie starszych Narzędzi HTML w osobnym oknie z izolowaną ramką. Skrypt w ramce odpowiedział w teście, a rejestr naruszeń testowanej strony pozostał pusty. Wynik dotyczy tych źródeł i pliku testowego. [Wyniki i ograniczenia](../reports/mpzp-widok-pdf.md).
 
 ## Polityka do wklejenia
 
