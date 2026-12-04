@@ -1,0 +1,11 @@
+# Podpowiedź dla pustego widoku KIUT w Analizie działki
+
+1. **Stan** — poprawka lokalna na gałęzi `fix/podpowiedz-kiut`, baza `44a555a`. Dostępny podgląd z nagłówkiem CSP Report-Only.
+2. **Zmiana** — po poprawnym wczytaniu widocznych kafelków KIUT aplikacja sprawdza ich część na mapie. Gdy wszystkie są przezroczyste, przy przełączniku pokazuje komunikat „Brak rysunku sieci w tym widoku. Przybliż mapę, aby sprawdzić szczegóły.”
+3. **Zachowanie przy błędzie** — podczas wczytywania i przy brakujących kafelkach nadal obowiązują zwykłe statusy. Jeżeli przeglądarka nie może odczytać obrazu, aplikacja nie uznaje go za pusty. Ponowienie po błędzie odczytu obrazu może użyć tego samego adresu bez trybu CORS. Wniosek nie dotyczy istnienia przyłącza w terenie.
+4. **[FAKT] Edge z oknem na rzeczywistych danych** — Piła, okolice mostu Bolesława Chrobrego. Zoom 18: 12/12 wczytanych obrazów, wszystkie puste, podpowiedź widoczna. Zoom 19: 16/16 wczytanych obrazów z rysunkiem, podpowiedź znika. Po powrocie do 18 pojawia się znowu. Po wyłączeniu KIUT status oznacza warstwę wyłączoną. Zrzuty obejrzano.
+5. **[FAKT] Regresja** — 248 testów w Node, w tym start z atrapą DOM i dwa przypadki KIUT. Scenariusz warstw tematycznych w Edge z atrapami przeszedł 12 asercji.
+6. **Adresy** — warstwa nadal korzysta z istniejącego WMS KIUT, GET, EPSG:3857 oraz PNG 256 × 256. Test dokładnego URL jest w `tests/dzialki-thematic.test.mjs`, zestawienie ze starym frontem w [raporcie warstwy](dzialki-kiut-pdf.md). Nie dochodzi nowa trasa ani dodatkowy odczyt do samego zbadania piksela.
+7. **Zakres operacji** — zmiany w Centrum, publiczne GET-y do istniejących tras w trakcie lokalnej próby. Dane i zrzuty pozostają poza repozytorium. Nagłówka produkcyjnego i wdrożenia nie zmieniano.
+8. **Odbiór ręczny** — w Analizie działki ustaw okolice mostu Bolesława Chrobrego w Pile (53.1508, 16.7385). W grupie „Infrastruktura i własność” zaznacz „Przyłącza i sieci – KIUT”. Na 18 odczytaj sugestię przy warstwie. Przybliż do 19 i sprawdź rysunek oraz zniknięcie sugestii.
+9. **Powtórka** — `node scripts/browser-smoke.mjs --headed --thematic-layers --offline-thematic --task kiut-podpowiedz` uruchamia scenariusz z atrapami. Dowody z rzeczywistych danych są w ignorowanym `.local-results/kiut-podpowiedz/edge/`.

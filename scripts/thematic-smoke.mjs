@@ -41,6 +41,11 @@ export async function runThematicSmoke({evaluate,command,sleep,origin,context,wa
     {name:"Legenda sieci i 16 grup rejestrowych",pass:state.groupCount>=25},
     {name:"Popup RWDZ zakończył sprawdzanie",pass:popup.popup.length===1&&["ready","empty"].includes(popup.popup[0].state)},
   ];
+  if (offline) {
+    const kiut = state.layers.find(layer => layer.id === "kiut");
+    assertions.push({name:"Pusty, poprawnie wczytany KIUT podpowiada przybliżenie",
+      pass:kiut?.state==="complete" && /Przybliż mapę/.test(kiut.text)});
+  }
   // RWDZ may return names. Keep only status and heading in live screenshots.
   if (!offline) await evaluate(`document.querySelectorAll('.dzialki-thematic-popup section > div').forEach(el=>{el.textContent='Szczegóły wpisu pominięte na zrzucie testowym.';})`);
   await capture("m4d3-thematic.png");

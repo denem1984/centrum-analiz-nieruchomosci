@@ -18,7 +18,7 @@ export function isLoadedKiegTileImage(image) {
   return Boolean(image?.complete && Number(image.naturalWidth) > 1 && Number(image.naturalHeight) > 1);
 }
 
-export function countVisibleKiegTiles(layers = [], map = null) {
+export function countVisibleKiegTiles(layers = [], map = null, onLoaded) {
   const activeLayers = layers.filter((layer) => layer && (!map || map.hasLayer?.(layer)));
   const bounds = map?.getContainer?.()?.getBoundingClientRect?.()
     ?? map?.container?.getBoundingClientRect?.()
@@ -29,14 +29,17 @@ export function countVisibleKiegTiles(layers = [], map = null) {
     for (const record of Object.values(layer._tiles ?? {})) {
       if (record?.current === false) continue;
       const image = record?.el ?? record?.tile ?? null;
+      const rect = bounds && image?.getBoundingClientRect?.();
       if (bounds && image?.getBoundingClientRect) {
-        const rect = image.getBoundingClientRect();
         if (!rect || rect.width <= 0 || rect.height <= 0
             || rect.right <= bounds.left || rect.left >= bounds.right
             || rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
       }
       total += 1;
-      if (isLoadedKiegTileImage(image) || (image?.localName === "canvas" && image.classList.contains("leaflet-tile-loaded"))) loaded += 1;
+      if (isLoadedKiegTileImage(image) || (image?.localName === "canvas" && image.classList.contains("leaflet-tile-loaded"))) {
+        loaded += 1;
+        onLoaded?.(image, rect, bounds);
+      }
     }
   }
   return Object.freeze({ active: activeLayers.length > 0, total, loaded, missing: total - loaded });

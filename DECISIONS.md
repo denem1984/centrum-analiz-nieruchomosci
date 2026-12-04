@@ -396,6 +396,10 @@ Pobieranie zdjęć porównawczych GUGiK nie wymaga klatek animacji przeglądarki
 
 Kliknięcie punktu RCN przewija wyłącznie wyniki w tabeli. W obu modułach długi popup ma pierwszeństwo przed przyciskami zoomu, a w RCN także przed legendą cen. [Próby i scenariusz odbioru](reports/audit-popupy-rcn-podobne.md).
 
+## D68 — Podpowiedź przy pustym widoku KIUT (2026-12-04)
+
+Analiza działki sugeruje większe przybliżenie po potwierdzeniu, że poprawnie wczytane kafelki są przezroczyste w widocznej części mapy. Status błędu pobierania zachowuje własny komunikat. [Wyniki z Piły](reports/kiut-podpowiedz.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

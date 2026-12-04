@@ -32,7 +32,7 @@ function png(width, height, transparent = false) {
   return image;
 }
 
-export function planningSmokeFixture(raw, { planningReview = false } = {}) {
+export function planningSmokeFixture(raw, { planningReview = false, transparentKiut = false } = {}) {
   const url = new URL(raw), params = url.searchParams;
   const request = (params.get("request") ?? params.get("REQUEST") ?? "").toLowerCase();
   const result = (type, body) => ({ responseCode: 200, responseHeaders: [
@@ -46,7 +46,8 @@ export function planningSmokeFixture(raw, { planningReview = false } = {}) {
   if (request === "getmap" || request === "getlegendgraphic" || /\.(png|jpg)$/.test(url.pathname) || url.hostname.includes("arcgisonline")) {
     const width = Number(params.get("width") ?? params.get("WIDTH")) || 256;
     const height = Number(params.get("height") ?? params.get("HEIGHT")) || 256;
-    const transparent = planningReview && url.pathname.includes("KrajowaIntegracjaEwidencjiGruntow");
+    const transparent = (planningReview && url.pathname.includes("KrajowaIntegracjaEwidencjiGruntow"))
+      || (transparentKiut && url.pathname.endsWith("/KrajowaIntegracjaUzbrojeniaTerenu"));
     return result("image/png", png(Math.min(1200, width), Math.min(1200, height), transparent));
   }
   if (url.pathname === "/api/wfs" || url.pathname === "/api/ownership-national") return json({ type: "FeatureCollection", features: [{ type: "Feature", properties: { id_dzialki: id, GRUPA_REJESTROWA:"7" }, geometry: {

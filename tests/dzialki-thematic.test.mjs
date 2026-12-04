@@ -109,6 +109,66 @@ test("cztery przełączniki startują wyłączone, raster ma monitor i cleanup, 
   dialog.dispatch("keydown",{key:"Escape"}); assert.equal(backdrop.hidden,true); assert.equal(fake.document.activeElement,button);
   fake.controller.cleanup(); assert.equal(fake.document.body.contains(backdrop),false);
 });
+test("KIUT proponuje przybliżenie tylko po potwierdzeniu pustych kafelków w widoku", (t) => {
+  const fake = setup(t);
+  const originalCreate = fake.document.createElement.bind(fake.document);
+  let sample;
+  fake.document.createElement = (tag) => {
+    const node = originalCreate(tag);
+    if (tag === "canvas") node.getContext = () => ({
+      drawImage(tile, left) {
+        if (tile.unreadable) throw new DOMException("Test CORS", "SecurityError");
+        sample = tile.inkX >= left;
+      },
+      getImageData: () => ({ data: [0, 0, 0, sample ? 255 : 0] }),
+    });
+    return node;
+  };
+  fake.map.container.getBoundingClientRect = () => ({ left: 128, top: 0, right: 384, bottom: 256 });
+  fake.change("kiut",true);
+  const layer = fake.layers[0], status = fake.status("kiut");
+  assert.equal(layer.options.crossOrigin,"anonymous");
+  const rect = left => ({ left, top: 0, right: left + 256, bottom: 256, width: 256, height: 256 });
+  const image = (left, inkX = -1) => ({
+    complete: true, naturalWidth: 256, naturalHeight: 256, inkX,
+    getBoundingClientRect: () => rect(left),
+  });
+  const first = image(0,40), second = image(256), outside = image(512,180);
+  second.complete = false;
+  layer._tiles.a = { current:true,el:first };
+  layer._tiles.b = { current:true,el:second };
+  layer._tiles.c = { current:true,el:outside };
+  layer.fire("tileload",{tile:first});
+  assert.equal(status.textContent,"Wczytywanie: 1/2");
+  second.complete = true;
+  layer.fire("tileload",{tile:second});
+  assert.match(status.textContent,/Kafelki wczytane: 2\/2.*Przybliż mapę/);
+  first.inkX = 201;
+  fake.map.fire("zoomend");
+  assert.equal(status.textContent,"Kafelki wczytane: 2/2");
+  first.inkX = -1;
+  second.unreadable = true;
+  fake.map.fire("moveend");
+  assert.equal(status.textContent,"Kafelki wczytane: 2/2");
+  fake.change("kiut",false);
+  assert.equal(status.dataset.state,"inactive");
+  assert.doesNotMatch(status.textContent,/Przybliż mapę/);
+});
+
+test("po błędzie odczytu KIUT ponawia ten sam URL bez trybu CORS", (t) => {
+  const fake = setup(t);
+  fake.change("kiut",true);
+  const layer = fake.layers[0], coords = { x: 1, y: 1, z: 18 };
+  const removals = [];
+  const tile = { dataset:{}, removeAttribute: name => removals.push(name) };
+  layer.getTileUrl = () => "https://example.test/kiut-tile";
+  layer.fire("tileerror",{tile,coords});
+  assert.doesNotMatch(fake.status("kiut").textContent,/Przybliż mapę/);
+  fake.tick(2000);
+  assert.deepEqual(removals,["src","crossorigin"]);
+  assert.equal(tile.src,"https://example.test/kiut-tile");
+});
+
 test("własność rozróżnia poprawny pusty wynik, niepełne grupy i błąd usługi",async (t) => {
   let mode = "empty";
   const fake = setup(t,{fetchImpl:async(url)=>({ok:mode!=="error",status:503,json:async()=>({type:"FeatureCollection",features:mode==="empty"?[]:[feature(1)]}),
