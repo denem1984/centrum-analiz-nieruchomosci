@@ -1,6 +1,41 @@
 import { attachTileRetry } from "./tile-retry.js";
 import { countVisibleKiegTiles } from "./egib-layers.js";
 
+function tilesAreTransparent(tiles, document) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext?.("2d", { willReadFrequently: true });
+  if (!context) return false;
+  return tiles.every(({ image, rect, bounds }) => {
+    const { naturalWidth, naturalHeight } = image;
+    const scaleX = rect ? naturalWidth / rect.width : 1;
+    const scaleY = rect ? naturalHeight / rect.height : 1;
+    const left = rect ? Math.max(0, Math.floor((bounds.left - rect.left) * scaleX)) : 0;
+    const top = rect ? Math.max(0, Math.floor((bounds.top - rect.top) * scaleY)) : 0;
+    const right = rect ? Math.min(naturalWidth, Math.ceil((bounds.right - rect.left) * scaleX)) : naturalWidth;
+    const bottom = rect ? Math.min(naturalHeight, Math.ceil((bounds.bottom - rect.top) * scaleY)) : naturalHeight;
+    const width = right - left, height = bottom - top;
+    if (width <= 0 || height <= 0) return true;
+    canvas.width = width;
+    canvas.height = height;
+    try {
+      context.drawImage(image, left, top, width, height, 0, 0, width, height);
+      const pixels = context.getImageData(0, 0, width, height).data;
+      for (let index = 3; index < pixels.length; index += 4) {
+        if (pixels[index] !== 0) return false;
+      }
+      return true;
+    } catch {
+      return false; // A tile that cannot be inspected is not evidence of an empty view.
+    }
+  });
+}
+
+function reloadTileWithoutCors({ tile, coords }, layer) {
+  tile.removeAttribute("src");
+  tile.removeAttribute("crossorigin");
+  tile.src = layer.getTileUrl(coords);
+}
+
 export function mountRasterMonitor(map, layer, status, retryButton, options = {}) {
   const setTimer = options.setTimeoutFn ?? setTimeout, clearTimer = options.clearTimeoutFn ?? clearTimeout;
   const now = options.nowFn ?? Date.now;
@@ -9,13 +44,19 @@ export function mountRasterMonitor(map, layer, status, retryButton, options = {}
   function update() {
     clear();
     if (disposed || !map.hasLayer(layer)) return;
-    const stats = countVisibleKiegTiles([layer],map);
+    const tiles = [];
+    const stats = countVisibleKiegTiles([layer], map, options.emptyMessage
+      ? (image, rect, bounds) => tiles.push({ image, rect, bounds })
+      : undefined);
     const complete = stats.total > 0 && stats.missing === 0;
     const exhausted = now() - started >= 40000;
     status.dataset.state = complete ? "complete" : exhausted ? "incomplete" : "loading";
     status.dataset.loaded = String(stats.loaded);
     status.dataset.total = String(stats.total);
-    status.textContent = (complete ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ") + stats.loaded + "/" + stats.total;
+    const message = (complete ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ") + stats.loaded + "/" + stats.total;
+    const empty = options.emptyMessage && complete && tilesAreTransparent(tiles, status.ownerDocument);
+    const text = empty ? message + ". " + options.emptyMessage : message;
+    if (status.textContent !== text) status.textContent = text;
     retryButton.hidden = complete || !exhausted;
     if (!complete && !exhausted) timer = setTimer(() => {
       timer = null;
@@ -30,6 +71,7 @@ export function mountRasterMonitor(map, layer, status, retryButton, options = {}
   for (const name of ["tileload","tileerror","tileunload"]) layer.on(name,finish);
   controller = attachTileRetry(layer, {
     setTimeoutImpl:setTimer,clearTimeoutImpl:clearTimer,
+    retryTile: options.emptyMessage ? reloadTileWithoutCors : undefined,
     isVisible:(event) => map.hasLayer(layer) && event.tile?.dataset?.thematicPending !== "true",
   });
   map.on("moveend",reset);

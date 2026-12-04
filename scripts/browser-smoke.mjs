@@ -1778,7 +1778,7 @@ async function runBrowserSmoke() {
             || requestUrl === "https://opendata.geoportal.gov.pl/Geoportal/ikony/mpzp/mpzp-lzb.png");
           if ((offlinePlanning || offlineThematic || offlineAppearance || offlineMapTools) && !liveLine && parsedRequestUrl && !appOrigins.includes(parsedRequestUrl.origin)) {
             if (networkRecord) networkRecord.mocked = true;
-            await pageCdp.command("Fetch.fulfillRequest", { requestId: params.requestId, ...planningSmokeFixture(requestUrl, { planningReview }) });
+            await pageCdp.command("Fetch.fulfillRequest", { requestId: params.requestId, ...planningSmokeFixture(requestUrl, { planningReview, transparentKiut: offlineThematic }) });
             return;
           }
           // Persist before dispatch; failed and redirected requests also consume budget.

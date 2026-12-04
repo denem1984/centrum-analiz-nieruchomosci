@@ -83,15 +83,16 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     if (id === "kiut" || id === "ownership") {
       entry.legend = element(document,"div",undefined,"dzialki-thematic-color-legend"); entry.legend.hidden = !input.checked;
       colorLegend(entry.legend, id === "kiut" ? KIUT_LEGEND : OWNERSHIP_LEGEND);
-      entry.legend.append(element(document, "p", id === "kiut" ? "Przybliż mapę do działki, aby zobaczyć szczegóły. KIUT pokazuje dane publikowane przez powiat. Brak symbolu nie oznacza braku przyłącza."
+      entry.legend.append(element(document, "p", id === "kiut" ? "Rysunek KIUT zależy od skali i danych publikowanych przez powiat. Brak symbolu nie oznacza braku przyłącza."
         : "Kolory oznaczają grupy rejestrowe. Wyłącz mapę własności, aby odsłonić rysunek planu pod działkami.", "dzialki-help"));
-      container.append(entry.legend);
+      if (id === "ownership") container.append(entry.legend);
     }
     const status = element(document,"p","Warstwa wyłączona.","dzialki-planning-status"); status.dataset.thematicStatus = id;
     status.dataset.reportLayer = label;
     status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
     const retry = element(document,"button","Spróbuj ponownie: " + label,"dzialki-thematic-retry"); retry.type = "button"; retry.hidden = true;
     entry.status = status; entry.retry = retry; container.append(status,retry);
+    if (id === "kiut") container.append(entry.legend);
     input.addEventListener("change",() => {
       writeState({ thematicLayers:{...enabled(),[id]:input.checked} });
       if (id === "ownership") options.onOwnershipChange?.();
@@ -143,11 +144,15 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     if (entry.id === "ownership") { scheduleOwnership(); return; }
     if (enabled()[entry.id] && !entry.monitor) {
       const def = THEMATIC_LAYERS[entry.id];
+      const inspectKiut = entry.id === "kiut" && !options.displayOnly;
       const layer = L.tileLayer.wms(def.url,{pane:entry.id === "rwdz" ? "dzialki-rwdz-pane" : entry.id === "kiut" ? "dzialki-kiut-pane" : "overlayPane",
         layers:def.layers,styles:def.styles,version:def.version,crs:L.CRS.EPSG3857,format:"image/png",transparent:true,opacity:def.opacity,maxZoom:22,
         updateWhenZooming:false,updateWhenIdle:true,keepBuffer:1,className:"dzialki-thematic-tile-" + entry.id,
+        crossOrigin: inspectKiut ? "anonymous" : false,
         attribution:entry.id === "flood" ? "© Wody Polskie — MZP/MRP, ISOK" : entry.id === "kiut" ? "© GUGiK — KIUT" : "© GUNB RWDZ / Geoportal"});
-      entry.monitor = mountRasterMonitor(map,layer,entry.status,entry.retry,options);
+      entry.monitor = mountRasterMonitor(map, layer, entry.status, entry.retry, inspectKiut
+        ? { ...options, emptyMessage: "Brak rysunku sieci w tym widoku. Przybliż mapę, aby sprawdzić szczegóły." }
+        : options);
     } else if (!enabled()[entry.id]) {
       entry.monitor?.cleanup(); entry.monitor = null;
       entry.status.dataset.state = "inactive"; entry.status.textContent = "Warstwa wyłączona."; entry.retry.hidden = true;
