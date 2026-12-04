@@ -5,6 +5,7 @@ import { combinedReport, transactionReport } from "../../location/combined-repor
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "../../location/map-view.js";
 import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.js";
+import { fitOpenMapPopup, mapPopupOptions } from "../../location/map-popup.js";
 import { loadXlsx } from "../oferty/export.js";
 import { offerCount } from "../oferty/results.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
@@ -749,6 +750,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     map = L.map($("map"), { ...MAP_ZOOM_OPTIONS, trackResize: false })
       .setView(center, zoom);
     enablePreciseMapZoom(map);
+    fitOpenMapPopup(map);
     if (!demo) unmountMapLayers = mountMapLayerPanel($("rcn-map-layers"), map, L);
     markersLayer = L.layerGroup().addTo(map);
     radiusLayer = L.layerGroup().addTo(map);
@@ -821,7 +823,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       fillOpacity: 0.10,
       interactive: false
     }).addTo(radiusLayer);
-    L.marker(latlng).bindPopup("Punkt analizy — promień liczony od tego miejsca").addTo(analysisMarkerLayer);
+    L.marker(latlng).bindPopup("Punkt analizy — promień liczony od tego miejsca", mapPopupOptions(map)).addTo(analysisMarkerLayer);
   }
 
   async function reverseGeocodeAnalysisCenter() {
@@ -1542,7 +1544,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
             const unitPopup = r.is_built_land
               ? buildingUnitPriceDescription(r)
               : `${fmtMoney(r.price_m2)}/m²`;
-            L.marker([r.lat, r.lon]).addTo(analysisMarkerLayer).bindPopup(`${escapeHtml(r.address || "")}<br>${unitPopup}`).openPopup();
+            L.marker([r.lat, r.lon]).addTo(analysisMarkerLayer).bindPopup(`${escapeHtml(r.address || "")}<br>${unitPopup}`, mapPopupOptions(map)).openPopup();
           }
         }
       });
@@ -1554,7 +1556,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (!r || !map) return;
     if (isValidPolandPoint(r.lat, r.lon)) {
       map.setView([r.lat, r.lon], Math.max(map.getZoom(), 17), { animate: true });
-      L.popup()
+      L.popup(mapPopupOptions(map))
         .setLatLng([r.lat, r.lon])
         .setContent($("layer")?.value === "dzialki"
           ? (r.is_built_land

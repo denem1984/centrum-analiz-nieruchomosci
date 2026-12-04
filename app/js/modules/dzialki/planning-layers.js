@@ -6,7 +6,7 @@ import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.
 import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP, NO_DRAFT_ZONE, buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
   buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
-import { mapPopupOptions } from "./map-popup.js";
+import { mapPopupOptions } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
 
 const HELP = {
