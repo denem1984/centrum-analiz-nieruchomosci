@@ -1,4 +1,4 @@
-const TILE_SELECTOR = "img.leaflet-tile, canvas.leaflet-tile";
+const TILE_SELECTOR = "img.leaflet-tile, canvas.leaflet-tile, img.dzialki-slope-image";
 const LABEL_SELECTOR = ".dzialki-egib-label-icon span, .leaflet-tooltip, .leaflet-control-scale-line";
 
 function readImage(document, url, signal, crossorigin = false) {
@@ -110,7 +110,8 @@ function collectMapElements(mapNode, frame, split) {
         const computed = defaultView.getComputedStyle(node);
         const opacity = node === layer ? groupOpacity : groupOpacity * Number(computed.opacity);
         if (node.matches(TILE_SELECTOR)) {
-          if (!node.classList.contains("leaflet-tile-loaded")) continue;
+          const slopeReady = node.classList.contains("dzialki-slope-image") && node.complete && node.naturalWidth;
+          if (!slopeReady && !node.classList.contains("leaflet-tile-loaded")) continue;
           items.push({ kind: "tile", node, opacity, bounds, source: node.currentSrc || node.src,
             filter: computed.filter, planningLayer: node.dataset.reportPlanningLayer,
             clip, base: Boolean(side) || pane.classList.contains("leaflet-tile-pane") });
@@ -199,7 +200,8 @@ export async function captureReportMap(mapNode, signal) {
     const batch = items.slice(i, i + 8);
     const images = await Promise.all(batch.map(async item => {
       if (item.kind === "label" || item.kind === "scale") return null;
-      if (item.kind === "tile" && (!item.source || item.node.crossOrigin === "anonymous" || new URL(item.source).origin === document.location.origin)) return item.node;
+      if (item.kind === "tile" && (!item.source || item.node.classList.contains("dzialki-slope-image")
+        || item.node.crossOrigin === "anonymous" || new URL(item.source).origin === document.location.origin)) return item.node;
       try { return await readImage(document, item.source, imageSignal, item.kind === "tile"); }
       catch { return null; }
     }));

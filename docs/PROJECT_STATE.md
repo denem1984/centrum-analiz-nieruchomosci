@@ -24,6 +24,10 @@ Działka pod adresem, poprawki widoków w PDF, ortofotomapa WMTS i zakres całej
 
 Lata 2012–2025 są obsługiwane przez archiwum HD GUGiK. Edge wyświetlił rzeczywiste zdjęcia Olsztyna dla 2025 i 2023. Ponowny test archiwum standardowego potwierdził obrazy w Olsztynie dla 2004 i 2011. Część żądań pozostała bez odpowiedzi. [Wyniki pierwotnego odbioru](../reports/ortofotomapa-archiwalna.md).
 
+## Nachylenie i profil terenu
+
+[PR #76](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/76) dodaje mapę nachylenia w procentach i profil wysokości po narysowanej linii. [Wyniki z Ukielu i odbiór lokalny](../reports/nachylenie-profil-terenu.md).
+
 ## Weryfikacja nieruchomości w Starcie
 
 Start sprawdza gminę w Klimada 2.0 i przyjmuje dane świadectwa potwierdzone w wykazie MRiT. Raport zbiorczy prezentuje obie weryfikacje. [Test i podgląd](../reports/start-weryfikacja-klimada-energia.md).

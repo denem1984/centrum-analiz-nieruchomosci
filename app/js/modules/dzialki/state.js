@@ -25,10 +25,11 @@ const initialState = Object.freeze({
   mapSelectionInitialized: false,
   appearance: Object.freeze({outlineColor:"#2563eb",selectionColor:"#dc2626"}),
   measurement: null,
+  terrainSlope: false,
   egibLayers: Object.freeze({ numbers: true, parcels: true, buildings: false }),
   planningLayers: Object.freeze({ mpzp: false, buildingLines: false, pogAdopted: false, pogDraftRu: false, pogDraftGugik: false }),
   thematicLayers: Object.freeze({ rwdz: false, flood: false, kiut: false, ownership: false }),
-  layerGroups: Object.freeze({ base: true, egib: true, planning: false, investments: false, infrastructure: false, tools: false }),
+  layerGroups: Object.freeze({ base: true, egib: true, planning: false, investments: false, infrastructure: false, terrain: false, tools: false }),
 });
 
 function copyPlain(value) {
@@ -63,6 +64,7 @@ export function getDzialkiState() {
 }
 
 export function updateDzialkiState(patch) {
+  if (typeof patch.terrainSlope === "boolean") current.terrainSlope = patch.terrainSlope;
   if (patch.measurement === null) current.measurement = null;
   else if (patch.measurement && ["distance", "area"].includes(patch.measurement.mode)
       && Array.isArray(patch.measurement.points) && patch.measurement.points.every(p => p

@@ -72,8 +72,13 @@ export function mountMapTools(container, options = {}) {
   const hint = document.createElement("p"); hint.id = "dzialki-measure-hint";
   hint.setAttribute("role", "status"); hint.setAttribute("aria-live", "polite");
   panel.append(title, values, hint);
-  const finishButton = button(panel, "dzialki-measure-finish", "Zakończ pomiar", "check", finish);
-  button(panel, "dzialki-measure-clear", "Usuń pomiar", "clear", clear);
+  const finishButton = button(panel, "dzialki-measure-finish", "", "check", finish);
+  const clearButton = button(panel, "dzialki-measure-clear", "", "clear", clear);
+  const labels = [finishButton, clearButton].map((item) => {
+    const label = document.createElement("span");
+    item.append(label);
+    return label;
+  });
   const accuracy = document.createElement("p"); accuracy.className = "dzialki-help";
   accuracy.textContent = "Pomiar orientacyjny po powierzchni Ziemi; nie jest powierzchnią ewidencyjną ani pomiarem geodezyjnym.";
   panel.append(accuracy);
@@ -114,7 +119,10 @@ export function mountMapTools(container, options = {}) {
   for (const item of menuItems) item.setAttribute("role", "menuitem");
   (options.menuContainer ?? container).append(menu);
 
-  function persist() { options.onChange?.(measurement ? { mode: measurement.mode, points: measurement.points, active: measurement.active } : null); }
+  function persist() {
+    options.onChange?.(measurement && measurement.mode !== "profile"
+      ? { mode: measurement.mode, points: measurement.points, active: measurement.active } : null);
+  }
   function restoreZoom() { if (zoomWasEnabled) map?.doubleClickZoom.enable(); zoomWasEnabled = false; }
   function cancelPreview() { if (frame !== null) cancelFrame(frame); frame = null; cursor = null; }
   function closeMenu(focus = false) {
@@ -144,21 +152,28 @@ export function mountMapTools(container, options = {}) {
     ensureGraphics(); graphics.clearLayers();
     const points = measurement.points.slice();
     if (measurement.active && validPoint(preview) && (!points.length || pointDistance(points.at(-1), preview) >= 0.05)) points.push(preview);
-    const style = { pane: "dzialkiMeasurePane", color: "#0f766e", weight: 3, opacity: 0.95, interactive: false, className: "dzialki-measure-shape" };
+    const profile = measurement.mode === "profile";
+    const style = { pane: "dzialkiMeasurePane", color: profile ? "#6d28d9" : "#0f766e",
+      weight: 3, opacity: 0.95, interactive: false, className: "dzialki-measure-shape" };
     if (measurement.mode === "area" && points.length >= 3) L.polygon(points, { ...style, fillColor: "#14b8a6", fillOpacity: 0.2 }).addTo(graphics);
     else if (points.length >= 2) L.polyline(points, { ...style, dashArray: measurement.active ? "8,6" : null }).addTo(graphics);
     for (const [i, point] of measurement.points.entries()) L.circleMarker(point, { ...style, color: "#0f172a", weight: 1, radius: i === 0 ? 5 : 4, fillColor: "#fff", fillOpacity: 1 }).addTo(graphics);
     const result = measureGeometry(points);
-    title.textContent = measurement.mode === "area" ? "Pomiar obszaru" : "Pomiar odległości";
+    title.textContent = profile ? "Profil terenu" : measurement.mode === "area" ? "Pomiar obszaru" : "Pomiar odległości";
     values.textContent = measurement.mode === "area"
       ? "Powierzchnia: " + (points.length >= 3 ? number.format(result.area) : "—") + " m² · Obwód (wszystkie boki): " + (points.length >= 3 ? number.format(result.perimeter) : "—") + " m"
       : "Długość: " + number.format(result.length) + " m";
     panel.hidden = false; finishButton.hidden = !measurement.active;
+    labels[0].textContent = profile ? "Zakończ linię" : "Zakończ pomiar";
+    labels[1].textContent = profile ? "Usuń linię" : "Usuń pomiar";
+    accuracy.hidden = profile;
+    hint.hidden = profile && !measurement.active;
     hint.textContent = measurement.active
-      ? "Klikaj kolejne punkty. Zakończ przyciskiem, podwójnym kliknięciem lub prawym przyciskiem myszy. Esc usuwa pomiar."
+      ? "Klikaj kolejne punkty. Zakończ przyciskiem, podwójnym kliknięciem lub prawym przyciskiem myszy. Esc usuwa rysunek."
       : "Pomiar zakończony. Możesz usunąć pomiar lub rozpocząć następny.";
   }
   function clear() {
+    if (measurement?.mode === "profile") options.onProfileClear?.();
     cancelPreview(); restoreZoom(); measurement = null;
     graphics?.clearLayers(); if (graphics) map.removeLayer(graphics); graphics = null;
     panel.hidden = true; persist();
@@ -176,6 +191,7 @@ export function mountMapTools(container, options = {}) {
     const minimum = measurement.mode === "area" ? 3 : 2;
     if (measurement.points.length < minimum) { hint.textContent = "Aby zakończyć, dodaj co najmniej " + minimum + " punkty."; return; }
     cancelPreview(); measurement.active = false; restoreZoom(); paint(); persist();
+    if (measurement.mode === "profile") options.onProfile?.(measurement.points.slice());
   }
   const click = (event) => {
     if (!measurement?.active || !validPoint(event.latlng) || event.originalEvent?.detail > 1) return;
@@ -215,6 +231,8 @@ export function mountMapTools(container, options = {}) {
   win.addEventListener("keydown", keydown); win.addEventListener("pointerdown", outside);
   return {
     isMeasuring: () => measurement?.active === true,
+    startProfile: () => start("profile"),
+    clearProfile: () => { if (measurement?.mode === "profile") clear(); },
     attach(nextMap, nextL, saved) {
       map = nextMap; L = nextL;
       for (const item of launchButtons) item.disabled = false;
