@@ -108,7 +108,11 @@ function collectMapElements(mapNode, frame, split) {
           || bounds.x + bounds.width <= 0 || bounds.y + bounds.height <= 0) continue;
         if (clip && (bounds.x >= clip.x + clip.width || bounds.x + bounds.width <= clip.x)) continue;
         const computed = defaultView.getComputedStyle(node);
-        const opacity = node === layer ? groupOpacity : groupOpacity * Number(computed.opacity);
+        // Leaflet fades decoded MPZP tiles in with requestAnimationFrame, which can pause in a background tab.
+        // Export the finished drawing at the layer opacity, even before the animation frame is painted.
+        const readyMpzp = node.localName === "canvas" && node.dataset.reportPlanningLayer === "mpzp"
+          && node.dataset.tileState === "loaded" && node.dataset.planningPending !== "true";
+        const opacity = node === layer || readyMpzp ? groupOpacity : groupOpacity * Number(computed.opacity);
         if (node.matches(TILE_SELECTOR)) {
           const slopeReady = node.classList.contains("dzialki-slope-image") && node.complete && node.naturalWidth;
           if (!slopeReady && !node.classList.contains("leaflet-tile-loaded")) continue;
