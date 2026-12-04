@@ -87,6 +87,13 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   assert.equal(firstMap.controls[0].type, "scale");
 
   const view = fake.document.getElementById("module-view");
+  const layerGroups = view.querySelectorAll("[data-layer-group]");
+  assert.deepEqual(layerGroups.map(group => group.dataset.layerGroup),
+    ["base", "egib", "planning", "investments", "infrastructure", "terrain", "tools"]);
+  assert.ok(layerGroups.every(group => !group.open), "Menu warstw są domyślnie zwinięte");
+  layerGroups[0].open = true;
+  layerGroups[0].dispatch("toggle");
+  assert.equal(getDzialkiState().layerGroups.base, true);
   assert.equal(fake.document.getElementById("dzialki-pdf-save").disabled, true);
   assert.equal(fake.document.getElementById("dzialki-pdf-add-map").disabled, false);
   assert.equal(fake.document.getElementById("dzialki-menu-add-parcel").textContent, "Dodaj działkę do raportu");
@@ -214,6 +221,8 @@ test("powłoka uruchamia mapę Działki, kontrolki i cykl życia bez ruchu poza 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(leaflet.maps.length, 2);
   const secondMap = leaflet.maps[1];
+  assert.deepEqual(view.querySelectorAll("[data-layer-group]").filter(group => group.open)
+    .map(group => group.dataset.layerGroup), ["base"], "Powrót do modułu zachowuje stan otwartych grup");
   assert.equal(baseLayer(secondMap).isWms, true);
   assert.equal(baseLayer(secondMap).options.time, "2023-12-01");
   assert.deepEqual(secondMap.getCenter(), { lat: 52.07, lng: 19.48 });

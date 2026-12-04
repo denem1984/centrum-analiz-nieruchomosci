@@ -215,7 +215,7 @@ test("panel EGiB ma wymagane domyślne stany, wczytuje etykiety i kontury oraz z
   assert.equal(controller.inputs.get("numbers").checked, true);
   assert.equal(controller.inputs.get("parcels").checked, true);
   assert.equal(controller.inputs.get("buildings").checked, false);
-  assert.equal(controller.group.open, true);
+  assert.equal(controller.group.open, false);
 
   const map = leaflet.L.map(container, {});
   map.setZoom(17);
@@ -241,6 +241,9 @@ test("panel EGiB ma wymagane domyślne stany, wczytuje etykiety i kontury oraz z
   controller.inputs.get("buildings").dispatch("change");
   assert.ok(map.layers.has(leaflet.layers.find((layer) => layer.isWms && layer.options.layers === "budynki")));
   assert.equal(getDzialkiState().egibLayers.buildings, true);
+  controller.group.open = true;
+  controller.group.dispatch("toggle");
+  assert.equal(getDzialkiState().layerGroups.egib, true);
   controller.group.open = false;
   controller.group.dispatch("toggle");
   assert.equal(getDzialkiState().layerGroups.egib, false);

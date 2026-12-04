@@ -1,6 +1,7 @@
 export const thematicStateExpression = `(() => ({
   count:document.querySelectorAll('[data-thematic-layer]').length,
   allOff:[...document.querySelectorAll('[data-thematic-layer]')].every(el=>!el.checked),
+  groups:[...document.querySelectorAll("details[data-layer-group]")].map(el=>({id:el.dataset.layerGroup,open:el.open})),
   layers:[...document.querySelectorAll('[data-thematic-status]')].map(el=>({id:el.dataset.thematicStatus,state:el.dataset.state,loaded:Number(el.dataset.loaded),total:Number(el.dataset.total),text:el.textContent})),
   popup:[...document.querySelectorAll('.dzialki-thematic-popup section')].map(el=>({state:el.dataset.state,title:el.querySelector('h4')?.textContent})),
   groupCount:document.querySelectorAll('.dzialki-thematic-color-legend p').length
@@ -11,6 +12,14 @@ export async function runThematicSmoke({evaluate,command,sleep,origin,context,wa
   await waitForMap(origin); await setZoom();
   if (offline) await evaluate(`(() => {const el=document.createElement('p');el.textContent='TEST OFFLINE — atrapy usług, dane fikcyjne.';document.querySelector('.dzialki-header').append(el);})()`);
   const initial = await evaluate(thematicStateExpression);
+  if (offline) {
+    await evaluate(`(() => {
+      const panel = document.querySelector(".dzialki-controls");
+      const heading = document.getElementById("dzialki-map-layers-heading");
+      panel.scrollTop += heading.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
+    })()`);
+    await capture("m4d3-layer-groups-closed.png");
+  }
   await evaluate(`(() => {
     document.querySelector('[data-layer-group="investments"]').open=true;
     document.querySelector('[data-layer-group="infrastructure"]').open=true;
@@ -35,6 +44,7 @@ export async function runThematicSmoke({evaluate,command,sleep,origin,context,wa
   do {await sleep(500);state=await evaluate(thematicStateExpression);}
   while(Date.now()<finalDeadline&&state.layers.some(layer=>layer.state==="loading"));
   const assertions = [
+    {name:"Siedem grup warstw startuje zwiniętych",pass:initial.groups.length===7 && initial.groups.every(group=>!group.open)},
     {name:"Cztery warstwy domyślnie wyłączone",pass:initial.count===4&&initial.allOff},
     ...state.layers.map(layer=>({name:"Wczytanie: "+layer.id,pass:layer.id==="ownership"?["ready","empty"].includes(layer.state):layer.state==="complete"&&layer.total>0&&layer.loaded===layer.total})),
     {name:"Legenda ISOK otwiera się i zamyka",pass:dialog},
