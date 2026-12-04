@@ -1,6 +1,6 @@
 import { addDashboardIcon } from "../../dashboard-icons.js";
 import { createToolsStore } from "./store.js";
-import { openHtmlTool, openLinkedTool } from "./window.js";
+import { openHtmlTool, openLinkedTool, toolLink } from "./window.js";
 import { PUBLISHED_TOOLS } from "./published.js";
 
 export const TOOLS_ENTRY_CODE = "489022";
@@ -79,8 +79,13 @@ function mountTools(container) {
   list.id = "tools-local-list";
 
   function addLink(parent, tool) {
+    const href = toolLink(tool.url);
+    if (!href) {
+      add(parent, "span", tool.name + " · nieprawidłowy adres", "tools-detail");
+      return;
+    }
     const link = add(parent, "a", tool.name);
-    link.href = tool.url;
+    link.href = href;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.addEventListener("click", event => openLinkedTool(browser, event, link.href));
@@ -169,12 +174,12 @@ function mountTools(container) {
       name.focus();
       return;
     }
-    const url = URL.canParse(address.value) ? new URL(address.value) : null;
-    if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password) {
+    const url = toolLink(address.value);
+    if (!url) {
       status.textContent = "Podaj adres HTTPS lub HTTP.";
       return;
     }
-    const tool = { id: browser.crypto.randomUUID(), kind: "url", name: label, url: url.href };
+    const tool = { id: browser.crypto.randomUUID(), kind: "url", name: label, url };
     save.disabled = true;
     try {
       await store.save(tool);

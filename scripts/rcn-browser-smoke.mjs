@@ -7,14 +7,17 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BACKENDS } from "../app/js/config.js";
 import { encodeContext } from "../app/js/context.js";
+import { climateUrl } from "../app/js/location/property-verification.js";
+import { ADDRESS_URL } from "../app/js/modules/podobne/client.js";
 import { createRcnDemo } from "../app/js/modules/rcn/demo.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const args = process.argv.slice(2);
+const cspReportOnly = process.argv.includes("--csp-report-only");
+const args = process.argv.slice(2).filter(value => value !== "--csp-report-only");
 if (args[0] !== "--headed" || args[1] !== "--browser" || !args[2]) {
-  throw new Error('Użycie: node scripts/rcn-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa]');
+  throw new Error('Użycie: node scripts/rcn-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa] [--csp-report-only]');
 }
 if (args.length > 3 && (args.length !== 5 || args[3] !== "--task")) throw new Error("Nieprawidłowy parametr --task");
 const task = args[4] ?? "rcn-port";
@@ -32,7 +35,7 @@ try {
 const child = spawn(browserPath, buildBrowserLaunchArgs({
   headed: true, profile: join(runDir, "profile"),
 }), { stdio: "ignore" });
-const server = createStaticServer();
+const server = createStaticServer({ cspReportOnly });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
@@ -67,6 +70,7 @@ const requests = [];
 const unexpected = [];
 const errors = [];
 const downloads = join(runDir, "downloads");
+const climateHazards = new Map(["flood", "flooding"].map(hazard => [climateUrl(hazard), hazard]));
 await mkdir(downloads);
 let page;
 let browser;
@@ -107,6 +111,14 @@ async function respond({ requestId, request }) {
   if (isTile) {
     response = new Response(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR42mNgAAIAAAUAAel63DgAAAAASUVORK5CYII=", "base64"),
       { headers: { "content-type": "image/png" } });
+  } else if (request.method === "GET" && climateHazards.has(url.href)) {
+    response = Response.json({ info: {
+      sector_id: "water", area_type: "gmina", danger_id: climateHazards.get(url.href),
+      scenario: "rcp85", decade: "2041-2050", variable: "risk",
+    }, data: [] });
+  } else if (request.method === "GET" && url.origin + url.pathname === ADDRESS_URL
+    && url.searchParams.get("request") === "GetAddress") {
+    response = Response.json({ results: [] });
   } else if (backend && url.pathname === backend.healthPath && request.method === "GET") {
     response = Response.json({ ok: true });
   } else if (backend?.id === "RCN" || isReverse) {
@@ -184,6 +196,12 @@ try {
   };
   await page.command("Page.enable");
   await page.command("Runtime.enable");
+  if (cspReportOnly) await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
+    window.auditPolicyViolations = [];
+    document.addEventListener("securitypolicyviolation", event => window.auditPolicyViolations.push({
+      directive: event.effectiveDirective, blocked: event.blockedURI, disposition: event.disposition,
+    }));
+  ` });
   await page.command("Emulation.setTimezoneOverride", { timezoneId: "Europe/Warsaw" });
   await page.command("Fetch.enable", { patterns: [{ urlPattern: "http*" }] });
   await page.command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
@@ -196,6 +214,7 @@ try {
   assert.equal(requests.length, 0);
   await evaluate("el('map').scrollIntoView()");
   await capture("rcn-demo.png");
+  const demoViolations = cspReportOnly ? await evaluate("window.auditPolicyViolations") : [];
   const { encoded } = encodeContext({
     version: "2", source: "start", kind: "miejscowosc", match: "exact",
     voivodeship: { code: "28", name: "warmińsko-mazurskie" }, powiat: { code: "2862", name: "Olsztyn" },
@@ -309,6 +328,11 @@ try {
   await check("!document.querySelector('[data-rcn]')");
   await evaluate("document.querySelector('[data-module-link=rcn]').click()");
   await check("el('map')?.classList.contains('leaflet-container')");
+  if (cspReportOnly) {
+    const violations = [...demoViolations, ...await evaluate("window.auditPolicyViolations")];
+    await writeFile(join(runDir, "csp-violations.json"), JSON.stringify(violations, null, 2));
+    assert.deepEqual(violations, []);
+  }
   assert.deepEqual(unexpected, []);
   assert.deepEqual(errors, []);
   await writeFile(join(runDir, "result.json"), JSON.stringify({ externalRequestsSent: 0, requests: requests.map(({ path, method }) => ({ path, method })) }, null, 2));

@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { hostingPolicy } from "./hosting-policy.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 export const APP_ROOT = resolve(SCRIPT_DIR, "..", "app");
@@ -94,6 +95,9 @@ export function createStaticServer(options = {}) {
         "Content-Length": String(details.size),
         "Content-Type": MIME_TYPES[extname(realTarget).toLowerCase()] ?? "application/octet-stream",
         "X-Content-Type-Options": "nosniff",
+        ...(options.cspReportOnly && /\.html$/i.test(realTarget) && {
+          "Content-Security-Policy-Report-Only": hostingPolicy(),
+        }),
       });
       response.end(body);
     } catch (error) {
@@ -126,7 +130,7 @@ export function readPort(argv = [], env = {}) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = readPort(process.argv.slice(2), process.env);
-  const server = createStaticServer();
+  const server = createStaticServer({ cspReportOnly: process.argv.includes("--csp-report-only") });
   server.listen(port, "127.0.0.1", () => {
     process.stdout.write("Podgląd działa: http://localhost:" + port + "\n");
   });

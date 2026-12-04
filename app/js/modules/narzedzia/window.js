@@ -1,9 +1,16 @@
 const windowFeatures = "popup,width=1200,height=850";
 
+export function toolLink(value) {
+  if (typeof value !== "string" || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+}
+
 export function openLinkedTool(browser, event, url) {
   if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  browser.open(url, "_blank", windowFeatures + ",noopener,noreferrer");
+  const href = toolLink(url);
+  if (href) browser.open(href, "_blank", windowFeatures + ",noopener,noreferrer");
 }
 
 export async function openHtmlTool(browser, tool, status) {
