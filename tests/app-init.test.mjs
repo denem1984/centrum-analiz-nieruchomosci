@@ -60,7 +60,7 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
 
   await assert.doesNotReject(() => import("../app/js/main.js?app-init=" + Date.now()));
 
-  const { BACKENDS, BACKEND_IDS } = await import("../app/js/config.js");
+  const { APP_STAGE, BACKENDS, BACKEND_IDS } = await import("../app/js/config.js");
   await new Promise((resolve) => setImmediate(resolve));
 
   const links = fake.document.getElementById("module-nav")
@@ -69,7 +69,7 @@ test("aplikacja startuje, renderuje zakładki i obsługuje kontekst bez sieci", 
   assert.ok(links.some(link => link.dataset.moduleLink === "narzedzia" && link.href === "#/narzedzia"));
   assert.ok(links.every(link => link.querySelector("svg")?.getAttribute("aria-hidden") === "true"));
   assert.match(fake.document.getElementById("start-form").className, /dashboard-card/);
-  assert.equal(appVersion.textContent, "Centrum Analiz Nieruchomości · wersja M4b.4");
+  assert.equal(appVersion.textContent, "Centrum Analiz Nieruchomości · wersja " + APP_STAGE);
   assert.equal(fake.document.getElementById("location-summary").textContent, "Nie wybrano lokalizacji");
   assert.equal(fake.document.getElementById("clear-location").listeners.get("click")?.length, 1);
 
