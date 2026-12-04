@@ -6,12 +6,26 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
   const url = origin + "/#/dzialki?ctx=" + context;
   const assertions = [];
   const click = id => evaluate("document.getElementById(" + JSON.stringify("dzialki-" + id) + ").click()");
+  const mapMenu = () => evaluate(`(()=>{const el=document.querySelector('.dzialki-map'),r=el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+r.width/2,clientY:r.top+70}));})()`);
+  const clickWithProgress = id => evaluate(`(() => {
+    document.getElementById(${JSON.stringify("dzialki-" + id)}).click();
+    const notice = document.querySelector('.dzialki-report-notice');
+    return !notice.hidden && notice.dataset.state === 'progress' ? notice.querySelector('span').textContent : '';
+  })()`);
   const report = () => evaluate(`(()=>({
     parcels:document.querySelectorAll('[id^="dzialki-pdf-remove-parcel-"]').length,
     maps:document.querySelectorAll('[id^="dzialki-pdf-remove-map-"]').length,
     text:document.querySelector('#dzialki-pdf-status').textContent,
     saveDisabled:document.querySelector('#dzialki-pdf-save').disabled,
   }))()`);
+  const notice = () => evaluate(`(() => {
+    const map = document.querySelector('.dzialki-map'), card = document.querySelector('.dzialki-report-notice');
+    const a = map.getBoundingClientRect(), b = card.getBoundingClientRect();
+    return { hidden: card.hidden, state: card.dataset.state, text: card.querySelector('span').textContent,
+      outsideMap: !map.contains(card), centered: Math.abs(a.x + a.width / 2 - b.x - b.width / 2) < 1
+        && Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 1 };
+  })()`);
   async function waitFor(predicate) {
     for (let i = 0; i < 80; i++) {
       const state = await report();
@@ -98,10 +112,10 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
     { name: "PNG raportu zachowuje filtr kontrastu warstwy", pass: coverage.pixel.join(",") === "0,0,0,255" },
     { name: "PNG raportu zawiera treść popupu i pomija komunikat zapisu", pass: coverage.popupText && coverage.progressPixel.join(",") === "255,255,255,255" },
   );
-  await evaluate(`(()=>{const el=document.querySelector('.dzialki-map'),r=el.getBoundingClientRect();
-    el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+r.width/2,clientY:r.top+70}));})()`);
-  await click("menu-add-parcel");
+  await mapMenu();
+  const parcelProgress = await clickWithProgress("menu-add-parcel");
   const parcel = await waitFor(state => state.parcels === 1);
+  const parcelNotice = await notice();
   await evaluate(`(()=>{const toggle = el => {el.checked=true;el.dispatchEvent(new Event('change',{bubbles:true}));};
     toggle(document.querySelector('[data-planning-layer="mpzp"]'));toggle(document.querySelector('[data-thematic-layer="kiut"]'));
     const note=document.createElement('p');note.textContent='TEST OFFLINE - dane fikcyjne';document.querySelector('.dzialki-header').append(note);})()`);
@@ -117,12 +131,50 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
     status.dataset.state = "loading";
     return previous;
   })()`);
-  await click("pdf-add-map");
+  await mapMenu();
+  const mapProgress = await clickWithProgress("menu-add-map");
   const waiting = await report();
+  const waitingNotice = await notice();
   assertions.push({ name: "Zapis czeka na MPZP przed dodaniem widoku",
-    pass: waiting.maps === 0 && /Czekam na warstwy mapy.*MPZP/.test(waiting.text) });
+    pass: waiting.maps === 0 && /Czekam na warstwy mapy.*MPZP/.test(waiting.text)
+      && mapProgress === waiting.text && waitingNotice.centered && waitingNotice.state === "progress" });
   await evaluate(`document.querySelector('[data-planning-status="mpzp"]').dataset.state = ${JSON.stringify(previousMpzpState)}`);
   const captured = await waitFor(state => state.maps === 1);
+  const mapNotice = await notice();
+  await capture("pdf-map-confirmation.png");
+  const unchangedImage = await evaluate(`(async () => {
+    const { captureReportMap } = await import('/js/modules/dzialki/report-snapshot.js');
+    const map = document.querySelector('.dzialki-map');
+    const notice = document.querySelector('.dzialki-report-notice');
+    if (notice.hidden) return false;
+    const signal = new AbortController().signal;
+    const shown = await captureReportMap(map, signal);
+    notice.style.visibility = 'hidden';
+    try { return shown.image === (await captureReportMap(map, signal)).image; }
+    finally { notice.style.visibility = ''; }
+  })()`);
+  const dismissedSuccess = await evaluate(`new Promise(resolve => {
+    const notice = document.querySelector('.dzialki-report-notice');
+    if (notice.hidden) { resolve(true); return; }
+    const observer = new MutationObserver(() => { if (notice.hidden) { observer.disconnect(); resolve(true); } });
+    observer.observe(notice, { attributeFilter: ['hidden'] });
+    setTimeout(() => { observer.disconnect(); resolve(notice.hidden); }, 4500);
+  })`);
+  await evaluate(`(async () => {
+    const map = document.querySelector('.dzialki-map');
+    map.getBoundingClientRect = () => new DOMRect();
+    try {
+      document.getElementById('dzialki-pdf-add-map').click();
+      const deadline = Date.now() + 5000;
+      while (document.querySelector('.dzialki-report-notice').dataset.state === 'progress' && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    } finally { delete map.getBoundingClientRect; }
+  })()`);
+  await waitFor(state => state.text.startsWith("Nie udało się zapisać widoku mapy"));
+  const errorNotice = await notice();
+  await click("report-dismiss");
+  const dismissedError = (await notice()).hidden;
   let planning = null;
   const expectedMaps = 2;
   if (planningReview) {
@@ -173,6 +225,7 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
   const mobile = await evaluate("({viewport:innerWidth,body:document.documentElement.scrollWidth})");
   await click("pdf-add-map");
   await waitFor(state => state.maps === 1);
+  const mobileNotice = await notice();
   await command("Page.reload");
   await waitForMap(origin);
   const reloaded = await report();
@@ -180,10 +233,20 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
     { name: "Pusta lista nie eksportuje dokumentu", pass: empty.saveDisabled },
     { name: "Menu mapy dodaje działkę po danych punktu", pass: parcel.parcels === 1 },
     { name: "Zapisano widok mapy z warstwami", pass: captured.maps === 1 && captured.text === "Dodano widok mapy do raportu." },
+    { name: "Menu PPM pokazuje postęp i potwierdzenie na środku mapy", pass:
+      parcelProgress === "Pobieranie danych działki do raportu…" && parcelNotice.state === "success"
+      && parcelNotice.centered && !parcelNotice.hidden && parcelNotice.text === parcel.text
+      && /^Czekam na warstwy mapy.*MPZP/.test(mapProgress) && mapNotice.state === "success"
+      && mapNotice.centered && !mapNotice.hidden && mapNotice.text === captured.text },
+    { name: "Komunikat nie zmienia obrazu mapy i potwierdzenie znika automatycznie", pass:
+      mapNotice.outsideMap && unchangedImage && dismissedSuccess },
+    { name: "Błąd zapisu można zamknąć z mapy", pass:
+      !errorNotice.hidden && errorNotice.state === "error" && errorNotice.centered && dismissedError },
     { name: "Zmiana zakładki zachowuje działkę i obrazy", pass: restored.parcels === 1 && restored.maps === expectedMaps },
     { name: "Przeglądarka pobrała prawidłowy plik PDF", pass: !!pdf && pdf.subarray(0, 5).toString() === "%PDF-" && pdf.subarray(-30).includes(Buffer.from("%%EOF")) },
     { name: "Usunięcie pozycji i wyczyszczenie listy", pass: removed.maps === expectedMaps - 1 && removed.parcels === 1 && cleared.saveDisabled },
-    { name: "390 px bez poziomego przewijania strony", pass: mobile.body <= mobile.viewport + 1 },
+    { name: "390 px bez poziomego przewijania strony, komunikat wyśrodkowany", pass:
+      mobile.body <= mobile.viewport + 1 && !mobileNotice.hidden && mobileNotice.centered },
     { name: "Odświeżenie usuwa roboczy raport", pass: reloaded.parcels === 0 && reloaded.maps === 0 && reloaded.saveDisabled },
   );
   return { assertions, filename, bytes: pdf?.length ?? 0, captured, mobile, planning };

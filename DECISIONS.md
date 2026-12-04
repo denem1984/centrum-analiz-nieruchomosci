@@ -347,6 +347,11 @@ Decyzja historyczna. Zastąpiona przez D43.
 - Porównanie wysyła żądania dla kafelków przecinających widoczną część każdej strony. Kolejka obsługuje maksymalnie cztery aktywne żądania łącznie i dzieli miejsca między obie strony. Przesunięcie separatora dodaje odsłonięte kafelki do kolejki.
 - Próba kończy się po 10 s bez obrazu. Po błędzie lub przekroczeniu czasu przewidziano jedno automatyczne ponowienie po 1,5 s dla wciąż widocznego kafelka. Ręczne ponowienie wznawia brakujące kafelki bieżącej strony. [Pomiary i odbiór](reports/ladowanie-porownania-ortofotomap.md).
 
+## D56 — Potwierdzenie zapisu do raportu na mapie (2026-12-02)
+
+- Dodanie działki lub widoku mapy pokazuje postęp i wynik na środku mapy. Potwierdzenie znika po czterech sekundach. Ostrzeżenie o niepełnym widoku lub błąd można zamknąć ręcznie.
+- Komunikat znajduje się poza elementem mapy używanym do zapisania obrazu w PDF. [Test i odbiór](reports/dzialki-potwierdzenie-raportu.md).
+
 ## D57 — Źródła rysunku i opisu MPZP (2026-12-02)
 
 W Analizie działki KIMPZP dostarcza rysunek krajowy. Od przybliżenia 13 Centrum uzupełnia brakujące fragmenty rysunkami gmin wskazanych przez PRG. Adresy usług pobiera z EZiUDP, a warstwy i układy współrzędnych z katalogu WMS. Popup rozróżnia strefę pod kursorem i przeznaczenia występujące na działce. [Wyniki odbioru](reports/mpzp-zrodla-gminne.md).

@@ -312,16 +312,18 @@ export function mountDzialki(container, ctx = {}) {
   controls.append(mapLayersPanel);
 
   const mapFrame = element("div", undefined, "dzialki-map-frame");
+  const mapViewport = element("div", undefined, "dzialki-map-viewport");
   const mapContainer = element("div", undefined, "dzialki-map");
   mapContainer.dataset.dzialkiMap = "";
   mapContainer.setAttribute("role", "region");
   mapContainer.setAttribute("aria-label", "Mapa Działki");
-  mapFrame.append(mapContainer);
+  mapViewport.append(mapContainer);
+  mapFrame.append(mapViewport);
   const mapStatus = element("p", "Ładowanie lokalnej mapy…", "dzialki-map-status");
   mapStatus.setAttribute("role", "status");
   mapStatus.setAttribute("aria-live", "polite");
-  mapFrame.append(mapStatus);
-  const archiveComparison = ctx.startDemo ? null : mountArchiveComparison(comparisonFields, mapFrame, mapContainer, {
+  mapViewport.append(mapStatus);
+  const archiveComparison = ctx.startDemo ? null : mountArchiveComparison(comparisonFields, mapViewport, mapContainer, {
     settings: getDzialkiState().archiveComparison,
     onChange(archiveComparison) {
       updateDzialkiState({ archiveComparison });
@@ -332,6 +334,7 @@ export function mountDzialki(container, ctx = {}) {
     },
   });
   parcelPdf = mountParcelPdf(controls, {
+    mapViewport,
     getMapNode: () => map && mapStatus.hidden ? mapContainer : null,
     planningHelp: MPZP_SYMBOLS_HELP,
     getViewKey() {
