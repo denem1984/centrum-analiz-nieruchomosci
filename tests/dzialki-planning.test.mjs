@@ -61,6 +61,8 @@ test("MPZP zachowuje priorytet gminy, fallback RU i równoległe szczegóły dzi
     calls.push(url);
     assert.equal(options.method, "GET");
     if (url.startsWith(MPZP)) return new Response("brak wyniku dla wskazanego obszaru");
+    if (url.includes("/eziudp/")) return Response.json({ data: [] });
+    if (url.includes("vmpzp.igeomap.pl")) return new Response(null, { status: 404 });
     if (url.includes("mpzp-gmina")) return { ok: true, json: async () => ({ plans: [] }) };
     if (url.includes("/dzinfo")) return { ok: true, json: async () => ({ mpzp: { nazwaAktu: "Fikcyjny plan" } }) };
     return { ok: true, json: async () => ({ found: true, plany: [{ tytul: "Plan RU", wersjaOd: "2026-01-01" }] }) };
@@ -69,7 +71,7 @@ test("MPZP zachowuje priorytet gminy, fallback RU i równoległe szczegóły dzi
   assert.equal(result.plans[0].tytul, "Plan RU");
   assert.equal(result.mpzp.nazwaAktu, "Fikcyjny plan");
   assert.equal(result.incomplete, false);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 7);
   assert.ok(calls.findIndex((url) => url.includes("mpzp-gmina")) < calls.findIndex((url) => url.includes("/api/mpzp-info")));
   const partial = await loadMpzp({ lat: 53, lng: 17 }, null, { fetchImpl: async () => ({ ok: false, status: 503 }) });
   assert.equal(partial.incomplete, true);
@@ -167,6 +169,7 @@ test("popup odróżnia poprawny brak danych od niepełnego sprawdzenia źródeł
   let fail = false;
   const fake = setup(t, { loadProjection: async () => () => [660000, 486500],
     fetchImpl: async (url) => fail ? { ok: false, status: 503 }
+    : url.includes("vmpzp.igeomap.pl") ? new Response(null, { status: 404 })
     : { ok: true, text: async () => "brak wyniku dla wskazanego obszaru", json: async () => url.includes("gmina") ? { exists: false, plans: [] } : url.includes("/dzinfo") ? { mpzp: null }
       : url.includes("wms-mpzp") ? { type: "FeatureCollection", features: [] } : { found: false, plany: [] } } });
   fake.change("mpzp", true);
@@ -189,6 +192,7 @@ test("popup Olsztyna odczytuje uchwaloną strefę z RU i uzupełnia pusty wynik 
   let mpzp = [{ properties: { Tytuł: "Przykładowy MPZP", Status: "Prawnie wiążący", "Wersja obowiązuje od": "01.01.2020" } }];
   const fake = setup(t, { fetchImpl: async (url) => {
     calls.push(url);
+    if (url.includes("vmpzp.igeomap.pl")) return new Response(null, { status: 404 });
     const data = url.includes("wms-pog") ? { type: "FeatureCollection", features: [
       { properties: { Tytuł: "Przykładowy POG", "Wersja obowiązuje od": "03.07.2026", "Link do Rejestru Urbanistycznego": "https://example.org/plan" } },
       { properties: { Oznaczenie: "18SU", Nazwa: "Strefa usługowa", "Maksymalna wysokość zabudowy": "12 m" } },

@@ -15,6 +15,16 @@ export function isAllowedPlanningRequest(raw, method) {
   const params = url.searchParams;
   try {
     if (url.pathname === "/eziudp/api.php") return url.href === registryUrl(params.get("teryt"));
+    const olsztyn = "https://msipmo.olsztyn.eu/inspire/services/inspire/mpzp_WMS/MapServer/WMSServer";
+    if (url.origin + url.pathname === olsztyn) {
+      if (url.href === capabilitiesUrl("286201", olsztyn)) return true;
+      const box = (params.get("bbox") ?? params.get("BBOX") ?? "").split(",").map(Number);
+      if (box.length !== 4 || !box.every(Number.isFinite) || box[0] >= box[2] || box[1] >= box[3]) return false;
+      const layers = ["LU.ZoningElement"];
+      if (params.get("request") === "GetMap") return url.href === registeredMapUrl({ endpoint: olsztyn, layers, crs: "EPSG:4326" },
+        buildPlanningGetMapUrl("mpzp", box), box);
+      return url.href === pointInfoUrl(olsztyn, "LU.ZoningElement,LU.SpatialPlan", { lat: (box[1]+box[3])/2, lng: (box[0]+box[2])/2 });
+    }
     const krakow = "https://msip.um.krakow.pl/arcgis/services/Obserwatorium/BP_MPZP/MapServer/WMSServer";
     if (url.origin + url.pathname === krakow) {
       if (url.href === capabilitiesUrl("126101",krakow)) return true;
