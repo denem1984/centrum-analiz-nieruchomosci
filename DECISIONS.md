@@ -392,6 +392,10 @@ Zapis obrazu korzysta z przezroczystości warstwy dla gotowych kafelków MPZP ry
 
 Pobieranie zdjęć porównawczych GUGiK nie wymaga klatek animacji przeglądarki. Eksport rysuje wczytane kafelki przy przezroczystości warstwy, aby odtworzyć obie strony i położenie separatora również w trakcie przejściowej animacji Leaflet. [Pomiary i scenariusz odbioru](reports/audyt-mapy-pdf.md).
 
+## D67 — Zachowanie widoczności popupów na mapie (2026-12-04)
+
+Kliknięcie punktu RCN przewija wyłącznie wyniki w tabeli. W obu modułach długi popup ma pierwszeństwo przed przyciskami zoomu, a w RCN także przed legendą cen. [Próby i scenariusz odbioru](reports/audit-popupy-rcn-podobne.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

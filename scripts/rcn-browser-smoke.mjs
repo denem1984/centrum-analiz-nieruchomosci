@@ -237,6 +237,28 @@ try {
   await check("el('resultsTable').tBodies[0].rows.length === 12");
   await check("el('rcn-scope-warning').hidden");
   assert.ok(await evaluate("el('rcn-map-count').textContent.includes('z lokalizacją 11')"));
+  // Marker clicks may scroll the results container, but must keep the map in the viewport.
+  await evaluate("el('map').scrollIntoView({ block: 'center', behavior: 'instant' })");
+  await check("el('map').getBoundingClientRect().bottom > 200");
+  await evaluate("el('resultsTable').closest('.table-wrap').style.maxHeight = '100px'");
+  const mapScroll = await evaluate("scrollY");
+  await evaluate("Array.from(el('map').querySelectorAll('.leaflet-overlay-pane path.leaflet-interactive')).at(-1).dispatchEvent(new MouseEvent('click', { bubbles: true }))");
+  await check("Boolean(el('map').querySelector('.analysis-map-popup'))");
+  assert.ok(await evaluate(`(() => {
+    const map = el("map");
+    const content = map.querySelector(".leaflet-popup-content");
+    content.classList.add("leaflet-popup-scrolled");
+    const zoom = map.querySelector(".leaflet-control-zoom");
+    const legend = el("mapLegend");
+    const hidden = [zoom, legend].every(element => getComputedStyle(element).visibility === "hidden");
+    content.classList.remove("leaflet-popup-scrolled");
+    return hidden && [zoom, legend].every(element => getComputedStyle(element).visibility === "visible");
+  })()`));
+  await check("el('resultsTable').closest('.table-wrap').scrollTop > 0");
+  await delay(500);
+  assert.ok(Math.abs((await evaluate("scrollY")) - mapScroll) <= 1, "Kliknięcie transakcji pozostawia mapę w oknie");
+  await evaluate("el('map').querySelector('.leaflet-popup-close-button').click()");
+  await evaluate("el('resultsTable').closest('.table-wrap').style.maxHeight = ''");
   await evaluate("el('resultsTable').querySelector('input.exclude-row').click()");
   await check("el('rcn-map-count').textContent.includes('W analizie 11')");
   await evaluate("el('resultsTable').querySelector('thead button').click()");

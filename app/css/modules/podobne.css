@@ -56,6 +56,7 @@
 .similar-fit { margin: .45rem 0 .7rem; }
 .similar-map { height: var(--analysis-map-height); background: #e4ecee; border-radius: .45rem; isolation: isolate; }
 .similar-map.similar-satellite { background: #364644; }
+.similar-map:has(.analysis-map-popup .leaflet-popup-scrolled) .leaflet-control-zoom { visibility: hidden; }
 .similar p.similar-map-message, .similar p.similar-data-credit { color: var(--similar-muted); font-size: .8rem; margin-top: .45rem; }
 .similar-display {
   padding: .15rem 0 0; margin: .65rem 0 0; border: 0; min-width: 0;

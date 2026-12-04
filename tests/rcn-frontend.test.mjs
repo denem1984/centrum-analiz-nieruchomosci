@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FakeElement, createFakeDom } from "./helpers/fake-dom.mjs";
-import { mountRcnFrontend } from "../app/js/modules/rcn/frontend.js";
+import { mountRcnFrontend, scrollToTransactionRow } from "../app/js/modules/rcn/frontend.js";
 
 test("RCN startuje z atrapą mapy i zamyka poligon po kliknięciu pierwszego wierzchołka", async (t) => {
   const { document, window } = createFakeDom();
@@ -93,4 +93,26 @@ test("RCN startuje z atrapą mapy i zamyka poligon po kliknięciu pierwszego wie
   assert.equal(el("areaModeLabel").textContent, "0 pkt");
   controller.abort();
   assert.equal(removed, true);
+});
+
+test("wybrany wiersz RCN przewija wyłącznie przewijalny kontener tabeli", () => {
+  const viewport = {
+    clientHeight: 100,
+    scrollTop: 20,
+    getBoundingClientRect: () => ({ top: 1200, bottom: 1300 }),
+  };
+  const makeRow = (top) => ({
+    closest(selector) {
+      assert.equal(selector, ".table-wrap");
+      return viewport;
+    },
+    getBoundingClientRect: () => ({ top, bottom: top + 24, height: 24 }),
+    scrollIntoView() { assert.fail("Wiersz nie może przewinąć strony do tabeli"); },
+  });
+  scrollToTransactionRow(makeRow(1230));
+  assert.equal(viewport.scrollTop, 20);
+  scrollToTransactionRow(makeRow(1390));
+  assert.equal(viewport.scrollTop, 172);
+  scrollToTransactionRow(makeRow(1150));
+  assert.equal(viewport.scrollTop, 84);
 });
