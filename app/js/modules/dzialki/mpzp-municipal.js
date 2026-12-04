@@ -134,6 +134,7 @@ function plain(raw) {
 // ArcGIS providers return the same feature in several scale-dependent tables.
 export function nationalPointPlans(html) {
   if (!html.trim() || (!/<table\b/i.test(html) && /brak wyniku dla wskazanego obszaru/i.test(html))) return [];
+  if (/xmlns:esri_wms=["']http:\/\/www\.esri\.com\/wms["']/i.test(html) && /<body>\s*<\/body>/i.test(html)) return [];
   const plans = new Map();
   const zonesByAct = new Map();
   for (const [table] of html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/gi)) {

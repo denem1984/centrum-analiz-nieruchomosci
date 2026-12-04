@@ -180,6 +180,7 @@
 
 - **Decyzja:** M4d.2 zachowuje pięć warstw oraz uzupełniający gminny POG w EPSG:2180, rysowany po przeliczeniu w lokalnym proj4 2.9.0. Sam raster krajowy byłby utratą funkcji; tego wariantu nie przyjęto. Biblioteka ma licencję, SRI, test blobu i ochronę końców linii vendor.
 - **Popup:** wspólny z EGiB; planowanie działa również po błędzie danych EGiB. MPZP zachowuje priorytet gmina→RU oraz równoległe szczegóły działki. Niepowodzenie jednego źródła oznacza niepełny wynik, a nie brak planu.
+- **Identyfikacja punktu:** kiedy krajowy WMS nie podaje przeznaczenia, popup sprawdza gminny WMS zgłoszony w EZiUDP przed odczytem metadanych z RU. Rozpoznana pusta odpowiedź gminy oznacza brak wyniku dla tego punktu. Przy dacie obowiązywania zwróconej przez WMS gminy popup wskazuje źródło pola. [Sprawdzenie w Olsztynie](reports/mpzp-popup-olsztyn.md).
 - **Kompletność:** otrzymanie wszystkich widocznych obrazów WMS nie dowodzi pełnej publikacji danych przez gminę. Etykiety to „Kafelki wczytane” z informacją o tym ograniczeniu. Canvas nie ukrywa błędów jako poprawnego pustego kafelka.
 - **Testy przeglądarki:** najpierw prawdziwy Leaflet z odpowiedziami CDP bez wysyłania żądań, potem jeden pomiar usług w Edge z oknem; ostatni przebieg offline obejmuje 390 px. Cztery starty zużywają limit zadania m4d2; licznik nie został wyzerowany. Szczegóły i ograniczenia: docs/dzialki-planning.md.
 

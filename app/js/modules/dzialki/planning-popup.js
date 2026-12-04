@@ -22,14 +22,18 @@ function link(document, container, label, value) {
 export function renderMpzp(document, container, data) {
   const plans = Array.isArray(data?.plans) ? data.plans : [];
   const details = data?.mpzp;
-  if (!plans.length && !details) return false;
+  if (!plans.length && !details) {
+    if (data?.municipalEmpty) line(document, container, "", "Gminny WMS nie wskazał planu w klikniętym punkcie.");
+    return false;
+  }
   const links = [];
   for (const plan of plans) {
     line(document, container, "MPZP", plan.tytul || "plan miejscowy");
     line(document, container, "Uchwała", plan.uchwala);
     line(document, container, "Przeznaczenie we wskazanym punkcie", plan.zone);
     line(document, container, "Status", plan.status);
-    line(document, container, plan.obowiazujeOd ? "Obowiązuje od" : "Uchwała z dnia", plan.obowiazujeOd || plan.data);
+    if (plan.data && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
+    line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
     if (Array.isArray(plan.links)) links.push(...plan.links);
   }
   if (details) {

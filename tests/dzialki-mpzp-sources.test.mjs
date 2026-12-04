@@ -54,3 +54,52 @@ test("odczyt INSPIRE przypisuje strefy do odpowiadających im aktów", () => {
   const result = nationalPointPlans(zone + act("7") + act("8"));
   assert.deepEqual(result.map(p=>[p.tytul,p.zone]),[["Plan 7",""],["Plan 8","3U – usługi"]]);
 });
+
+test("punkt MPZP dostaje strefę z zarejestrowanego WMS, a poprawna pusta odpowiedź nie oznacza awarii", async t => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "DOMParser");
+  Object.defineProperty(globalThis, "DOMParser", { configurable: true, value: class {
+    parseFromString(xml) {
+      assert.equal(xml, "katalog testowy");
+      const layers = ["LU.ZoningElement", "LU.SpatialPlan"].map(name => ({
+        localName: "Layer",
+        querySelector: selector => selector === ":scope > Name" ? { textContent: name } : null,
+        querySelectorAll: () => [{ textContent: "EPSG:4326" }],
+      }));
+      return { documentElement: { localName: "WMT_MS_Capabilities" }, querySelectorAll: () => layers };
+    }
+  } });
+  t.after(() => descriptor ? Object.defineProperty(globalThis, "DOMParser", descriptor) : delete globalThis.DOMParser);
+
+  const city = "https://wms.example.com/mpzp";
+  const empty = '<html xmlns:esri_wms="http://www.esri.com/wms"><head></head><body>\n</body></html>';
+  const row = (columns, values) => "<table><tr>" + columns.map(column => "<th>" + column + "</th>").join("")
+    + "</tr><tr>" + values.map(value => "<td>" + value + "</td>").join("") + "</tr></table>";
+  let answer = row(["Identyfikatorterenu", "Symbolterenu", "Numerplanu", "Numeruchwały"], ["3U", "Usługi", "9", "XX/9"])
+    + row(["Nazwaplanu", "Numerplanu", "Numeruchwały", "Datauchwalenia"], ["Plan testowy", "9", "XX/9", "2020-06-18"]);
+  const calls = [];
+  const load = () => loadMpzp({ lat: 53, lng: 17 }, "998877_2.0001.12/3", { fetchImpl: async address => {
+    calls.push(address);
+    const url = new URL(address);
+    if (url.pathname === "/api/mpzp-gmina-info") return Response.json({ exists: false, plans: [] });
+    if (url.pathname === "/api/dzinfo") return Response.json({ mpzp: null });
+    if (url.pathname === "/api/mpzp-info") return Response.json({ found: false, plany: [] });
+    if (url.pathname === "/eziudp/api.php") return Response.json({ data: [{ teryt: "998877_2", zbior: "MPZP", uslugi: { przegladania: [city] } }] });
+    if (url.hostname === "mapy.geoportal.gov.pl") return new Response("brak wyniku dla wskazanego obszaru");
+    if (url.hostname === "rejestr-urbanistyczny.gov.pl") return Response.json({ type: "FeatureCollection", features: [] });
+    assert.ok(address.startsWith(city), address);
+    if (url.searchParams.get("REQUEST") === "GetCapabilities") return new Response("katalog testowy");
+    assert.equal(url.searchParams.get("QUERY_LAYERS"), "LU.ZoningElement,LU.SpatialPlan");
+    return new Response(answer);
+  } });
+  const found = await load();
+  assert.equal(found.plans[0].zone, "3U – Usługi");
+  assert.equal(found.plans[0].uchwala, "XX/9");
+  assert.equal(found.plans[0].source, "WMS gminy");
+  assert.equal(found.incomplete, false);
+  assert.equal(calls.some(url => url.includes("/api/mpzp-info")), false);
+  answer = empty;
+  const missing = await load();
+  assert.deepEqual(missing, { plans: [], mpzp: null, incomplete: false, municipalEmpty: true });
+  assert.equal(calls.some(url => url.includes("vmpzp.igeomap.pl")), false);
+  assert.throws(() => nationalPointPlans("<html><body></body></html>"));
+});

@@ -8,7 +8,11 @@ import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.
 import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registeredMapUrl, registryUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 
 test("allowlista planowania dopuszcza wyłącznie używane URL-e GET i wymaga scenariusza planowania", () => {
+  const olsztyn = "https://msipmo.olsztyn.eu/inspire/services/inspire/mpzp_WMS/MapServer/WMSServer";
   const urls = [
+    capabilitiesUrl("286201", olsztyn),
+    olsztyn + "?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=LU.ZoningElement%2CLU.SpatialPlan&QUERY_LAYERS=LU.ZoningElement%2CLU.SpatialPlan&SRS=EPSG%3A4326&BBOX=20.49695000%2C53.78435000%2C20.49705000%2C53.78445000&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text%2Fhtml&FEATURE_COUNT=8&FORMAT=image%2Fpng&STYLES=",
+    olsztyn + "?service=WMS&request=GetMap&layers=LU.ZoningElement&styles=&format=image%2Fpng&transparent=true&version=1.1.1&width=1024&height=1024&srs=EPSG%3A4326&bbox=20.48%2C53.77%2C20.5%2C53.8",
     capabilitiesUrl("998877"), communeQuery({ x: 17, y: 53 }, 4326),
     communeQuery({ xmin: 1, ymin: 2, xmax: 3, ymax: 4 }, 3857), municipalInfoUrl("998877", { lat: 53, lng: 17 }),
     registryUrl("998877"), registeredMapUrl({endpoint:municipalUrl("998877"),layers:["str","pow"],crs:"EPSG:3857"}, buildPlanningGetMapUrl("mpzp",[1,2,3,4]),[1,2,3,4]),

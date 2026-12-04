@@ -180,6 +180,7 @@ export async function planningRequest(url, { signal, fetchImpl = globalThis.fetc
 export async function loadMpzp(latlng, parcelId, options = {}) {
   const { signal, backendAvailable = true } = options;
   let failed = !backendAvailable;
+  let municipalEmpty = false;
   let teryt = /^\d{6}_/.test(parcelId ?? "") ? parcelId.slice(0, 6) : null;
   const read = (url) => planningRequest(url, options).catch((error) => {
     if (options.signal?.aborted) throw error;
@@ -196,39 +197,41 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     const gmina = teryt && backendAvailable ? await read(buildMpzpInfoUrl(latlng, teryt)) : null;
     if (gmina && (!Array.isArray(gmina.plans) || gmina.error || gmina.exists === null)) failed = true;
     if (Array.isArray(gmina?.plans) && gmina.plans.length) return gmina.plans;
+    let nationalPlans = [];
     try {
       const html = await planningRequest(nationalInfoUrl(latlng), { ...options, format: "text" });
-      const plans = nationalPointPlans(html);
-      if (plans.length) return plans;
+      nationalPlans = nationalPointPlans(html);
+      if (nationalPlans.some(plan => plan.zone)) return nationalPlans;
     } catch { signal?.throwIfAborted(); failed = true; }
-    const ru = backendAvailable ? await read(buildMpzpInfoUrl(latlng)) : null;
-    if (ru && (typeof ru.found !== "boolean" || ru.error || (ru.found && !Array.isArray(ru.plany)))) failed = true;
-    if (ru?.found && ru.plany?.length) return ru.plany.map((p) => ({ tytul: p.tytul, status: p.status,
-      obowiazujeOd: p.wersjaOd, links: p.link ? [{ label: "Rejestr Urbanistyczny", href: p.link }] : [] }));
     if (teryt) {
       const standardUrl = municipalInfoUrl(teryt, latlng);
       let checkedStandard = false;
-      let checkedRegistered = false;
       try {
         const service = await municipalService(teryt, (url, format) => planningRequest(url, { ...options, format }));
         if (service) {
           const layers = service.infoLayers.join(",");
           const url = pointInfoUrl(service.endpoint, layers, latlng);
-          checkedRegistered = true;
           checkedStandard = url === standardUrl;
           const html = await planningRequest(url, { ...options, format: "text" });
           const plans = layers === "app.AktPlanowaniaPrzestrzennego.MPZP" ? municipalPlans(html) : nationalPointPlans(html);
-          if (plans.length) return plans;
+          if (plans.length) return plans.map(plan => ({ ...plan, source: "WMS gminy" }));
+          municipalEmpty = true;
         }
-      } catch { signal?.throwIfAborted(); if (checkedRegistered) failed = true; }
-      if (!checkedStandard) {
+      } catch { signal?.throwIfAborted(); failed = true; }
+      if (!checkedStandard && !municipalEmpty && !nationalPlans.length) {
         try {
           const html = await planningRequest(standardUrl, { ...options, format: "text" });
           const plans = municipalPlans(html);
-          if (plans.length) return plans;
+          if (plans.length) return plans.map(plan => ({ ...plan, source: "WMS gminy" }));
+          municipalEmpty = true;
         } catch (error) { signal?.throwIfAborted(); if (error.status !== 404) failed = true; }
       }
     }
+    if (nationalPlans.length) return nationalPlans;
+    const ru = backendAvailable ? await read(buildMpzpInfoUrl(latlng)) : null;
+    if (ru && (typeof ru.found !== "boolean" || ru.error || (ru.found && !Array.isArray(ru.plany)))) failed = true;
+    if (ru?.found && ru.plany?.length) return ru.plany.map((p) => ({ tytul: p.tytul, status: p.status,
+      obowiazujeOd: p.wersjaOd, links: p.link ? [{ label: "Rejestr Urbanistyczny", href: p.link }] : [] }));
     try {
       return (await loadRuPlanInfo("mpzp", latlng, options)).plans;
     } catch { signal?.throwIfAborted(); failed = true; }
@@ -236,5 +239,5 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
   })();
   const [plans, details] = await Promise.all([plansTask, backendAvailable && parcelId ? read(buildDzinfoUrl(parcelId)) : null]);
   if (details?.error) failed = true;
-  return { plans, mpzp: details?.mpzp ?? null, incomplete: failed };
+  return { plans, mpzp: details?.mpzp ?? null, incomplete: failed, municipalEmpty };
 }
