@@ -400,6 +400,10 @@ Kliknięcie punktu RCN przewija wyłącznie wyniki w tabeli. W obu modułach dł
 
 Analiza działki sugeruje większe przybliżenie po potwierdzeniu, że poprawnie wczytane kafelki są przezroczyste w widocznej części mapy. Status błędu pobierania zachowuje własny komunikat. [Wyniki z Piły](reports/kiut-podpowiedz.md).
 
+## D69 — Domyślny stan menu warstw Analizy działki (2026-12-04)
+
+Grupy w panelu Warstwy mapy startują zwinięte. Stan rozwinięcia jest zachowywany podczas przełączania modułów w tej samej sesji. [Próba odbioru](reports/zwiniete-warstwy.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

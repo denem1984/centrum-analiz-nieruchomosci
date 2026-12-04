@@ -29,7 +29,7 @@ const initialState = Object.freeze({
   egibLayers: Object.freeze({ numbers: true, parcels: true, buildings: false }),
   planningLayers: Object.freeze({ mpzp: false, buildingLines: false, pogAdopted: false, pogDraftRu: false, pogDraftGugik: false }),
   thematicLayers: Object.freeze({ rwdz: false, flood: false, kiut: false, ownership: false }),
-  layerGroups: Object.freeze({ base: true, egib: true, planning: false, investments: false, infrastructure: false, terrain: false, tools: false }),
+  layerGroups: Object.freeze({ base: false, egib: false, planning: false, investments: false, infrastructure: false, terrain: false, tools: false }),
 });
 
 function copyPlain(value) {

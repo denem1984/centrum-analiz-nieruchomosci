@@ -8,9 +8,9 @@ Punktem audytu jest `988bcdb` z PR #70. Stan po wdrożeniu 4 grudnia 2026 opisuj
 |---|---|
 | A | [#77](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/77) — kwalifikacja stawek i wspólna lista do analizy. Oczekuje na rzeczywisty akt wieloskładnikowy. |
 | B | [#78](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/78) — widoczność i przewijanie popupów. Scalono i wdrożono. |
-| C | [#79](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/79) — CSP Report-Only i kontrola wstawianej treści. Do akceptacji. |
+| C | [#79](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/79) — CSP Report-Only i kontrola wstawianej treści. Scalono i wdrożono. |
 | G1 | [#80](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/80) — cele dotykowe Startu i nawigacji. Scalono i wdrożono. |
-| G3 | [#81](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/81) — wersja i [historia](HISTORY.md). Do akceptacji. |
+| G3 | [#81](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/81) — wersja i [historia](HISTORY.md). Scalono i wdrożono. |
 | E2 | [#82](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/82) — kafelki cieniowania i wysokości w RCN. Scalono i wdrożono. |
 
 Gałęzie kierują się do main. Przed scaleniem kilku zmian uruchom wspólną regresję na lokalnym checkoutcie z tym zestawem commitów. Publiczne dane właściciela, identyfikatory transakcji i linie źródłowego backendu nie należą do dokumentacji publicznej. Są w wynikach lokalnych.
@@ -50,11 +50,11 @@ Testy lokalne mają używać fikstur. Scenariusze wymagające publicznych usług
 | B Popupy | Stare Działki, RCN, Podobne, [parytety](parity-dzialki.md), map-popup.js | [FAKT] 72 pozycje i rozmiary oraz zmiana rozmiaru. Fizyczny dotyk i ustawienie powiększenia interfejsu są [NIEZWERYFIKOWANE]. |
 | C1 Nagłówki | Wspólna powłoka, scripts/hosting-policy.mjs | [FAKT] Lokalny Report-Only, wejścia do ośmiu modułów i wskazane eksporty. [Instrukcja i ograniczenia](hosting-headers.md) po PR #79. |
 | C2 Treść HTML | RCN i szablony modułów, [wykaz](html-sink-review.md) po PR #79 | [FAKT] Fikcyjne znaczniki pozostają tekstem w sprawdzonych polach i popupie. Oddzielny hover tooltipu wykresu [NIEZWERYFIKOWANE]. |
-| D1–D2 Start i kontekst | Nowa funkcja Centrum, [wspólna lokalizacja](shared-location-start.md), context.js i start-client.js | [FAKT] Odbiór lokalny przejścia Start → moduły i resetu, zachowanie RCN/Oferty. Pełne kombinacje po zmianie lokalizacji na Renderze [NIEZWERYFIKOWANE]. |
+| D1–D2 Start i kontekst | Nowa funkcja Centrum, [wspólna lokalizacja](shared-location-start.md), context.js i start-client.js | [FAKT] Odbiór lokalny przejścia Start → moduły i resetu, zachowanie RCN/Oferty. Na Renderze rozróżniono Wójtowo w gminach Barczewo i Kolno oraz przekazano drugi wynik do Podobnych. Szersze kombinacje zmiany lokalizacji są [NIEZWERYFIKOWANE]. |
 | D3 Raporty | [Parytet Działek](parity-dzialki.md), [RCN](parity-rcn.md), moduł Raport Centrum | [FAKT] Otwarto wybrane pliki Word, XLSX i trzy rodzaje PDF. Porównanie całej macierzy z wynikami poprawionego frontu [NIEZWERYFIKOWANE]. |
-| D4 Warstwy w PDF | Raport starego Analizatora, report-snapshot.js, report-data.js, report-pdf.js | [FAKT] Asercje co do widoczności rastrów i wygenerowany PDF. Rzeczywisty obraz z separatorem i przypadek własności wymagają odrębnej próby. |
+| D4 Warstwy w PDF | Raport starego Analizatora, report-snapshot.js, report-data.js, report-pdf.js | [FAKT] Asercje co do widoczności rastrów i wygenerowany PDF. Potwierdzono ortofotomapy z separatorem w Olsztynie, własność w Pile oraz rysunki MPZP i legendy w Markach i Krakowie. |
 | D5 Weryfikacja | Nowa funkcja Centrum, property-verification.js | [FAKT] Start i Raport z Olsztynem i oddzielnymi komunikatami braku dla Szczawy i Grabówki. Ręczne świadectwo w PDF sprawdzono na fiksturze. |
-| E Warstwy i podkłady | Parytet Działek z rozszerzeniami, map-basemaps.js i warstwy | [FAKT] 34/36 wariantów podkład × moduł na Renderze w jednym widoku Olsztyna. Dwa brakujące warianty RCN po poprawce lokalnej dały po 6/6 kafli. Ratusz i dworzec miały niepełny popup MPZP. Archiwum 2004 i 2023 sprawdzono w trzech miastach. Pełny zestaw warstw jednocześnie i wszystkie rodzaje błędów są [NIEZWERYFIKOWANE]. |
+| E Warstwy i podkłady | Parytet Działek z rozszerzeniami, map-basemaps.js i warstwy | [FAKT] 34/36 wariantów podkład × moduł na Renderze w jednym widoku Olsztyna. Dwa brakujące warianty RCN po poprawce lokalnej dały po 6/6 kafli. Ratusz i dworzec miały niepełny popup MPZP. Archiwum 2004 i 2023 sprawdzono w trzech miastach. Na Renderze sprawdzono pięć warstw równocześnie w Pile i Olsztynie. Pełny zestaw warstw i wszystkie rodzaje przerw usług są [NIEZWERYFIKOWANE]. |
 | F1 Oferty | [Parytet Ofert](parity-oferty.md), client.js i results.js | [FAKT] Cztery typy wyszukiwania na Renderze, pięć źródeł i zgodny filtr powierzchni. Zasady prezentowania odnośników wymagają stałej kontroli D12. |
 | F2 Podobne | [Parytet Podobnych](parity-podobne.md), client.js i map.js | [FAKT] Dwa publiczne adresy i jedna działka, cztery punkty, odległości 364 m, 168 m i 1,3 km. |
 | F3 Gminy | [Parytet Gmin](parity-gminy.md), ranking.js i refresh-gminy-data.py | [FAKT] Odbiór rankingu i eksportu, powtórzenie migawki BDL 2025 z cache do pliku tymczasowego. |
@@ -69,7 +69,7 @@ Testy lokalne mają używać fikstur. Scenariusze wymagające publicznych usług
 | P1 | Pełny zakres aktu i udział mogą pozostać niedostępne w zwykłym API. Bez tej podstawy nie dopuszczać stawek wieloskładnikowych. |
 | P1 | Porównanie nowej listy RCN z rzeczywistym plikiem na tej samej wersji wymaga odbioru przed publikacją. |
 | P2 | Niepełne MPZP przy publicznych punktach. Odróżnić brak wpisu od niedostępności źródła lub ograniczenia allowlisty pomiaru. |
-| P2 | Włączenie CSP na Renderze po potwierdzeniu zakresu źródeł gminnych, wszystkich eksportów i ewentualnych starych lokalnych HTML. |
+| P2 | CSP działa na Renderze w trybie Report-Only zgodnie z decyzją właściciela. Zakres prób opisuje dokumentacja nagłówków. |
 | P2 | Wydajność po rozgrzaniu oraz wąskie cele dotykowe poza Star­tem, w tym mapy. |
 | P3 | Przegląd logiki szacowanego zakresu wartości wyłączono decyzją właściciela. |
 
