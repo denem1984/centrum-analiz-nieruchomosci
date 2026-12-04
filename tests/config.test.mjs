@@ -1,10 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { APP_STAGE, BACKENDS } from "../app/js/config.js";
 import { ALLOWLIST, ALLOWED_METHODS } from "../scripts/m1-probe.mjs";
 
+test("wersja aplikacji zgadza się z aktualnym stanem projektu", async () => {
+  assert.match(APP_STAGE, /^\d{4}\.\d{2}\.\d{2}$/);
+  const state = await readFile(new URL("../docs/PROJECT_STATE.md", import.meta.url), "utf8");
+  assert.ok(state.split(/\r?\n/).slice(0, 40).includes("Wersja Centrum: " + APP_STAGE));
+});
+
 test("trasy zdrowia i metody zgadzają się z allowlistą sond", () => {
-  assert.equal(APP_STAGE, "M4b.4");
   assert.deepEqual(ALLOWED_METHODS, ["GET", "OPTIONS"]);
   for (const [id, backend] of Object.entries(BACKENDS)) {
     assert.equal(backend.id, id);
