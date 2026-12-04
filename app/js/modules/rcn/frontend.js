@@ -11,6 +11,16 @@ import { offerCount } from "../oferty/results.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
 
 // Frontend port of denem1984/rcn-web-app static/app.js at 85cb2f91348e10fc1fa3491c5e4e0c07b4a952bb.
+export function scrollToTransactionRow(row) {
+  const tableViewport = row.closest(".table-wrap");
+  const viewport = tableViewport.getBoundingClientRect();
+  const bounds = row.getBoundingClientRect();
+  if (bounds.top < viewport.top || bounds.bottom > viewport.bottom) {
+    tableViewport.scrollTop += bounds.top - viewport.top
+      - (tableViewport.clientHeight - bounds.height) / 2;
+  }
+}
+
 export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, context = {} }) {
   const window = root.ownerDocument.defaultView;
   const timers = new Set();
@@ -1609,30 +1619,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     el.innerHTML = html;
   }
 
-  function waitForScrollEnd(el, callback, maxWaitMs = 3000) {
-    let lastTop = el.getBoundingClientRect().top;
-    let stableFrames = 0;
-    const start = performance.now();
-    function check() {
-      const top = el.getBoundingClientRect().top;
-      if (Math.abs(top - lastTop) < 1) {
-        stableFrames++;
-      } else {
-        stableFrames = 0;
-        lastTop = top;
-      }
-      // Kilka kolejnych klatek bez zmiany pozycji = przewijanie faktycznie się zakończyło
-      // (a nie tylko chwilowo zwolniło) — działa niezależnie od tego, czy przewija się
-      // cała strona, czy zagnieżdżony kontener z tabelą.
-      if (stableFrames >= 6 || performance.now() - start > maxWaitMs) {
-        callback();
-        return;
-      }
-      requestAnimationFrame(check);
-    }
-    requestAnimationFrame(check);
-  }
-
   function highlightRecordInTable(r) {
     if (!root.getElementById("rcn-row-flash-style")) {
       const style = root.ownerDocument.createElement("style");
@@ -1650,11 +1636,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const key = recordKey(r);
     const row = root.querySelector(`tr.result-row[data-key="${CSS.escape(key)}"]`);
     if (!row) return;
-    row.scrollIntoView({ behavior: "smooth", block: "center" });
-    waitForScrollEnd(row, () => {
-      row.classList.add("row-flash");
-      later(() => row.classList.remove("row-flash"), 2200);
-    });
+    scrollToTransactionRow(row);
+    row.classList.add("row-flash");
+    later(() => row.classList.remove("row-flash"), 2200);
   }
 
   const MAP_FIT_PADDING_PX = 28;
