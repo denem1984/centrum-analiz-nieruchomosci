@@ -227,7 +227,15 @@ try {
       const origin = parcelMap.containerPointToLayerPoint([0,0]);
       const expectedSeam = origin.x + split * parcelMap.getSize().x;
       const actualSeam = parseFloat(left.style.clipPath.split(",")[1]);
-      const shot = await captureReportMap(map, new AbortController().signal);
+      const loaded = [...map.querySelectorAll("[data-archive-side] .leaflet-tile-loaded")];
+      const visibility = loaded.map(tile => tile.style.opacity);
+      loaded.forEach(tile => { tile.style.opacity = "0"; });
+      let shot;
+      try {
+        shot = await captureReportMap(map, new AbortController().signal);
+      } finally {
+        loaded.forEach((tile, index) => { tile.style.opacity = visibility[index]; });
+      }
       const image = new Image();
       image.src = shot.image;
       await image.decode();

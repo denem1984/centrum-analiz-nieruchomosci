@@ -16,10 +16,11 @@ export function createArchiveComparisonTiles(mapNode) {
   const window = document.defaultView;
   const layers = new Map();
   let zoom, splitRatio;
-  let frame = null;
+  let updateTimer = null;
 
   function schedule() {
-    if (frame === null) frame = window.requestAnimationFrame(update);
+    // Keep the download queue moving when Edge suspends animation frames in a background tab.
+    if (updateTimer === null) updateTimer = window.setTimeout(update, 0);
   }
 
   function release(entry, abort = false) {
@@ -56,7 +57,7 @@ export function createArchiveComparisonTiles(mapNode) {
   }
 
   function update() {
-    frame = null;
+    updateTimer = null;
     const bounds = mapNode.getBoundingClientRect();
     const split = bounds.left + bounds.width * splitRatio;
     const groups = [];
@@ -127,9 +128,9 @@ export function createArchiveComparisonTiles(mapNode) {
     layer.off("tileabort tileunload", unload);
     for (const entry of tiles.values()) release(entry, true);
     layers.delete(layer);
-    if (layers.size === 0 && frame !== null) {
-      window.cancelAnimationFrame(frame);
-      frame = null;
+    if (layers.size === 0 && updateTimer !== null) {
+      window.clearTimeout(updateTimer);
+      updateTimer = null;
     }
   }
 
