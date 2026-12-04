@@ -388,6 +388,10 @@ Lokalny podgląd może wysyłać nagłówek CSP Report-Only. Scenariusze Edge za
 
 Zapis obrazu korzysta z przezroczystości warstwy dla gotowych kafelków MPZP rysowanych na canvasie. Przejściowa przezroczystość kafelka w animacji Leaflet nie decyduje o obrazie raportu. Nadal rozróżniamy kafelki w trakcie pobierania, puste rastry i rysunki zasłonięte przez inne warstwy.
 
+## D66 — Kolejka porównania ortofotomap i zapis do PDF (2026-12-04)
+
+Pobieranie zdjęć porównawczych GUGiK nie wymaga klatek animacji przeglądarki. Eksport rysuje wczytane kafelki przy przezroczystości warstwy, aby odtworzyć obie strony i położenie separatora również w trakcie przejściowej animacji Leaflet. [Pomiary i scenariusz odbioru](reports/audyt-mapy-pdf.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.
