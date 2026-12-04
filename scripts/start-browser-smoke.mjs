@@ -14,11 +14,12 @@ import { openSmokeBudget } from "./smoke-budget.mjs";
 const [headed, browserFlag, browserPathArg, scenario] = process.argv.slice(2);
 const publicFlag = scenario === "--public-map";
 const terrainLive = scenario === "--terrain-live";
+const rcnTerrain = scenario === "--rcn-terrain";
 const startBasemaps = scenario === "--start-basemaps" || terrainLive;
 const archiveScenario = scenario === "--archive-orthophoto";
 const verificationLive = scenario === "--verification-live";
 const verification = scenario === "--verification" || verificationLive;
-const mapLayout = scenario === "--maps-layout" || startBasemaps || archiveScenario;
+const mapLayout = scenario === "--maps-layout" || startBasemaps || archiveScenario || rcnTerrain;
 const dashboardLayout = scenario === "--dashboard-layout";
 const preciseZoom = scenario === "--precise-zoom";
 const rcnStreetScope = scenario === "--rcn-street-scope";
@@ -38,6 +39,7 @@ const tasks = {
   "--street-search": "start-place-street-search",
   "--start-basemaps": "podklady-terenu",
   "--terrain-live": "podklady-terenu",
+  "--rcn-terrain": "audyt-rcn-podklady-terenu",
   "--archive-orthophoto": "ortofotomapa-archiwalna",
   "--verification": "weryfikacja-klimada-energia",
   "--verification-live": "weryfikacja-klimada-energia",
@@ -518,6 +520,21 @@ try {
     await evaluate("rcn('map').scrollIntoView({ block: 'start' })");
     await screenshot("wariant-a-rcn");
     await evaluate("scrollTo(0, 0)");
+  }
+  if (rcnTerrain) {
+    for (const id of ["relief", "elevation"]) {
+      await evaluate(`(() => {
+        const select = rcn('rcn-map-layers').querySelector('select');
+        select.value = "${id}";
+        select.dispatchEvent(new Event('change'));
+      })()`);
+      await check(`[...rcn('map').querySelectorAll('canvas.leaflet-tile-loaded')].some(tile => {
+        const { width, height } = tile.getBoundingClientRect();
+        return width === 256 && height === 256;
+      })`);
+      await evaluate("rcn('map').scrollIntoView({ block: 'center' })");
+      await screenshot("rcn-podklad-" + id);
+    }
   }
   await evaluate("rcn('searchBtn').click()");
   await check("rcn('status').textContent.includes('W tabeli:')");

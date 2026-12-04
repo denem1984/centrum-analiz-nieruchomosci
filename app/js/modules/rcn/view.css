@@ -54,7 +54,6 @@ button.light { background:#edf3fb; color:#163b7a; border:1px solid #c9d4e4; }
 .card .value { font-size: 18px; font-weight: 900; }
 .grid2 { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:14px; }
 #map { height: var(--analysis-map-height); border-radius: 12px; isolation: isolate; }
-canvas { max-height:360px; }
 .table-wrap { overflow: auto; max-height: 520px; }
 .table-wrap.small { max-height: 330px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -449,8 +448,10 @@ textarea {
   width: 100%;
   box-sizing: border-box;
 }
-.panel canvas {
+#priceChart,
+#histChart {
   display: block;
+  min-width: 0;
   width: 100% !important;
   height: 360px !important;
   max-height: 360px !important;
@@ -470,8 +471,7 @@ textarea {
 #map .leaflet-pane {
   max-width: none;
 }
-.chart-container,
-.panel canvas {
+.chart-container {
   min-width: 0;
 }
 
