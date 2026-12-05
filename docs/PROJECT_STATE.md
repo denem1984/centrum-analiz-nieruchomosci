@@ -4,7 +4,8 @@ Wersja Centrum: 2026.12.04
 
 ## Aktualny stan
 
-- 4 grudnia 2026 Render potwierdził wdrożenie commitu `d8fa072`. Auto-Deploy jest wyłączony. Produkcyjny CSP pracuje w trybie Report-Only. [Opublikowana aplikacja](https://centrum-analiz-nieruchomosci.onrender.com/#/start).
+- 4 grudnia 2026 Render potwierdził wdrożenie commitu `e472575`. Auto-Deploy jest wyłączony. Produkcyjny CSP pracuje w trybie Report-Only. [Opublikowana aplikacja](https://centrum-analiz-nieruchomosci.onrender.com/#/start).
+- [#91](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/91) został wdrożony. Testy przy dworcu w Olsztynie potwierdziły przeznaczenie terenu, a przy ratuszu poprawny stan pustej odpowiedzi RU po ponowieniu.
 - [#90](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/90) został wdrożony. Edge potwierdził siedem domyślnie zwiniętych grup warstw i precyzyjny zoom w Analizie działki i Podobnych.
 - [#71](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/71) i [#76](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/76) są scalone. Test w Edge nad Ukielem potwierdził nachylenie, profil i zapis mapy z legendą. Potwierdzenie pojawiło się na mapie i nie trafiło do PDF.
 - [#82](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/82), [#78](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/78) i [#80](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/80) wprowadziły poprawki podkładów RCN, popupów i celów dotykowych.
@@ -16,7 +17,7 @@ Wersja Centrum: 2026.12.04
 
 ## Kolejka akceptacji
 
-- Do odbioru lokalnego jest identyfikacja MPZP przy ratuszu i dworcu w Olsztynie. [Wyniki i scenariusz ręczny](../reports/mpzp-popup-olsztyn.md).
+- Do odbioru lokalnego jest otwieranie, przewijanie i zamykanie popupów mapowych klawiaturą przy powiększeniu Edge. [Wyniki testów](../reports/klawiatura-popupow.md).
 - [#77](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/77) — kwalifikacja stawek RCN. Wstrzymany do sprawdzenia rzeczywistego aktu wieloskładnikowego.
 
 [Historia etapów](HISTORY.md) · [Przewodnik odbioru](REVIEW_GUIDE.md) · [Decyzje](../DECISIONS.md) · [Uruchomienie lokalne](../scripts/README-run.md)

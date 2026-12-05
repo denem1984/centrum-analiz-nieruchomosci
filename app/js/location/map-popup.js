@@ -45,6 +45,8 @@ export function fitOpenMapPopup(map) {
   const win = document.defaultView;
   let active, observer, frame;
   let returnFocus;
+  let focusInside = false;
+  let contentFitPending = false;
 
   function fit() {
     frame = null;
@@ -73,23 +75,60 @@ export function fitOpenMapPopup(map) {
     if (active && frame == null) frame = win.requestAnimationFrame(fit);
   }
 
+  function onContentUpdate() {
+    if (contentFitPending) return;
+    contentFitPending = true;
+    // Leaflet fires contentupdate before calculating the position of the new content.
+    queueMicrotask(() => {
+      contentFitPending = false;
+      if (frame != null) win.cancelAnimationFrame(frame);
+      fit();
+    });
+  }
+
   function close({ popup } = {}) {
     if (!active || (popup && popup !== active)) return;
+    const target = returnFocus?.isConnected ? returnFocus : element;
+    const restoreFocus = popup && focusInside && target.isConnected;
     observer?.disconnect();
     if (frame != null) win.cancelAnimationFrame(frame);
+    active.off?.("contentupdate", onContentUpdate);
     frame = active = null;
     document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("focusin", onFocus, true);
     win.removeEventListener("resize", schedule);
     win.removeEventListener("scroll", schedule, true);
+    if (restoreFocus) {
+      const bounds = target.getBoundingClientRect();
+      const visible = bounds.top >= 0 && bounds.bottom <= win.innerHeight
+        && bounds.left >= 0 && bounds.right <= win.innerWidth;
+      target.focus({ preventScroll: visible || target === element });
+    }
+  }
+
+  function onFocus(event) {
+    focusInside = event.composedPath().includes(active?.getElement?.());
   }
 
   function onKey(event) {
-    if (event.key !== "Escape" || !active) return;
+    const node = active?.getElement?.();
+    const target = event.composedPath()[0];
+    if (!node || (!node.contains(target) && target !== element)) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      map.closePopup(active);
+      return;
+    }
+    if (!target.classList?.contains("leaflet-popup-content") || event.altKey || event.ctrlKey || event.metaKey) return;
+    const page = target.clientHeight;
+    const delta = { ArrowUp: -32, ArrowDown: 32, PageUp: -page, PageDown: page, " ": event.shiftKey ? -page : page };
+    if (event.key !== "Home" && event.key !== "End" && !Object.hasOwn(delta, event.key)) return;
     event.preventDefault();
     event.stopPropagation();
-    const target = returnFocus?.isConnected ? returnFocus : element;
-    map.closePopup(active);
-    target.focus?.({ preventScroll: true });
+    if (event.key === "Home") target.scrollTop = 0;
+    else if (event.key === "End") target.scrollTop = target.scrollHeight;
+    else target.scrollTop += delta[event.key];
   }
 
   function scrollShiftWheel(event) {
@@ -105,14 +144,18 @@ export function fitOpenMapPopup(map) {
     const node = popup.getElement?.();
     if (!node) return;
     active = popup;
-    returnFocus = document.activeElement;
+    const focused = element.getRootNode().activeElement;
+    returnFocus = focused && focused !== document.body && !node.contains(focused) ? focused : element;
     const body = node.querySelector(".leaflet-popup-content");
     body.tabIndex = 0;
     body.setAttribute("role", "region");
     body.setAttribute("aria-label", "Informacje na mapie");
+    node.querySelector(".leaflet-popup-close-button")?.setAttribute("aria-label", "Zamknij informacje na mapie");
     body.removeEventListener("wheel", scrollShiftWheel);
     body.addEventListener("wheel", scrollShiftWheel, { passive: false });
+    popup.on?.("contentupdate", onContentUpdate);
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("focusin", onFocus, true);
     win.addEventListener("resize", schedule);
     win.addEventListener("scroll", schedule, { capture: true, passive: true });
     if (typeof win.ResizeObserver === "function") {
@@ -121,6 +164,8 @@ export function fitOpenMapPopup(map) {
       observer.observe(element);
     }
     fit();
+    body.focus({ preventScroll: true });
+    focusInside = true;
   });
   map.on("popupclose", close);
   for (const event of ["resize", "move", "zoom"]) map.on(event, schedule);

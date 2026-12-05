@@ -8,6 +8,8 @@ import { createStaticServer } from "./serve.mjs";
 
 const edge = chooseBrowserPath({ explicitPath: process.argv[2] });
 assert.ok(edge, "Podaj ścieżkę do Edge.");
+const nativeZoom = Number(process.argv[3] ?? 0);
+assert.ok([0, 2, 4].includes(nativeZoom), "Podaj skalę przeglądarki 2 albo 4.");
 const target = resolve(".local-results/popup-stress");
 await mkdir(target, { recursive: true });
 const out = await mkdtemp(join(target, "run-"));
@@ -16,7 +18,16 @@ const server = createStaticServer();
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
-const child = spawn(edge, buildBrowserLaunchArgs({ headed: true, profile }), { stdio: "ignore" });
+if (nativeZoom) {
+  const preferences = join(profile, "Default");
+  await mkdir(preferences, { recursive: true });
+  const zoom = { zoom_level: Math.log(nativeZoom) / Math.log(1.2), last_modified: String(Date.now() * 1000 + 11644473600000000) };
+  await writeFile(join(preferences, "Preferences"), JSON.stringify({
+    partition: { per_host_zoom_levels: { x: { "127.0.0.1": zoom } } },
+  }));
+}
+const args = buildBrowserLaunchArgs({ headed: true, profile });
+const child = spawn(edge, [...args, "--start-maximized", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"], { stdio: "ignore" });
 let browser, page;
 
 const markup = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -78,7 +89,7 @@ async function setup() {
       const wide = [content, ...content.querySelectorAll("*")].filter(node =>
         node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1).map(node => node.localName);
       const button = content.querySelector("button");
-      content.scrollTop = content.scrollHeight;
+      if (!window.stress.keyboard) content.scrollTop = content.scrollHeight;
       const last = button.getBoundingClientRect();
       const scroller = content.getBoundingClientRect();
       const actionable = document.elementFromPoint(last.x + last.width / 2, last.y + last.height / 2) === button;
@@ -89,6 +100,8 @@ async function setup() {
         bottom: content.scrollTop > 0 && last.top >= scroller.top - 1 && last.bottom <= scroller.bottom + 1,
         actionable: actionable && button.parentNode.dataset.clicked === "true",
         coordinates: { x: scroller.left + 5, y: scroller.top + 5 },
+        focused: document.activeElement === content,
+        scrollTop: content.scrollTop,
         elements: [mapBounds, ...[popup, close, popup.querySelector(".leaflet-popup-tip-container")].map(node => node.getBoundingClientRect())]
           .map(({ left, top, right, bottom }) => [left, top, right, bottom]),
       };
@@ -133,8 +146,33 @@ try {
     void reply.catch(() => {});
   };
   await page.command("Fetch.enable", { patterns: [{ urlPattern: "http*" }] });
+  const baseDpr = await evaluate("devicePixelRatio");
   await page.command("Page.navigate", { url: origin + "/popup-stress" });
   await evaluate("(async () => { while (!window.L) await new Promise(resolve => setTimeout(resolve, 50)); return (" + setup + ")(); })()");
+  if (nativeZoom) {
+    const viewport = await evaluate("({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,visualScale:visualViewport.scale})");
+    assert.ok(Math.abs(viewport.dpr / baseDpr - nativeZoom) < .02 && viewport.visualScale === 1, JSON.stringify(viewport));
+    const outcomes = [];
+    for (const [index, [x, y]] of [[.5,.5],[.01,.01],[.99,.99]].entries()) {
+      await evaluate(`stress.keyboard=true; stress.open(${x},${y},"Test klawiatury popupu")`);
+      const before = await evaluate("stress.measure()");
+      for (const [key, code] of [["PageDown",34],["End",35]]) {
+        await page.command("Input.dispatchKeyEvent", { type:"keyDown", key, code:key, windowsVirtualKeyCode:code });
+        await page.command("Input.dispatchKeyEvent", { type:"keyUp", key, code:key, windowsVirtualKeyCode:code });
+        if (key === "PageDown") assert.ok(await evaluate("stress.measure().scrollTop") > before.scrollTop);
+      }
+      const end = await evaluate("stress.measure()");
+      if (index === 0) await capture("native-" + nativeZoom*100 + "-koniec").catch(() => {});
+      await page.command("Input.dispatchKeyEvent", { type:"keyDown", key:"Escape", code:"Escape", windowsVirtualKeyCode:27 });
+      const closed = await evaluate("!document.querySelector('.leaflet-popup')");
+      outcomes.push({ index, before, end, closed, pass:before.focused && before.fits && end.fits
+        && end.bottom && end.actionable && end.wide.length === 0 && closed });
+    }
+    await writeFile(join(out, "native-zoom.json"), JSON.stringify({ nativeZoom, viewport, outcomes }, null, 2));
+    console.log(out, outcomes.filter(result => result.pass).length + "/" + outcomes.length, JSON.stringify(viewport));
+    assert.ok(outcomes.every(result => result.pass));
+    process.exitCode = 0;
+  } else {
   const sizes = [[1366, 768, 1], [768, 1024, 1], [390, 844, 1], [320, 568, 1], [844, 390, 1], [683, 384, 2], [341, 192, 4], [320, 140, 1]];
   const positions = [[.5,.5], [.01,.5], [.99,.5], [.5,.01], [.5,.99], [.01,.01], [.99,.01], [.01,.99], [.99,.99]];
   const outcomes = [];
@@ -175,6 +213,7 @@ try {
   console.log(out, outcomes.filter(result => result.pass).length + "/" + outcomes.length, "resize", resizePass,
     JSON.stringify(outcomes.filter(result => !result.pass).slice(0, 3)));
   assert.ok(outcomes.every(result => result.pass) && resizePass);
+  }
 } finally {
   await browser?.command("Browser.close", {}, 2000).catch(() => {});
   page?.close();

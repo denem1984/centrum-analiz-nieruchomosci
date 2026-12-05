@@ -327,6 +327,8 @@ export function mountDzialki(container, ctx = {}) {
   mapContainer.dataset.dzialkiMap = "";
   mapContainer.setAttribute("role", "region");
   mapContainer.setAttribute("aria-label", "Mapa Działki");
+  mapContainer.setAttribute("aria-keyshortcuts", "Enter");
+  mapContainer.setAttribute("aria-description", "Enter pokazuje informacje w środku widoku.");
   mapViewport.append(mapContainer);
   mapFrame.append(mapViewport);
   const mapStatus = element("p", "Ładowanie lokalnej mapy…", "dzialki-map-status");
