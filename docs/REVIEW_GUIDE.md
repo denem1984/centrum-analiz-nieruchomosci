@@ -2,7 +2,7 @@
 
 ## Rewizja i zakres
 
-Punktem audytu jest `988bcdb` z PR #70. Stan po wdrożeniu 4 grudnia 2026 opisuje [stan projektu](PROJECT_STATE.md). Test nad Ukielem po wdrożeniu `eb3c2e4` objął profil, mapę nachylenia, powiadomienie i PDF.
+Wyjściową rewizją wcześniejszego audytu był `988bcdb` z PR #70. Nowy [pakiet audytu](AUDIT_PACKAGE.md) opisuje stan main i Render `f5f7bcc`, dowody z 5 grudnia 2026, wyniki wcześniejszych prób i sprawy bez rozstrzygającego dowodu. Recenzent bez sieci może uruchomić testy Node oraz otworzyć pliki i zrzuty z ZIP-a. Repozytorium i ZIP mają rozdzielne wersjonowanie. [Stan projektu](PROJECT_STATE.md).
 
 | Zmiana | PR i przedmiot odbioru |
 |---|---|
@@ -13,7 +13,7 @@ Punktem audytu jest `988bcdb` z PR #70. Stan po wdrożeniu 4 grudnia 2026 opisuj
 | G3 | [#81](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/81) — wersja i [historia](HISTORY.md). Scalono i wdrożono. |
 | E2 | [#82](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/82) — kafelki cieniowania i wysokości w RCN. Scalono i wdrożono. |
 
-Gałęzie kierują się do main. Przed scaleniem kilku zmian uruchom wspólną regresję na lokalnym checkoutcie z tym zestawem commitów. Publiczne dane właściciela, identyfikatory transakcji i linie źródłowego backendu nie należą do dokumentacji publicznej. Są w wynikach lokalnych.
+Gałęzie kierują się do main. Przed scaleniem kilku zmian uruchom wspólną regresję na lokalnym checkoutcie z tym zestawem commitów. Dane testowe właściciela, identyfikatory transakcji i przegląd backendu RCN są dostępne właścicielowi w katalogach lokalnych poza repozytorium i ZIP-em.
 
 ## Polecenia
 
