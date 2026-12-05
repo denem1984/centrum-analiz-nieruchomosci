@@ -22,7 +22,7 @@ function recordsForPlace(place, layer, built) {
     const price = ambiguous ? 900_000 : land
       ? (built ? 590_000 : 128_000) + index * 21_000 : 280_000 + index * 29_000;
     const street = index % 2 ? "ul. Przykładowa" : "ul. Testowa";
-    const priceM2 = Math.round(price / area);
+    const priceM2 = price / area;
     return {
       transaction_id: "DEMO-" + place.teryt + "-" + (built ? "z" : layer) + "-" + (ambiguous ? index : index + 1),
       date: dateMonthsAgo(index + 1), city: place.city, street, address: place.city + ", " + street,
@@ -40,6 +40,7 @@ function recordsForPlace(place, layer, built) {
       tran_cena_brutto: price, nier_cena_brutto: price, lok_cena_brutto: land ? null : price,
       is_built_land: built, land_record_type_label: built ? "grunt zabudowany" : "grunt niezabudowany",
       parcel_count: land ? 1 : undefined, building_count: built ? 1 : undefined,
+      parcel_area_complete: built, transaction_scope_complete: built,
       building_types: built ? "mieszkalny" : undefined,
       building_area: built && index % 2 ? 115 + index : undefined,
       building_area_count: built && index % 2 ? 1 : 0,
@@ -48,7 +49,7 @@ function recordsForPlace(place, layer, built) {
       building_estimated_area: built ? 2 * (74 + index) : undefined,
       building_estimated_area_count: built ? 1 : 0, building_estimated_area_complete: built,
       building_area_basis: built ? (index % 2 ? "usable" : "estimated_footprint_floors") : undefined,
-      building_price_m2: built ? Math.round(price / (index % 2 ? 115 + index : 2 * (74 + index))) : undefined,
+      building_price_m2: built ? price / (index % 2 ? 115 + index : 2 * (74 + index)) : undefined,
     };
   });
 }

@@ -1,4 +1,4 @@
-import { asFiniteNumber, prepareRcnRecords, recordKey } from "./records.js";
+import { asFiniteNumber, prepareRcnRecords, rateExtrema, recordKey } from "./records.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
 import { combinedReport, transactionReport } from "../../location/combined-report.js";
@@ -1025,13 +1025,18 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       if (!byStreet.has(st)) byStreet.set(st, []);
       byStreet.get(st).push(value);
     });
-    const streets = [...byStreet.entries()].map(([street, vals]) => ({
-      street,
-      count: vals.length,
-      avg_price_m2: vals.reduce((a,b)=>a+b,0) / vals.length,
-      median_price_m2: medianOf(vals),
-      min_price_m2: Math.min(...vals),
-      max_price_m2: Math.max(...vals),
+    const summarizeRates = (values) => {
+      const { min, max } = rateExtrema(values);
+      return {
+        count: values.length,
+        avg_price_m2: values.reduce((a, b) => a + b, 0) / values.length,
+        median_price_m2: medianOf(values),
+        min_price_m2: min,
+        max_price_m2: max,
+      };
+    };
+    const streets = [...byStreet.entries()].map(([street, values]) => ({
+      street, ...summarizeRates(values),
     })).sort((a,b) => b.count - a.count).slice(0, 50);
 
     const dated = records.map(r => ({ ...r, price_m2: unitPriceValue(r) }))
@@ -1044,7 +1049,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const second = dated.slice(half).map(r => r.price_m2);
       const firstAvg = first.reduce((a,b)=>a+b,0) / first.length;
       const secondAvg = second.reduce((a,b)=>a+b,0) / second.length;
-      trend = { first_avg_price_m2: firstAvg, second_avg_price_m2: secondAvg, percent: ((secondAvg-firstAvg)/firstAvg)*100, first_from: dated[0].date, first_to: dated[half-1].date, second_from: dated[half].date, second_to: dated[dated.length-1].date };
+      trend = { first_avg_price_m2: firstAvg, second_avg_price_m2: secondAvg, percent: ((secondAvg-firstAvg)/firstAvg)*100, first_count: first.length, second_count: second.length, first_from: dated[0].date, first_to: dated[half-1].date, second_from: dated[half].date, second_to: dated[dated.length-1].date };
     }
     const monthlyMap = new Map();
     dated.forEach(r => {
@@ -1053,7 +1058,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       monthlyMap.get(m).push(r.price_m2);
     });
     const monthly_series = [...monthlyMap.entries()].sort().map(([month, vals]) => ({
-      month, count: vals.length, avg_price_m2: vals.reduce((a,b)=>a+b,0)/vals.length, median_price_m2: medianOf(vals), min_price_m2: Math.min(...vals), max_price_m2: Math.max(...vals)
+      month, ...summarizeRates(vals),
     }));
     const marketCounts = { pierwotny: 0, wtorny: 0, other: 0 };
     records.forEach(r => {
@@ -1096,6 +1101,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const estimatedBasisCount = records.filter(r => r.building_area_basis === "estimated_footprint_floors" && unitPriceValue(r) != null).length;
     const buildingCounts = records.map(r => asFiniteNumber(r.building_count)).filter(v => v != null && v > 0);
     const medianTransactionValue = medianOf(prices);
+    const rates = rateExtrema(pricesM2);
+    const areaBounds = rateExtrema(areas);
 
     return {
       count: records.length,
@@ -1104,10 +1111,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       median_transaction_value: medianTransactionValue,
       avg_price_m2: avg,
       median_price_m2: med,
-      min_price_m2: pricesM2.length ? Math.min(...pricesM2) : null,
-      max_price_m2: pricesM2.length ? Math.max(...pricesM2) : null,
-      min_area: areas.length ? Math.min(...areas) : null,
-      max_area: areas.length ? Math.max(...areas) : null,
+      min_price_m2: rates.min,
+      max_price_m2: rates.max,
+      min_area: areaBounds.min,
+      max_area: areaBounds.max,
       avg_area: areas.length ? areas.reduce((a,b)=>a+b,0) / areas.length : null,
       building_area_count: buildingAreas.length,
       avg_building_area: buildingAreas.length ? buildingAreas.reduce((a,b)=>a+b,0) / buildingAreas.length : null,
@@ -1220,11 +1227,18 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function refreshFromBaseRecords() {
     const visibleRecords = activeCandidateRecords();
-    lastRecords = visibleRecords.filter(r => !excludedTransactionKeys.has(recordKey(r)));
+    const qualified = visibleRecords.filter(r => r.analysis_included);
+    const excluded = new Map();
+    for (const record of visibleRecords) {
+      if (record.analysis_included) continue;
+      const reason = record.analysis_note;
+      excluded.set(reason, (excluded.get(reason) ?? 0) + 1);
+    }
+    lastRecords = qualified.filter(r => !excludedTransactionKeys.has(recordKey(r)));
     renderedQuery = parametersForDisplayedResults();
     const stats = calcClientStats(lastRecords);
     renderStats(stats);
-    renderRows(visibleRecords);
+    renderRows(qualified);
     renderStreets(stats.streets || []);
     renderMap(lastRecords, analysisCenter || selectedPlace || getCenter(visibleRecords.length ? visibleRecords : baseRecords));
     renderCharts(lastRecords, stats);
@@ -1245,9 +1259,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const freshnessNote = d.plik_pobrany ? ` Plik danych pobrany: ${d.plik_pobrany}.` : "";
     const afterFilters = d.po_filtrach_ogolnych != null ? ` Po filtrach API: ${d.po_filtrach_ogolnych}.` : "";
     const diag = loadedCount != null ? `Pobrano z ${sourceLabel}: ${loadedCount}.${afterFilters}${limitNote}${freshnessNote}` : `Pobrano: ${baseRecords.length}.`;
-    const manualCount = visibleRecords.length - lastRecords.length;
-    const missingRate = lastRecords.length - stats.price_m2_count;
-    $("status").textContent = `${diag} W tabeli: ${visibleRecords.length}. W statystykach ceny/m²: ${stats.price_m2_count}. Bez stawki: ${missingRate}. Pominięto ręcznie: ${manualCount}.`;
+    const manualCount = qualified.length - lastRecords.length;
+    const missingRate = visibleRecords.length - qualified.length;
+    const reasons = [...excluded].map(([reason, count]) => `${count} × ${reason}`).join(" ");
+    const exclusionNote = missingRate ? ` Wykluczone: ${missingRate}. ${reasons}` : "";
+    $("status").textContent = `${diag} W tabeli: ${qualified.length}. W statystykach ceny/m²: ${stats.price_m2_count}. Bez stawki: ${missingRate}. Pominięto ręcznie: ${manualCount}.${exclusionNote}`;
     const warning = $("rcn-scope-warning");
     warning.hidden = d.used_teryt_gmina_fallback !== true;
     warning.textContent = warning.hidden ? "" : "API rozszerzyło zakres z miejscowości na całą gminę. Wyniki mogą obejmować inne miejscowości.";
@@ -1349,13 +1365,13 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("stats").innerHTML = items.map(([label, value]) => `<div class="card"><div class="label">${label}</div><div class="value">${value}</div></div>`).join("");
     const details = [];
     if (est && $("layer")?.value !== "dzialki") details.push(`Szacowany zakres wartości wg średniej ceny/m²: ${fmtMoney(est.low)} – ${fmtMoney(est.high)}. Wartość wg średniej: ${fmtMoney(est.by_avg)}.`);
-    if (trend && $("layer")?.value !== "dzialki") details.push(`Dynamika liczona jako porównanie średniej ceny/m²: ${trend.first_from}–${trend.first_to} vs ${trend.second_from}–${trend.second_to}.`);
+    if (trend) details.push(`Średnie ceny/m² w dwóch okresach: ${trend.first_from}–${trend.first_to} (${trend.first_count} poz.), ${trend.second_from}–${trend.second_to} (${trend.second_count} poz.).`);
     if (isDzialki) {
       if (builtLand) {
         details.push("Budynki są powiązane po identyfikatorze transakcji. Suma gruntu obejmuje działki zwrócone przez API. Cena/m² jest wskaźnikiem całej transakcji na powierzchnię budynków, z wybraną podstawą w tabeli.");
         details.push(`Stawka dostępna dla ${s.price_m2_count} z ${s.count} transakcji. Średnia i mediana ceny całej transakcji korzystają z kwot podanych na poziomie transakcji.${qualitySummary ? ` Statusy stawek: ${qualitySummary}.` : ""}`);
       } else {
-        details.push(`Stawka dostępna dla ${s.price_m2_count} z ${s.count} pozycji. Do stawek wchodzą ceny przypisane do działki i sprawdzone z powierzchnią jej konturu. Pozostałe ceny źródłowe są dostępne w tabeli z wyjaśnieniem.`);
+        details.push(`Stawka korzysta z ceny przypisanej do działki i powierzchni z jej konturu.`);
       }
     }
     if (s.subject_diff_to_avg_transaction != null && $("layer")?.value !== "dzialki") details.push(`Wartość wpisana dla analizowanej nieruchomości różni się od wartości wg średniej ceny m² o ${fmtMoney(s.subject_diff_to_avg_transaction)} (${fmtPct(s.subject_diff_to_avg_transaction_pct)}).`);
@@ -1671,8 +1687,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const pts = records.filter(r => isValidPolandPoint(r.lat, r.lon)).map(r => ({...r, lat: Number(r.lat), lon: Number(r.lon), price_m2: unitPriceValue(r), price: asFiniteNumber(r.price), area: asFiniteNumber(r.area)}));
     const visible = pts.slice(0, 1500);
     const prices = visible.map(r => r.price_m2).filter(v => Number.isFinite(v));
-    const min = prices.length ? Math.min(...prices) : null;
-    const max = prices.length ? Math.max(...prices) : null;
+    const { min, max } = rateExtrema(prices);
     $("rcn-map-count").textContent = records.length
       ? `W analizie ${records.length} · z lokalizacją ${pts.length} · na mapie ${visible.length}${pts.length > visible.length ? " (limit 1500)" : ""}`
       : "";
@@ -1823,7 +1838,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const nums = records.map(unitPriceValue).filter(v => v != null).map(Math.round);
     const buckets = [];
     if (nums.length) {
-      const min = Math.min(...nums), max = Math.max(...nums);
+      const { min, max } = rateExtrema(nums);
       const step = Math.max(1, Math.ceil((max - min) / 10));
       for (let i = 0; i < 10; i++) buckets.push({ label: `${fmtNum(min + i * step, 0)}–${fmtNum(min + (i + 1) * step, 0)}`, count: 0 });
       nums.forEach(v => { const idx = Math.min(9, Math.floor((v - min) / step)); buckets[idx].count++; });
