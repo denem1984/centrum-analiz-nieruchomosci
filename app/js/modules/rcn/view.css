@@ -201,6 +201,18 @@ textarea {
 #resultsTable td:first-child, #resultsTable th:first-child {
   text-align: center;
 }
+.rcn-show-on-map {
+  padding: .2em;
+  border: 0;
+  background: transparent;
+  color: #0b4280;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rcn-show-on-map:hover { background: #e9f2fb; }
 
 /* 3.3.1 — czytelne nagłówki sortowanej tabeli transakcji */
 #resultsTable thead th,

@@ -246,6 +246,8 @@ Decyzja historyczna. Zastąpiona przez D43.
 
 ## D37 — Informacja o działce, zaznaczenie i legendy (2026-11-28)
 
+- Wspólny popup mapowy przenosi fokus do przewijanej treści i oddaje go przy zamknięciu. Enter na mapie Analizy działki odczytuje środek widoku. W RCN adres z położeniem jest przyciskiem, a punkt analizowany w Podobnych pozwala otworzyć popup z klawiatury. [Odbiór przy powiększeniu](reports/klawiatura-popupow.md).
+
 - Lewy klik pokazuje informacje. Prawy przycisk udostępnia osobne „Zaznacz działkę” i „Odznacz działkę”, również dla działki wskazanej wcześniej w wyszukiwaniu. Odznaczenie dotyczy obrysu na mapie. Wyszukany wynik nadal jest dostępny w formularzu i raporcie.
 - Mapa własności i obie legendy (panel i PDF) używają wspólnej palety. Własność ma kryjące wypełnienie. Zaznaczenie nad nią jest obrysem. Aby zobaczyć rysunki warstw pod działkami, można wyłączyć mapę własności.
 - Popup dopasowuje wymiary do mapy. Pusty wynik szczegółów MPZP pozostawia informację o rysunku i odnośnik do sprawdzenia wskazanego miejsca bezpośrednio w KIMPZP. Przejście do usługi jest inicjowane przez użytkownika.

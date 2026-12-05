@@ -128,6 +128,12 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
       if (subjectPoint) {
         subjectMarker = marker;
         marker.bindPopup(labelNode(document, "similar-subject-popup", [location.title, location.detail].filter(Boolean)), mapPopupOptions(map));
+        marker.getElement()?.addEventListener("keydown", event => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          event.stopPropagation();
+          marker.openPopup();
+        });
         if (reopen) marker.openPopup();
       }
       if (options.lines && subject && !subjectPoint) {

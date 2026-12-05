@@ -1480,6 +1480,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (key === "price_m2" && (r.is_built_land || r.price_m2 == null)) return "—";
     if (key === "price" || key === "price_m2") return fmtMoney(r[key]);
     if (key === "similarity_score") return r[key] != null ? fmtNum(r[key], 1) + "%" : "—";
+    if (key === "address" && isValidPolandPoint(r.lat, r.lon)) {
+      const address = escapeHtml(r.address || r.local_id || "Pokaż na mapie");
+      return `<button type="button" class="rcn-show-on-map" data-rcn-show-on-map aria-label="Pokaż na mapie: ${address}">${address}</button>`;
+    }
     return escapeHtml(r[key]);
   }
 
@@ -1545,6 +1549,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       });
     });
     body.querySelectorAll("tr.result-row").forEach(row => {
+      row.querySelector("[data-rcn-show-on-map]")?.addEventListener("click", event => {
+        event.stopPropagation();
+        if (!map) return;
+        map.getContainer().scrollIntoView({ block: "center" });
+        focusRecordOnMap(displayRecords[Number(row.dataset.idx)]);
+      });
       row.addEventListener("click", () => {
         const r = displayRecords[Number(row.dataset.idx)];
         if (r && isValidPolandPoint(r.lat, r.lon) && map) {

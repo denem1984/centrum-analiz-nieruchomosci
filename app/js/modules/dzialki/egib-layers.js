@@ -692,6 +692,12 @@ export function mountEgibLayers(container, options = {}) {
     return runParcelAction(event.latlng, "info", event);
   }
 
+  function handleMapKey(event) {
+    if (event.key !== "Enter" || event.repeat || event.target !== map?.getContainer()) return;
+    event.preventDefault();
+    void handleMapClick({ latlng: map.getCenter() });
+  }
+
   async function setSelectionAt(point, shouldSelect) {
     if (disposed || !map || options.isMapInteractionBlocked?.()) return;
     const entry = [...selected.values()].find(item => parcelContainsPoint(item.selection.geometry, point));
@@ -822,7 +828,10 @@ export function mountEgibLayers(container, options = {}) {
     map.on("moveend", scheduleRefresh);
     map.on("moveend", resetCompletenessWindow);
     map.on("zoomend", applyVisibility);
-    if (!options.displayOnly) map.on("click", handleMapClick);
+    if (!options.displayOnly) {
+      map.on("click", handleMapClick);
+      map.getContainer?.().addEventListener("keydown", handleMapKey);
+    }
     for (const layer of [parcelWms, buildingWms]) {
       layer.on("tileload", updateCompleteness);
       layer.on("tileerror", updateCompleteness);
@@ -867,6 +876,7 @@ export function mountEgibLayers(container, options = {}) {
       map.off("moveend", resetCompletenessWindow);
       map.off("zoomend", applyVisibility);
       map.off("click", handleMapClick);
+      map.getContainer?.().removeEventListener("keydown", handleMapKey);
       clearDataLayers();
       for (const { layer } of selected.values()) if (map.hasLayer(layer)) map.removeLayer(layer);
       if (parcelWms && map.hasLayer(parcelWms)) map.removeLayer(parcelWms);
