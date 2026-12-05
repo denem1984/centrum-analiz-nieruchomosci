@@ -4,7 +4,7 @@ Wersja Centrum: 2026.12.04
 
 ## Aktualny stan
 
-- 4 grudnia 2026 Render potwierdził wdrożenie commitu `e472575`. Auto-Deploy jest wyłączony. Produkcyjny CSP pracuje w trybie Report-Only. [Opublikowana aplikacja](https://centrum-analiz-nieruchomosci.onrender.com/#/start).
+- 5 grudnia 2026 stan kodu audytowanego na main to `f5f7bcc`. Render wcześniej potwierdził ręczne wdrożenie tej rewizji, a odczyt siedmiu publicznych plików potwierdził zgodność z Git. Auto-Deploy był wyłączony przy wdrożeniu. Produkcyjny CSP pracuje w trybie Report-Only. [Opublikowana aplikacja](https://centrum-analiz-nieruchomosci.onrender.com/#/start).
 - [#91](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/91) został wdrożony. Testy przy dworcu w Olsztynie potwierdziły przeznaczenie terenu, a przy ratuszu poprawny stan pustej odpowiedzi RU po ponowieniu.
 - [#90](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/90) został wdrożony. Edge potwierdził siedem domyślnie zwiniętych grup warstw i precyzyjny zoom w Analizie działki i Podobnych.
 - [#71](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/71) i [#76](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/76) są scalone. Test w Edge nad Ukielem potwierdził nachylenie, profil i zapis mapy z legendą. Potwierdzenie pojawiło się na mapie i nie trafiło do PDF.
@@ -17,7 +17,9 @@ Wersja Centrum: 2026.12.04
 
 ## Kolejka akceptacji
 
-- Do odbioru lokalnego jest otwieranie, przewijanie i zamykanie popupów mapowych klawiaturą przy powiększeniu Edge. [Wyniki testów](../reports/klawiatura-popupow.md).
+- [#92](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/92) scalono i ręcznie opublikowano. Odbiór w Edge przy 100% potwierdził otwieranie, przewijanie, zamykanie i zwrot fokusu w trzech modułach. Właściciel zrezygnował z dalszych prób przy powiększeniu 200% i 400%.
 - [#77](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/77) — kwalifikacja stawek RCN. Wstrzymany do sprawdzenia rzeczywistego aktu wieloskładnikowego.
+
+- Przygotowano [pakiet dla niezależnego audytora](AUDIT_PACKAGE.md). Dowody i ograniczenia są opisane oddzielnie. Prace dokumentacyjne nie zmieniają aplikacji.
 
 [Historia etapów](HISTORY.md) · [Przewodnik odbioru](REVIEW_GUIDE.md) · [Decyzje](../DECISIONS.md) · [Uruchomienie lokalne](../scripts/README-run.md)
