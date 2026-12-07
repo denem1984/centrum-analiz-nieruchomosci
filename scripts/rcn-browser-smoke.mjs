@@ -12,12 +12,13 @@ import { ADDRESS_URL } from "../app/js/modules/podobne/client.js";
 import { createRcnDemo } from "../app/js/modules/rcn/demo.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
+import { readCspMode } from "./hosting-policy.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const cspReportOnly = process.argv.includes("--csp-report-only");
-const args = process.argv.slice(2).filter(value => value !== "--csp-report-only");
+const cspMode = readCspMode(process.argv.slice(2));
+const args = process.argv.slice(2).filter(value => !["--csp-report-only", "--csp-enforce"].includes(value));
 if (args[0] !== "--headed" || args[1] !== "--browser" || !args[2]) {
-  throw new Error('Użycie: node scripts/rcn-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa] [--csp-report-only]');
+  throw new Error('Użycie: node scripts/rcn-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa] [--csp-report-only|--csp-enforce]');
 }
 if (args.length > 3 && (args.length !== 5 || args[3] !== "--task")) throw new Error("Nieprawidłowy parametr --task");
 const task = args[4] ?? "rcn-port";
@@ -35,7 +36,7 @@ try {
 const child = spawn(browserPath, buildBrowserLaunchArgs({
   headed: true, profile: join(runDir, "profile"),
 }), { stdio: "ignore" });
-const server = createStaticServer({ cspReportOnly });
+const server = createStaticServer({ cspMode });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
@@ -196,7 +197,7 @@ try {
   };
   await page.command("Page.enable");
   await page.command("Runtime.enable");
-  if (cspReportOnly) await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
+  if (cspMode) await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
     window.auditPolicyViolations = [];
     document.addEventListener("securitypolicyviolation", event => window.auditPolicyViolations.push({
       directive: event.effectiveDirective, blocked: event.blockedURI, disposition: event.disposition,
@@ -214,7 +215,23 @@ try {
   assert.equal(requests.length, 0);
   await evaluate("el('map').scrollIntoView()");
   await capture("rcn-demo.png");
-  const demoViolations = cspReportOnly ? await evaluate("window.auditPolicyViolations") : [];
+  if (cspMode) {
+    await evaluate("el('priceChart').scrollIntoView({ block: 'center' })");
+    await evaluate(`(() => {
+      const canvas = el("priceChart");
+      const chart = window.Chart.getChart(canvas);
+      chart.update("none");
+      const data = chart.getDatasetMeta(0).data;
+      const index = data.findIndex((point, index) => !point.skip && index > 0);
+      const item = data[index];
+      chart.tooltip.setActiveElements([{ datasetIndex: 0, index }], { x: item.x, y: item.y });
+      chart.draw();
+    })()`);
+    await check("window.Chart.getChart(el('priceChart')).tooltip?.body?.some(row => row.lines.some(line => /Średnia|Mediana/.test(line)))");
+    await check("window.Chart.getChart(el('priceChart')).tooltip.footer.some(line => line.includes('Liczba pozycji w miesiącu:'))");
+    await capture("rcn-tooltip-csp.png");
+  }
+  const demoViolations = cspMode ? await evaluate("window.auditPolicyViolations") : [];
   const { encoded } = encodeContext({
     version: "2", source: "start", kind: "miejscowosc", match: "exact",
     voivodeship: { code: "28", name: "warmińsko-mazurskie" }, powiat: { code: "2862", name: "Olsztyn" },
@@ -350,7 +367,7 @@ try {
   await check("!document.querySelector('[data-rcn]')");
   await evaluate("document.querySelector('[data-module-link=rcn]').click()");
   await check("el('map')?.classList.contains('leaflet-container')");
-  if (cspReportOnly) {
+  if (cspMode) {
     const violations = [...demoViolations, ...await evaluate("window.auditPolicyViolations")];
     await writeFile(join(runDir, "csp-violations.json"), JSON.stringify(violations, null, 2));
     assert.deepEqual(violations, []);
