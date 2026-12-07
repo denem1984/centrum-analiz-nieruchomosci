@@ -6,7 +6,8 @@ const locations = [
   { name: "Testowo", powiat: "Północny (przykład)", wojewodztwo: "przykładowe", teryt: "010101", simc: "0101001" },
   { name: "Testowo", powiat: "Południowy (przykład)", wojewodztwo: "przykładowe", teryt: "010201", simc: "0102001" },
 ];
-const portals = ["Nieruchomości-online", "Otodom", "Morizon", "Domiporta", "Gratka", "Adresowo"];
+const portals = ["Nieruchomości-online", "Morizon", "Domiporta", "Gratka", "Adresowo"];
+const offerPortals = [portals[0], portals[0], portals[1], portals[2], portals[3]];
 
 export function createOffersDemoFetch() {
   return async (input, { signal } = {}) => {
@@ -34,7 +35,7 @@ export function createOffersDemoFetch() {
       const priceM2 = (propertyType === "działka" ? 180 : 7400) + index * 250;
       return [{
         type: propertyType, locality: index === 4 && radius > 0 ? "Okolice " + place.name : place.name,
-        street: "ul. Przykładowa " + (index + 1), source: portals[index],
+        street: "ul. Przykładowa " + (index + 1), source: offerPortals[index],
         price: Math.round(priceM2 * area), area, priceM2,
         url: "https://example.com/oferty/przyklad-" + (index + 1),
       }];
@@ -43,9 +44,9 @@ export function createOffersDemoFetch() {
     const sources = portals.map((portal, index) => ({
       portal, filtered: offers.filter(({ source }) => source === portal).length + (portal === "Morizon" ? duplicates : 0),
       crossPortalDuplicatesRemoved: portal === "Morizon" ? duplicates : 0,
-      acceptedAfterDedup: offers.filter(({ source }) => source === portal).length,
-      fetched: index !== 5, httpStatus: index === 5 ? 503 : 200,
-      appliedRadius: index >= 4 ? 0 : radius, radiusSupported: index < 4,
+      internalDuplicatesRemoved: portal === "Morizon" ? 2 * duplicates : 0,
+      fetched: index !== 4, httpStatus: index === 4 ? 503 : 200,
+      appliedRadius: index >= 3 ? 0 : radius, radiusSupported: index < 3,
     }));
     return Response.json({
       location: place.name, propertyType, radius, offers, sources, beforeCrossDedup: offers.length + duplicates,

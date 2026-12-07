@@ -48,17 +48,65 @@ test("nie podmienia wybranego SIMC i rozpoznaje błędne odpowiedzi", async () =
   await assert.rejects(offline.resolve("Olsztyn"), /połączyć z usługą Oferty/);
 });
 
-test("przyjmuje liczniki backendu, oznacza awarię portalu i sortuje braki na końcu", () => {
+test("wyjaśnia rozbieżności liczników, oznacza awarię portalu i sortuje braki na końcu", () => {
   const result = normalizeResults({
     beforeCrossDedup: 7, duplicatesRemoved: 2, unique: 5,
     sources: [{ portal: "Przykład", fetched: false, httpStatus: 503 }],
     offers: [{ price: null, priceM2: 0, url: "javascript:void(0)" }, { price: "200", url: "https://example.com/1" }, { price: 100 }],
   }, searchValues(fields), place);
-  assert.deepEqual([result.filtered, result.duplicates, result.accepted], [7, 2, 5]);
+  assert.deepEqual([result.filtered, result.duplicates, result.accepted], [7, 2, 3]);
+  assert.match(result.countWarnings[0], /bez dopasowanego statusu portalu: 3/);
+  assert.match(result.countWarnings[1], /zgłoszona przez usługę różni się/);
   assert.equal(result.sources[0].failed, true);
   assert.equal(result.offers[0].url, "");
   assert.deepEqual(sortOffers(result.offers, "price", -1).map((offer) => offer.price), [200, 100, null]);
   assert.deepEqual(sortOffers(result.offers, "price", 1).map((offer) => offer.price), [100, 200, null]);
+});
+
+for (const propertyType of ["mieszkanie", "dom", "działka", "Nieruchomość komercyjna"]) {
+  test("liczy dwa rodzaje duplikatów i przyjęte wiersze · " + propertyType, () => {
+    const data = {
+      beforeCrossDedup: 6, duplicatesRemoved: 3, unique: 3,
+      sources: [
+        { portal: "Morizon", filtered: 4, crossPortalDuplicatesRemoved: 2, internalDuplicatesRemoved: 2 },
+        { portal: "Gratka", filtered: 2, uniqueAfterCrossPortal: 2, acceptedAfterDedup: 2 },
+      ],
+      offers: [{ source: "morizon" }, { portal: " Morizon " }, { source: "Gratka" }],
+    };
+    const result = normalizeResults(data, searchValues({ ...fields, propertyType }), place);
+    const counts = ({ filtered, duplicates, accepted }) => [filtered, duplicates, accepted];
+    assert.deepEqual(result.sources.map(counts), [[6, 4, 2], [2, 1, 1]]);
+    assert.deepEqual(counts(result), [8, 5, 3]);
+    assert.equal(result.sources.reduce((sum, source) => sum + source.accepted, 0), result.offers.length);
+    assert.deepEqual(result.countWarnings, []);
+  });
+}
+
+test("starsza odpowiedź mieszkaniowa liczy alias duplikatów tylko raz", () => {
+  const data = {
+    version: "0.9.0-portal-location-resolution",
+    beforeCrossDedup: 3, duplicatesRemoved: 2, unique: 1,
+    sources: [{ portal: "Gratka", filtered: 3, crossPortalDuplicatesRemoved: 2, internalDuplicatesRemoved: 2 }],
+    offers: [{ source: "Gratka" }],
+  };
+  const result = normalizeResults(data, searchValues(fields), place);
+  assert.deepEqual([result.filtered, result.duplicates, result.accepted], [3, 2, 1]);
+  assert.equal(result.sources[0].duplicates, 2);
+
+  data.sources[0].internalDuplicateReasons = { "powtórzone ogłoszenie": 2 };
+  const independent = normalizeResults(data, searchValues(fields), place);
+  assert.deepEqual([independent.filtered, independent.duplicates, independent.accepted], [5, 4, 1]);
+  assert.equal(independent.sources[0].duplicates, 4);
+});
+
+test("karty portali nie liczą podwójnie powtórzonego statusu i sygnalizują brakujący status", () => {
+  const result = normalizeResults({
+    offers: [{ source: "Nieruchomości-online" }, { source: "Gratka" }],
+    sources: [{ portal: "nieruchomości-online", filtered: 2 }, { portal: " Nieruchomości-online ", filtered: 2 }],
+  }, searchValues(fields), place);
+  assert.deepEqual(result.sources.map((source) => source.accepted), [1]);
+  assert.equal(result.accepted, 2);
+  assert.match(result.countWarnings[0], /statusu portalu: 1/);
 });
 
 test("kalkulator uwzględnia tylko dodatnie stawki, zachowuje znak odchylenia", () => {

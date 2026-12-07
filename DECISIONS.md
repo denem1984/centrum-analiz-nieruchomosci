@@ -407,6 +407,10 @@ Analiza działki sugeruje większe przybliżenie po potwierdzeniu, że poprawnie
 
 Grupy w panelu Warstwy mapy startują zwinięte. Stan rozwinięcia jest zachowywany podczas przełączania modułów w tej samej sesji. [Próba odbioru](reports/zwiniete-warstwy.md).
 
+## D70 — Liczniki portali w Analizie cen ofertowych (2026-12-07)
+
+„Przyjęte” pochodzi z końcowej listy ofert, według portalu widocznego w tabeli. Brak przypisania do statusu portalu powoduje komunikat o różnicy. Podsumowanie duplikatów uwzględnia dwa niezależne etapy. W starszej odpowiedzi mieszkaniowej, która zwraca tę samą liczbę pod dwiema nazwami, każdy duplikat jest liczony raz. [Próby i scenariusz odbioru](reports/oferty-liczniki.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.

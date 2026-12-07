@@ -18,7 +18,8 @@ Wersja Centrum: 2026.12.04
 ## Kolejka akceptacji
 
 - [#92](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/92) scalono i ręcznie opublikowano. Odbiór w Edge przy 100% potwierdził otwieranie, przewijanie, zamykanie i zwrot fokusu w trzech modułach. Właściciel zrezygnował z dalszych prób przy powiększeniu 200% i 400%.
-- [#77](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/77) — kwalifikacja stawek RCN. Wstrzymany do sprawdzenia rzeczywistego aktu wieloskładnikowego.
+- [#77](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/77) zamknięto bez scalania. Właściciel zaakceptował zastępujący frontend RCN z trzema klasami stawek w [#95](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/95).
+- Liczniki Ofert są gotowe do lokalnego odbioru. [Wyniki Edge i próba ręczna](../reports/oferty-liczniki.md).
 
 - Przygotowano [pakiet dla niezależnego audytora](AUDIT_PACKAGE.md). Dowody i ograniczenia są opisane oddzielnie. Prace dokumentacyjne nie zmieniają aplikacji.
 
