@@ -1,71 +1,190 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepareRcnRecords, recordKey } from "../app/js/modules/rcn/records.js";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import { prepareRcnRecords, recordKey, reviewRcnRows } from "../app/js/modules/rcn/records.js";
+import { rcnSample, qualificationFacts, selectRcnRates, wordExportRecords } from "../app/js/modules/rcn/rates.js";
+import { rcnWorkbook, rcnWorkbookBlob } from "../app/js/modules/rcn/report-xlsx.js";
+import { transactionReport } from "../app/js/location/combined-report.js";
 
-const parcel = {
+const sourceParcel = {
   transaction_id: "TX-U", local_id: "PARCEL-A", price: 20_000,
   price_source: "dzi_cena_brutto", area: 100, area_unit: "geometria_m2",
-  price_m2: 200, analysis_included: true,
+  price_m2: 200, analysis_included: true, date: "2025-01-03",
 };
 
-test("nie miesza cen działki z ceną aktu lub nieruchomości bez potwierdzonego zakresu", () => {
-  const rows = prepareRcnRecords([
-    parcel,
-    { ...parcel, local_id: "PARCEL-B", price: 900_000, price_m2: 9_000, price_source: "tran_cena_brutto" },
-    { ...parcel, local_id: "PARCEL-C", price: 300_000, price_m2: 3_000, price_source: "nier_cena_brutto" },
+const sourceFlat = {
+  transaction_id: "TX-L", local_id: "LOKAL-A", price: 400_000, area: 50, price_m2: 8000,
+  price_source: "lok_cena_brutto", date: "2025-01-03",
+};
+
+function contract({ count = 1, area = 120, price = 480_000, mode = "lokale", scope = count > 1 ? "homogeneous" : "single_component" } = {}) {
+  const built = mode === "grunt_zabudowany";
+  const parcels = mode === "grunt_niezabudowany";
+  return {
+    act_components_complete: true, transaction_scope_complete: true, act_has_mixed_components: false,
+    act_price_scope: built ? "built_land" : scope,
+    act_buildings_count: built ? count : 0, act_buildings_area_total_m2: built ? area : 0,
+    act_parcels_count: built ? 2 : parcels ? count : 0, act_parcels_area_total_m2: built ? 1000 : parcels ? area : 0,
+    act_premises_count: built || parcels ? 0 : count, act_premises_area_total_m2: built || parcels ? 0 : area,
+    unit_price_basis: built ? "act_price_over_buildings" : parcels ? "act_price_over_parcels" : "act_price_over_premises",
+    act_rate_status: "confirmed", act_price_total_pln: price, act_rate_price_pln: price, act_rate_area_m2: area,
+  };
+}
+
+const review = (records, mode = "lokale") => reviewRcnRows(prepareRcnRecords(records, mode), mode);
+
+test("cena przypisana do działki i stara cena aktu pozostają odrębnymi klasami", () => {
+  const rows = review([
+    sourceParcel,
+    { ...sourceParcel, local_id: "PARCEL-B", price: 900_000, price_m2: 9_000, price_source: "tran_cena_brutto" },
+    { ...sourceParcel, local_id: "PARCEL-C", price: 300_000, price_m2: 3_000, price_source: "nier_cena_brutto" },
   ], "grunt_niezabudowany");
-  assert.equal(rows.length, 3);
-  assert.deepEqual(rows.map((row) => row.price_m2), [200, null, null]);
-  assert.deepEqual(rows.map((row) => row.price), [20_000, 900_000, 300_000]);
-  assert.ok(rows.slice(1).every((row) => row.analysis_included === false));
+  assert.deepEqual(rows.map(row => row.price_m2), [200, null, null]);
+  assert.deepEqual(rows.map(row => row.price), [20_000, 900_000, 300_000]);
+  assert.deepEqual(rows.map(row => row.rate_class), ["confirmed", "unconfirmed", "unconfirmed"]);
   assert.equal(new Set(rows.map(recordKey)).size, 3);
   assert.equal(recordKey({ ...rows[0], distance_m: 150 }), recordKey(rows[0]));
-  assert.notEqual(recordKey(prepareRcnRecords([parcel], "grunt_niezabudowany")[0]), recordKey(rows[0]));
-  assert.ok(!JSON.stringify(rows[0]).includes("rcnRow"));
+  assert.notEqual(recordKey(prepareRcnRecords([sourceParcel], "grunt_niezabudowany")[0]), recordKey(rows[0]));
 });
 
-test("pomija udział, niepotwierdzoną jednostkę powierzchni i niespójny iloraz", () => {
-  const rows = prepareRcnRecords([
-    { ...parcel, raw_fields: { nier_udzial: " 1 / 2 " } },
-    { ...parcel, area_raw: 82, area: 820_000, area_unit: "ha_przeliczone_na_m2", price_m2: 20_000 / 820_000 },
-    { ...parcel, price_m2: 2_000, land_price_m2_aux: 2_000 },
+test("wyklucza częściowy udział, nieznaną powierzchnię, niedodatnią cenę i niespójny iloraz", () => {
+  const rows = review([
+    { ...sourceParcel, local_id: "1", raw_fields: { nier_udzial: " 1 / 2 " } },
+    { ...sourceParcel, local_id: "2", area_raw: 82, area: 820_000, area_unit: "ha_przeliczone_na_m2" },
+    { ...sourceParcel, local_id: "3", price_m2: 2_000 },
+    { ...sourceParcel, local_id: "4", price: -10 },
+    { ...sourceParcel, local_id: "5", area: null },
   ], "grunt_niezabudowany");
-  assert.deepEqual(rows.map((row) => row.price_m2), [null, null, null]);
+  assert.deepEqual(rows.map(row => row.rate_reason),
+    ["fractional_share", "area_unit_unknown", "rate_mismatch", "invalid_price", "area_incomplete"]);
+  assert.ok(rows.every(row => row.rate_class === "excluded" && row.price_m2 === null));
   assert.equal(rows[1].area, null);
   assert.equal(rows[1].area_raw, 82);
-  assert.equal(rows[2].land_price_m2_aux, null);
-  assert.match(rows[0].analysis_note, /udziału/);
-  assert.match(rows[1].analysis_note, /konturu/);
-  assert.match(rows[2].analysis_note, /nie zgadza/);
 });
 
-const built = {
-  transaction_id: "TX-B", price: 900_000, price_source: "tran_cena_brutto", analysis_included: true,
-  parcel_area_complete: true, area: 1_000, building_count: 2, building_area_basis: "usable",
-  building_area: 180, building_area_complete: true, building_area_count: 2, building_price_m2: 5_000,
-};
-
-test("pilnuje zakresu transakcji, kompletności powierzchni i podstawy stawki zabudowanej", () => {
-  const cases = [
-    built,
-    { ...built, building_area_basis: "estimated_footprint_floors", building_estimated_area: 150,
-      building_estimated_area_complete: true, building_estimated_area_count: 2, building_price_m2: 6_000 },
-    { ...built, building_area_complete: false, building_area_count: 1 },
-    { ...built, parcel_area_complete: false },
-    { ...built, transaction_id: "" },
-    { ...built, price_source: "nier_cena_brutto" },
-    { ...built, ownership_share: "1/2" },
-    { ...built, building_price_m2: null, price_m2: 900 },
-  ];
-  const rows = prepareRcnRecords(cases, "grunt_zabudowany");
-  assert.deepEqual(rows.map((r) => r.price_m2), [5000, 6000, null, null, null, null, null, null]);
-  assert.deepEqual(rows.map((r) => r.building_price_m2), rows.map((r) => r.price_m2));
-  assert.deepEqual(rows.map((r) => r.price), Array(8).fill(900_000));
-  assert.equal(rows[3].area, null);
-  assert.ok(rows.slice(2).every((r) => r.analysis_included === false));
+test("grunt zabudowany korzysta wyłącznie z potwierdzonej pełnej powierzchni budynków", () => {
+  const old = { ...sourceParcel, price: 900_000, parcel_area_complete: false,
+    building_area: 180, building_area_complete: true, building_price_m2: 5000 };
+  const full = { ...old, transaction_id: "TX-B", ...contract({ count: 2, area: 250, price: 1_000_000, mode: "grunt_zabudowany" }) };
+  const rows = review([old, full, { ...full, transaction_id: "TX-BAD", act_rate_area_m2: 100 }], "grunt_zabudowany");
+  assert.deepEqual(rows.map(row => row.price_m2), [null, 4000, null]);
+  assert.equal(rows[0].rate_reason, "source_not_provided");
+  assert.equal(rows[1].area, null);
+  const [exported] = wordExportRecords(selectRcnRates(rows), true);
+  assert.equal(exported.price, 1_000_000);
+  assert.equal(exported.building_area, 250);
+  assert.equal(exported.area, 1000);
+  assert.equal(exported.building_price_m2, 4000);
 });
 
-test("zachowuje prawidłową stawkę lokalu i nie zamienia pustej wartości na zero", () => {
-  const rows = prepareRcnRecords([{ price_m2: "7400" }, { price_m2: " " }, { price_m2: 0 }, null], "lokale");
-  assert.deepEqual(rows.map((r) => r.price_m2), [7400, null, null]);
+test("kilka działek lub lokali w tym samym akcie liczy się raz, również po filtrze", () => {
+  for (const [mode, base, price, area, expected] of [
+    ["lokale", sourceFlat, 480_000, 120, 4000],
+    ["grunt_niezabudowany", sourceParcel, 300_000, 1200, 250],
+  ]) {
+    const scope = contract({ mode, count: 2, price, area });
+    const first = { ...base, ...scope };
+    const second = { ...first, local_id: "CZĘŚĆ-B" };
+    const prepared = prepareRcnRecords([first, second], mode);
+    const [active, repeated] = reviewRcnRows(prepared, mode);
+    assert.equal(active.price_m2, expected);
+    assert.equal(repeated.rate_reason, "repeated_component");
+    assert.equal(reviewRcnRows(prepared.slice(1), mode)[0].price_m2, expected);
+    assert.ok(review([first, { ...second, act_price_total_pln: price + 100, act_rate_price_pln: price + 100 }], mode)
+      .every(row => row.rate_reason === "conflicting_record"));
+  }
+});
+
+test("jeden lokal odzyskuje stawkę z ceny aktu po potwierdzeniu zakresu", () => {
+  const [row] = review([{ ...sourceFlat, price_source: "tran_cena_brutto", ...contract({ count: 1, area: 50, price: 300_000 }) }]);
+  assert.equal(row.price_m2, 6000);
+  assert.equal(row.rate_class, "confirmed");
+});
+
+test("akt mieszany z garażem lub inną nieruchomością zachowuje cenę aktu bez stawki", () => {
+  const [mixed] = review([{ ...sourceFlat, ...contract(), act_price_scope: "mixed",
+    act_rate_status: "excluded", act_rate_reason: "mixed_act", act_has_mixed_components: true }]);
+  assert.equal(mixed.price, 480_000);
+  assert.equal(mixed.rate_class, "excluded");
+  assert.equal(selectRcnRates([mixed], true).records.length, 0);
+});
+
+test("przełącznik dodaje tylko porównywalną stawkę orientacyjną i liczy różnicę", () => {
+  const rows = review([
+    ...[6000, 8000, 10000].map((rate, index) =>
+      ({ ...sourceFlat, transaction_id: "A" + index, price: 50 * rate, price_m2: rate })),
+    { ...sourceFlat, transaction_id: "B", price_source: "nier_cena_brutto", price: 600_000, price_m2: 12000 },
+    { ...sourceFlat, transaction_id: "C", price_source: "tran_cena_brutto" },
+  ]);
+  assert.equal(selectRcnRates(rows).active.count, 3);
+  const expanded = selectRcnRates(rows, true);
+  assert.equal(expanded.active.count, 4);
+  assert.equal(expanded.active.average, 9000);
+  assert.equal(expanded.active.median, 9000);
+  assert.equal(expanded.counts.unconfirmed, 2);
+  assert.match(qualificationFacts(expanded).find(([key]) => key.startsWith("Z uwzględnieniem"))[1], /12,5%/);
+  const [one, two] = review([
+    { ...sourceFlat, local_id: "A", price_source: "nier_cena_brutto" },
+    { ...sourceFlat, local_id: "B", price_source: "nier_cena_brutto" },
+  ]);
+  assert.equal(one.rate_reason, "repeated_act");
+  assert.equal(two.rate_reason, "repeated_act");
+});
+
+test("zgodność ceny i powierzchni używa tolerancji względnej z minimum grosza", () => {
+  const rows = review([200.015, 200.025, 200.5].map((price_m2, index) => ({ ...sourceParcel, local_id: index + 10, price_m2 })),
+    "grunt_niezabudowany");
+  assert.deepEqual(rows.map(row => row.rate_class), ["confirmed", "excluded", "excluded"]);
+  assert.equal(rows[0].price_m2, 200);
+});
+
+function samples(n) {
+  return review(Array.from({ length: n }, (_, index) =>
+    ({ ...sourceFlat, transaction_id: "DEMO-" + index, price: 300_000 + 5_000 * index, price_m2: 6000 + 100 * index })));
+}
+
+function pdfFacts(analysis) {
+  const location = { gmina: { terc7: "2862011", name: "Olsztyn" }, place: { name: "Olsztyn" } };
+  const params = { city: "Olsztyn", teryt: "286201" };
+  const stats = { count: analysis.active.count, price_m2_count: analysis.active.count };
+  return transactionReport(location, params, stats, { property: "lokale", rateLabel: "Ceny", analysis }).facts;
+}
+
+test("wspólne progi 2/3/9/10 w zestawieniu i danych do PDF, Word oraz XLSX", () => {
+  for (const n of [2, 3, 9, 10]) {
+    const analysis = selectRcnRates(samples(n));
+    const expected = n < 3 ? null : 6000 + (n - 1) * 50;
+    assert.equal(rcnSample(analysis.records.map(row => row.comparable_rate)).median, expected);
+    assert.equal(analysis.active.average, expected);
+    assert.equal(wordExportRecords(analysis, false).length, n);
+    for (const facts of [qualificationFacts(analysis), pdfFacts(analysis)]) {
+      const row = facts.find(([key]) => key === "Mediana transakcyjna");
+      if (expected == null) assert.equal(row, undefined);
+      else assert.ok(row);
+      assert.equal(facts.some(([, value]) => String(value).includes("Próba mała")), n === 3 || n === 9);
+    }
+  }
+});
+
+test("skoroszyt ma wspólne liczebności, medianę, oznaczenie klas i zamrożone nagłówki", async () => {
+  const vendor = await readFile(new URL("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js", import.meta.url), "utf8");
+  const { XLSX: xlsx } = vm.runInNewContext(vendor + "\n({ XLSX })");
+  for (const n of [2, 3, 9, 10]) {
+    const rows = samples(n);
+    const mixed = review([{ ...sourceFlat, ...contract(), act_price_scope: "mixed", act_has_mixed_components: true }])[0];
+    const analysis = selectRcnRates([...rows, mixed]);
+    const book = rcnWorkbook(xlsx, analysis, []);
+    const stats = book.Sheets.Statystyki;
+    const values = xlsx.utils.sheet_to_json(stats, { header: 1 });
+    assert.ok(values.some(([label, count]) => label === "Stawki w statystykach" && count === n));
+    assert.equal(values.find(([label]) => label === "Mediana transakcyjna")?.[1], n === 2 ? undefined : analysis.active.median);
+    assert.equal(xlsx.utils.sheet_to_json(book.Sheets.Transakcje).length, n);
+    assert.equal(xlsx.utils.sheet_to_json(book.Sheets.AUDYT_RCN).at(-1).Klasa, "Wykluczona");
+    if (n !== 3) continue;
+    const bytes = new Uint8Array(await rcnWorkbookBlob(xlsx, book).arrayBuffer());
+    const zip = xlsx.CFB.read(bytes, { type: "array" });
+    const xml = new TextDecoder().decode(xlsx.CFB.find(zip, "/xl/worksheets/sheet1.xml").content);
+    assert.match(xml, /state="frozen"/);
+  }
 });

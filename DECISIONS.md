@@ -416,3 +416,8 @@ Grupy w panelu Warstwy mapy startują zwinięte. Stan rozwinięcia jest zachowyw
 - CORS `*` dla backendów RCN, Oferty, Działek i Podobnych: [FAKT: pomiar właściciela 2026-10-27; wynik w CONFIG.md].
 - Punkt wejścia usługi Ofert `node server.js`: [FAKT z kodu: server.js:1-2,10-17; przegląd checkoutu zgodnego z wdrożonym SHA; reports/m1a-code-review.md C1].
 
+## Kwalifikacja stawek RCN po audycie f5f7bcc
+
+- Jedna obserwacja na potwierdzony akt wieloskładnikowy. Akt mieszany pozostaje z ceną całkowitą i bez stawki. Starszy RCN nie potwierdza pełnego składu gruntu zabudowanego.
+- Przełącznik stawek niepotwierdzonych jest domyślnie wyłączony. Liczebność próby 0–2 ukrywa średnią i medianę. W przedziale 3–9 obowiązuje ostrzeżenie. Wyliczenie zakresu wartości nadal wykorzystuje współczynniki 0,8 i 1,2.
+- Word z listą dla 0–2 stawek i XLSX są generowane lokalnie. Przy większej próbie zachowujemy dotychczasową formę Worda i dodajemy kwalifikację. [Wyniki](reports/rcn-klasy-stawek.md).

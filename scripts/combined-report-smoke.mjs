@@ -279,7 +279,7 @@ try {
   await evaluate("go('raport')");
   await check("document.querySelectorAll('[data-report-section]').length === 6 && !document.querySelector('[data-report-state=missing]')");
   assert.match(await evaluate("block('dzialki').textContent"), /Dane niepełne.*286201_1\.0001\.12\/3/);
-  assert.match(await evaluate("block('rcn').textContent"), /Transakcje w analizie\s*12.*Mediana transakcyjna/);
+  assert.match(await evaluate("block('rcn').textContent"), /Transakcje w analizie\s*9.*Mediana transakcyjna/);
   assert.match(await evaluate("block('oferty').textContent"), /Oferty po usunięciu duplikatów\s*5.*Mediana ofertowa/);
   assert.match(await evaluate("block('podobne').textContent"), /porównawcze\s*3/);
   assert.match(await evaluate("block('gminy').textContent"), /GUS Bank Danych Lokalnych.*Nowy Sącz/);

@@ -1,3 +1,4 @@
+import { qualificationFacts } from "../modules/rcn/rates.js";
 import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
 
@@ -80,7 +81,7 @@ export function parcelReport(location, selection, demo) {
   return { state: complete ? "ready" : "partial", source: demo ? "Obrys przykładowy" : "GUGiK ULDK i EGiB/KIEG", rows, facts };
 }
 
-export function transactionReport(location, params, stats, { property, rateLabel, source, demo, fallback, limited }) {
+export function transactionReport(location, params, stats, { property, rateLabel, source, demo, fallback, limited, analysis }) {
   if (!location) return null;
   const gmina = location.canonicalGmina ?? location.gmina;
   const whole = params.area_admin_level === "gmina" && params.gmina_teryt6 === gmina.terc7.slice(0, 6);
@@ -96,16 +97,24 @@ export function transactionReport(location, params, stats, { property, rateLabel
     ["Zakres", scope + area],
     ["Daty transakcji", (params.date_from || "brak daty od") + " – " + (params.date_to || "brak daty do")],
     ["Transakcje w analizie", reportNumber(stats.count)],
-    ["Stawki w statystykach", reportNumber(stats.price_m2_count)],
   ];
-  if (stats.price_m2_count) {
+  if (analysis) {
+    for (const [label, value] of qualificationFacts(analysis)) {
+      facts.push([label, typeof value === "number" ? reportNumber(value,
+        label.endsWith("transakcyjna") ? " zł/m²" : "") : value]);
+    }
+    if (analysis.active.median != null) rows.push(rateLabel);
+  } else facts.push(["Stawki w statystykach", reportNumber(stats.price_m2_count)]);
+  if (!analysis && stats.price_m2_count) {
     rows.push(rateLabel);
     facts.push(["Mediana transakcyjna", reportNumber(stats.median_price_m2, " zł/m²")],
       ["Średnia transakcyjna", reportNumber(stats.avg_price_m2, " zł/m²")]);
   }
   if (fallback) rows.push("API rozszerzyło zakres miejscowości na całą gminę.");
   if (limited) rows.push("Wynik ograniczony limitem liczby rekordów.");
-  const state = !stats.count ? "empty" : fallback || limited || stats.price_m2_count < stats.count ? "partial" : "ready";
+  const total = analysis?.rows.length ?? stats.count;
+  const state = !total ? "empty" : fallback || limited || stats.price_m2_count < total || analysis?.active.notice
+    ? "partial" : "ready";
   return { state, source: demo ? "Transakcje przykładowe" : source, rows, facts };
 }
 
