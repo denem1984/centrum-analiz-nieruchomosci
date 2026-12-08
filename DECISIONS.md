@@ -421,3 +421,7 @@ Grupy w panelu Warstwy mapy startują zwinięte. Stan rozwinięcia jest zachowyw
 - Jedna obserwacja na potwierdzony akt wieloskładnikowy. Akt mieszany pozostaje z ceną całkowitą i bez stawki. Starszy RCN nie potwierdza pełnego składu gruntu zabudowanego.
 - Przełącznik stawek niepotwierdzonych jest domyślnie wyłączony. Liczebność próby 0–2 ukrywa średnią i medianę. W przedziale 3–9 obowiązuje ostrzeżenie. Wyliczenie zakresu wartości nadal wykorzystuje współczynniki 0,8 i 1,2.
 - Word z listą dla 0–2 stawek i XLSX są generowane lokalnie. Przy większej próbie zachowujemy dotychczasową formę Worda i dodajemy kwalifikację. [Wyniki](reports/rcn-klasy-stawek.md).
+
+## D72 — Lokalny odbiór eksportów RCN z nowymi klasami (2026-12-08)
+
+Fikcyjna próba eksportowa obejmuje osiem potwierdzonych stawek, rozszerzenie do czterdziestu i osobne wiersze wykluczone. Test używa przycisków aplikacji i zachowuje rzeczywistą strukturę Word i XLSX. Bazowy Word zastępuje odpowiedź zewnętrznego generatora. [Dowody i scenariusz](reports/rcn-fikstury-eksportow.md).
