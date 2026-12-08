@@ -86,8 +86,9 @@ export function findMunicipalities(municipalities, text) {
 }
 
 export function percentile(values) {
-  const sorted = values.map((value, index) => ({ value, index })).sort((a, b) => a.value - b.value);
-  const result = Array(values.length);
+  const sorted = values.flatMap((value, index) => Number.isFinite(value) ? [{ value, index }] : [])
+    .sort((a, b) => a.value - b.value);
+  const result = Array(values.length).fill(null);
   for (let start = 0; start < sorted.length;) {
     let end = start + 1;
     while (end < sorted.length && sorted[end].value === sorted[start].value) end += 1;

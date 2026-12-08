@@ -416,3 +416,7 @@ Grupy w panelu Warstwy mapy startują zwinięte. Stan rozwinięcia jest zachowyw
 - CORS `*` dla backendów RCN, Oferty, Działek i Podobnych: [FAKT: pomiar właściciela 2026-10-27; wynik w CONFIG.md].
 - Punkt wejścia usługi Ofert `node server.js`: [FAKT z kodu: server.js:1-2,10-17; przegląd checkoutu zgodnego z wdrożonym SHA; reports/m1a-code-review.md C1].
 
+
+## D73 — Braki NMT, krok siatki, percentyle i wersja (2026-12-08)
+
+Wartość 0 m zachowujemy po potwierdzeniu przez sąsiednie odczyty. Legenda PDF nachylenia korzysta z kroku siatki zapisanego rastra. Braki wskaźnika pomijamy w percentylu. Wersja stopki ma jedno źródło w konfiguracji. [Próby F2](reports/audyt-f2.md).

@@ -15,6 +15,13 @@ test("percentyle zachowują średnią dla remisów oraz 50 dla pojedynczej gminy
   assert.deepEqual(percentile([]), []);
 });
 
+test("percentyle pomijają brakujące i nieskończone wartości bez zmiany indeksów", () => {
+  assert.deepEqual(percentile([null, 4, NaN, 4, 10, 0, undefined, Infinity, -Infinity, 6]),
+    [null, 37.5, null, 37.5, 100, 0, null, null, null, 75]);
+  assert.deepEqual(percentile([null, 0, NaN]), [null, 50, null]);
+  assert.deepEqual(percentile([null, NaN]), [null, null]);
+});
+
 test("ranking liczy percentyle od nowa w wybranym zakresie i zachowuje profile źródłowe", () => {
   const a = rankMunicipalities(data.full, subject, { profile: "dzialki", same: false, scope: "country" });
   const b = rankMunicipalities(data.full, subject, { profile: "domy", same: true, scope: "voivodeship" });

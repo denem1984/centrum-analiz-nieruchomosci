@@ -5,6 +5,8 @@ import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { BACKENDS } from "../app/js/config.js";
+import { encodeContext } from "../app/js/context.js";
+import { climateUrl } from "../app/js/location/property-verification.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
@@ -32,6 +34,7 @@ await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
 const requests = [];
 const errors = [];
+const climateHazards = new Map(["flood", "flooding"].map(hazard => [climateUrl(hazard), hazard]));
 let page;
 let browser;
 
@@ -70,12 +73,17 @@ async function handle({ requestId, request }) {
     return page.command("Fetch.continueRequest", { requestId });
   }
   const health = Object.values(BACKENDS).some((backend) => url.origin === backend.baseUrl && url.pathname === backend.healthPath);
-  if (!health || request.method !== "GET") {
+  const hazard = climateHazards.get(url.href);
+  if ((!health && !hazard) || request.method !== "GET") {
     errors.push("Nieoczekiwane żądanie " + url.host + url.pathname);
     return page.command("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
   }
   return page.command("Fetch.fulfillRequest", {
-    requestId, responseCode: 200, body: Buffer.from('{"ok":true}').toString("base64"),
+    requestId, responseCode: 200, body: Buffer.from(JSON.stringify(hazard ? {
+      info: { sector_id: "water", area_type: "gmina", danger_id: hazard,
+        scenario: "rcp85", decade: "2041-2050", variable: "risk" },
+      data: [],
+    } : { ok: true })).toString("base64"),
     responseHeaders: [
       { name: "Content-Type", value: "application/json" },
       { name: "Access-Control-Allow-Origin", value: "*" },
@@ -147,16 +155,23 @@ try {
   let officialPdf = null;
   if (bdl) {
     await page.command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-    await page.command("Page.navigate", { url: origin + "/#/gminy" });
+    const { encoded } = encodeContext({
+      version: "2", source: "start", kind: "gmina", match: "exact",
+      voivodeship: { code: "28", name: "warmińsko-mazurskie" },
+      powiat: { code: "2862", name: "Olsztyn" },
+      gmina: { terc7: "2862011", name: "Olsztyn", kind: 1 },
+    });
+    assert.ok(encoded);
+    await page.command("Page.navigate", { url: origin + "/#/gminy?ctx=" + encoded });
     await check("el('demo')?.hidden === true && !el('filters').disabled && el('dataYear').textContent.includes('GUS BDL')");
-    await evaluate("type('2862011'), el('form').requestSubmit(), root.scrollIntoView({block:'start'})");
+    await evaluate("el('form').requestSubmit(), root.scrollIntoView({block:'start'})");
     await check("el('targetName').textContent === 'Olsztyn' && el('ranking').children.length === 20");
     await screenshot("gminy-bdl.png");
     assert.deepEqual(requests, ["/data/gminy/bdl.json"]);
     await evaluate("el('ranking').children[0].querySelector('input').click(), el('compare').click(), el('export').click()");
     await check("el('exportStatus').textContent.includes('gotowy')");
     officialPdf = await downloadedPdf("2862011");
-    await evaluate("document.querySelector('[data-module-link=start]').click()");
+    await evaluate("document.querySelector('[data-module-link=narzedzia]').click()");
     await check("!root");
   }
   assert.deepEqual(errors, []);

@@ -21,17 +21,41 @@ export function heightListUrl(points) {
   return NMT_URL + "?" + new URLSearchParams({ request: "GetHByPointList", list: points.map(pointKey).join(",") });
 }
 
-export function parseHeightList(text, points) {
+function parseRawHeights(text, points) {
   const rows = new Map();
   for (const value of text.trim().split(",")) {
     const match = /^\s*(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s*$/.exec(value);
     if (!match) throw new Error("GUGiK zwrócił nieczytelne dane wysokościowe.");
     const [, north, east, height] = match;
     const z = Number(height);
-    // The point service also uses zero for unavailable elevations.
-    rows.set(pointKey([Number(east), Number(north)]), z === 0 || z < -50 || z > 3000 ? null : z);
+    rows.set(pointKey([Number(east), Number(north)]), z < -50 || z > 3000 ? null : z);
   }
   return points.map(point => rows.get(pointKey(point)) ?? null);
+}
+
+// The service may represent missing elevations as zero. Keep a zero only
+// when at least two distinct measured neighbours within 10 m support it.
+function confirmZeroHeights(points, heights) {
+  if (!heights.includes(0)) return heights;
+  const measured = new Map();
+  for (const [index, point] of points.entries()) {
+    const z = heights[index];
+    if (Number.isFinite(z) && z !== 0) measured.set(pointKey(point), [point, z]);
+  }
+  return heights.map((z, i) => {
+    if (z !== 0) return z;
+    let supportingPoints = 0;
+    for (const [[east, north], height] of measured.values()) {
+      if ((east - points[i][0]) ** 2 + (north - points[i][1]) ** 2 > 10 ** 2) continue;
+      if (Math.abs(height) > 0.5) return null;
+      supportingPoints++;
+    }
+    return supportingPoints >= 2 ? 0 : null;
+  });
+}
+
+export function parseHeightList(text, points) {
+  return confirmZeroHeights(points, parseRawHeights(text, points));
 }
 
 export async function fetchTerrainHeights(points, { signal, fetchImpl = globalThis.fetch } = {}) {
@@ -46,8 +70,8 @@ export async function fetchTerrainHeights(points, { signal, fetchImpl = globalTh
       try {
         const response = await fetchImpl(url, { signal: AbortSignal.any([altogether, AbortSignal.timeout(9_000)]) });
         if (!response.ok) throw new Error("GUGiK nie zwrócił danych wysokościowych.");
-        const data = parseHeightList(await response.text(), batch);
-        if (data.some(Number.isFinite)) { result = data; break; }
+        result = parseRawHeights(await response.text(), batch);
+        if (result.some(height => height !== null && height !== 0)) break;
       } catch {
         altogether.throwIfAborted();
       }
@@ -55,6 +79,8 @@ export async function fetchTerrainHeights(points, { signal, fetchImpl = globalTh
     for (const [index, point] of batch.entries()) heights.set(pointKey(point), result?.[index] ?? null);
   }
   altogether.throwIfAborted();
+  const checked = confirmZeroHeights(unique, unique.map(point => heights.get(pointKey(point))));
+  unique.forEach((point, index) => heights.set(pointKey(point), checked[index]));
   return points.map(point => heights.get(pointKey(point)));
 }
 

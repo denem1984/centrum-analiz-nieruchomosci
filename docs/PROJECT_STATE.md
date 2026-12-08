@@ -1,8 +1,10 @@
 # Stan projektu — Centrum Analiz Nieruchomości
 
-Wersja Centrum: 2026.12.04
+Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Aktualny stan
+
+- Etap F2 jest gotowy do lokalnego odbioru. Potwierdzono warunkowe zachowanie wysokości 0 m, krok i rozdzielczość na PDF oraz odporność percentyli Gmin. [Wyniki i ograniczenia](../reports/audyt-f2.md).
 
 - 5 grudnia 2026 stan kodu audytowanego na main to `f5f7bcc`. Render wcześniej potwierdził ręczne wdrożenie tej rewizji, a odczyt siedmiu publicznych plików potwierdził zgodność z Git. Auto-Deploy był wyłączony przy wdrożeniu. Produkcyjny CSP pracuje w trybie Report-Only. [Opublikowana aplikacja](https://centrum-analiz-nieruchomosci.onrender.com/#/start).
 - [#91](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/91) został wdrożony. Testy przy dworcu w Olsztynie potwierdziły przeznaczenie terenu, a przy ratuszu poprawny stan pustej odpowiedzi RU po ponowieniu.

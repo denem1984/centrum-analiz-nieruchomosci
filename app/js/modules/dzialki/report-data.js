@@ -123,13 +123,17 @@ export function reportMapLayers(state) {
   ];
 }
 
-export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []) {
+export function reportMapLegends(state, planningHelp, visiblePlanningLayers = [], slopeStep = null) {
   const legends = [];
   if (state.terrainSlope && visiblePlanningLayers.includes("slope")) {
     legends.push({
       label: SLOPE_LABEL,
       rows: SLOPE_CLASSES.map(({ rgb, label }) => ["#" + rgb.map(value => value.toString(16).padStart(2, "0")).join(""), label]),
       columns: 2,
+      notes: [
+        ...(Number.isFinite(slopeStep) && slopeStep > 0 ? ["Odstęp punktów siatki wynosi " + slopeStep + " m."] : []),
+        "Rozdzielczość mapy nachylenia zależy od odstępu siatki i danych wysokościowych NMT. Drobne zmiany terenu mogą być niewidoczne.",
+      ],
     });
   }
   if (state.thematicLayers.ownership) legends.push({
