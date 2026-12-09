@@ -1,16 +1,20 @@
 # Naprawy po audycie f5f7bcc
 
-Stan etapu A–B. Punktem odniesienia audytu jest `f5f7bcc`, a bazą zmian Centrum `1ffcf70`. Odbiór rzeczywistych danych jest zaplanowany po wdrożeniu. [Materiały audytu](AUDIT_PACKAGE.md).
+Stan po odbiorze F2 i powtórzeniu pełnego testu Gmin 9 grudnia 2026 r. Audyt dotyczył `f5f7bcc`, a bazą prób łączenia poprawek był `1ffcf70`. [Materiały audytu](AUDIT_PACKAGE.md).
 
-| Ustalenie | Plan i zależności | Dowód i status |
+| Ustalenie | Wynik i ograniczenie | Zmiana |
 |---|---|---|
-| P1-1 — statystyki gruntu zabudowanego z 3/237 | C2: wspólne progi liczebności 2/3/9/10, wspólne dane w UI i eksportach | Oczekuje na PR Centrum po odbiorze A–B. |
-| P1-2 — nieznany pełny skład transakcji | B i C: najpierw dostępność potwierdzonego zakresu w istniejącej odpowiedzi, potem kwalifikacja stawek w Centrum | [FAKT] Osobny PR i powtarzalne próby lokalne fikcyjnych danych. [NIEZWERYFIKOWANE] Rzeczywiste pokrycie potwierdzonymi danymi. [Kontrakt](api-rcn-fields.md). |
-| P2-1 — lokale | C1: kwalifikacja jednego lokalu i aktów wielolokalowych, osobne klasy i porównanie po włączeniu niepotwierdzonych | Historyczne 782 odrzucone z braku potwierdzenia ceny i 2 konflikty z 2 570 rekordów. Oczekuje na nowe dane. |
-| P2-2 — przyjęte Oferty | D: sumowanie właściwych etapów i kontrola zgodności per portal | Oczekuje na odrębny PR i cztery próby na żywo. |
-| P2-3 — nagłówki i CSP | E: instrukcja ustawień nagłówków i lokalna próba egzekwowania, produkcja nadal Report-Only | Oczekuje na odrębny PR i próbę po zmianie nagłówków przez właściciela. |
-| P2-4 — pliki RCN | F1 po C: realistyczne fikstury Word, XLSX i PDF z oceną stron oraz porównaniem liczebności | Oczekuje na odrębny PR i zestaw plików. |
-| P3 — teren, Gminy i wersja | F2: wysokość 0 m, odstęp próbek, percentyle bez braków i źródło etykiety wydania | Oczekuje na odrębny PR. |
+| P1-1 — statystyki gruntu zabudowanego z 3/237 | [FAKT] Trzy klasy stawek i progi liczebności. Testy obejmują granice progów oraz spójność kwalifikacji w analizie i eksportach. [NIEZWERYFIKOWANE] Nowa liczebność na rzeczywistych aktach. | [#95](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/95) |
+| P1-2 — nieznany pełny skład transakcji | [FAKT] Kontrakt potwierdzenia pełnego składu aktu zweryfikowano na fiksturach. [NIEZWERYFIKOWANE] Pokrycie tego kontraktu na produkcji. | [#94](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/94), [kontrakt](api-rcn-fields.md) |
+| P2-1 — lokale | [FAKT] Fikstury obejmują jeden lokal, akt wielolokalowy i przełączenie widoku niepotwierdzonych. [NIEZWERYFIKOWANE] Odbiór rzeczywistych aktów. | [#95](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/95) |
+| P2-2 — przyjęte Oferty | [FAKT] Sprawdzono cztery typy ofert w Olsztynie i wyniki pięciu portali. Testy obejmują sumy oraz brak statusu portalu. | [#96](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/96) |
+| P2-3 — nagłówki i CSP | [FAKT] Próby Report-Only i egzekwowania przeprowadzono lokalnie. Obejmowały m.in. WMS dodawany dynamicznie oraz otwieranie narzędzi HTML w osobnym oknie. Starsze narzędzie z kodem inline wymaga osobnego środowiska uruchomienia przy polityce egzekwowanej. | [#97](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/97) |
+| P2-4 — pliki RCN | [FAKT] Fikcyjne Word i XLSX RCN, XLSX Ofert i PDF zbiorczy. Zweryfikowano strukturę, liczebności i podglądy stron raportów. [NIEZWERYFIKOWANE] Eksporty na aktach z potwierdzeniem pełnego składu w produkcji. | [#98](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/98) |
+| P3 — teren, Gminy i wersja | [FAKT] Sprawdzono wysokość 0 m, próbkowanie profilu, PDF nachylenia, percentyle bez braków i źródło etykiety wydania. Pełny test Gmin w Edge z oknem przeszedł na fiksturach i lokalnej migawce BDL. | [#99](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/99) |
+
+### Powtórzenie testu Gmin
+
+Na `a134659` uruchomiono `node scripts/gminy-browser-smoke.mjs --headed --browser "<ścieżka do Edge>" --bdl`. Test objął trzy profile, zmiany zakresu, porównanie, ekran 390 × 844 i pobranie dwóch PDF-ów. Otworzono wszystkie trzy strony po wyrenderowaniu. Dla Olsztyna widok wskazał 2 478 kandydatów i profil działek pokazał Nowy Sącz z wynikiem 93,8%, zgodnym z PDF. Odnotowano jeden GET lokalnego pliku BDL i zero żądań zewnętrznych. Pliki, zrzuty, oceny i sumy kontrolne zebrano w lokalnej paczce dowodowej.
 
 ### Macierz zakresu ceny
 
@@ -28,9 +32,9 @@ Stan etapu A–B. Punktem odniesienia audytu jest `f5f7bcc`, a bazą zmian Centr
 
 ### Kolejność
 
-1. Odebrać źródło potwierdzenia pełnego składu aktu oraz uzyskać przykład referencyjny. Nowe pola są opcjonalne i nie wymagają zmiany żądań Centrum.
-2. Przygotować PR zastępujący #77. Scalenie i wdrożenie dostawcy danych wykonuje właściciel przed wdrożeniem Centrum.
-3. Po wdrożeniu porównać dane dla trzech typów nieruchomości przez istniejące zapytania Centrum. Dopiero wtedy uzupełnić wyniki przed i po, mediany i rozbieżności dla żywych prób.
-4. Odnotować oddzielne PR Ofert, nagłówków, eksportów i drobnych poprawek. Dowody właściciela pozostają w katalogach lokalnych, do paczki trafiają fikstury i zbiorcze liczby.
+1. Właściciel odbiera zmianę źródła danych RCN przed wdrożeniem frontendu Centrum. Odbiór liczebności i median na rzeczywistych danych wymaga referencyjnych przypadków dla lokali, gruntów zabudowanych i niezabudowanych.
+2. Centrum: #94 → #95 → #98 → #96 → #97 → #99. PR #98 jest oparty na gałęzi #95. Po scaleniu #95 trzeba sprawdzić bazę #98 i w razie potrzeby przepiąć ją na `main`. PR #77 jest zamknięty.
+3. Przy łączeniu zachować obie grupy zmian w `DECISIONS.md` i `docs/PROJECT_STATE.md`. W `scripts/rcn-browser-smoke.mjs` zachować asercje trzech klas stawek oraz sprawdzenie CSP, zanim scenariusz zmieni próbę na dwa rekordy. Próba w osobnym katalogu pokazała 269/269 testów w 3,24 s.
+4. CSP na Renderze pozostaje w trybie Report-Only. Po decyzji o wdrożeniu powtórzyć odczyt produkcyjnych nagłówków i udokumentować wyniki RCN na rzeczywistych aktach.
 
 [Stan projektu](PROJECT_STATE.md) · [Przewodnik odbioru](REVIEW_GUIDE.md).
