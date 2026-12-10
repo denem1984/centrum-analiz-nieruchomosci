@@ -20,7 +20,7 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
-- Weryfikacja miejscowości Ofert jest gotowa do odbioru. [Próby Rucianego-Nidy, Olsztyna i Łodzi](../reports/oferty-zasieg.md).
+- [#100](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/100) sprawdza miejscowość Ofert przed analizą. [Próby Rucianego-Nidy, Pisza, Olsztyna i Łodzi](../reports/oferty-zasieg.md).
 
 - [Naprawy po audycie f5f7bcc](AUDIT_FIX_ROUND3.md) zawierają wyniki odbioru lokalnego. [Kontrakt zakresu ceny RCN](api-rcn-fields.md) opisuje pola potrzebne przy odbiorze rzeczywistych aktów. PR #77 zamknięto bez scalania.
 - [#97](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/97) — pełny lokalny test RCN w Edge zaliczony na gałęzi i w zestawieniu z #95 oraz #98 w obu trybach CSP. [Wynik i odtworzenie](../reports/csp-naglowki.md).
