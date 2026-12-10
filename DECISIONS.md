@@ -446,3 +446,8 @@ Przy promieniu 0 km Centrum sprawdza każdą ofertę przed użyciem w analizie. 
 ## D75 — Odległość ofert komercyjnych (2026-12-10)
 
 Wybór miejscowości zachowuje SIMC i TERYT. Wynik opieramy na lokalizacji z ogłoszenia. Jeśli dostępna jest tylko miejscowość, stosujemy odległość od jej punktu reprezentacyjnego. Zakres portali opisujemy jako częściowy. [Testy Pisza i zakres](reports/oferty-zasieg.md#kontynuacja--pisz-i-promień-30-km).
+
+
+## D76 — Punkty referencyjne działek (2026-12-10)
+
+Etykieta EGiB i lokalizacja po wyszukaniu używają wspólnego obliczenia środka w lokalnym układzie współrzędnych. Jeśli środek wypada poza działką, wybieramy punkt w jej granicach. [Wyniki pomiaru](reports/dzialki-polozenie-etykiet.md).

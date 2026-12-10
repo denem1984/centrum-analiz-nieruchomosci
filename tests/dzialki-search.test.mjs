@@ -9,6 +9,7 @@ import {
   buildRegionsUrl,
   createSearchApi,
   createSearchContext,
+  geometryExtent,
   normalizeCommuneCode,
   parseCommunes,
   parseCounties,
@@ -21,7 +22,9 @@ import {
 } from "../app/js/modules/dzialki/search.js";
 import { resetDzialkiState, getDzialkiState, updateDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { deriveCommuneFromUnitId } from "../app/js/modules/dzialki/teryt.js";
-import { buildEgibGeometryUrl, buildKiegFeatureInfoUrl, parseEgibGeometryText, parseKiegFeatureInfo } from "../app/js/modules/dzialki/egib.js";
+import { buildEgibGeometryUrl, buildKiegFeatureInfoUrl, parseEgibGeometryText, parseKiegFeatureInfo, parcelContainsPoint } from "../app/js/modules/dzialki/egib.js";
+
+import { smallParcel } from "./helpers/parcel-geometry.mjs";
 
 const fakeGeometry = "POLYGON ((20.00 52.00, 20.10 52.00, 20.10 52.10, 20.00 52.10, 20.00 52.00))";
 const syntheticParcelRow = "998877_6.0001.12/3|9988776|12/3|Fikcyjny powiat|Fikcyjna gmina|Fikcyjne województwo|" + fakeGeometry;
@@ -289,4 +292,27 @@ test("stan formularza i zaznaczenie działki pozostają w pamięci modułu", () 
   assert.equal(second.search.powiaty[0].name, "Fikcyjny powiat");
   assert.equal(second.selectedParcel.parcel.id, "998877_6.0001.12/3");
   resetDzialkiState();
+});
+
+test("punkt lokalizacji małej oraz wieloczęściowej działki leży w jej granicach", () => {
+  const box = (west, south, size) => [
+    [west, south], [west + size, south], [west + size, south + size], [west, south + size], [west, south],
+  ];
+  const sectionA = box(20, 52, 0.003);
+  const sectionB = box(20.005, 52, 0.003);
+  const hole = box(20.0007, 52.0007, 0.0016);
+  const geometries = [
+    smallParcel,
+    { type: "Polygon", coordinates: [sectionA, hole] },
+    { type: "MultiPolygon", coordinates: [[sectionA], [sectionB]] },
+    { type: "Polygon", coordinates: [[
+      [20, 52], [20.005, 52], [20.005, 52.001], [20.001, 52.001], [20.001, 52.004], [20, 52.004], [20, 52],
+    ]] },
+  ];
+  for (const geometry of geometries) {
+    const { center } = geometryExtent(geometry);
+    assert.ok(parcelContainsPoint(geometry, { lat: center.lat, lng: center.lon }), geometry.type);
+    const selection = { parcel: { id: "998877_6.0001.12/3" }, extent: { center } };
+    assert.deepEqual(createSearchContext(selection).point, { ...center, crs: "EPSG:4326" });
+  }
 });

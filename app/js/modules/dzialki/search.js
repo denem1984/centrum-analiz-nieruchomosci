@@ -1,5 +1,5 @@
 import { deriveCommuneFromUnitId, terc7ToTeryt } from "./teryt.js";
-import { buildEgibGeometryUrl, buildKiegFeatureInfoUrl, parseEgibGeometryText, parseKiegFeatureInfo } from "./egib.js";
+import { buildEgibGeometryUrl, buildKiegFeatureInfoUrl, parseEgibGeometryText, parseKiegFeatureInfo, parcelReferencePoint } from "./egib.js";
 
 export const PRG_FEATURE_SERVICE =
   "https://mapy.geoportal.gov.pl/wss/ims/maps/PRG_gugik_wyszukiwarka/FeatureServer/";
@@ -229,45 +229,6 @@ export function parseWktGeometry(value) {
     : null;
 }
 
-function ringCentroid(ring) {
-  let twiceArea = 0;
-  let longitudeSum = 0;
-  let latitudeSum = 0;
-  for (let index = 0; index < ring.length - 1; index += 1) {
-    const [x1, y1] = ring[index];
-    const [x2, y2] = ring[index + 1];
-    const cross = x1 * y2 - x2 * y1;
-    twiceArea += cross;
-    longitudeSum += (x1 + x2) * cross;
-    latitudeSum += (y1 + y2) * cross;
-  }
-  if (Math.abs(twiceArea) < 1e-12) return null;
-  return {
-    area: Math.abs(twiceArea / 2),
-    lon: longitudeSum / (3 * twiceArea),
-    lat: latitudeSum / (3 * twiceArea),
-  };
-}
-
-function geometryCenter(geometry) {
-  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
-  let totalArea = 0;
-  let longitudeSum = 0;
-  let latitudeSum = 0;
-  for (const polygon of polygons) {
-    for (let index = 0; index < polygon.length; index += 1) {
-      const centroid = ringCentroid(polygon[index]);
-      if (!centroid) continue;
-      const weight = centroid.area * (index === 0 ? 1 : -1);
-      totalArea += weight;
-      longitudeSum += centroid.lon * weight;
-      latitudeSum += centroid.lat * weight;
-    }
-  }
-  if (totalArea <= 0) return null;
-  return { lat: latitudeSum / totalArea, lon: longitudeSum / totalArea };
-}
-
 export function geometryExtent(geometry) {
   const positions = [];
   const visit = (value) => {
@@ -291,8 +252,8 @@ export function geometryExtent(geometry) {
     north = Math.max(north, latitude);
   }
   if (positions.some(([lon, lat]) => lon < 13.5 || lon > 24.5 || lat < 48.5 || lat > 55)) return null;
-  const center = geometryCenter(geometry) ?? { lat: (south + north) / 2, lon: (west + east) / 2 };
-  return { west, south, east, north, center };
+  const point = parcelReferencePoint(geometry);
+  return point ? { west, south, east, north, center: { lon: point[0], lat: point[1] } } : null;
 }
 
 export function parseParcelText(value, requestedId, { requireExactId = false } = {}) {
