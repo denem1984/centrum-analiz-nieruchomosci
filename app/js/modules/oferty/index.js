@@ -290,7 +290,13 @@ function mountOffers(container, context) {
       "Po filtrze " + format(source.filtered), "Duplikaty " + format(source.duplicates),
       "Przyjęte " + format(source.accepted),
     ].join(" · ")));
+    if (source.locationSkipped) {
+      card.append(node("p", "Pominięte przy sprawdzaniu lokalizacji: " + format(source.locationSkipped) + "."));
+    }
     if (source.failed) card.append(node("p", "Źródło niedostępne w tym wyszukiwaniu."));
+    else if (source.radiusCoverage === "partial" && source.radiusSupported) {
+      card.append(node("p", "Sprawdzono odległości ogłoszeń. Lista portalu może obejmować część szukanego obszaru."));
+    }
     else if (radius > 0 && (!source.radiusSupported || (source.appliedRadius != null && source.appliedRadius < radius))) {
       card.append(node("p", source.appliedRadius > 0
         ? "Zastosowany promień " + format(source.appliedRadius, " km")
@@ -315,19 +321,39 @@ function mountOffers(container, context) {
     part("sourceWarning").textContent = failed.length ? "Źródła niedostępne w tym wyszukiwaniu · " + failed.join(", ") : "";
     part("countWarning").hidden = data.countWarnings.length === 0;
     part("countWarning").textContent = data.countWarnings.join(" ");
-    part("scopeWarning").hidden = !warnAboutLocation;
-    part("scopeWarning").textContent = warnAboutLocation
-      ? (shared
+    const { outside, unverified } = data.locationSkipped;
+    const locationMessages = [];
+    if (data.wrongSearchScope) locationMessages.push("Usługa zwróciła wyniki dla innej miejscowości.");
+    if (outside) locationMessages.push("Oferty spoza lokalizacji: " + format(outside) + ".");
+    if (unverified) locationMessages.push("W " + format(unverified) + (unverified === 1 ? " ogłoszeniu" : " ogłoszeniach")
+      + " portal podał za mało danych, by ustalić miejscowość.");
+    part("locationWarning").hidden = locationMessages.length === 0;
+    part("locationWarning").textContent = locationMessages.join(" ");
+    const availableSources = data.sources.filter((source) => !source.failed);
+    const unsupportedRadius = data.radius > 0 && availableSources.length > 0
+      && availableSources.every((source) => !source.radiusSupported || source.appliedRadius === 0);
+    const partialRadius = data.radius > 0 && availableSources.some((source) => source.radiusCoverage === "partial");
+    let scopeMessage = "";
+    if (unsupportedRadius) {
+      scopeMessage = "Dostępne źródła nie przeszukały promienia " + format(data.radius, " km") + ".";
+    } else if (partialRadius) {
+      scopeMessage = "Wyniki mogą obejmować część szukanego obszaru. Jeśli portal podaje tylko miejscowość, odległość liczymy do jej punktu na mapie.";
+    } else if (warnAboutLocation) {
+      scopeMessage = shared
         ? "Portale dla tego typu nieruchomości filtrują po nazwie. Sprawdź, czy wyniki dotyczą wybranej miejscowości."
-        : "Dla tego typu nieruchomości portale wyszukują po nazwie miejscowości. Nazwa się powtarza. Sprawdź adresy w wynikach.")
-      : "";
+        : "Dla tego typu nieruchomości portale wyszukują po nazwie miejscowości. Nazwa się powtarza. Sprawdź adresy w wynikach.";
+    }
+    part("scopeWarning").hidden = !scopeMessage;
+    part("scopeWarning").textContent = scopeMessage;
     part("sourceDetails").hidden = data.sources.length === 0;
     part("sources").replaceChildren(...data.sources.map((entry) => sourceCard(entry, data.radius)));
     part("tableWrap").hidden = data.offers.length === 0;
     part("empty").hidden = data.offers.length > 0;
-    part("empty").textContent = failed.length
-      ? "Brak ofert z dostępnych źródeł. Możesz spróbować ponownie."
-      : "Brak ofert dla podanych warunków.";
+    part("empty").textContent = unsupportedRadius || partialRadius
+      ? "W przeszukanej części obszaru nie znaleziono ofert spełniających warunki."
+      : failed.length
+        ? "Brak ofert z dostępnych źródeł. Możesz spróbować ponownie."
+        : "Brak ofert dla podanych warunków.";
     part("exportStatus").textContent = "";
     renderTable();
     renderSelected();

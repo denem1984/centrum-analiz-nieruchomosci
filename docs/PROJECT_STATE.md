@@ -20,6 +20,8 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
+- Oferty czekają na odbiór w kolejności [#5 backendu](https://github.com/denem1984/Analizator-cen-ofertowych/pull/5), [#100 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/100). Pierwszy PR poprawia źródła i promień w komercyjnych. Drugi sprawdza położenie przed analizą i pokazuje częściowy zasięg. [Próby Rucianego-Nidy, Pisza, Olsztyna i Łodzi](../reports/oferty-zasieg.md).
+
 - [Naprawy po audycie f5f7bcc](AUDIT_FIX_ROUND3.md) zawierają wyniki odbioru lokalnego. [Kontrakt zakresu ceny RCN](api-rcn-fields.md) opisuje pola potrzebne przy odbiorze rzeczywistych aktów. PR #77 zamknięto bez scalania.
 - [#97](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/97) — pełny lokalny test RCN w Edge zaliczony na gałęzi i w zestawieniu z #95 oraz #98 w obu trybach CSP. [Wynik i odtworzenie](../reports/csp-naglowki.md).
 

@@ -34,7 +34,7 @@ export function createOffersDemoFetch() {
       if (Math.abs(area - centerArea) > (centerArea * tolerance / 100) + 1e-6) return [];
       const priceM2 = (propertyType === "działka" ? 180 : 7400) + index * 250;
       return [{
-        type: propertyType, locality: index === 4 && radius > 0 ? "Okolice " + place.name : place.name,
+        type: propertyType, locality: index === 0 && radius > 0 ? "Okolice " + place.name : place.name,
         street: "ul. Przykładowa " + (index + 1), source: offerPortals[index],
         price: Math.round(priceM2 * area), area, priceM2,
         url: "https://example.com/oferty/przyklad-" + (index + 1),

@@ -85,6 +85,7 @@ export const offersView = `
         <p data-part="query"></p>
         <p data-part="sourceWarning" class="oferty-notice" role="status" hidden></p>
         <p data-part="countWarning" class="oferty-notice" role="status" hidden></p>
+        <p data-part="locationWarning" class="oferty-notice" role="status" hidden></p>
         <p data-part="scopeWarning" class="oferty-notice" role="status" hidden></p>
         <dl class="oferty-counts">
           <div><dt>Po filtrze powierzchni</dt><dd data-part="filtered"></dd></div>
