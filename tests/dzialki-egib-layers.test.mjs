@@ -14,6 +14,8 @@ import {
 } from "../app/js/modules/dzialki/egib-layers.js";
 import { resetDzialkiState, getDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { contextStore } from "../app/js/context.js";
+import { parcelContainsPoint } from "../app/js/modules/dzialki/egib.js";
+import { smallParcel } from "./helpers/parcel-geometry.mjs";
 
 const idA = "998877_6.0001.1/2";
 const idB = "998877_6.0001.1/3";
@@ -524,4 +526,27 @@ test("cleanup anuluje zaplanowaną próbę ponowną WFS", async () => {
   await wait(100);
   assert.equal(calls, 1, "cleanup usuwa timer i nie wysyła drugiego GET-u");
   resetDzialkiState();
+});
+
+test("etykieta małej działki pozostaje w wielokącie pokazanym przez WFS", async (t) => {
+  resetDzialkiState();
+  const { document } = createFakeDom();
+  const leaflet = createFakeLeaflet();
+  const container = document.createElement("aside");
+  const clock = createClock();
+  const parcel = { ...feature(idA), geometry: smallParcel };
+  const controller = mountEgibLayers(container, {
+    ...readyOptions(async () => ({ ok: true, json: async () => ({ features: [parcel] }) })),
+    setTimeoutFn: clock.setTimeout, clearTimeoutFn: clock.clearTimeout,
+  });
+  const map = leaflet.L.map(container, {});
+  map.setZoom(18);
+  controller.attach(map, leaflet.L);
+  t.after(() => { controller.cleanup(); resetDzialkiState(); });
+  clock.runDelay(0);
+  await wait();
+  const marker = leaflet.layers.find((layer) => layer.options?.icon?.html?.textContent === "1/2");
+  assert.ok(marker, controller.status.textContent);
+  const [lat, lng] = marker.latlng;
+  assert.ok(parcelContainsPoint(parcel.geometry, { lat, lng }));
 });

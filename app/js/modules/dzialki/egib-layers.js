@@ -2,7 +2,7 @@ import { BACKENDS } from "../../config.js";
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "../../health.js";
 import { addDashboardIcon } from "../../dashboard-icons.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
-import { KIEG_ENDPOINT, parseKiegFeatureInfo, readKiegParcelId, parcelContainsPoint } from "./egib.js";
+import { KIEG_ENDPOINT, parseKiegFeatureInfo, readKiegParcelId, parcelContainsPoint, parcelReferencePoint } from "./egib.js";
 import { mapPopupOptions } from "../../location/map-popup.js";
 import { createSearchApi } from "./search.js";
 import { attachTileRetry, resolveTileRetryConfig } from "./tile-retry.js";
@@ -133,31 +133,6 @@ function featureId(feature) {
 
 function labelText(id) {
   return String(id).split(".").at(-1) || String(id);
-}
-
-function interiorLabelPoint(geometry) {
-  const polygons = geometry?.type === "Polygon" ? [geometry.coordinates]
-    : geometry?.type === "MultiPolygon" ? geometry.coordinates : [];
-  for (const polygon of polygons) {
-    const ring = polygon?.[0];
-    if (!Array.isArray(ring) || ring.length < 4) continue;
-    let twiceArea = 0, xSum = 0, ySum = 0;
-    for (let i = 0; i < ring.length - 1; i += 1) {
-      const [x1, y1] = ring[i], [x2, y2] = ring[i + 1];
-      const cross = x1 * y2 - x2 * y1;
-      twiceArea += cross;
-      xSum += (x1 + x2) * cross;
-      ySum += (y1 + y2) * cross;
-    }
-    if (Math.abs(twiceArea) > 1e-12) {
-      const point = [xSum / (3 * twiceArea), ySum / (3 * twiceArea)];
-      if (point.every(Number.isFinite)) return point;
-    }
-    const xs = ring.map(([x]) => x), ys = ring.map(([, y]) => y);
-    const fallback = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-    if (fallback.every(Number.isFinite)) return fallback;
-  }
-  return null;
 }
 
 function popupContent(document, selection, note) {
@@ -535,7 +510,7 @@ export function mountEgibLayers(container, options = {}) {
     if (!readLayerOptions().numbers || map.getZoom() < EGiB_MIN_ZOOM) return;
     for (const feature of features) {
       const id = featureId(feature);
-      const point = interiorLabelPoint(feature.geometry);
+      const point = parcelReferencePoint(feature.geometry);
       if (!point || !leaflet.marker || !leaflet.divIcon) continue;
       const labelNode = element(document, "span", labelText(id), "dzialki-egib-label");
       labelNode.dataset.egibLabel = "";

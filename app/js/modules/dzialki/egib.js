@@ -102,6 +102,44 @@ export function interiorPoint(geometry) {
   return null;
 }
 
+function ringCentroid(ring) {
+  if (ring.length < 4) return null;
+  const [originX, originY] = ring[0];
+  let twiceArea = 0, xSum = 0, ySum = 0;
+  // Translate first so the area of a small parcel does not disappear in rounding.
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    const x1 = ring[i][0] - originX, y1 = ring[i][1] - originY;
+    const x2 = ring[i + 1][0] - originX, y2 = ring[i + 1][1] - originY;
+    const cross = x1 * y2 - x2 * y1;
+    twiceArea += cross;
+    xSum += (x1 + x2) * cross;
+    ySum += (y1 + y2) * cross;
+  }
+  if (!Number.isFinite(twiceArea) || twiceArea === 0) return null;
+  return { area: Math.abs(twiceArea) / 2, x: originX + xSum / (3 * twiceArea), y: originY + ySum / (3 * twiceArea) };
+}
+
+export function parcelReferencePoint(geometry) {
+  const polygons = geometry?.type === "Polygon" ? [geometry.coordinates]
+    : geometry?.type === "MultiPolygon" ? geometry.coordinates : [];
+  if (!polygons.length) return null;
+  let area = 0, xSum = 0, ySum = 0;
+  for (const polygon of polygons) {
+    for (const [index, ring] of polygon.entries()) {
+      const centroid = ringCentroid(ring);
+      if (!centroid) continue;
+      const weight = index === 0 ? centroid.area : -centroid.area;
+      area += weight;
+      xSum += centroid.x * weight;
+      ySum += centroid.y * weight;
+    }
+  }
+  if (area <= 0) return null;
+  const point = [xSum / area, ySum / area];
+  if (parcelContainsPoint(geometry, { lng: point[0], lat: point[1] })) return point;
+  return interiorPoint(geometry);
+}
+
 export function buildKiegFeatureInfoUrl(geometry) {
   if (!geometry || !["Polygon", "MultiPolygon"].includes(geometry.type)) {
     throw new TypeError("Brak geometrii działki dla zapytania EGiB.");

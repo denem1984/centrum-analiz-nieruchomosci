@@ -35,6 +35,7 @@
 .dzialki-egib-label-icon { border: 0; background: transparent; }
 .dzialki-egib-label {
   display: inline-block;
+  transform: translate(-50%, -50%);
   padding: .05rem .2rem;
   color: #064d9b;
   font-size: .78rem;
