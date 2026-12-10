@@ -420,6 +420,10 @@ Grupy w panelu Warstwy mapy startują zwinięte. Stan rozwinięcia jest zachowyw
 - CORS `*` dla backendów RCN, Oferty, Działek i Podobnych: [FAKT: pomiar właściciela 2026-10-27; wynik w CONFIG.md].
 - Punkt wejścia usługi Ofert `node server.js`: [FAKT z kodu: server.js:1-2,10-17; przegląd checkoutu zgodnego z wdrożonym SHA; reports/m1a-code-review.md C1].
 
+## D71 — Próba wymuszania CSP lokalnie (2026-12-07)
+
+Render pozostaje w trybie Report-Only. W scenariuszu RCN `Invalid InterceptionId` jest dopuszczalny tylko wtedy, gdy Edge potwierdził anulowanie tego samego żądania. Miesiąc użyty w teście dymka ma trzy stawki. Lista obrazów obejmuje jawnie wskazane źródła. Katalog MPZP nadal może wskazać dynamiczny host HTTPS dla `fetch`. Przy wymuszeniu skrypty w starszych, zapisanych plikach Narzędzi wymagają osobnego rozwiązania. [Wynik próby](reports/csp-naglowki.md).
+
 ## Kwalifikacja stawek RCN po audycie f5f7bcc
 
 - Jedna obserwacja na potwierdzony akt wieloskładnikowy. Akt mieszany pozostaje z ceną całkowitą i bez stawki. Starszy RCN nie potwierdza pełnego składu gruntu zabudowanego.

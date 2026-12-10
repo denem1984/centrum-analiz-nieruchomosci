@@ -7,15 +7,18 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
+import { readCspMode } from "./hosting-policy.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 import { buildMapClickFeatureInfoUrl } from "../app/js/modules/dzialki/egib-layers.js";
 import { buildParcelUrl } from "../app/js/modules/dzialki/search.js";
-import { buildDzinfoUrl, buildMpzpInfoUrl } from "../app/js/modules/dzialki/planning-services.js";
+import { buildDzinfoUrl, buildMpzpInfoUrl, buildPlanningGetMapUrl } from "../app/js/modules/dzialki/planning-services.js";
+import { capabilitiesUrl, communeQuery, registeredMapUrl, registryUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
+import { planningSmokeFixture } from "./planning-smoke-fixtures.mjs";
 
-const cspReportOnly = process.argv.includes("--csp-report-only");
-const [headed, browserFlag, browserArg, flag, customTask] = process.argv.slice(2).filter(value => value !== "--csp-report-only");
+const cspMode = readCspMode(process.argv.slice(2));
+const [headed, browserFlag, browserArg, flag, customTask] = process.argv.slice(2).filter(value => !["--csp-report-only", "--csp-enforce"].includes(value));
 assert.ok(headed === "--headed" && browserFlag === "--browser" && browserArg && (!flag || flag === "--task" && customTask),
-  'Użycie: node scripts/combined-report-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa] [--csp-report-only]');
+  'Użycie: node scripts/combined-report-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa] [--csp-report-only|--csp-enforce]');
 const task = customTask ?? "m9c-report";
 const browserPath = chooseBrowserPath({ explicitPath: browserArg });
 assert.ok(browserPath);
@@ -26,10 +29,11 @@ const budget = await openSmokeBudget(resolve(".local-results", "budgets", task +
 try { assert.ok(await budget.reserveLaunch(), "Wyczerpano budżet scenariusza"); } finally { await budget.close(); }
 const profile = join(output, "profile");
 const child = spawn(browserPath, buildBrowserLaunchArgs({ headed: true, profile }), { stdio: "ignore" });
-const server = createStaticServer({ cspReportOnly });
+const server = createStaticServer({ cspMode });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
-const origin = "http://127.0.0.1:" + server.address().port;
+let origin = "http://127.0.0.1:" + server.address().port;
+let fixedHostServer;
 const errors = [];
 const external = [];
 const fixtureParcel = "286201_1.0001.12/3";
@@ -47,9 +51,30 @@ const parcelFixtures = new Map([
   [endpoint(buildDzinfoUrl(fixtureParcel)), ["application/json", "{}"]],
 ]);
 const fixtureHits = [];
+const commune = "286201";
+const municipalWms = "https://wms-gminny.example/plan";
+const bbox = [2270000, 7130000, 2270001, 7130001];
+const nationalTile = buildPlanningGetMapUrl("mpzp", bbox, 1);
+const caps = `<WMT_MS_Capabilities><Layer><Name>pow</Name><SRS>EPSG:3857</SRS></Layer></WMT_MS_Capabilities>`;
+const municipalTile = registeredMapUrl({ endpoint: municipalWms, layers: ["pow"], crs: "EPSG:3857" }, nationalTile, bbox);
+let mockMunicipalWms = false;
+
+function municipalFixture(url) {
+  if (url.href === nationalTile) return ["text/plain", "Brak rysunku krajowego", 503];
+  if (url.href === communeQuery({ xmin: bbox[0], ymin: bbox[1], xmax: bbox[2], ymax: bbox[3] }, 3857)) {
+    return ["application/json", JSON.stringify({ features: [{ attributes: { teryt: commune + "1" } }] })];
+  }
+  if (url.href === registryUrl(commune)) {
+    return ["application/json", JSON.stringify({ data: [{ teryt: commune, zbior: "MPZP", uslugi: { przegladania: [municipalWms] } }] })];
+  }
+  if (url.href === capabilitiesUrl(commune, municipalWms)) return ["text/xml", caps];
+  if (url.href === capabilitiesUrl(commune)) return ["text/plain", "Brak zapasowego WMS", 404];
+  if (url.href === municipalTile) return ["image/png", Buffer.from(planningSmokeFixture(municipalTile).body, "base64")];
+  return null;
+}
 let mockParcelReport = false;
 const htmlFixture = '<strong data-audit-marker="tekst">Żółć & opis</strong>';
-const fixtureSource = cspReportOnly ? (await readFile(new URL("../app/js/modules/rcn/demo.js", import.meta.url), "utf8"))
+const fixtureSource = cspMode ? (await readFile(new URL("../app/js/modules/rcn/demo.js", import.meta.url), "utf8"))
   .replace('const street = index % 2 ? "ul. Przykładowa" : "ul. Testowa";', "const street = " + JSON.stringify(htmlFixture) + ";") : "";
 const xlsx = createRequire(import.meta.url)("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js");
 let browser;
@@ -69,7 +94,7 @@ async function evaluate(expression) {
         element.dispatchEvent(new Event(event, { bubbles: true }));
       };
       return (${expression});
-    })()`, returnByValue: true,
+    })()`, returnByValue: true, awaitPromise: true,
   });
   if (exceptionDetails) throw new Error(result.description ?? exceptionDetails.text);
   return result.value;
@@ -127,22 +152,23 @@ try {
     if (method === "Fetch.requestPaused") {
       const url = new URL(params.request.url);
       const local = url.origin === origin;
-      const fixture = mockParcelReport && !local && params.request.method === "GET" && parcelFixtures.get(endpoint(url));
+      const fixture = !local && params.request.method === "GET" && (mockMunicipalWms
+        ? municipalFixture(url) : mockParcelReport && parcelFixtures.get(endpoint(url)));
       if (fixture) {
         fixtureHits.push(endpoint(url));
-        const [type, body] = fixture;
+        const [type, body, status = 200] = fixture;
         void page.command("Fetch.fulfillRequest", {
           requestId: params.requestId,
-          responseCode: 200,
+          responseCode: status,
           responseHeaders: [
-            { name: "Content-Type", value: type + "; charset=utf-8" },
+            { name: "Content-Type", value: type },
             { name: "Access-Control-Allow-Origin", value: origin },
           ],
           body: Buffer.from(body).toString("base64"),
         }).catch((error) => errors.push(error.message));
         return;
       }
-      if (cspReportOnly && local && url.pathname === "/js/modules/rcn/demo.js") {
+      if (cspMode && local && url.pathname === "/js/modules/rcn/demo.js") {
         void page.command("Fetch.fulfillRequest", {
           requestId: params.requestId, responseCode: 200,
           responseHeaders: [{ name: "Content-Type", value: "text/javascript; charset=utf-8" }],
@@ -160,7 +186,7 @@ try {
   await page.command("Page.enable");
   await page.command("Page.bringToFront");
   await page.command("Runtime.enable");
-  if (cspReportOnly) await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
+  if (cspMode) await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
     window.auditPolicyViolations = [];
     document.addEventListener("securitypolicyviolation", event => window.auditPolicyViolations.push({
       directive: event.effectiveDirective, blocked: event.blockedURI, disposition: event.disposition,
@@ -211,7 +237,7 @@ try {
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-parcel-report')?.dataset.egibState === 'demo'");
   await rcnSearch();
-  if (cspReportOnly) {
+  if (cspMode) {
     await check(`rcn('resultsTable').textContent.includes(${JSON.stringify(htmlFixture)})`);
     assert.ok(await evaluate("!rcn('resultsTable').querySelector('[data-audit-marker]')"));
     assert.ok(await evaluate("!rcn('streetsTable').querySelector('[data-audit-marker]')"));
@@ -368,10 +394,36 @@ try {
   await check("id('unit-number').value === '12B' && id('energy-saved').textContent.includes('SCHE/TEST/LOKAL')");
   await evaluate("go('narzedzia')");
   await check("document.getElementById('tools-pin') !== null");
-  if (cspReportOnly) {
+  if (cspMode) {
     const violations = await evaluate("window.auditPolicyViolations");
     await writeFile(join(output, "csp-violations.json"), JSON.stringify(violations, null, 2));
     assert.deepEqual(violations, []);
+  }
+  if (cspMode === "enforce") {
+    mockMunicipalWms = true;
+    const runTile = `(async () => {
+      const { installMpzpTileFallback } = await import("/js/modules/dzialki/mpzp-tiles.js");
+      const layer = { options: { tileSize: 1 }, on() {}, getTileUrl: () => ${JSON.stringify(nationalTile)} };
+      installMpzpTileFallback(layer, { document, fetchImpl: fetch });
+      return new Promise(resolve => layer.createTile({ z: 15 }, (error, tile) =>
+        resolve({ source: tile.dataset.mpzpSource, state: tile.dataset.tileState, error: Boolean(error) })));
+    })()`;
+    const dynamicHost = await evaluate(runTile);
+    assert.deepEqual(dynamicHost, { source: "WMS gminny", state: "loaded", error: false }, JSON.stringify({ fixtureHits, external }));
+    assert.ok(fixtureHits.includes(municipalWms), "Nie użyto WMS znalezionego w katalogu.");
+    assert.deepEqual(await evaluate("window.auditPolicyViolations"), []);
+
+    fixedHostServer = createStaticServer({ cspMode, municipalHttps: false });
+    fixedHostServer.listen(0, "127.0.0.1");
+    await once(fixedHostServer, "listening");
+    origin = "http://127.0.0.1:" + fixedHostServer.address().port;
+    await page.command("Page.navigate", { url: origin + "/?start=demo#/raport" });
+    await check("document.querySelector('[data-combined-report]')");
+    const fixedHosts = await evaluate(runTile);
+    assert.deepEqual(fixedHosts, { source: "", state: "error", error: true });
+    await check("window.auditPolicyViolations.some(event => event.directive === 'connect-src' && event.blocked.includes('wms-gminny.example'))");
+    const strictViolations = await evaluate("window.auditPolicyViolations");
+    await writeFile(join(output, "wms-csp.json"), JSON.stringify({ dynamicHost, fixedHosts, strictViolations }, null, 2));
   }
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
@@ -381,5 +433,6 @@ try {
   page?.close();
   browser?.close();
   if (!browser) child.kill();
+  fixedHostServer?.close();
   server.close();
 }

@@ -9,10 +9,20 @@ import { PUBLISHED_TOOLS } from "../app/js/modules/narzedzia/published.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 import { createStaticServer } from "./serve.mjs";
+import { readCspMode } from "./hosting-policy.mjs";
 
-const [headed, flag, browserArg, sampleFlag, sampleFile] = process.argv.slice(2);
-assert.ok(headed === "--headed" && flag === "--browser" && browserArg && (!sampleFlag || sampleFlag === "--samples" && sampleFile),
-  'Użycie: node scripts/tools-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--samples plik.json]');
+const cspMode = readCspMode(process.argv.slice(2));
+const args = process.argv.slice(2).filter(value => !["--csp-report-only", "--csp-enforce"].includes(value));
+const [headed, flag, browserArg, ...options] = args;
+const flags = new Map();
+for (let index = 0; index < options.length; index += 2) {
+  const name = options[index];
+  assert.ok(["--samples", "--task"].includes(name) && options[index + 1] && !flags.has(name));
+  flags.set(name, options[index + 1]);
+}
+assert.ok(headed === "--headed" && flag === "--browser" && browserArg,
+  'Użycie: node scripts/tools-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--samples plik.json] [--task nazwa] [--csp-report-only|--csp-enforce]');
+const sampleFile = flags.get("--samples");
 const browserPath = chooseBrowserPath({ explicitPath: browserArg });
 assert.ok(browserPath);
 const samples = sampleFile ? JSON.parse(await readFile(sampleFile, "utf8")) : [];
@@ -20,17 +30,17 @@ await Promise.all(samples.map(sample => access(sample.path)));
 const root = resolve(".local-results", "tools-browser-smoke");
 await mkdir(root, { recursive: true });
 const output = await mkdtemp(join(root, "run-"));
-const task = "shared-tools-catalog";
+const task = flags.get("--task") ?? "shared-tools-catalog";
 const budget = await openSmokeBudget(resolve(".local-results", "budgets", task + ".json"), task);
 try { assert.ok(await budget.reserveLaunch()); } finally { await budget.close(); }
-const server = createStaticServer();
+const server = createStaticServer({ cspMode });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
 const profile = join(output, "profile");
 // Apply the network limit to popup windows and their frames as well as the main target.
-const args = [...buildBrowserLaunchArgs({ headed: true, profile }), "--proxy-server=http://127.0.0.1:9"];
-const child = spawn(browserPath, args, { stdio: "ignore" });
+const browserArgs = [...buildBrowserLaunchArgs({ headed: true, profile }), "--proxy-server=http://127.0.0.1:9"];
+const child = spawn(browserPath, browserArgs, { stdio: "ignore" });
 let browser, page;
 
 async function evaluate(js) {
@@ -160,7 +170,16 @@ try {
       resolve([e.origin, e.data, window.opener === null, document.querySelector("header a")?.download]);
     });
   })`, "osobne-okno-html");
-  assert.deepEqual(result, ["null", "izolacja", true, "przykład.html"]);
+  const popupState = await popupValue(htmlPopup, `({
+    frame: document.querySelector("iframe")?.getAttribute("sandbox"),
+    isolated: window.opener === null,
+    download: document.querySelector("header a")?.download,
+  })`);
+  assert.equal(popupState.frame, "allow-scripts allow-forms allow-downloads allow-modals");
+  assert.equal(popupState.isolated, true);
+  assert.equal(popupState.download, "przykład.html");
+  if (cspMode === "enforce") assert.equal(result, null, "Skrypt inline pliku HTML powinien podlegać CSP rodzica.");
+  else assert.deepEqual(result, ["null", "izolacja", true, "przykład.html"]);
   assert.equal(await evaluate("document.querySelector('.tools-module iframe')"), null);
   await browser.command("Target.closeTarget", { targetId: htmlPopup.id });
   await evaluate("add('Adres przykład')");
@@ -205,6 +224,11 @@ try {
     await browser.command("Target.closeTarget", { targetId: popup.id });
   }
   await screenshot("biblioteka");
+  await writeFile(join(output, "result.json"), JSON.stringify({
+    cspMode, legacyInlineScriptRan: result !== null, popupIsolated: popupState.isolated,
+    legacyDownloadLink: Boolean(popupState.download), publishedLinks: PUBLISHED_TOOLS.length,
+    localLinkOpenedInSeparateWindow: true, externalRequestsSent: 0,
+  }, null, 2));
   console.log("PASS Narzędzia, blokada, zapis, otwieranie, izolacja oraz " + samples.length + " plików. " + output);
 } catch (error) {
   await screenshot("blad").catch(() => {});

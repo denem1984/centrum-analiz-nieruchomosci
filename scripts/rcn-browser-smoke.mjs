@@ -10,14 +10,15 @@ import { encodeContext } from "../app/js/context.js";
 import { climateUrl } from "../app/js/location/property-verification.js";
 import { ADDRESS_URL } from "../app/js/modules/podobne/client.js";
 import { createRcnDemo } from "../app/js/modules/rcn/demo.js";
-import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
+import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, isCanceledFixtureInterception, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
+import { readCspMode } from "./hosting-policy.mjs";
 import { openSmokeBudget } from "./smoke-budget.mjs";
 
-const cspReportOnly = process.argv.includes("--csp-report-only");
-const args = process.argv.slice(2).filter(value => value !== "--csp-report-only");
+const cspMode = readCspMode(process.argv.slice(2));
+const args = process.argv.slice(2).filter(value => !["--csp-report-only", "--csp-enforce"].includes(value));
 if (args[0] !== "--headed" || args[1] !== "--browser" || !args[2]) {
-  throw new Error('Użycie: node scripts/rcn-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa] [--csp-report-only]');
+  throw new Error('Użycie: node scripts/rcn-browser-smoke.mjs --headed --browser "ścieżka do Edge" [--task nazwa] [--csp-report-only|--csp-enforce]');
 }
 if (args.length > 3 && (args.length !== 5 || args[3] !== "--task")) throw new Error("Nieprawidłowy parametr --task");
 const task = args[4] ?? "rcn-port";
@@ -35,7 +36,7 @@ try {
 const child = spawn(browserPath, buildBrowserLaunchArgs({
   headed: true, profile: join(runDir, "profile"),
 }), { stdio: "ignore" });
-const server = createStaticServer({ cspReportOnly });
+const server = createStaticServer({ cspMode });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
@@ -70,6 +71,9 @@ const legacyWord = cfb.write(fixture, { type: "buffer", fileType: "zip", compres
 const requests = [];
 const unexpected = [];
 const errors = [];
+const failedRequests = new Map();
+const pendingInterceptions = new Set();
+const interceptionErrors = [];
 const downloads = join(runDir, "downloads");
 const climateHazards = new Map(["flood", "flooding"].map(hazard => [climateUrl(hazard), hazard]));
 await mkdir(downloads);
@@ -134,6 +138,13 @@ async function respond({ requestId, request }) {
         const data = await response.json();
         data.diagnostics.used_teryt_gmina_fallback = true;
         response = Response.json(data);
+      } else if (cspMode && url.pathname === "/api/search" && url.searchParams.get("layer") === "lokale"
+        && !url.searchParams.get("street")) {
+        const data = await response.json();
+        const dates = data.records.map(row => row.date);
+        // The RCN chart needs at least three eligible rates per month.
+        data.records.forEach((row, index) => { row.date = dates[Math.floor(index / 3) * 3]; });
+        response = Response.json(data);
       }
     }
   } else {
@@ -156,6 +167,23 @@ async function respond({ requestId, request }) {
 async function capture(name) {
   const result = await page.command("Page.captureScreenshot", { format: "png" });
   await writeFile(join(runDir, name), Buffer.from(result.data, "base64"));
+}
+
+async function checkPriceTooltip() {
+  await evaluate("el('priceChart').scrollIntoView({ block: 'center' })");
+  await evaluate(`(() => {
+    const chart = window.Chart.getChart(el("priceChart"));
+    chart.update("none");
+    const data = chart.getDatasetMeta(0).data;
+    const index = data.findIndex((point, index) => !point.skip && index > 0);
+    const item = data[index];
+    if (!item) throw Error("Fikstura CSP nie daje punktu na wykresie cen");
+    chart.tooltip.setActiveElements([{ datasetIndex: 0, index }], { x: item.x, y: item.y });
+    chart.draw();
+  })()`);
+  await check("window.Chart.getChart(el('priceChart')).tooltip?.body?.some(row => row.lines.some(line => /Średnia|Mediana/.test(line)))");
+  await check("window.Chart.getChart(el('priceChart')).tooltip.footer.some(line => line.includes('Liczba pozycji w miesiącu: 3'))");
+  await capture("rcn-tooltip-csp.png");
 }
 
 async function readDownload(name) {
@@ -191,11 +219,19 @@ try {
   await page.connect();
   page.onEvent = ({ method, params }) => {
     if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
-    if (method === "Fetch.requestPaused") void respond(params).catch((error) => errors.push(error.message));
+    if (method === "Network.loadingFailed") failedRequests.set(params.requestId, params);
+    if (method === "Fetch.requestPaused") {
+      const task = respond(params).catch(async (error) => {
+        interceptionErrors.push({ error, networkId: params.networkId, resourceType: params.resourceType });
+        await page.command("Fetch.failRequest", { requestId: params.requestId, errorReason: "BlockedByClient" }).catch(() => {});
+      }).finally(() => pendingInterceptions.delete(task));
+      pendingInterceptions.add(task);
+    }
   };
   await page.command("Page.enable");
   await page.command("Runtime.enable");
-  if (cspReportOnly) await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
+  await page.command("Network.enable");
+  if (cspMode) await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
     window.auditPolicyViolations = [];
     document.addEventListener("securitypolicyviolation", event => window.auditPolicyViolations.push({
       directive: event.effectiveDirective, blocked: event.blockedURI, disposition: event.disposition,
@@ -238,7 +274,7 @@ try {
   assert.match(compactXml, /Próba liczy 2/);
   await rename(join(downloads, "raport_rcn.docx"), join(downloads, "lokale-proba-n2.docx"));
   await capture("rcn-proba-n2.png");
-  const demoViolations = cspReportOnly ? await evaluate("window.auditPolicyViolations") : [];
+  const demoViolations = cspMode ? await evaluate("window.auditPolicyViolations") : [];
   const { encoded } = encodeContext({
     version: "2", source: "start", kind: "miejscowosc", match: "exact",
     voivodeship: { code: "28", name: "warmińsko-mazurskie" }, powiat: { code: "2862", name: "Olsztyn" },
@@ -261,6 +297,7 @@ try {
   await check("el('resultsTable').tBodies[0].rows.length === 12");
   await check("el('rcn-scope-warning').hidden");
   assert.ok(await evaluate("el('rcn-map-count').textContent.includes('z lokalizacją 9')"));
+  if (cspMode) await checkPriceTooltip();
   // Marker clicks may scroll the results container, but must keep the map in the viewport.
   await evaluate("el('map').scrollIntoView({ block: 'center', behavior: 'instant' })");
   await check("el('map').getBoundingClientRect().bottom > 200");
@@ -383,11 +420,22 @@ try {
   await check("!document.querySelector('[data-rcn]')");
   await evaluate("document.querySelector('[data-module-link=rcn]').click()");
   await check("el('map')?.classList.contains('leaflet-container')");
-  if (cspReportOnly) {
+  if (cspMode) {
     const violations = [...demoViolations, ...await evaluate("window.auditPolicyViolations")];
     await writeFile(join(runDir, "csp-violations.json"), JSON.stringify(violations, null, 2));
     assert.deepEqual(violations, []);
   }
+  while (pendingInterceptions.size) await Promise.all(pendingInterceptions);
+  const canceledInterceptions = [];
+  for (const { error, networkId, resourceType } of interceptionErrors) {
+    const failure = failedRequests.get(networkId);
+    if (isCanceledFixtureInterception(error, failure)) {
+      canceledInterceptions.push({ resourceType, reason: failure.errorText });
+    } else {
+      errors.push(error.message);
+    }
+  }
+  await writeFile(join(runDir, "cdp-interceptions.json"), JSON.stringify({ canceledInterceptions, errors }, null, 2));
   assert.deepEqual(unexpected, []);
   assert.deepEqual(errors, []);
   await writeFile(join(runDir, "result.json"), JSON.stringify({ externalRequestsSent: 0, requests: requests.map(({ path, method }) => ({ path, method })) }, null, 2));
