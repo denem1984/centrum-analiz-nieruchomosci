@@ -419,4 +419,4 @@ Grupy w panelu Warstwy mapy startują zwinięte. Stan rozwinięcia jest zachowyw
 
 ## D71 — Próba wymuszania CSP lokalnie (2026-12-07)
 
-Render pozostaje w trybie Report-Only. Lista obrazów obejmuje jawnie wskazane źródła. Katalog MPZP nadal może wskazać dynamiczny host HTTPS dla `fetch`. Przy wymuszeniu skrypty w starszych, zapisanych plikach Narzędzi wymagają osobnego rozwiązania. [Wynik próby](reports/csp-naglowki.md).
+Render pozostaje w trybie Report-Only. W scenariuszu RCN `Invalid InterceptionId` jest dopuszczalny tylko wtedy, gdy Edge potwierdził anulowanie tego samego żądania. Miesiąc użyty w teście dymka ma trzy stawki. Lista obrazów obejmuje jawnie wskazane źródła. Katalog MPZP nadal może wskazać dynamiczny host HTTPS dla `fetch`. Przy wymuszeniu skrypty w starszych, zapisanych plikach Narzędzi wymagają osobnego rozwiązania. [Wynik próby](reports/csp-naglowki.md).

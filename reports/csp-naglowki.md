@@ -1,6 +1,6 @@
 # Wynik lokalnej próby nagłówków i CSP
 
-**Status** — lokalna próba ukończona z wyjątkiem zgodności starszych plików Narzędzi i pełnego odbioru RCN w Edge. Rewizja bazowa `1ffcf70`, gałąź `fix/csp-naglowki`. Produkcja i panele usług pozostały poza zakresem. [Instrukcja nagłówków](../docs/hosting-headers.md).
+**Status** — pełny lokalny test RCN w Edge zaliczony 10 grudnia 2026 r. Wymuszenie CSP nadal ogranicza starsze pliki Narzędzi HTML. Rewizja bazowa `1ffcf70`, gałąź `fix/csp-naglowki`. [Instrukcja nagłówków](../docs/hosting-headers.md).
 
 | Próba | Wynik i dowód |
 | --- | --- |
@@ -10,14 +10,25 @@
 | XLSX | [FAKT] Przebieg Edge pobrał XLSX Ofert. W osobnej lokalnej próbie RCN z atrapą API przycisk przekazał 12 rekordów i utworzył plik o sygnaturze ZIP (15 893 bajty) w obu trybach CSP. Próba RCN nie potwierdziła fizycznego zapisu na dysk ani zawartości pliku produkcyjnego. |
 | MPZP gminny | [FAKT] Po błędzie rastra krajowego aplikacja wykryła w katalogu fikcyjny host HTTPS i narysowała rastrowy kafelek z oznaczeniem „WMS gminny”. Po zamknięciu listy `connect-src` ten sam test zablokował `GetCapabilities` i kafelek zgłosił błąd. Dowód `wms-csp.json`. |
 | Narzędzia | [FAKT] Edge pokazał pięć linków z katalogu i otworzył testowy link w osobnym oknie. Starsze zapisane narzędzie HTML zachowało izolowaną ramkę i widoczny link „Pobierz HTML”. Wymuszenie CSP zatrzymało próbny skrypt inline w tej ramce. Obejrzano zrzut osobnego okna. [Wcześniejszy odbiór Report-Only](mpzp-widok-pdf.md). |
-| Dymek RCN | [FAKT] Sam wykres rysuje się. W dodatkowej próbie przeglądarkowej programowa aktywacja dymka pokazała „Średnia: 7328 zł” i „Liczba pozycji w miesiącu: 1” pod oboma nagłówkami. Próba najechania nie aktywowała dymka. Wynik był ten sam w obu trybach. Pełny scenariusz Edge RCN przerwał się na tej asercji. Zaktualizowany scenariusz sprawdza render dymka osobno od sterowania wskaźnikiem. [NIEZWERYFIKOWANE] Ręczne najechanie w rzeczywistym środowisku użytkownika oraz pełne ponowne przejście scenariusza Edge RCN. |
+| Dymek RCN | [FAKT] Na fiksturze z trzema stawkami w miesiącu programowa aktywacja pokazała średnią i liczebność na wykresie w obu trybach. Obejrzano zrzut z wynikiem 7 334 zł/m² i ostrzeżeniem o małej próbie. [NIEZWERYFIKOWANE] Ręczne najechanie w środowisku użytkownika. |
 
 ## Testy i ograniczenia
 
 - `node --test --test-concurrency=2 --test-reporter=spec scripts/*.test.mjs tests/*.test.mjs` — 251/251, poniżej 5 s, w tym testy DOM startu.
 - Przeglądarkowe scenariusze `combined-report-smoke.mjs`, `rcn-browser-smoke.mjs` i `tools-browser-smoke.mjs` uruchomiono w Edge z oknem i parametrem `--csp-enforce`. Dodatkowy pomiar RCN wykonała przeglądarka w aplikacji na lokalnym stanowisku testowym. Pomiar używał fikstur.
-- Licznik lokalny obejmuje 4 uruchomienia Edge. Pierwszą próbę WMS powtórzono po wymianie uszkodzonej próbki PNG. Browser-smoke nie wysłał żądań do zewnętrznych usług aplikacji. Powtórzenie całego poprawionego scenariusza RCN przekroczyłoby budżet tej próby.
+- Pierwszy etap obejmował cztery uruchomienia Edge. W ponownym odbiorze RCN wykonano trzy pełne próby z atrapami. PR #97 przeszedł z `--csp-enforce`, a lokalne zestawienie zmian z `--csp-enforce` i `--csp-report-only`. Na zestawieniu sprawdzono również klasy stawek, progi i zawartość pobranych Word i XLSX. Każda próba miała zero żądań zewnętrznych i zero zgłoszeń CSP. Regresja automatyczna zestawienia przeszła 269/269 w 4,74 s.
+- W zestawieniu z wymuszaniem CSP Edge zapisał jedno anulowane XHR (`net::ERR_ABORTED`). Test dopasował zdarzenie Network do błędu `Invalid InterceptionId` według identyfikatora żądania. Pozostałe błędy są nadal asercjami. Dowody to `cdp-interceptions.json`, `csp-violations.json`, `result.json` i zrzuty.
 - [NIEZWERYFIKOWANE] Odpowiedzi Rendera po dodaniu proponowanego zestawu nagłówków. W tym etapie obowiązywał lokalny zakres.
+
+## Odtworzenie pełnego testu RCN
+
+```powershell
+$edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+node scripts/rcn-browser-smoke.mjs --headed --browser $edge --task rcn-cdp-audit --csp-enforce
+node scripts/rcn-browser-smoke.mjs --headed --browser $edge --task rcn-cdp-audit --csp-report-only
+```
+
+Przy rozwiązywaniu konfliktu z #95 zachowaj oczekiwanie dziewięciu pozycji z lokalizacją i wywołanie `checkPriceTooltip()` zaraz po nim. Obie próby uruchamia lokalny serwer testowy.
 
 ## Sprawdzenie ręczne
 
