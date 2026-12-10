@@ -4,7 +4,8 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Aktualny stan
 
-- Etap F2 jest gotowy do lokalnego odbioru. Potwierdzono warunkowe zachowanie wysokości 0 m, krok i rozdzielczość na PDF oraz odporność percentyli Gmin. [Wyniki i ograniczenia](../reports/audyt-f2.md).
+- Właściciel zatwierdził etap F2. W [#99](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/99) potwierdzono warunkowe zachowanie wysokości 0 m, krok próbkowania w PDF i percentyle Gmin. [Wyniki i ograniczenia](../reports/audyt-f2.md).
+- Lokalna próba wymuszenia CSP przeszła przez moduły i próby eksportów. Wykazała ograniczenie dla zapisanych Narzędzi HTML oraz potrzebę dostępu HTTPS do odkrywanych usług WMS. Render pozostaje w trybie Report-Only. [Wyniki i ograniczenia](../reports/csp-naglowki.md) · [Instrukcja ustawień](hosting-headers.md).
 
 - 5 grudnia 2026 stan kodu audytowanego na main to `f5f7bcc`. Render wcześniej potwierdził ręczne wdrożenie tej rewizji, a odczyt siedmiu publicznych plików potwierdził zgodność z Git. Auto-Deploy był wyłączony przy wdrożeniu. Produkcyjny CSP pracuje w trybie Report-Only. [Opublikowana aplikacja](https://centrum-analiz-nieruchomosci.onrender.com/#/start).
 - [#91](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/91) został wdrożony. Testy przy dworcu w Olsztynie potwierdziły przeznaczenie terenu, a przy ratuszu poprawny stan pustej odpowiedzi RU po ponowieniu.
@@ -19,8 +20,13 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
+- [Naprawy po audycie f5f7bcc](AUDIT_FIX_ROUND3.md) zawierają wyniki odbioru lokalnego. [Kontrakt zakresu ceny RCN](api-rcn-fields.md) opisuje pola potrzebne przy odbiorze rzeczywistych aktów. PR #77 zamknięto bez scalania.
+- [#97](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/97) — pełny lokalny test RCN w Edge zaliczony na gałęzi i w zestawieniu z #95 oraz #98 w obu trybach CSP. [Wynik i odtworzenie](../reports/csp-naglowki.md).
+
 - [#92](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/92) scalono i ręcznie opublikowano. Odbiór w Edge przy 100% potwierdził otwieranie, przewijanie, zamykanie i zwrot fokusu w trzech modułach. Właściciel zrezygnował z dalszych prób przy powiększeniu 200% i 400%.
-- [#77](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/77) — kwalifikacja stawek RCN. Wstrzymany do sprawdzenia rzeczywistego aktu wieloskładnikowego.
+- [#95](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/95) wprowadza klasy stawek i progi liczebności RCN. [Wyniki i podgląd](../reports/rcn-klasy-stawek.md).
+- [#98](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/98) sprawdza Word i XLSX po #95. [Wyniki i ocena stron](../reports/rcn-fikstury-eksportow.md).
+- Właściciel zatwierdził liczniki Ofert. [Wyniki Edge i próba ręczna](../reports/oferty-liczniki.md).
 
 - Przygotowano [pakiet dla niezależnego audytora](AUDIT_PACKAGE.md). Dowody i ograniczenia są opisane oddzielnie. Prace dokumentacyjne nie zmieniają aplikacji.
 

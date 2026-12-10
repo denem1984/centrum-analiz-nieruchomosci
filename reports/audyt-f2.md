@@ -16,6 +16,8 @@
 
 [FAKT] Pozycje `null`, `NaN`, `undefined` i nieskończoności otrzymują `null` i nie biorą udziału w obliczeniu. Zero jest prawidłowym wskaźnikiem. Remisy zachowują średnią rangę. Na migawce BDL 2025 wyniki i kolejność wszystkich 2478 porównań Olsztyna były identyczne przed zmianą i po niej w trzech profilach. Edge wyświetlił ranking na lokalnym BDL, a pliki PDF dla danych przykładowych i Olsztyna zostały pobrane. Pełny scenariusz przerwała dopiero końcowa asercja o przechwyconych zapytaniach Klimady. Dopisano ich atrapy. [NIEZWERYFIKOWANE] Pozytywny przebieg całego skryptu Edge Gmin z dopisanymi atrapami. Wyczerpano cztery uruchomienia przewidziane dla etapu.
 
+[FAKT] Ponowne pełne testy Gmin w Edge przeszły 9 grudnia na gałęzi F2 i 10 grudnia po połączeniu jej z poprawkami RCN, Ofert i CSP. W obu próbach przeglądarka pobrała lokalny plik BDL i zapisała dwa PDF-y. Olsztyn miał 2478 porównań, a Nowy Sącz był pierwszy z wynikiem 93,8% w profilu działek. Zero żądań zewnętrznych. [Zestawienie audytowe](../docs/AUDIT_FIX_ROUND3.md).
+
 ## Wersja
 
 [FAKT] Wersja lokalnej gałęzi to `2026.12.08`. Jedynym źródłem jest `APP_STAGE` w konfiguracji. Stopka pobiera tę wartość przy starcie, a stan projektu odsyła do konfiguracji. Atrapa DOM i Edge potwierdziły treść stopki. Daty historycznych wdrożeń zachowano w dokumentacji audytowej.

@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { hostingPolicy } from "./hosting-policy.mjs";
+import { hostingCacheControl, hostingPolicy, readCspMode, staticSecurityHeaders } from "./hosting-policy.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 export const APP_ROOT = resolve(SCRIPT_DIR, "..", "app");
@@ -63,6 +63,9 @@ function sendText(response, statusCode, message) {
 export function createStaticServer(options = {}) {
   const rootDir = resolve(options.rootDir ?? APP_ROOT);
   const realRootPromise = realpath(rootDir);
+  const cspMode = options.cspMode;
+  const header = cspMode === "enforce" ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only";
+  const policy = cspMode ? hostingPolicy({ municipalHttps: options.municipalHttps }) : null;
 
   return createServer(async (request, response) => {
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -91,13 +94,14 @@ export function createStaticServer(options = {}) {
       }
 
       const body = request.method === "HEAD" ? null : await readFile(realTarget);
+      const cache = policy ? hostingCacheControl(new URL(request.url, "http://localhost").pathname) : null;
       response.writeHead(200, {
         "Content-Length": String(details.size),
         "Content-Type": MIME_TYPES[extname(realTarget).toLowerCase()] ?? "application/octet-stream",
         "X-Content-Type-Options": "nosniff",
-        ...(options.cspReportOnly && /\.html$/i.test(realTarget) && {
-          "Content-Security-Policy-Report-Only": hostingPolicy(),
-        }),
+        ...(policy && staticSecurityHeaders),
+        ...(cache && { "Cache-Control": cache }),
+        ...(policy && /\.html$/i.test(realTarget) && { [header]: policy }),
       });
       response.end(body);
     } catch (error) {
@@ -130,7 +134,7 @@ export function readPort(argv = [], env = {}) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = readPort(process.argv.slice(2), process.env);
-  const server = createStaticServer({ cspReportOnly: process.argv.includes("--csp-report-only") });
+  const server = createStaticServer({ cspMode: readCspMode(process.argv.slice(2)) });
   server.listen(port, "127.0.0.1", () => {
     process.stdout.write("Podgląd działa: http://localhost:" + port + "\n");
   });
