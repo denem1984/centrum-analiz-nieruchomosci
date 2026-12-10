@@ -17,11 +17,12 @@ Wersja Centrum: 2026.12.04
 
 ## Kolejka akceptacji
 
-- [Naprawy po audycie f5f7bcc](AUDIT_FIX_ROUND3.md) są w odbiorze pierwszego etapu. [Kontrakt zakresu ceny RCN](api-rcn-fields.md) opisuje pola planowanego wdrożenia. #77 pozostaje otwarty do zastąpienia w etapie Centrum.
+- [Naprawy po audycie f5f7bcc](AUDIT_FIX_ROUND3.md) zawierają wyniki odbioru lokalnego. [Kontrakt zakresu ceny RCN](api-rcn-fields.md) opisuje pola potrzebne przy odbiorze rzeczywistych aktów. PR #77 zamknięto bez scalania.
 
 - [#92](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/92) scalono i ręcznie opublikowano. Odbiór w Edge przy 100% potwierdził otwieranie, przewijanie, zamykanie i zwrot fokusu w trzech modułach. Właściciel zrezygnował z dalszych prób przy powiększeniu 200% i 400%.
-- Klasy stawek i progi liczebności RCN zastępują zakres #77. [Wyniki i podgląd](../reports/rcn-klasy-stawek.md). Rzeczywiste akty do odbioru po wdrożeniu dostawcy danych.
-- Fikstury Word i XLSX opierają się na PR #95. Najpierw frontend RCN, potem testy eksportów. [Wyniki i ocena stron](../reports/rcn-fikstury-eksportow.md).
+- [#95](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/95) wprowadza klasy stawek i progi liczebności RCN. [Wyniki i podgląd](../reports/rcn-klasy-stawek.md).
+- [#98](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/98) sprawdza Word i XLSX po #95. [Wyniki i ocena stron](../reports/rcn-fikstury-eksportow.md).
+- Właściciel zatwierdził liczniki Ofert. [Wyniki Edge i próba ręczna](../reports/oferty-liczniki.md).
 
 - Przygotowano [pakiet dla niezależnego audytora](AUDIT_PACKAGE.md). Dowody i ograniczenia są opisane oddzielnie. Prace dokumentacyjne nie zmieniają aplikacji.
 

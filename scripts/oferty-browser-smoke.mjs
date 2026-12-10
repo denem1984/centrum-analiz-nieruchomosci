@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BACKENDS } from "../app/js/config.js";
+import { encodeContext } from "../app/js/context.js";
 import { createOffersDemoFetch } from "../app/js/modules/oferty/demo.js";
 import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugger } from "./browser-smoke.mjs";
 import { createStaticServer } from "./serve.mjs";
@@ -38,6 +39,12 @@ server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
 const fixtureFetch = createOffersDemoFetch();
+const { encoded: standaloneContext } = encodeContext({
+  version: "1", source: "start", kind: "punkt", match: "exact",
+  point: { lat: 53.78, lon: 20.48, crs: "EPSG:4326" },
+});
+assert.ok(standaloneContext);
+const standaloneUrl = origin + "/#/oferty?ctx=" + standaloneContext;
 const requested = [];
 const unexpected = [];
 const exceptions = [];
@@ -89,6 +96,10 @@ async function handle({ requestId, request }) {
     else {
       if (url.searchParams.get("area") === "1234") await delay(550);
       result = await fixtureFetch(url);
+      if (url.pathname === "/api/live/combined" && url.searchParams.get("propertyType") === "Nieruchomość komercyjna") {
+        const data = await result.json();
+        result = Response.json({ ...data, sources: data.sources.filter(({ portal }) => portal !== "Morizon") });
+      }
     }
   } else {
     unexpected.push(request.method + " " + url.href);
@@ -150,8 +161,9 @@ try {
   await check("el('location').value === 'Olsztyn' && el('suggestions').hidden");
   await action("el('form').requestSubmit()");
   await check("el('offers').children.length === 5 && !el('results').hidden");
-  assert.deepEqual(await action("['filtered', 'duplicates', 'accepted'].map((key) => el(key).textContent)"), ["6", "1", "5"]);
-  await check("el('sourceWarning').textContent.includes('Adresowo') && el('sources').children.length === 6");
+  assert.deepEqual(await action("['filtered', 'duplicates', 'accepted'].map((key) => el(key).textContent)"), ["8", "3", "5"]);
+  await check("el('countWarning').hidden && [...el('sources').children].some(card => card.textContent.includes('Duplikaty 3 · Przyjęte 1'))");
+  await check("el('sourceWarning').textContent.includes('Adresowo') && el('sources').children.length === 5");
   await action("root.querySelector('[data-offerty-sort=price]').click(), root.querySelector('[data-offerty-sort=price]').click()");
   assert.equal(await action("root.querySelector('[data-offerty-sort=price]').closest('th').getAttribute('aria-sort')"), "descending");
   await action("el('offers').querySelector('input[type=checkbox]').click()");
@@ -173,7 +185,7 @@ try {
   await check("el('export').disabled && el('selectedWrap').hidden");
   assert.deepEqual(requested, []);
 
-  await page.command("Page.navigate", { url: origin + "/#/oferty" });
+  await page.command("Page.navigate", { url: standaloneUrl });
   await check("el('demo')?.hidden === true");
   await check("el('previewLink').getAttribute('href') === './?oferty=demo#/oferty'");
   await action("el('location').focus(), type('location', 'Testowo'), el('form').requestSubmit()");
@@ -194,6 +206,8 @@ try {
   await action("set('mode', 'none'), set('propertyType', 'Nieruchomość komercyjna'), el('form').requestSubmit()");
   await check("el('query').textContent.includes('komercyjna') && el('query').textContent.includes('bez filtra')");
   assert.match(requested.at(-1), /area=100&tolerance=9999&radius=10&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna$/);
+  await check("el('accepted').textContent === '5' && !el('countWarning').hidden && el('countWarning').textContent.includes('statusu portalu: 1')");
+  await capture("oferty-brak-statusu-portalu.png");
   await action("set('mode', 'percent'), set('propertyType', 'dom'), set('area', '999'), el('form').requestSubmit()");
   await check("el('status').textContent.includes('Przykładowa awaria Ofert') && el('results').hidden");
   await action("set('area', '1234'), el('form').requestSubmit()");
@@ -207,9 +221,11 @@ try {
   await action("root.scrollIntoView()");
   await capture("oferty-mobile.png");
   assert.ok(await action("document.documentElement.scrollWidth <= window.innerWidth"));
-  await action("document.querySelector('[data-module-link=start]').click()");
+  await action("document.querySelector('[data-module-link=narzedzia]').click()");
   await check("!root");
   await action("document.querySelector('[data-module-link=oferty]').click()");
+  await check("el('location')?.value === 'Testowo' && !el('results').hidden");
+  await page.command("Page.reload");
   await check("el('location')?.value === ''");
   await action("el('location').focus(), type('location', 'Olsztyn'), el('form').requestSubmit()");
   await check("!el('results').hidden && el('locationStatus').textContent.includes('Lokalizacja potwierdzona · Olsztyn')");

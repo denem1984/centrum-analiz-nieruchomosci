@@ -23,6 +23,10 @@ function externalLink(value) {
   } catch { return ""; }
 }
 
+function sourceKey(value) {
+  return typeof value === "string" ? value.normalize("NFC").trim().toLowerCase() : "";
+}
+
 export function normalizeResults(data, query, resolved) {
   const offers = data.offers.filter((offer) => offer && typeof offer === "object" && !Array.isArray(offer))
     .map((offer, id) => ({
@@ -35,31 +39,72 @@ export function normalizeResults(data, query, resolved) {
       area: positiveOrNull(offer.area),
       priceM2: positiveOrNull(offer.priceM2),
     }));
-  const sources = (Array.isArray(data.sources) ? data.sources : []).filter((source) => source && typeof source === "object").map((source) => {
-    const filtered = count(source.filtered);
-    const duplicates = count(source.crossPortalDuplicatesRemoved ?? source.internalDuplicatesRemoved);
-    const accepted = count(source.acceptedAfterDedup ?? source.uniqueAfterCrossPortal)
-      ?? (filtered === null ? null : Math.max(0, filtered - (duplicates ?? 0)));
+  const bySource = new Map();
+  for (const offer of offers) {
+    const key = sourceKey(offer.source);
+    bySource.set(key, (bySource.get(key) ?? 0) + 1);
+  }
+
+  const sourceRows = Array.isArray(data.sources) ? data.sources : [];
+  const sources = [];
+  const seen = new Set();
+  let totalInternal = 0;
+  let totalAttributed = 0;
+  for (const source of sourceRows) {
+    if (!source || typeof source !== "object" || Array.isArray(source)) continue;
+    const name = source.portal || source.source;
+    const key = sourceKey(name);
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+
+    const accepted = key ? (bySource.get(key) ?? 0) : null;
+    const beforeCross = count(source.filtered);
+    const reportedCross = count(source.crossPortalDuplicatesRemoved);
+    const cross = reportedCross ?? (beforeCross !== null && accepted !== null && beforeCross >= accepted
+      ? beforeCross - accepted : null);
+    const reportedInternal = count(source.internalDuplicatesRemoved);
+    // This older response reports the same cross-portal removals under both names.
+    const legacyAlias = data.version === "0.9.0-portal-location-resolution"
+      && reportedInternal === reportedCross && !source.internalDuplicateReasons;
+    const internal = legacyAlias ? 0 : reportedInternal;
+    totalInternal += internal ?? 0;
+    totalAttributed += accepted ?? 0;
+
     const status = count(source.httpStatus);
     const appliedRadius = numberOrNull(source.appliedRadius);
-    const failed = Boolean(source.error) || source.fetched === false || status >= 400;
-    return {
-      name: source.portal || source.source || "Źródło",
-      filtered, duplicates, accepted, failed,
+    sources.push({
+      name: key ? name.trim() : "Źródło",
+      filtered: beforeCross === null ? null : beforeCross + (internal ?? 0),
+      duplicates: cross === null && internal === null ? null : (cross ?? 0) + (internal ?? 0),
+      accepted, failed: Boolean(source.error) || source.fetched === false || status >= 400,
       appliedRadius: appliedRadius >= 0 && appliedRadius !== null ? appliedRadius : null,
       radiusSupported: source.radiusSupported !== false,
-    };
-  });
+    });
+  }
+
   const totals = (key) => sources.some((source) => source[key] !== null)
     ? sources.reduce((sum, source) => sum + (source[key] ?? 0), 0)
     : null;
+  const beforeCross = count(data.beforeCrossDedup);
+  const cross = count(data.duplicatesRemoved);
+  const countWarnings = [];
+  const unassigned = offers.length - totalAttributed;
+  if (unassigned > 0) {
+    countWarnings.push("Oferty bez dopasowanego statusu portalu: " + numberFormat.format(unassigned)
+      + ". Dlatego suma przyjętych według źródeł jest niższa od liczby ofert w tabeli.");
+  }
+  const reportedUnique = count(data.unique);
+  if (reportedUnique !== null && reportedUnique !== offers.length) {
+    countWarnings.push("Liczba ofert zgłoszona przez usługę różni się od liczby wierszy w tabeli.");
+  }
+
   return {
     offers, sources, location: data.location || resolved.name,
     propertyType: data.propertyType || query.propertyType,
     radius: numberOrNull(data.radius) ?? query.radius, filterLabel: query.filterLabel,
-    filtered: count(data.beforeCrossDedup) ?? totals("filtered"),
-    duplicates: count(data.duplicatesRemoved) ?? totals("duplicates"),
-    accepted: count(data.unique) ?? totals("accepted") ?? offers.length,
+    filtered: beforeCross !== null ? beforeCross + totalInternal : totals("filtered"),
+    duplicates: cross !== null ? cross + totalInternal : totals("duplicates"),
+    accepted: offers.length, countWarnings,
   };
 }
 

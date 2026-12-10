@@ -34,8 +34,11 @@ test("Oferty montują formularz i wyniki w powłoce z atrapą DOM", async () => 
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(part("results").hidden, false);
     assert.equal(part("offers").children.length, 5);
-    assert.equal(part("sources").children.length, 6);
+    assert.equal(part("sources").children.length, 5);
     assert.match(part("sourceWarning").textContent, /Adresowo/);
+    assert.equal(part("countWarning").hidden, true);
+    assert.deepEqual(["filtered", "duplicates", "accepted"].map((id) => part(id).textContent), ["8", "3", "5"]);
+    assert.match(part("sources").children[1].children[1].textContent, /Duplikaty 3 · Przyjęte 1/);
     assert.equal(part("export").disabled, true);
   } finally {
     stop();

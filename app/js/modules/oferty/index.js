@@ -313,6 +313,8 @@ function mountOffers(container, context) {
     const failed = data.sources.filter((entry) => entry.failed).map((entry) => entry.name);
     part("sourceWarning").hidden = failed.length === 0;
     part("sourceWarning").textContent = failed.length ? "Źródła niedostępne w tym wyszukiwaniu · " + failed.join(", ") : "";
+    part("countWarning").hidden = data.countWarnings.length === 0;
+    part("countWarning").textContent = data.countWarnings.join(" ");
     part("scopeWarning").hidden = !warnAboutLocation;
     part("scopeWarning").textContent = warnAboutLocation
       ? (shared
