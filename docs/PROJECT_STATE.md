@@ -17,6 +17,8 @@ Wersja Centrum: 2026.12.04
 
 ## Kolejka akceptacji
 
+- [Naprawy po audycie f5f7bcc](AUDIT_FIX_ROUND3.md) są w odbiorze pierwszego etapu. [Kontrakt zakresu ceny RCN](api-rcn-fields.md) opisuje pola planowanego wdrożenia. #77 pozostaje otwarty do zastąpienia w etapie Centrum.
+
 - [#92](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/92) scalono i ręcznie opublikowano. Odbiór w Edge przy 100% potwierdził otwieranie, przewijanie, zamykanie i zwrot fokusu w trzech modułach. Właściciel zrezygnował z dalszych prób przy powiększeniu 200% i 400%.
 - [#77](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/77) — kwalifikacja stawek RCN. Wstrzymany do sprawdzenia rzeczywistego aktu wieloskładnikowego.
 
