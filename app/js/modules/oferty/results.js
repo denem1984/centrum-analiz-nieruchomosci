@@ -35,7 +35,8 @@ export function normalizeResults(data, query, resolved) {
     const key = sourceKey(source?.portal || source?.source);
     if (key && !portalStatus.has(key)) portalStatus.set(key, source);
   }
-  const wrongSearchScope = searchLocationConflicts(data, resolved, query.radius === 0);
+  const checkedLocation = sourceRows.some((source) => source?.locationMethod === "listing-location");
+  const wrongSearchScope = searchLocationConflicts(data, resolved, query.radius === 0 || checkedLocation);
   const locationSkipped = { outside: 0, unverified: 0 };
   const skippedBySource = new Map();
   const beforeLocationBySource = new Map();
@@ -71,6 +72,7 @@ export function normalizeResults(data, query, resolved) {
   const sources = [];
   const seen = new Set();
   let totalInternal = 0;
+  let totalBackendDiscarded = 0;
   let totalAttributed = 0;
   for (const source of sourceRows) {
     if (!source || typeof source !== "object" || Array.isArray(source)) continue;
@@ -93,13 +95,18 @@ export function normalizeResults(data, query, resolved) {
     totalInternal += internal ?? 0;
     totalAttributed += accepted ?? 0;
 
+    const discardedByBackend = (count(source.outsideLocation) ?? 0) + (count(source.unknownLocation) ?? 0);
+    totalBackendDiscarded += discardedByBackend;
+    locationSkipped.outside += count(source.outsideLocation) ?? 0;
+    locationSkipped.unverified += count(source.unknownLocation) ?? 0;
     const status = count(source.httpStatus);
     const appliedRadius = numberOrNull(source.appliedRadius);
     sources.push({
       name: key ? name.trim() : "Źródło",
-      filtered: beforeCross === null ? null : beforeCross + (internal ?? 0),
+      filtered: beforeCross === null ? null : beforeCross + (internal ?? 0) + discardedByBackend,
       duplicates: cross === null && internal === null ? null : (cross ?? 0) + (internal ?? 0),
-      accepted, locationSkipped: skippedBySource.get(key) ?? 0,
+      accepted, locationSkipped: (skippedBySource.get(key) ?? 0) + discardedByBackend,
+      radiusCoverage: source.radiusCoverage === "partial" ? "partial" : null,
       failed: Boolean(source.error) || source.fetched === false || status >= 400,
       appliedRadius: appliedRadius >= 0 && appliedRadius !== null ? appliedRadius : null,
       radiusSupported: source.radiusSupported !== false,
@@ -126,7 +133,7 @@ export function normalizeResults(data, query, resolved) {
     offers, sources, location: resolved.name, locationSkipped, wrongSearchScope,
     propertyType: data.propertyType || query.propertyType,
     radius: query.radius, filterLabel: query.filterLabel,
-    filtered: beforeCross !== null ? beforeCross + totalInternal : totals("filtered"),
+    filtered: beforeCross !== null ? beforeCross + totalInternal + totalBackendDiscarded : totals("filtered"),
     duplicates: cross !== null ? cross + totalInternal : totals("duplicates"),
     accepted: offers.length, countWarnings,
   };

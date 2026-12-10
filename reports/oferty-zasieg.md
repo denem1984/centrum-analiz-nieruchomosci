@@ -36,3 +36,28 @@ Szesnaście GET do istniejącej trasy Ofert. Ruciane-Nida, Pisz, Olsztyn i Łód
 ## Sprawdzenie ręczne
 
 W [lokalnym podglądzie](http://127.0.0.1:8147/#/start) wybierz w Starcie Ruciane-Nidę w powiecie piskim. Przejdź do Ofert, ustaw 0 km i sprawdź domy, działki oraz komercyjne. Porównaj liczbę przyjętych wierszy z komunikatem o pominiętych ofertach i kartami portali. Liczba wyników może różnić się od zapisu testu wraz ze zmianami ofert. Wdrożenie pozostaje poza tym etapem.
+
+## Kontynuacja — Pisz i promień 30 km
+
+[FAKT] Przy 157 m² ±20% i 30 km publiczna odpowiedź pokazała 38 wyników Adresowo. Wszystkie pięć źródeł zgłosiło zastosowany promień 0 km. Adres `https://adresowo.pl/nieruchomosci-komercyjne/pisz/` przekierował na listę ogólnopolską. W starszym parserze nazwa wyszukiwania była wpisywana w pole miejscowości ogłoszenia. [Poprawka backendu](https://github.com/denem1984/Analizator-cen-ofertowych/pull/5).
+
+[FAKT] Nowa próba zachowuje TERYT i SIMC, czyta lokalizację z metadanych ogłoszenia lub jego karty i porównuje punkty w WGS 84. Położenie podane wyłącznie jako miejscowość oznacza odległość do jej punktu reprezentacyjnego. Zakres wyszukiwania pozostaje częściowy, ponieważ portale udostępniają różne listy lokalne i regionalne, a odczyt ma limit stron. [Dokumentacja GUGiK UUG](https://services.gugik.gov.pl/uug/opis.html).
+
+| Miejscowość | Powierzchnia | Promień | Przyjęte | Wynik |
+| --- | ---: | ---: | ---: | --- |
+| Pisz | 157 m² ±20% | 0 km | 3 | Wszystkie w Piszu |
+| Pisz | 157 m² ±20% | 30 km | 6 | 3 w Piszu i 3 w okolicy, do 28,32 km |
+| Ruciane-Nida | 157 m² ±20% | 30 km | 6 | Miasto i okolica |
+| Marki | 157 m² ±20% | 15 km | 10 | Marki, Ząbki i Warszawa wewnątrz badanego zakresu według dostępnych danych |
+
+W próbach komercyjnych odczytano strony wszystkich pięciu portali. W obu końcowych próbach dla Pisza liczby przyjęte w Centrum i backendzie były równe. Ceny z ogłoszeń są zmienne. Powyższe liczby opisują wykonane próby.
+
+| Ruch | Poprzedni kod źródłowy | Nowy wariant i dowód |
+| --- | --- | --- |
+| Centrum → Oferty | Zachowana ścieżka `GET /api/live/combined` i parametry `location, teryt, simc, area, tolerance, radius, propertyType` | Te same URL-e w Edge i teście klienta, JSON, bez współrzędnych wejściowych |
+| Oferty → listy komercyjne | [Stare adresy źródeł, linie 248–300](https://github.com/denem1984/Analizator-cen-ofertowych/blob/a3db5e75b7a9e6f85f17daa27f4cc8e397a61a78/parser-commercial-v01.js#L248-L300) | GET HTML listy miasta, gminy, powiatu lub regionu, zależnie od portalu. Test sprawdza adres lokalny Nieruchomości-online, adres gminny Adresowo oraz odrzucenie przekierowania na listę ogólnopolską. |
+| Oferty → geokodowanie | [GUS przez resolver w starszej trasie](https://github.com/denem1984/Analizator-cen-ofertowych/blob/a3db5e75b7a9e6f85f17daa27f4cc8e397a61a78/live-combined-api-v05.js#L8-L14) | `GET https://services.gugik.gov.pl/uug/?request=GetAddress&address=Pisz&srid=4326`, JSON, WGS 84. Test zachowuje SIMC i parametry, publiczny odczyt zwrócił właściwy punkt. |
+
+Testy `node --test` w Centrum **278/278**. Dwa testy Ofert w Edge z oknem na fiksturach zakończyły się PASS. Na zrzutach sprawdzono przyjęcie ogłoszenia z sąsiedniej miejscowości, odrzucenie odległości 42 km, licznik 2 oraz komunikat, gdy źródła nie przeszukały promienia. W backendzie **7/7** testów, łącznie z obiema ścieżkami serwera, pięcioma portalami, podwójną nazwą miejscowości i przekierowaniem Adresowo.
+
+Scenariusz odbioru w [podglądzie z danymi przykładowymi](http://127.0.0.1:8188/?oferty=demo#/oferty). Wpisz Pisz, wybierz nieruchomość komercyjną oraz 157 m² ±20%. Porównaj 0 km z 30 km i rozwiń „Wyniki według źródła”. Najpierw do odbioru jest [#5 backendu](https://github.com/denem1984/Analizator-cen-ofertowych/pull/5), następnie [#100 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/100).

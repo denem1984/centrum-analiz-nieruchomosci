@@ -213,3 +213,30 @@ test("fikstury Ofert rozróżniają miejscowości o tej samej nazwie", async () 
   assert.notEqual(items[0].simc, items[1].simc);
   assert.equal((await client.resolve("Testowo", items[1])).simc, "0102001");
 });
+
+test("komercyjne: przyjmuje odległość sprawdzoną według miejscowości na karcie", () => {
+  const ad = { source: "Adresowo", locationVerified: true, price: 600000, area: 150, priceM2: 4000 };
+  const query = { radius: 30, propertyType: "Nieruchomość komercyjna" };
+  const data = {
+    location: scopedPlace.name, resolvedLocation: scopedPlace,
+    sources: [{ portal: "Adresowo", locationMethod: "listing-location", radiusCoverage: "partial",
+      appliedRadius: 30, filtered: 5, unknownLocation: 2, outsideLocation: 1 }],
+    beforeCrossDedup: 5, duplicatesRemoved: 0, unique: 5,
+    offers: [
+      { ...ad, url: "https://adresowo.pl/o/abc001", locality: scopedPlace.name, distanceKm: 0 },
+      { ...ad, url: "https://adresowo.pl/o/abc002", locality: "Sąsiednia Wieś", distanceKm: 18.5 },
+      { ...ad, url: "https://adresowo.pl/o/abc003", locality: "Łódź", distanceKm: 200 },
+      { ...ad, url: "https://adresowo.pl/o/abc004", locality: "Olsztyn", distanceKm: null },
+      { ...ad, url: "https://adresowo.pl/nieruchomosci-komercyjne/", locality: scopedPlace.name, distanceKm: 0 },
+    ],
+  };
+  const result = normalizeResults(data, query, scopedPlace);
+  assert.equal(result.accepted, 2);
+  assert.equal(result.filtered, 8);
+  assert.deepEqual(result.locationSkipped, { outside: 2, unverified: 4 });
+  assert.equal(result.sources[0].radiusCoverage, "partial");
+  assert.equal(result.sources[0].locationSkipped, 6);
+  assert.equal(result.sources[0].duplicates, 0);
+  assert.equal(summarizeOffers(result, query, scopedPlace, { demo: false }).count, 2);
+  assert.equal(normalizeResults({ ...data, location: "Pisz" }, query, scopedPlace).accepted, 0);
+});

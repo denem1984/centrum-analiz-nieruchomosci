@@ -441,3 +441,8 @@ Wartość 0 m zachowujemy po potwierdzeniu przez sąsiednie odczyty. Legenda PDF
 ## D74 — Weryfikacja miejscowości w Ofertach (2026-12-10)
 
 Przy promieniu 0 km Centrum sprawdza każdą ofertę przed użyciem w analizie. Wykorzystuje miejscowość, dostępne kody i adres odnośnika, jeżeli portal koduje w nim lokalizację. Wyniki sprzeczne albo bez potwierdzenia w rozpoznawanym odnośniku pomija osobno od duplikatów. [Wyniki i zakres](reports/oferty-zasieg.md).
+
+
+## D75 — Odległość ofert komercyjnych (2026-12-10)
+
+Wybór miejscowości zachowuje SIMC i TERYT. Wynik opieramy na lokalizacji z ogłoszenia. Jeśli dostępna jest tylko miejscowość, stosujemy odległość od jej punktu reprezentacyjnego. Zakres portali opisujemy jako częściowy. [Testy Pisza i zakres](reports/oferty-zasieg.md#kontynuacja--pisz-i-promień-30-km).

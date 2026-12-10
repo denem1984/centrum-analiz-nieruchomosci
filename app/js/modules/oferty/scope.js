@@ -82,6 +82,18 @@ export function offerLocationStatus(offer, url, place, query, source) {
   const locality = offerCity(offer.locality || offer.location);
   const commercial = query.propertyType === "Nieruchomość komercyjna";
   const evidence = addressSegment(url, commercial);
+  if (commercial && source?.locationMethod === "listing-location") {
+    const distance = offer.distanceKm;
+    const listingLink = evidence && (evidence.domain.endsWith(".nieruchomosci-online.pl")
+      ? /\.html$/i.test(new URL(url).pathname)
+      : evidence.domain === "adresowo.pl" ? /^\/o\/[^/]+\/?$/.test(new URL(url).pathname)
+        : /^\/(?:oferta|nieruchomosci)\/[^/]+(?:\/(?:ob\/)?\d+)?\/?$/.test(new URL(url).pathname));
+    if (!listingLink || offer.locationVerified !== true || !locality
+      || typeof distance !== "number" || !Number.isFinite(distance) || distance < 0) return "unverified";
+    if (distance > query.radius) return "outside";
+    if (query.radius === 0 && (locality !== city || contradictsPlace(offer, place))) return "outside";
+    return "accepted";
+  }
   if (!exact) {
     // Older sources supply a radius only for their search pages, with no row coordinates.
     // Still catch a conflict between the advertised locality and a locality in the offer URL.

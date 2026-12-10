@@ -115,7 +115,23 @@ async function handle({ requestId, request }) {
           data.beforeCrossDedup += added.length;
           data.unique += added.length;
         }
-        result = Response.json({ ...data, sources });
+        if (url.searchParams.get("radius") === "30") {
+          const offers = url.searchParams.get("area") === "158" ? [] : [
+            { ...data.offers[0], url: "https://adresowo.pl/o/abc001", source: "Adresowo",
+              locality: "Testowo", locationVerified: true, distanceKm: 0 },
+            { ...data.offers[1], url: "https://adresowo.pl/o/abc002", source: "Adresowo",
+              locality: "Bliskowo", locationVerified: true, distanceKm: 18.5 },
+            { ...data.offers[2], url: "https://adresowo.pl/o/abc003", source: "Adresowo",
+              locality: "Dalekowo", locationVerified: true, distanceKm: 42 },
+          ];
+          const radiusSource = { portal: "Adresowo", fetched: true, httpStatus: 200, filtered: offers.length,
+            appliedRadius: offers.length ? 30 : 0, radiusSupported: Boolean(offers.length),
+            unknownLocation: 1, ...(offers.length && { radiusCoverage: "partial", locationMethod: "listing-location" }) };
+          result = Response.json({ ...data, offers, sources: [radiusSource],
+            beforeCrossDedup: offers.length, unique: offers.length, duplicatesRemoved: 0 });
+        } else {
+          result = Response.json({ ...data, sources });
+        }
       }
     }
   } else {
@@ -228,10 +244,19 @@ try {
   await action("set('radius', '0'), el('form').requestSubmit()");
   await check("el('accepted').textContent === '6' && !el('locationWarning').hidden");
   assert.match(requested.at(-1), /radius=0&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna$/);
-  assert.match(await action("el('locationWarning').textContent"), /spoza lokalizacji: 1.*niepotwierdzonej lokalizacji: 2/);
+  assert.match(await action("el('locationWarning').textContent"), /spoza lokalizacji: 1.*W 2 ogłoszeniach portal podał za mało danych/);
   assert.ok(await action("el('offers').querySelector('[href*=lokal-testowo]') && !el('offers').querySelector('[href*=lokal-lodz], [href*=lokal-warszawa], [href*=xx0004]')"));
   await action("el('sourceDetails').open = true, el('results').scrollIntoView()");
   await capture("oferty-promien-zero.png");
+  await action("set('radius', '30'), set('mode', 'percent'), set('area', '157'), el('form').requestSubmit()");
+  await check("el('accepted').textContent === '2' && el('scopeWarning').textContent.includes('część szukanego obszaru')");
+  await check("el('offers').textContent.includes('Bliskowo') && !el('offers').textContent.includes('Dalekowo')");
+  await action("el('results').scrollIntoView()");
+  await capture("oferty-promien-czesciowy.png");
+  await action("set('area', '158'), el('form').requestSubmit()");
+  await check("el('accepted').textContent === '0' && el('scopeWarning').textContent.includes('nie przeszukały promienia 30 km')");
+  await check("el('empty').textContent.includes('W przeszukanej części obszaru')");
+  await capture("oferty-brak-przeszukania-promienia.png");
   await action("set('mode', 'percent'), set('propertyType', 'dom'), set('area', '999'), el('form').requestSubmit()");
   await check("el('status').textContent.includes('Przykładowa awaria Ofert') && el('results').hidden");
   await action("set('area', '1234'), el('form').requestSubmit()");
