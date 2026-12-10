@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -41,7 +41,8 @@ server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
 const mock = createRcnDemo();
-const cfb = createRequire(import.meta.url)("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js").CFB;
+const xlsx = createRequire(import.meta.url)("../app/vendor/oferty/sheetjs-0.20.3/xlsx.mini.min.js");
+const { CFB: cfb } = xlsx;
 const wordMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const wordNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const fixture = cfb.utils.cfb_new();
@@ -129,10 +130,8 @@ async function respond({ requestId, request }) {
     requests.push({ path: url.pathname + url.search, method: request.method, body: request.postData });
     if (request.method === "OPTIONS") {
       response = new Response(null, { status: 204 });
-    } else if (request.method === "POST" && /^\/api\/export_current\.(docx|xlsx)$/.test(url.pathname)) {
-      response = url.pathname.endsWith(".docx")
-        ? new Response(legacyWord, { headers: { "Content-Type": wordMime } })
-        : new Response("fixture-xlsx");
+    } else if (request.method === "POST" && url.pathname === "/api/export_current.docx") {
+      response = new Response(legacyWord, { headers: { "Content-Type": wordMime } });
     } else {
       response = await mock(url.pathname + url.search);
       if (url.pathname === "/api/search" && url.searchParams.get("street") === "Testowa") {
@@ -245,11 +244,36 @@ try {
   await choosePlace();
   assert.ok(await evaluate(`new Date().toLocaleDateString("sv-SE") === el("date_to").value`));
   await evaluate("el('searchBtn').click()");
-  await check("el('rcn-map-count').textContent.includes('na mapie 11')");
+  await check("el('rcn-map-count').textContent.includes('na mapie 9')");
   assert.ok(await evaluate("el('rcn-demo-note').hidden === false && !!window.Chart.getChart(el('priceChart'))"));
   assert.equal(requests.length, 0);
   await evaluate("el('map').scrollIntoView()");
   await capture("rcn-demo.png");
+  await evaluate("el('rcn-qualification').scrollIntoView()");
+  await capture("rcn-klasy-stawek.png");
+  assert.ok(await evaluate("!el('includeTentative').checked && el('rcn-rate-notice').textContent.includes('n=9')"));
+  await evaluate("el('includeTentative').click()");
+  await check("el('status').textContent.includes('W statystykach ceny/m²: 11')");
+  assert.ok(await evaluate("window.Chart.getChart(el('histChart')).data.datasets[0].data.reduce((a,b)=>a+b,0) === 11"));
+  await capture("rcn-z-niepotwierdzonymi.png");
+  const firstRow = "el('resultsTable').querySelector('.exclude-row')";
+  await evaluate(firstRow + ".click()");
+  await check("el('status').textContent.includes('W statystykach ceny/m²: 10') && !el('rcn-rate-notice').textContent");
+  await evaluate(firstRow + ".click(), el('includeTentative').click()");
+  const excludeConfirmed = `[...el('resultsTable').querySelectorAll('tbody tr:not(.excluded)')]
+    .find(row => [...row.cells].some(cell => cell.textContent === "Potwierdzona")).querySelector(".exclude-row").click()`;
+  for (let i = 0; i < 6; i++) await evaluate(excludeConfirmed);
+  await check("el('rcn-rate-notice').textContent.includes('n=3')");
+  await evaluate(excludeConfirmed);
+  await check("el('rcn-rate-notice').textContent.includes('Próba liczy 2')");
+  await evaluate("el('pdfBtn').click()");
+  await check("el('status').textContent.includes('Wygenerowano raport Word')");
+  const compact = cfb.read(await readDownload("raport_rcn.docx"), { type: "buffer" });
+  const compactXml = new TextDecoder().decode(cfb.find(compact, "/word/document.xml").content);
+  assert.doesNotMatch(compactXml, /Mediana transakcyjna|Średnia transakcyjna/);
+  assert.match(compactXml, /Próba liczy 2/);
+  await rename(join(downloads, "raport_rcn.docx"), join(downloads, "lokale-proba-n2.docx"));
+  await capture("rcn-proba-n2.png");
   const demoViolations = cspMode ? await evaluate("window.auditPolicyViolations") : [];
   const { encoded } = encodeContext({
     version: "2", source: "start", kind: "miejscowosc", match: "exact",
@@ -272,7 +296,7 @@ try {
   await evaluate("el('searchBtn').click()");
   await check("el('resultsTable').tBodies[0].rows.length === 12");
   await check("el('rcn-scope-warning').hidden");
-  assert.ok(await evaluate("el('rcn-map-count').textContent.includes('z lokalizacją 11')"));
+  assert.ok(await evaluate("el('rcn-map-count').textContent.includes('z lokalizacją 9')"));
   if (cspMode) await checkPriceTooltip();
   // Marker clicks may scroll the results container, but must keep the map in the viewport.
   await evaluate("el('map').scrollIntoView({ block: 'center', behavior: 'instant' })");
@@ -297,28 +321,34 @@ try {
   await evaluate("el('map').querySelector('.leaflet-popup-close-button').click()");
   await evaluate("el('resultsTable').closest('.table-wrap').style.maxHeight = ''");
   await evaluate("el('resultsTable').querySelector('input.exclude-row').click()");
-  await check("el('rcn-map-count').textContent.includes('W analizie 11')");
+  await check("el('rcn-map-count').textContent.includes('W analizie 8')");
   await evaluate("el('resultsTable').querySelector('thead button').click()");
   assert.ok(await evaluate("el('resultsTable').querySelector('[aria-sort=ascending]') && el('resultsTable').querySelector('.result-row.excluded')"));
   await evaluate("el('exportBtn').click()");
-  await check("el('status').textContent.includes('Wyeksportowano XLSX: 11')");
+  await check("el('status').textContent.includes('Wyeksportowano XLSX: 8')");
   await evaluate("el('street').value = 'Zmiana po wyszukaniu'");
   await evaluate("el('pdfBtn').click()");
   await check("el('status').textContent.includes('Wygenerowano raport Word')");
-  assert.equal((await readDownload("rcn_wyniki.xlsx")).toString(), "fixture-xlsx");
+  const workbook = xlsx.read(await readDownload("rcn_wyniki.xlsx"), { type: "buffer" });
+  await rename(join(downloads, "rcn_wyniki.xlsx"), join(downloads, "lokale.xlsx"));
+  const summary = new Map(xlsx.utils.sheet_to_json(workbook.Sheets.Statystyki, { header: 1 }));
+  assert.equal(summary.get("Stawki w statystykach"), 8);
+  assert.match(summary.get("Ostrzeżenie"), /Próba mała \(n=8\)/);
   const word = cfb.read(await readDownload("raport_rcn.docx"), { type: "buffer" });
   const xml = new TextDecoder().decode(cfb.find(word, "/word/document.xml").content);
   for (const label of ["Kondygnacje 1–2", "Kondygnacje 3–4", "Kondygnacja 5 lub wyższa", "kondygnacją, ekspozycją", "kondygnacji oraz"]) assert.ok(xml.includes(label), label);
   assert.match(xml, /<w:b\/><w:sz w:val="18"\/><\/w:rPr><w:t>Kondy<\/w:t><w:softHyphen\/><w:t>gnacja<\/w:t>/);
   assert.match(xml, /<w:t>2<\/w:t>/);
+  assert.match(xml, /Próba mała \(n=8\)/);
+  assert.match(xml, /Kwalifikacja stawek RCN/);
   assert.doesNotMatch(xml, /piętr|Analiza cen ofertowych|Gemini/i);
   assert.equal(new TextDecoder().decode(cfb.find(word, "/word/styles.xml").content), styleFile);
   const posts = requests.filter(({ method }) => method === "POST");
   assert.deepEqual(posts.map(({ path, body }) => [path, JSON.parse(body).records.length]), [
-    ["/api/export_current.xlsx", 11], ["/api/export_current.docx", 11],
+    ["/api/export_current.docx", 8],
   ]);
-  assert.equal(JSON.parse(posts[1].body).params.city, "Olsztyn");
-  assert.equal(JSON.parse(posts[1].body).params.street, undefined);
+  assert.equal(JSON.parse(posts[0].body).params.city, "Olsztyn");
+  assert.equal(JSON.parse(posts[0].body).params.street, undefined);
   await evaluate("el('street').value = '', el('subject_area_min').value = '', select('subject_area_filter_mode', 'all')");
   await evaluate("el('similarBtn').click()");
   await check("el('resultsTable').tBodies[0].rows.length === 12");
@@ -327,23 +357,26 @@ try {
   await evaluate("el('searchBtn').click()");
   await check("el('stats').textContent.includes('Mediana cena/m² gruntu')");
   assert.ok(requests.some(({ path }) => path.includes("land_record_mode=unbuilt_land")));
-  await check("el('summaryNote').textContent.includes('Stawka dostępna dla 11 z 12')");
-  await check("el('resultsTable').textContent.includes('Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki')");
+  await check("el('status').textContent.includes('W tabeli: 12') && el('status').textContent.includes('W statystykach ceny/m²: 10')");
+  await check("el('resultsTable').textContent.includes('Brak potwierdzenia, że cena obejmuje wyłącznie powierzchnię tej działki')");
   await evaluate("el('exportBtn').click()");
-  await check("el('status').textContent.includes('Wyeksportowano XLSX: 12')");
-  const landExport = requests.filter(({ path, method }) => path === "/api/export_current.xlsx" && method === "POST").at(-1);
-  const landRows = JSON.parse(landExport.body).records;
-  assert.equal(landRows.find((row) => row.price === 900000).price_m2, null);
-  assert.equal(landRows.filter((row) => row.price_m2 != null).length, 11);
+  await check("el('status').textContent.includes('Wyeksportowano XLSX: 10')");
+  const landBook = xlsx.read(await readDownload("rcn_wyniki.xlsx"), { type: "buffer" });
+  const landAudit = xlsx.utils.sheet_to_json(landBook.Sheets.AUDYT_RCN);
+  const unsafe = landAudit.find((row) => row["Cena w rekordzie (zł)"] === 900000);
+  assert.equal(unsafe.Klasa, "Niepotwierdzona");
+  assert.equal(unsafe["Stawka w analizie (zł/m²)"], undefined);
+  assert.equal(xlsx.utils.sheet_to_json(landBook.Sheets.Transakcje).length, 10);
+  await rename(join(downloads, "rcn_wyniki.xlsx"), join(downloads, "grunt-niezabudowany.xlsx"));
   await evaluate(`[...el('resultsTable').querySelectorAll('.result-row')]
-    .find((row) => row.textContent.includes('Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki'))
+    .find((row) => row.textContent.includes('Brak potwierdzenia, że cena obejmuje wyłącznie powierzchnię tej działki'))
     ?.scrollIntoView({ block: 'center' })`);
   await capture("rcn-grunt-weryfikacja.png");
   await evaluate(`[...el('resultsTable').querySelectorAll('.result-row')]
-    .find((row) => row.textContent.includes('Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki'))
+    .find((row) => row.textContent.includes('Brak potwierdzenia, że cena obejmuje wyłącznie powierzchnię tej działki'))
     ?.querySelector('input.exclude-row').click()`);
   await check("el('resultsTable').querySelectorAll('.result-row.excluded').length === 1");
-  await check("el('summaryNote').textContent.includes('Stawka dostępna dla 11 z 11')");
+  await check("el('status').textContent.includes('Pominięto ręcznie: 1')");
   await evaluate("el('price_m2_max').value = '200'");
   await evaluate("el('similarBtn').click()");
   await check("el('resultsTable').tBodies[0].rows.length === 2");

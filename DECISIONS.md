@@ -407,6 +407,10 @@ Analiza działki sugeruje większe przybliżenie po potwierdzeniu, że poprawnie
 
 Grupy w panelu Warstwy mapy startują zwinięte. Stan rozwinięcia jest zachowywany podczas przełączania modułów w tej samej sesji. [Próba odbioru](reports/zwiniete-warstwy.md).
 
+## D70 — Liczniki portali w Analizie cen ofertowych (2026-12-07)
+
+„Przyjęte” pochodzi z końcowej listy ofert, według portalu widocznego w tabeli. Brak przypisania do statusu portalu powoduje komunikat o różnicy. Podsumowanie duplikatów uwzględnia dwa niezależne etapy. W starszej odpowiedzi mieszkaniowej, która zwraca tę samą liczbę pod dwiema nazwami, każdy duplikat jest liczony raz. [Próby i scenariusz odbioru](reports/oferty-liczniki.md).
+
 ## Zasady repozytorium
 
 [FAKT: decyzja właściciela z 2026-10-26] Repozytorium jest publiczne. Nie zapisujemy w nim wartości sekretów, konfiguracji, tokenów, kluczy, danych osobowych ani identyfikatorów kont lub usług. Wyjątkiem jest niesekretna wartość trybu źródło danych RCN. Pięć repozytoriów źródłowych jest tylko do odczytu.
@@ -416,7 +420,16 @@ Grupy w panelu Warstwy mapy startują zwinięte. Stan rozwinięcia jest zachowyw
 - CORS `*` dla backendów RCN, Oferty, Działek i Podobnych: [FAKT: pomiar właściciela 2026-10-27; wynik w CONFIG.md].
 - Punkt wejścia usługi Ofert `node server.js`: [FAKT z kodu: server.js:1-2,10-17; przegląd checkoutu zgodnego z wdrożonym SHA; reports/m1a-code-review.md C1].
 
-
 ## D71 — Próba wymuszania CSP lokalnie (2026-12-07)
 
 Render pozostaje w trybie Report-Only. W scenariuszu RCN `Invalid InterceptionId` jest dopuszczalny tylko wtedy, gdy Edge potwierdził anulowanie tego samego żądania. Miesiąc użyty w teście dymka ma trzy stawki. Lista obrazów obejmuje jawnie wskazane źródła. Katalog MPZP nadal może wskazać dynamiczny host HTTPS dla `fetch`. Przy wymuszeniu skrypty w starszych, zapisanych plikach Narzędzi wymagają osobnego rozwiązania. [Wynik próby](reports/csp-naglowki.md).
+
+## Kwalifikacja stawek RCN po audycie f5f7bcc
+
+- Jedna obserwacja na potwierdzony akt wieloskładnikowy. Akt mieszany pozostaje z ceną całkowitą i bez stawki. Starszy RCN nie potwierdza pełnego składu gruntu zabudowanego.
+- Przełącznik stawek niepotwierdzonych jest domyślnie wyłączony. Liczebność próby 0–2 ukrywa średnią i medianę. W przedziale 3–9 obowiązuje ostrzeżenie. Wyliczenie zakresu wartości nadal wykorzystuje współczynniki 0,8 i 1,2.
+- Word z listą dla 0–2 stawek i XLSX są generowane lokalnie. Przy większej próbie zachowujemy dotychczasową formę Worda i dodajemy kwalifikację. [Wyniki](reports/rcn-klasy-stawek.md).
+
+## D72 — Lokalny odbiór eksportów RCN z nowymi klasami (2026-12-08)
+
+Fikcyjna próba eksportowa obejmuje osiem potwierdzonych stawek, rozszerzenie do czterdziestu i osobne wiersze wykluczone. Test używa przycisków aplikacji i zachowuje rzeczywistą strukturę Word i XLSX. Bazowy Word zastępuje odpowiedź zewnętrznego generatora. [Dowody i scenariusz](reports/rcn-fikstury-eksportow.md).

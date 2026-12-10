@@ -6,6 +6,38 @@ const numericFields = [
   "tran_cena_brutto", "nier_cena_brutto", "lok_cena_brutto",
 ];
 
+export const RATE_CLASSES = Object.freeze({
+  confirmed: "Potwierdzona",
+  unconfirmed: "Niepotwierdzona",
+  excluded: "Wykluczona",
+});
+
+export const RATE_REASONS = Object.freeze({
+  source_not_provided: "Źródło nie podaje składu aktu.",
+  inconsistent_inventory: "Dane o składzie lub cenie aktu są niespójne.",
+  mixed_act: "Akt mieszany · do porównania dostępna jest tylko cena aktu.",
+  fractional_share: "Cena za udział ułamkowy.",
+  share_unknown: "Brak potwierdzenia udziału w prawie.",
+  invalid_price: "Brak dodatniej ceny.",
+  area_incomplete: "Brak pełnej powierzchni stanowiącej podstawę stawki.",
+  premises_use_unknown: "Brak potwierdzenia funkcji lokali lub składników dodatkowych.",
+  rate_mismatch: "Stawka nie zgadza się z ceną i powierzchnią.",
+  land_price_unknown: "Brak potwierdzenia, że cena obejmuje wyłącznie powierzchnię tej działki.",
+  area_unit_unknown: "Brak potwierdzonej powierzchni działki w m².",
+  source_excluded: "Źródło wyłączyło stawkę z analizy.",
+  property_price: "Cena nieruchomości bez potwierdzonego przypisania do lokalu.",
+  repeated_act: "Cena nieruchomości może obejmować kilka pozycji tego samego aktu.",
+  repeated_component: "Powtórzenie pozycji lub aktu liczonego już w jednym wierszu.",
+  conflicting_record: "Sprzeczne dane dla tej samej pozycji lub aktu.",
+  scope_mismatch: "Podstawa stawki nie pasuje do wybranego typu nieruchomości.",
+});
+
+const componentBasis = {
+  lokale: { basis: "act_price_over_premises", kind: "premises", source: "lok_cena_brutto" },
+  grunt_niezabudowany: { basis: "act_price_over_parcels", kind: "parcels", source: "dzi_cena_brutto" },
+  grunt_zabudowany: { basis: "act_price_over_buildings", kind: "buildings", source: "tran_cena_brutto" },
+};
+
 export function asFiniteNumber(value) {
   if (typeof value !== "number" && !(typeof value === "string" && value.trim())) return null;
   const number = Number(value);
@@ -18,75 +50,183 @@ export function recordKey(record) {
 
 function hasPartialShare(record) {
   const share = String(record.ownership_share || record.raw_fields?.nier_udzial || "").replace(/\s/g, "");
-  return share !== "" && share !== "1/1";
+  const fraction = /^(\d+)\/(\d+)$/.exec(share);
+  return share !== "" && (!fraction || !(Number(fraction[1]) > 0) || Number(fraction[1]) !== Number(fraction[2]));
 }
 
+// Rates returned by older sources may be rounded. Compare within
+// one cent or 0.01% (e.g. 0.10 PLN/m² at 1,000 PLN/m²), whichever is larger.
 function consistentRate(price, area, rate) {
   const expected = price / area;
   return price > 0 && area > 0 && rate > 0
-    && Number.isFinite(expected) && Math.abs(expected - rate) <= 0.51;
+    && Number.isFinite(expected) && Math.abs(expected - rate) <= Math.max(0.01, expected * 0.0001);
 }
 
-function unbuiltRateIssue(record) {
-  if (hasPartialShare(record)) return "Cena dotyczy udziału. Powierzchnia opisuje całą działkę.";
-  if (record.price_source === "tran_cena_brutto" || record.price_source === "nier_cena_brutto") {
-    return "Cena z aktu lub nieruchomości. Brak potwierdzenia, że obejmuje wyłącznie powierzchnię tej działki.";
-  }
-  if (record.analysis_included === false) return record.analysis_note || "Źródło nie zakwalifikowało ceny do analizy.";
-  if (record.price_source !== "dzi_cena_brutto") return "Brak ceny przypisanej do działki.";
-  if (record.area_unit !== "geometria_m2") return "Brak powierzchni z konturu w m². Jednostka pola opisowego wymaga potwierdzenia.";
-  if (!consistentRate(record.price, record.area, record.price_m2)) return "Cena/m² nie zgadza się z ceną działki i jej powierzchnią.";
-  return "";
+function classify(row, status, reason = "", rate = null, basis = null) {
+  row.rate_class = status;
+  row.rate_reason = reason;
+  row.comparable_rate = rate;
+  row.rate_price = basis?.price ?? null;
+  row.rate_area = basis?.area ?? null;
+  row.rate_act = basis?.act ?? false;
+  return row;
 }
 
-function builtRateIssue(record) {
-  if (hasPartialShare(record)) return "Cena dotyczy udziału. Powierzchnie budynków opisują całość.";
-  if (!String(record.transaction_id || "").trim()) return "Brak identyfikatora transakcji łączącego grunt z budynkami.";
-  if (record.parcel_area_complete === false) return "Źródło oznaczyło sumę powierzchni działek transakcji jako niepełną.";
-  const count = asFiniteNumber(record.building_count);
-  if (!Number.isInteger(count) || count < 1) return "Brak budynków powiązanych w danych RCN.";
-
-  const estimated = record.building_area_basis === "estimated_footprint_floors";
-  const complete = estimated ? record.building_estimated_area_complete : record.building_area_complete;
-  const covered = asFiniteNumber(estimated ? record.building_estimated_area_count : record.building_area_count);
-  const area = asFiniteNumber(estimated ? record.building_estimated_area : record.building_area);
-  if ((!estimated && record.building_area_basis !== "usable") || complete !== true || covered !== count || !(area > 0)) {
-    return "Brak kompletnej podstawy powierzchniowej dla wszystkich powiązanych budynków.";
+function classifyContract(row, mode) {
+  const { kind, basis } = componentBasis[mode];
+  const reason = Object.hasOwn(RATE_REASONS, row.act_rate_reason) ? row.act_rate_reason : "inconsistent_inventory";
+  const actPrice = asFiniteNumber(row.act_price_total_pln);
+  if (row.act_price_scope === "mixed" || row.act_has_mixed_components === true || reason === "mixed_act") {
+    if (actPrice > 0) row.price = actPrice;
+    return classify(row, "excluded", "mixed_act");
   }
-  if (record.price_source !== "tran_cena_brutto") return "Brak potwierdzonej ceny całej transakcji grunt–budynki.";
-  if (record.analysis_included === false) return record.building_price_m2_quality || "Źródło nie zakwalifikowało ceny do analizy.";
-  if (!consistentRate(record.price, area, record.building_price_m2)) return "Wskaźnik nie zgadza się z ceną transakcji i powierzchnią budynków.";
-  return "";
+  if (row.act_rate_status === "excluded") return classify(row, "excluded", reason);
+  if (row.act_rate_status !== "confirmed") return classify(row, "unconfirmed", reason);
+  const scope = row.act_price_scope;
+  const price = asFiniteNumber(row.act_rate_price_pln);
+  const area = asFiniteNumber(row.act_rate_area_m2);
+  const count = row["act_" + kind + "_count"];
+  const total = asFiniteNumber(row["act_" + kind + "_area_total_m2"]);
+  const built = mode === "grunt_zabudowany";
+  const scopes = built ? ["built_land"] : ["single_component", "homogeneous"];
+  const correctBasis = row.unit_price_basis === basis
+    || (!built && scope === "single_component" && row.unit_price_basis === "component_price");
+  const kindMatches = built
+    ? Number.isSafeInteger(row.act_parcels_count) && row.act_parcels_count > 0
+      && asFiniteNumber(row.act_parcels_area_total_m2) > 0 && row.act_premises_count === 0
+    : row.act_buildings_count === 0 && row[mode === "lokale" ? "act_parcels_count" : "act_premises_count"] === 0;
+  if (!(row.act_components_complete === true && row.transaction_scope_complete === true
+    && row.act_has_mixed_components === false && String(row.transaction_id ?? "").trim()
+    && scopes.includes(scope) && correctBasis && kindMatches && Number.isSafeInteger(count) && count > 0)) {
+    return classify(row, "excluded", "scope_mismatch");
+  }
+  if (!(actPrice > 0 && price > 0 && Math.abs(price - actPrice) < 0.005)) {
+    return classify(row, "excluded", "invalid_price");
+  }
+  if (!(area > 0 && total > 0 && Math.abs(area - total) <= 1e-6 && Number.isFinite(price / area))) {
+    return classify(row, "excluded", "area_incomplete");
+  }
+  row.rate_multiple_premises = mode === "lokale" && count > 1;
+  return classify(row, "confirmed", "", price / area, { price, area, act: true });
+}
+
+function classifyLegacy(row, mode) {
+  if (!(row.price > 0)) return classify(row, "excluded", "invalid_price");
+  if (mode === "grunt_zabudowany") return classify(row, "unconfirmed", "source_not_provided");
+  if (!(row.area > 0)) return classify(row, "excluded", "area_incomplete");
+  if (mode === "grunt_niezabudowany" && row.area_unit !== "geometria_m2") {
+    return classify(row, "excluded", "area_unit_unknown");
+  }
+  if (row.analysis_included === false) return classify(row, "excluded", "source_excluded");
+  const source = componentBasis[mode].source;
+  const assigned = row.price_source === source;
+  const tentative = mode === "lokale" && row.price_source === "nier_cena_brutto";
+  if (!assigned && !tentative) {
+    return classify(row, "unconfirmed", mode === "lokale" ? "source_not_provided" : "land_price_unknown");
+  }
+  if (!consistentRate(row.price, row.area, row.price_m2)) {
+    return classify(row, "excluded", "rate_mismatch");
+  }
+  const basis = { price: row.price, area: row.area };
+  return classify(row, assigned ? "confirmed" : "unconfirmed", assigned ? "" : "property_price",
+    row.price / row.area, basis);
+}
+
+const identity = (value) => String(value ?? "").trim();
+
+function signature(row) {
+  return JSON.stringify([row.rate_class, row.rate_reason, row.rate_price, row.rate_area,
+    row.date ?? null, row.rate_act ? null : row.price, row.rate_act ? null : row.area]);
+}
+
+function flagRepeatedRows(rows) {
+  const componentCounts = new Map();
+  const byObservation = new Map();
+  const actsWithContract = new Set(rows.filter(row => row.rate_act).map(row => identity(row.transaction_id)));
+  const mixedActs = new Map(rows.filter(row => row.rate_reason === "mixed_act" && identity(row.transaction_id))
+    .map(row => [identity(row.transaction_id), asFiniteNumber(row.act_price_total_pln)]));
+  for (const row of rows) {
+    const act = identity(row.transaction_id);
+    if (mixedActs.has(act)) {
+      const actPrice = mixedActs.get(act);
+      if (actPrice > 0) row.price = actPrice;
+      classify(row, "excluded", "mixed_act");
+      continue;
+    }
+    const component = identity(row.local_id) || identity(row.id);
+    if (act) {
+      if (!componentCounts.has(act)) componentCounts.set(act, new Set());
+      componentCounts.get(act).add(component || recordKey(row));
+    }
+    if (!act || (!row.rate_act && !component)) continue;
+    if (actsWithContract.has(act) && !row.rate_act && row.comparable_rate != null) {
+      classify(row, "excluded", "repeated_component");
+      continue;
+    }
+    const key = JSON.stringify([act, row.rate_act ? null : component]);
+    if (!byObservation.has(key)) byObservation.set(key, []);
+    byObservation.get(key).push(row);
+  }
+  for (const row of rows) {
+    if (row.rate_reason === "property_price" && (componentCounts.get(identity(row.transaction_id))?.size ?? 0) > 1) {
+      classify(row, "unconfirmed", "repeated_act");
+    }
+  }
+  for (const group of byObservation.values()) {
+    if (group.length < 2) continue;
+    const first = signature(group[0]);
+    if (group.some(row => signature(row) !== first)) {
+      group.forEach(row => classify(row, "excluded", "conflicting_record"));
+    } else {
+      group.slice(1).forEach(row => classify(row, "excluded", "repeated_component"));
+    }
+  }
 }
 
 export function prepareRcnRecords(records, mode) {
-  return records.filter((record) => record && typeof record === "object" && !Array.isArray(record))
-    .map((record) => {
+  const rows = records.filter(record => record && typeof record === "object" && !Array.isArray(record))
+    .map(record => {
       const row = { ...record, [rowId]: String(nextRowId++) };
       for (const field of numericFields) row[field] = asFiniteNumber(row[field]);
-      const land = mode === "grunt_niezabudowany" || mode === "grunt_zabudowany";
-      const built = mode === "grunt_zabudowany";
-      if (!land) {
-        if (!(row.price_m2 > 0)) row.price_m2 = null;
-        return row;
-      }
-      const issue = built ? builtRateIssue(row) : unbuiltRateIssue(row);
-      if ((built && row.parcel_area_complete === false) || (!built && row.area_unit !== "geometria_m2")) {
+      const hasContract = Object.hasOwn(row, "act_rate_status") || Object.hasOwn(row, "act_components_complete");
+      if (hasPartialShare(row)) classify(row, "excluded", "fractional_share");
+      else if (hasContract) classifyContract(row, mode);
+      else classifyLegacy(row, mode);
+      if (mode === "grunt_zabudowany" && row.parcel_area_complete === false
+        || mode === "grunt_niezabudowany" && row.area_unit !== "geometria_m2" && !row.rate_act) {
         row.area_raw ??= row.area;
         row.area = null;
       }
-      if (issue) {
-        row.analysis_included = false;
-        row.analysis_note = issue;
-        row.price_m2_quality = issue;
-        if (built) row.building_price_m2_quality = issue;
-        row.price_m2 = null;
-        row.building_price_m2 = null;
-        row.land_price_m2_aux = null;
-      } else {
-        row.analysis_included = true;
-        if (built) row.price_m2 = row.building_price_m2;
-      }
       return row;
     });
+  return rows;
+}
+
+export function reviewRcnRows(candidates, mode) {
+  const rows = candidates.map(row => ({ ...row }));
+  flagRepeatedRows(rows);
+  for (const row of rows) {
+    row.analysis_included = row.rate_class === "confirmed";
+    row.price_m2 = row.comparable_rate;
+    row.building_price_m2 = mode === "grunt_zabudowany" ? row.comparable_rate : null;
+    row.land_price_m2_aux = mode === "grunt_niezabudowany" ? row.comparable_rate : null;
+  }
+  return rows;
+}
+
+export function rateExtrema(values) {
+  let min = null, max = null;
+  for (const value of values) {
+    if (min == null || value < min) min = value;
+    if (max == null || value > max) max = value;
+  }
+  return { min, max };
+}
+
+export function rateLabel(row) {
+  return RATE_CLASSES[row.rate_class] + (row.rate_multiple_premises ? " · wielolokalowy akt" : "");
+}
+
+export function rateReason(row) {
+  return RATE_REASONS[row.rate_reason] ?? "";
 }
