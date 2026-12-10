@@ -290,6 +290,9 @@ function mountOffers(container, context) {
       "Po filtrze " + format(source.filtered), "Duplikaty " + format(source.duplicates),
       "Przyjęte " + format(source.accepted),
     ].join(" · ")));
+    if (source.locationSkipped) {
+      card.append(node("p", "Pominięte przy sprawdzaniu lokalizacji: " + format(source.locationSkipped) + "."));
+    }
     if (source.failed) card.append(node("p", "Źródło niedostępne w tym wyszukiwaniu."));
     else if (radius > 0 && (!source.radiusSupported || (source.appliedRadius != null && source.appliedRadius < radius))) {
       card.append(node("p", source.appliedRadius > 0
@@ -315,6 +318,13 @@ function mountOffers(container, context) {
     part("sourceWarning").textContent = failed.length ? "Źródła niedostępne w tym wyszukiwaniu · " + failed.join(", ") : "";
     part("countWarning").hidden = data.countWarnings.length === 0;
     part("countWarning").textContent = data.countWarnings.join(" ");
+    const { outside, unverified } = data.locationSkipped;
+    const locationMessages = [];
+    if (data.wrongSearchScope) locationMessages.push("Usługa zwróciła wyniki dla innej miejscowości.");
+    if (outside) locationMessages.push("Oferty spoza lokalizacji: " + format(outside) + ".");
+    if (unverified) locationMessages.push("Oferty pominięte z powodu niepotwierdzonej lokalizacji: " + format(unverified) + ".");
+    part("locationWarning").hidden = locationMessages.length === 0;
+    part("locationWarning").textContent = locationMessages.join(" ");
     part("scopeWarning").hidden = !warnAboutLocation;
     part("scopeWarning").textContent = warnAboutLocation
       ? (shared

@@ -98,7 +98,24 @@ async function handle({ requestId, request }) {
       result = await fixtureFetch(url);
       if (url.pathname === "/api/live/combined" && url.searchParams.get("propertyType") === "Nieruchomość komercyjna") {
         const data = await result.json();
-        result = Response.json({ ...data, sources: data.sources.filter(({ portal }) => portal !== "Morizon") });
+        const sources = data.sources.filter(({ portal }) => portal !== "Morizon");
+        if (url.searchParams.get("radius") === "0") {
+          const sample = { ...data.offers[0], source: "Adresowo", street: "" };
+          const added = [
+            { ...sample, url: "https://adresowo.pl/o/lokal-testowo-ul-probna-xx0001" },
+            { ...sample, url: "https://adresowo.pl/o/lokal-lodz-ul-probna-xx0002" },
+            { ...sample, locality: "Warszawa", url: "https://adresowo.pl/o/lokal-warszawa-ul-probna-xx0003" },
+            { ...sample, url: "https://adresowo.pl/o/xx0004" },
+          ];
+          const source = sources.find(({ portal }) => portal === "Adresowo");
+          source.filtered += added.length;
+          source.fetched = true;
+          source.httpStatus = 200;
+          data.offers.push(...added);
+          data.beforeCrossDedup += added.length;
+          data.unique += added.length;
+        }
+        result = Response.json({ ...data, sources });
       }
     }
   } else {
@@ -208,6 +225,13 @@ try {
   assert.match(requested.at(-1), /area=100&tolerance=9999&radius=10&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna$/);
   await check("el('accepted').textContent === '5' && !el('countWarning').hidden && el('countWarning').textContent.includes('statusu portalu: 1')");
   await capture("oferty-brak-statusu-portalu.png");
+  await action("set('radius', '0'), el('form').requestSubmit()");
+  await check("el('accepted').textContent === '6' && !el('locationWarning').hidden");
+  assert.match(requested.at(-1), /radius=0&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna$/);
+  assert.match(await action("el('locationWarning').textContent"), /spoza lokalizacji: 1.*niepotwierdzonej lokalizacji: 2/);
+  assert.ok(await action("el('offers').querySelector('[href*=lokal-testowo]') && !el('offers').querySelector('[href*=lokal-lodz], [href*=lokal-warszawa], [href*=xx0004]')"));
+  await action("el('sourceDetails').open = true, el('results').scrollIntoView()");
+  await capture("oferty-promien-zero.png");
   await action("set('mode', 'percent'), set('propertyType', 'dom'), set('area', '999'), el('form').requestSubmit()");
   await check("el('status').textContent.includes('Przykładowa awaria Ofert') && el('results').hidden");
   await action("set('area', '1234'), el('form').requestSubmit()");

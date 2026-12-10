@@ -1,4 +1,5 @@
 import { numberFormat } from "./client.js";
+import { offerLocationStatus, searchLocationConflicts } from "./scope.js";
 
 function numberOrNull(value) {
   if (typeof value !== "number" && !(typeof value === "string" && value.trim())) return null;
@@ -28,24 +29,45 @@ function sourceKey(value) {
 }
 
 export function normalizeResults(data, query, resolved) {
-  const offers = data.offers.filter((offer) => offer && typeof offer === "object" && !Array.isArray(offer))
-    .map((offer, id) => ({
-      id,
+  const sourceRows = Array.isArray(data.sources) ? data.sources : [];
+  const portalStatus = new Map();
+  for (const source of sourceRows) {
+    const key = sourceKey(source?.portal || source?.source);
+    if (key && !portalStatus.has(key)) portalStatus.set(key, source);
+  }
+  const wrongSearchScope = searchLocationConflicts(data, resolved, query.radius === 0);
+  const locationSkipped = { outside: 0, unverified: 0 };
+  const skippedBySource = new Map();
+  const beforeLocationBySource = new Map();
+  const candidates = data.offers.filter((offer) => offer && typeof offer === "object" && !Array.isArray(offer));
+  const offers = [];
+  for (const offer of candidates) {
+    const source = offer.source || offer.portal || "";
+    const key = sourceKey(source);
+    const url = externalLink(offer.url);
+    beforeLocationBySource.set(key, (beforeLocationBySource.get(key) ?? 0) + 1);
+    const status = wrongSearchScope ? "outside" : offerLocationStatus(offer, url, resolved, query, portalStatus.get(key));
+    if (status !== "accepted") {
+      locationSkipped[status]++;
+      skippedBySource.set(key, (skippedBySource.get(key) ?? 0) + 1);
+      continue;
+    }
+    offers.push({
+      id: offers.length,
       type: offer.type || data.propertyType || query.propertyType,
       location: [offer.locality, offer.street].filter(Boolean).join(", ") || offer.location || "",
-      source: offer.source || offer.portal || "",
-      url: externalLink(offer.url),
+      source, url,
       price: positiveOrNull(offer.price),
       area: positiveOrNull(offer.area),
       priceM2: positiveOrNull(offer.priceM2),
-    }));
+    });
+  }
   const bySource = new Map();
   for (const offer of offers) {
     const key = sourceKey(offer.source);
     bySource.set(key, (bySource.get(key) ?? 0) + 1);
   }
 
-  const sourceRows = Array.isArray(data.sources) ? data.sources : [];
   const sources = [];
   const seen = new Set();
   let totalInternal = 0;
@@ -58,10 +80,11 @@ export function normalizeResults(data, query, resolved) {
     if (key) seen.add(key);
 
     const accepted = key ? (bySource.get(key) ?? 0) : null;
+    const beforeLocation = key ? (beforeLocationBySource.get(key) ?? 0) : null;
     const beforeCross = count(source.filtered);
     const reportedCross = count(source.crossPortalDuplicatesRemoved);
-    const cross = reportedCross ?? (beforeCross !== null && accepted !== null && beforeCross >= accepted
-      ? beforeCross - accepted : null);
+    const cross = reportedCross ?? (beforeCross !== null && beforeLocation !== null && beforeCross >= beforeLocation
+      ? beforeCross - beforeLocation : null);
     const reportedInternal = count(source.internalDuplicatesRemoved);
     // This older response reports the same cross-portal removals under both names.
     const legacyAlias = data.version === "0.9.0-portal-location-resolution"
@@ -76,7 +99,8 @@ export function normalizeResults(data, query, resolved) {
       name: key ? name.trim() : "Źródło",
       filtered: beforeCross === null ? null : beforeCross + (internal ?? 0),
       duplicates: cross === null && internal === null ? null : (cross ?? 0) + (internal ?? 0),
-      accepted, failed: Boolean(source.error) || source.fetched === false || status >= 400,
+      accepted, locationSkipped: skippedBySource.get(key) ?? 0,
+      failed: Boolean(source.error) || source.fetched === false || status >= 400,
       appliedRadius: appliedRadius >= 0 && appliedRadius !== null ? appliedRadius : null,
       radiusSupported: source.radiusSupported !== false,
     });
@@ -94,14 +118,14 @@ export function normalizeResults(data, query, resolved) {
       + ". Dlatego suma przyjętych według źródeł jest niższa od liczby ofert w tabeli.");
   }
   const reportedUnique = count(data.unique);
-  if (reportedUnique !== null && reportedUnique !== offers.length) {
-    countWarnings.push("Liczba ofert zgłoszona przez usługę różni się od liczby wierszy w tabeli.");
+  if (reportedUnique !== null && reportedUnique !== candidates.length) {
+    countWarnings.push("Liczba ofert zgłoszona przez usługę różni się od liczby przekazanych wierszy.");
   }
 
   return {
-    offers, sources, location: data.location || resolved.name,
+    offers, sources, location: resolved.name, locationSkipped, wrongSearchScope,
     propertyType: data.propertyType || query.propertyType,
-    radius: numberOrNull(data.radius) ?? query.radius, filterLabel: query.filterLabel,
+    radius: query.radius, filterLabel: query.filterLabel,
     filtered: beforeCross !== null ? beforeCross + totalInternal : totals("filtered"),
     duplicates: cross !== null ? cross + totalInternal : totals("duplicates"),
     accepted: offers.length, countWarnings,

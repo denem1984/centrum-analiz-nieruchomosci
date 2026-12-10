@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { BACKENDS } from "../app/js/config.js";
+import { summarizeOffers } from "../app/js/location/market-report.js";
 import { createOffersClient, searchValues } from "../app/js/modules/oferty/client.js";
 import { createOffersDemoFetch } from "../app/js/modules/oferty/demo.js";
 import { offersWorkbook } from "../app/js/modules/oferty/export.js";
@@ -107,6 +108,81 @@ test("karty portali nie liczą podwójnie powtórzonego statusu i sygnalizują b
   assert.deepEqual(result.sources.map((source) => source.accepted), [1]);
   assert.equal(result.accepted, 2);
   assert.match(result.countWarnings[0], /statusu portalu: 1/);
+});
+
+const scopedPlace = { name: "Ruciane-Nida", teryt: "2816044", simc: "0977841", powiat: "piski" };
+const portalLinks = [
+  ["Adresowo", (kind, city) => `https://adresowo.pl/o/${kind}-${city}-ul-testowa-ab1234`],
+  ["Morizon", (kind, city) => `https://www.morizon.pl/oferta/sprzedaz-${kind}-piski-${city}-80m2-mzn12345`],
+  ["Domiporta", (kind, city) => `https://www.domiporta.pl/nieruchomosci/sprzedam-${kind}-${city}-80m2/12345`],
+  ["Gratka", (kind, city) => `https://gratka.pl/nieruchomosci/${kind}-${city}/ob/12345`],
+  ["Nieruchomości-online", (kind, city) => `https://${city}.nieruchomosci-online.pl/${kind},na-sprzedaz/12345.html`],
+];
+
+for (const [propertyType, slug] of [["mieszkanie", "mieszkanie"], ["dom", "dom"], ["działka", "dzialka"],
+  ["Nieruchomość komercyjna", "lokal-uzytkowy"]]) {
+  test("promień 0 km pomija obce oferty z każdego źródła · " + propertyType, () => {
+    const offers = portalLinks.flatMap(([source, link]) => [
+      { source, locality: scopedPlace.name, url: link(slug, "ruciane-nida"), price: 250000, priceM2: 5000 },
+      { source, locality: "Łódź", url: link(slug, "lodz"), price: 500000, priceM2: 10000 },
+    ]);
+    const result = normalizeResults({
+      offers, unique: 10, sources: portalLinks.map(([portal]) => ({ portal, filtered: 2 })),
+    }, { radius: 0, propertyType }, scopedPlace);
+    assert.equal(result.accepted, 5);
+    const report = summarizeOffers(result, { radius: 0, propertyType }, scopedPlace, { demo: false });
+    assert.equal(report.count, 5);
+    assert.equal(report.unitPrices.mean, 5000);
+    assert.deepEqual(result.locationSkipped, { outside: 5, unverified: 0 });
+    assert.deepEqual(result.countWarnings, []);
+    assert.ok(result.sources.every(source => source.accepted === 1 && source.duplicates === 0 && source.locationSkipped === 1));
+  });
+}
+
+test("kopiowana etykieta w ofercie komercyjnej wymaga zgodności ścieżki lub subdomeny", () => {
+  const offers = portalLinks.map(([source, link]) => ({
+    source, locality: scopedPlace.name, url: link("lokal-uzytkowy", "lodz"),
+  }));
+  offers.push(
+    { source: "Adresowo", locality: scopedPlace.name, url: "https://adresowo.pl/o/lokal-lodz-przy-drodze-do-ruciane-nida-ab1234" },
+    { source: "Adresowo", locality: scopedPlace.name, url: "https://adresowo.pl/o/ab1234" },
+    { source: "Adresowo", locality: scopedPlace.name, url: "https://adresowo.pl/o/hotel-pensjonat-ruciane-nida-testowa-ab1234" },
+  );
+  const result = normalizeResults({ offers }, { radius: 0, propertyType: "Nieruchomość komercyjna" }, scopedPlace);
+  assert.equal(result.accepted, 1);
+  assert.match(result.offers[0].url, /hotel-pensjonat-ruciane-nida/);
+  assert.equal(result.locationSkipped.outside + result.locationSkipped.unverified, 7);
+});
+
+test("zapis dzielnicy nie usuwa oferty, jeżeli ścieżka potwierdza miasto", () => {
+  const query = { radius: 0, propertyType: "dom" };
+  const result = normalizeResults({ offers: [
+    { source: "Adresowo", locality: "Olsztyn Likusy", url: "https://adresowo.pl/o/dom-olsztyn-testowa-ab1234" },
+    { source: "Adresowo", locality: "Olsztynek", url: "https://adresowo.pl/o/dom-olsztynek-testowa-ab1234" },
+  ] }, query, { name: "Olsztyn" });
+  assert.equal(result.accepted, 1);
+  assert.equal(result.locationSkipped.outside, 1);
+});
+
+test("odpowiedź wskazująca inne SIMC nie trafia do raportu ani tabeli", () => {
+  const query = { radius: 0, propertyType: "mieszkanie" };
+  const result = normalizeResults({
+    location: scopedPlace.name, resolvedLocation: { name: scopedPlace.name, simc: "0754321" },
+    offers: [{ locality: scopedPlace.name }],
+  }, query, scopedPlace);
+  assert.equal(result.wrongSearchScope, true);
+  assert.equal(result.accepted, 0);
+});
+
+test("źródło bez promienia jest ograniczone do miasta przy szerszym wyszukiwaniu", () => {
+  const query = { radius: 10, propertyType: "działka" };
+  const result = normalizeResults({
+    sources: [{ portal: "Adresowo", appliedRadius: 0 }, { portal: "Morizon", appliedRadius: 10 }],
+    offers: [{ source: "Adresowo", locality: "Łódź", url: "https://adresowo.pl/o/dzialka-lodz-ab1234" },
+             { source: "Morizon", locality: "Sąsiednia Wieś", url: "https://www.morizon.pl/oferta/sprzedaz-dzialka-sasiednia-wies-100m2-mzn12345" }],
+  }, query, scopedPlace);
+  assert.equal(result.accepted, 1);
+  assert.equal(result.offers[0].source, "Morizon");
 });
 
 test("kalkulator uwzględnia tylko dodatnie stawki, zachowuje znak odchylenia", () => {
