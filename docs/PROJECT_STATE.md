@@ -21,6 +21,7 @@ Wersja Centrum: 2026.12.04
 
 - [#92](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/92) scalono i ręcznie opublikowano. Odbiór w Edge przy 100% potwierdził otwieranie, przewijanie, zamykanie i zwrot fokusu w trzech modułach. Właściciel zrezygnował z dalszych prób przy powiększeniu 200% i 400%.
 - Klasy stawek i progi liczebności RCN zastępują zakres #77. [Wyniki i podgląd](../reports/rcn-klasy-stawek.md). Rzeczywiste akty do odbioru po wdrożeniu dostawcy danych.
+- Fikstury Word i XLSX opierają się na PR #95. Najpierw frontend RCN, potem testy eksportów. [Wyniki i ocena stron](../reports/rcn-fikstury-eksportow.md).
 
 - Przygotowano [pakiet dla niezależnego audytora](AUDIT_PACKAGE.md). Dowody i ograniczenia są opisane oddzielnie. Prace dokumentacyjne nie zmieniają aplikacji.
 
