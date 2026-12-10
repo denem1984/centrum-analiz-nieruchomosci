@@ -2,6 +2,8 @@ import { formatOfferNumber as format } from "../oferty/results.js";
 import { appendOfferAnalysis } from "./report-word-offers.js";
 import { addOffersSection } from "./report-word-footer.js";
 import { appendRcnMapLegend } from "./report-word-map-legend.js";
+import { qualificationFacts } from "./rates.js";
+import { rateLabel } from "./records.js";
 
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -74,24 +76,61 @@ function updateLevelLabels(body) {
   return changed;
 }
 
-export async function prepareRcnWord(base, offers, rcn, cfb, window, records) {
+function appendQualification(xml, body, analysis) {
+  function element(name) {
+    return xml.createElementNS(word, "w:" + name);
+  }
+  const header = wordParagraph(xml, "Kwalifikacja stawek RCN", "heading");
+  const table = element("tbl");
+  const props = element("tblPr");
+  const style = element("tblStyle");
+  style.setAttributeNS(word, "w:val", "TableGrid");
+  props.append(style);
+  table.append(props);
+  const grid = element("tblGrid");
+  for (const width of ["4100", "4900"]) {
+    const column = element("gridCol");
+    column.setAttributeNS(word, "w:w", width);
+    grid.append(column);
+  }
+  table.append(grid);
+  for (const [label, value] of qualificationFacts(analysis)) {
+    const row = element("tr");
+    for (const text of [label, typeof value === "number" ? format(value, label.endsWith("transakcyjna") ? " zł/m²" : "") : value]) {
+      const cell = element("tc");
+      cell.append(wordParagraph(xml, text));
+      row.append(cell);
+    }
+    table.append(row);
+  }
+  // Existing transaction tables, chart images and footers stay intact.
+  const paragraphs = Array.from(body.children).filter(node => node.localName === "p" && node.textContent.trim());
+  const firstSection = paragraphs.find(node => node.getElementsByTagNameNS(word, "pStyle")[0]
+    ?.getAttributeNS(word, "val") === "Heading1");
+  if (firstSection) firstSection.before(header, table);
+  else if (paragraphs[0]) paragraphs[0].after(header, table);
+  else body.prepend(header, table);
+}
+
+export async function prepareRcnWord(base, offers, rcn, cfb, window, records, analysis) {
   const archive = cfb.read(new Uint8Array(await base.arrayBuffer()), { type: "array" });
   const part = cfb.find(archive, "/" + documentPath);
   if (!part?.content) throw new Error("Raport RCN nie zawiera dokumentu Word.");
   const { xml, body } = readDocument(new TextDecoder("utf-8", { fatal: true }).decode(part.content), window);
   const updated = updateLevelLabels(body);
   const legendAdded = appendRcnMapLegend(body, records, cfb, archive, window);
+  if (analysis) appendQualification(xml, body, analysis);
   if (offers) {
     const section = addOffersSection(body, cfb, archive, window);
     appendOfferAnalysis(body, section, offers, rcn);
-  } else if (!updated && !legendAdded) return base;
+  } else if (!updated && !legendAdded && !analysis) return base;
   const bytes = utf8.encode(new window.XMLSerializer().serializeToString(xml));
   part.content = bytes;
   part.size = bytes.length;
   return zipWord(cfb, archive);
 }
 
-export function demoRcnWord({ records, stats, params }, cfb, window) {
+export function demoRcnWord({ records, stats, params, demo = true }, cfb, window) {
   const archive = cfb.utils.cfb_new();
   const add = (path, content) => cfb.utils.cfb_add(archive, path, utf8.encode(content));
   add("[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="${mime}.main+xml"/></Types>`);
@@ -99,13 +138,19 @@ export function demoRcnWord({ records, stats, params }, cfb, window) {
   const { xml, body } = readDocument(`<w:document xmlns:w="${word}"><w:body/></w:document>`, window);
   body.append(
     wordParagraph(xml, "Raport cen transakcyjnych RCN", "title"),
-    wordParagraph(xml, "Dane przykładowe do sprawdzenia raportu."),
+    wordParagraph(xml, demo ? "Dane przykładowe do sprawdzenia raportu." : "Zestawienie transakcji RCN."),
     wordParagraph(xml, "Miejscowość " + (params.city || params.gmina || "—") + (params.street ? " · " + params.street : "") + "."),
     wordParagraph(xml, "Liczba transakcji " + format(records.length) + ". Liczba stawek w statystykach " + format(stats.price_m2_count) + "."),
-    wordParagraph(xml, "Mediana ceny transakcyjnej " + format(stats.median_price_m2, "\u00a0zł/m²") + "."),
   );
   const referenceLevel = records.find(({ floor }) => floor != null)?.floor;
   if (referenceLevel != null) body.append(wordParagraph(xml, "Kondygnacja przykładowego lokalu · " + referenceLevel + "."));
+  if (records.length) {
+    body.append(wordParagraph(xml, "Transakcje w analizie", "heading"));
+    for (const row of records) {
+      body.append(wordParagraph(xml, [row.date, row.address || row.local_id, rateLabel(row),
+        format(row.price_m2, " zł/m²")].filter(Boolean).join(" · ")));
+    }
+  }
   add(documentPath, new window.XMLSerializer().serializeToString(xml));
   return zipWord(cfb, archive);
 }

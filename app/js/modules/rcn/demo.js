@@ -22,15 +22,29 @@ function recordsForPlace(place, layer, built) {
     const price = ambiguous ? 900_000 : land
       ? (built ? 590_000 : 128_000) + index * 21_000 : 280_000 + index * 29_000;
     const street = index % 2 ? "ul. Przykładowa" : "ul. Testowa";
-    const priceM2 = Math.round(price / area);
+    const priceM2 = price / area;
+    const tentative = !land && [8, 9].includes(index);
+    const mixed = index === 11;
+    const basisArea = built ? 115 + index : area;
+    const scope = {
+      act_components_complete: true, transaction_scope_complete: true,
+      act_parcels_count: land ? 1 : 0, act_parcels_area_total_m2: land ? area : 0,
+      act_buildings_count: built ? 1 : 0, act_buildings_area_total_m2: built ? basisArea : 0,
+      act_premises_count: land ? 0 : 1, act_premises_area_total_m2: land ? 0 : area,
+      act_has_mixed_components: mixed, act_price_scope: mixed ? "mixed" : built ? "built_land" : "single_component",
+      unit_price_basis: built ? "act_price_over_buildings" : "component_price",
+      act_rate_status: mixed ? "excluded" : "confirmed", act_rate_reason: mixed ? "mixed_act" : null,
+      act_price_total_pln: price, act_rate_price_pln: mixed ? null : price, act_rate_area_m2: mixed ? null : basisArea,
+    };
     return {
       transaction_id: "DEMO-" + place.teryt + "-" + (built ? "z" : layer) + "-" + (ambiguous ? index : index + 1),
+      local_id: "DEMO-SKŁADNIK-" + (index + 1),
       date: dateMonthsAgo(index + 1), city: place.city, street, address: place.city + ", " + street,
       lat: index === 11 ? null : place.lat + Math.sin(index * 1.8) * 0.004,
       lon: index === 11 ? null : place.lon + Math.cos(index * 1.8) * 0.006,
       layer, area, price, price_m2: built ? null : priceM2,
       price_m2_quality: land && !built ? "policzona w źródle" : null,
-      price_source: built || ambiguous ? "tran_cena_brutto" : land ? "dzi_cena_brutto" : "lok_cena_brutto",
+      price_source: built || ambiguous ? "tran_cena_brutto" : land ? "dzi_cena_brutto" : tentative ? "nier_cena_brutto" : "lok_cena_brutto",
       area_unit: land ? "geometria_m2" : undefined,
       analysis_included: true,
       market: index % 3 ? "wtorny" : "pierwotny",
@@ -48,7 +62,8 @@ function recordsForPlace(place, layer, built) {
       building_estimated_area: built ? 2 * (74 + index) : undefined,
       building_estimated_area_count: built ? 1 : 0, building_estimated_area_complete: built,
       building_area_basis: built ? (index % 2 ? "usable" : "estimated_footprint_floors") : undefined,
-      building_price_m2: built ? Math.round(price / (index % 2 ? 115 + index : 2 * (74 + index))) : undefined,
+      building_price_m2: built ? price / basisArea : undefined,
+      ...(!tentative && !ambiguous && !(built && index === 10) ? scope : {}),
     };
   });
 }
