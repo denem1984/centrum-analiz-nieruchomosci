@@ -433,3 +433,7 @@ Render pozostaje w trybie Report-Only. W scenariuszu RCN `Invalid InterceptionId
 ## D72 — Lokalny odbiór eksportów RCN z nowymi klasami (2026-12-08)
 
 Fikcyjna próba eksportowa obejmuje osiem potwierdzonych stawek, rozszerzenie do czterdziestu i osobne wiersze wykluczone. Test używa przycisków aplikacji i zachowuje rzeczywistą strukturę Word i XLSX. Bazowy Word zastępuje odpowiedź zewnętrznego generatora. [Dowody i scenariusz](reports/rcn-fikstury-eksportow.md).
+
+## D73 — Braki NMT, krok siatki, percentyle i wersja (2026-12-08)
+
+Wartość 0 m zachowujemy po potwierdzeniu przez sąsiednie odczyty. Legenda PDF nachylenia korzysta z kroku siatki zapisanego rastra. Braki wskaźnika pomijamy w percentylu. Wersja stopki ma jedno źródło w konfiguracji. [Próby F2](reports/audyt-f2.md).

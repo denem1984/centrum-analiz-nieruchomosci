@@ -119,6 +119,7 @@ function collectMapElements(mapNode, frame, split) {
           if (!slopeReady && !node.classList.contains("leaflet-tile-loaded")) continue;
           items.push({ kind: "tile", node, opacity, bounds, source: node.currentSrc || node.src,
             filter: computed.filter, planningLayer: node.dataset.reportPlanningLayer,
+            slopeStep: Number(node.dataset.reportSlopeStep),
             clip, base: Boolean(side) || pane.classList.contains("leaflet-tile-pane") });
         } else if (node.localName === "svg") {
           const vector = node.cloneNode(true);
@@ -254,6 +255,9 @@ export async function captureReportMap(mapNode, signal) {
   if (popup) drawPopup(ctx, popup);
   if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
   if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
+  const visiblePlanningLayers = coverage.visibleLayers();
+  const slopeStep = visiblePlanningLayers.includes("slope")
+    ? items.find(item => item.planningLayer === "slope")?.slopeStep : null;
   return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"),
-    attributions, notices, visiblePlanningLayers: coverage.visibleLayers() };
+    attributions, notices, visiblePlanningLayers, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
 }

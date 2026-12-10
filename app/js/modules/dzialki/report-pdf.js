@@ -75,7 +75,10 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
       return { rows, height, x: margin + i * (columnWidth + gap) };
     });
     const rowsHeight = Math.max(...columns.map(column => column.height));
-    return { label: legend.label, columns, columnWidth, rowsHeight, height: paragraphHeight(legend.label, 15, width) + rowsHeight };
+    const notes = legend.notes ?? [];
+    const notesHeight = notes.reduce((total, text) => total + paragraphHeight(text, 9, width), 0);
+    return { label: legend.label, columns, columnWidth, rowsHeight, notes,
+      height: paragraphHeight(legend.label, 15, width) + rowsHeight + notesHeight };
   }
   function legendBlock(legend) {
     ensureSpace(legend.height);
@@ -88,6 +91,7 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
       }
     }
     if (legend.columns.length > 1) y = top + legend.rowsHeight;
+    for (const text of legend.notes) paragraph(text, { size: 9, color: "#4c606c" });
   }
   function header() {
     paragraph("CENTRUM ANALIZ NIERUCHOMOŚCI", { size: 9, color: "#0b6378" });

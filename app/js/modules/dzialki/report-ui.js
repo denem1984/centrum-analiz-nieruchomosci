@@ -200,7 +200,8 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       const map = await capture(mapNode, lifetime.signal);
       lifetime.signal.throwIfAborted();
       map.notices.push(...notices);
-      snapshots.push({ ...map, layers: reportMapLayers(state), legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers) });
+      snapshots.push({ ...map, layers: reportMapLayers(state),
+        legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers, map.slopeStep) });
       return map.notices.length
         ? { message: "Dodano niepełny widok mapy. PDF wskaże braki.", state: "warning" }
         : { message: "Dodano widok mapy do raportu." };

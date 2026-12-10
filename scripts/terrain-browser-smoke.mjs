@@ -8,8 +8,13 @@ import { buildBrowserLaunchArgs, CdpConnection, chooseBrowserPath, waitForDebugg
 import { createStaticServer } from "./serve.mjs";
 import { openSmokeBudget, validateSmokeTask } from "./smoke-budget.mjs";
 import { buildParcelUrl } from "../app/js/modules/dzialki/search.js";
+import { APP_STAGE } from "../app/js/config.js";
+import { planningSmokeFixture } from "./planning-smoke-fixtures.mjs";
 
 const task = validateSmokeTask(process.argv[2]);
+const fixtureMode = process.argv[4] === "--fixture";
+assert.ok(process.argv.length === (fixtureMode ? 5 : 4),
+  'Użycie: node scripts/terrain-browser-smoke.mjs id-zadania "<ścieżka do Edge>" [--fixture]');
 const output = resolve(".local-results/terrain");
 const parcel = "286201_1.0044.1/15"; // Public municipal recreation site, Ukiel.
 const context = {
@@ -31,6 +36,32 @@ const profile = join(out, "profile");
 const budget = await openSmokeBudget(resolve(".local-results/budgets", task + ".json"), task);
 const server = createStaticServer();
 let child, browser, page;
+
+function terrainFixture(url) {
+  function text(body) {
+    return { responseCode: 200, responseHeaders: [
+      { name: "Content-Type", value: "text/plain; charset=utf-8" },
+      { name: "Access-Control-Allow-Origin", value: "*" },
+    ], body: Buffer.from(body).toString("base64") };
+  }
+  if (url.href === parcelUrl) {
+    return text("0\n" + parcel + "|286201_1|1/15|Powiat testowy|Gmina testowa|Obręb testowy|"
+      + "POLYGON((20.4495 53.7775,20.4507 53.7775,20.4507 53.7785,20.4495 53.7785,20.4495 53.7775))");
+  }
+  if (url.hostname === "tile.openstreetmap.org") return planningSmokeFixture(url.href);
+  const points = url.searchParams.get("list").split(",");
+  const coordinates = points.map(point => point.split(" ").map(Number));
+  const [firstNorth, firstEast] = coordinates[0];
+  const profileLine = points.length > 40 && points.length < 65
+    && coordinates.every(([, east]) => Math.abs(east - firstEast) <= 3);
+  return text(points.map((point, index) => {
+    const [north, east] = coordinates[index];
+    const height = profileLine
+      ? (index === 4 || index === 30 ? 0 : index < 19 ? 0.1 * (index % 5 + 1) : 2 + Math.abs(north - firstNorth) / 100)
+      : 108 + 0.08 * (east - 596000) + 7 * Math.sin(east / 35) + 0.015 * (north - 650000);
+    return point + " " + height.toFixed(2);
+  }).join(","));
+}
 
 async function evaluate(expression, timeout = 10000) {
   const { result, exceptionDetails } = await page.command("Runtime.evaluate",
@@ -79,7 +110,9 @@ try {
         && /^\d{1,7} \d{1,7}(,\d{1,7} \d{1,7}){0,319}$/.test(url.searchParams.get("list")))
     );
     try {
-      if (request.method === "GET" && (url.origin === origin || (permitted && await budget.reserveRequest(url.href)))) {
+      if (fixtureMode && request.method === "GET" && permitted) {
+        await page.command("Fetch.fulfillRequest", { requestId, ...terrainFixture(url) });
+      } else if (request.method === "GET" && (url.origin === origin || (!fixtureMode && permitted && await budget.reserveRequest(url.href)))) {
         await page.command("Fetch.continueRequest", { requestId });
       } else {
         await page.command("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
@@ -103,6 +136,8 @@ try {
       location.hash = "#/dzialki?ctx=" + encodedContext;
     }).toString() + ")(" + JSON.stringify(encoded) + ")");
     await until("Boolean(document.querySelector('#dzialki-slope:enabled'))");
+    assert.equal(await evaluate("document.getElementById('app-version').textContent"),
+      "Centrum Analiz Nieruchomości · wersja " + APP_STAGE);
     const parcelResult = await evaluate("(async () => { const { parseParcelText } = await import('/js/modules/dzialki/search.js'); "
       + "const response = await fetch(" + JSON.stringify(parcelUrl) + "); return parseParcelText(await response.text(), "
       + JSON.stringify(parcel) + ", {requireExactId:true})?.id; })()", 20000);
@@ -151,8 +186,18 @@ try {
       const afterKeyboard = marker.getAttribute("d");
       const rect = chart.getBoundingClientRect();
       chart.dispatchEvent(new PointerEvent("pointermove", { clientX: rect.left + rect.width * 0.6, clientY: rect.top + 10 }));
+      const sampleReadouts = [];
+      for (let i = 0; i <= Number(range.max); i++) {
+        range.value = String(i);
+        range.dispatchEvent(new Event("input", { bubbles: true }));
+        sampleReadouts.push(document.querySelector(".dzialki-profile-readout").textContent);
+      }
+      range.value = "4";
+      range.dispatchEvent(new Event("input", { bubbles: true }));
       return {
         range: Number(range.max) + 1,
+        confirmedZero: sampleReadouts.some(text => text.endsWith("· 0 m n.p.m.")),
+        hasGap: sampleReadouts.some(text => text.endsWith("· brak wysokości")),
         cursorMoved: before !== afterKeyboard && afterKeyboard !== marker.getAttribute("d"),
         summary: document.querySelector(".dzialki-profile-summary").textContent,
         readout: document.querySelector(".dzialki-profile-readout").textContent,
@@ -160,6 +205,7 @@ try {
       };
     }).toString() + ")()");
     assert.ok(check.hasPlot && check.cursorMoved && check.range >= 53 && check.range <= 57);
+    if (fixtureMode) assert.ok(check.confirmedZero && check.hasGap, JSON.stringify(check));
     console.log(JSON.stringify({ parcel: parcelResult, slope, profile: check }));
     await evaluate(`(() => {
       for (const input of document.querySelectorAll('[data-egib-layer]:checked')) input.click();
@@ -171,8 +217,11 @@ try {
       + " && !document.querySelector('.leaflet-popup')");
     await screenshot("ukiel");
     const snapshot = await evaluate("(async () => { const { captureReportMap } = await import('/js/modules/dzialki/report-snapshot.js'); "
-      + "return (await captureReportMap(document.querySelector('.dzialki-map'),new AbortController().signal)).visiblePlanningLayers; })()", 20000);
-    assert.ok(snapshot.includes("slope"), JSON.stringify(snapshot));
+      + "const { visiblePlanningLayers, slopeStep } = await captureReportMap(document.querySelector('.dzialki-map'), new AbortController().signal); "
+      + "return { visiblePlanningLayers, slopeStep }; })()", 20000);
+    assert.ok(snapshot.visiblePlanningLayers.includes("slope"), JSON.stringify(snapshot));
+    assert.ok(Number.isInteger(snapshot.slopeStep) && snapshot.slopeStep > 0);
+    assert.match(slope.status, new RegExp("Odstęp punktów na mapie: " + snapshot.slopeStep + " m"));
     await page.command("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: out });
     await evaluate("document.querySelector('#dzialki-pdf-add-map').click()");
     await until("Boolean(document.querySelector('#dzialki-pdf-remove-map-0'))", 50000);
@@ -193,7 +242,12 @@ try {
       await wait(250);
     }
     assert.ok(pdf, "Przeglądarka nie zapisała pełnego PDF.");
-    const result = { parcel: parcelResult, slope, profile: check, snapshot, pdf, budget: budget.snapshot(), out };
+    if (fixtureMode) {
+      await evaluate("document.querySelector('.dzialki-profile-readout').scrollIntoView({block:'end'})");
+      await screenshot("profil-nizinny");
+    }
+    const result = { fixtureMode, version: APP_STAGE, parcel: parcelResult, slope, profile: check, snapshot, pdf, budget: budget.snapshot(), out };
+    if (fixtureMode) assert.deepEqual(result.budget.requests, {});
     await writeFile(join(out, "report.json"), JSON.stringify(result, null, 2));
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {

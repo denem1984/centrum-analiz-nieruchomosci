@@ -29,6 +29,32 @@ test("NMT ponawia pustą odpowiedź, dzieli siatkę na partie i odtwarza duplika
   assert.deepEqual(results, points.map(() => 105.5));
 });
 
+test("Zero jest zachowane przy dwóch bliskich odczytach nizinnych, a nie przy luce", () => {
+  const points = [[595000, 658000], [595002, 658000], [595004, 658000], [595030, 658000], [595031, 658000]];
+  const response = "658000 595031 30,658000 595030 0,658000 595004 0.5,658000 595002 0.15,658000 595000 0.0";
+  assert.deepEqual(parseHeightList(response, points), [0, 0.15, 0.5, null, 30]);
+  assert.deepEqual(parseHeightList("658000 595000 0,658000 595002 0.2", [points[0], points[1], points[1]]), [null, 0.2, 0.2]);
+  assert.deepEqual(parseHeightList(response + ",658001 595000 40", [points[0], points[1], points[2], [595000, 658001]]),
+    [null, 0.15, 0.5, 40]);
+});
+
+test("NMT rozpoznaje zero także wtedy, gdy sąsiednie odczyty trafiły do następnego żądania", async () => {
+  const points = [[595000, 658000], ...Array.from({ length: 319 }, (_, i) => [700000 + i, 658000]),
+    [595001, 658000], [595003, 658000], [595000, 658000]];
+  let requests = 0;
+  const heights = await fetchTerrainHeights(points, {
+    fetchImpl: async (url) => {
+      requests++;
+      const list = new URL(url).searchParams.get("list").split(",");
+      const result = list.map((point) => point + (point.endsWith("595001") ? " 0.1" : point.endsWith("595003") ? " 0.5" : " 0"));
+      return new Response(result.join(","));
+    },
+  });
+  assert.equal(requests, 3);
+  assert.deepEqual(heights.slice(0, 3), [0, null, null]);
+  assert.deepEqual(heights.slice(-3), [0.1, 0.5, 0]);
+});
+
 test("Profil zachowuje wierzchołki i łączną odległość", () => {
   const vertices = [{ lat: 53.77, lng: 20.43 }, { lat: 53.77, lng: 20.431 }, { lat: 53.7704, lng: 20.431 }];
   const length = pointDistance(vertices[0], vertices[1]) + pointDistance(vertices[1], vertices[2]);
@@ -55,8 +81,11 @@ test("Siatka klasyfikuje spadek w procentach i zostawia lukę przy braku próbki
 test("Raport rozróżnia włączone nachylenie od nachylenia widocznego na zapisanej mapie", () => {
   const state = { ...getDzialkiState(), terrainSlope: true };
   assert.ok(reportMapLayers(state).includes("Nachylenie terenu (%)"));
-  assert.deepEqual(reportMapLegends(state), []);
-  const [legend] = reportMapLegends(state, "", ["slope"]);
+  assert.deepEqual(reportMapLegends(state, "", [], 4), []);
+  const [legend] = reportMapLegends(state, "", ["slope"], 4);
   assert.equal(legend.rows.length, 6);
   assert.deepEqual(legend.rows[0], ["#2d7abf", "0–<2%"]);
+  assert.match(legend.notes[0], /odstęp punktów siatki wynosi 4 m/i);
+  assert.match(legend.notes[1], /rozdzielczość mapy nachylenia.*NMT/i);
+  assert.equal(reportMapLegends(state, "", ["slope"])[0].notes.length, 1);
 });

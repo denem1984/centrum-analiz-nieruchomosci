@@ -80,7 +80,9 @@ export function terrainSlope(map, L, document, status) {
       const partial = raster.painted < raster.total;
       overlay.once("load", () => {
         if (signal.aborted) return;
-        overlay.getElement().dataset.reportPlanningLayer = "slope";
+        const image = overlay.getElement();
+        image.dataset.reportPlanningLayer = "slope";
+        image.dataset.reportSlopeStep = String(grid.step);
         show(partial ? "incomplete" : "ready", "Odstęp punktów na mapie: " + grid.step + " m."
           + (partial ? " W części widoku brakuje danych." : ""));
       });

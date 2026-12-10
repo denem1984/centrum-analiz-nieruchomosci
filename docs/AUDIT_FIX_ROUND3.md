@@ -33,8 +33,8 @@ Na `a134659` uruchomiono `node scripts/gminy-browser-smoke.mjs --headed --browse
 ### Kolejność
 
 1. Właściciel odbiera zmianę źródła danych RCN przed wdrożeniem frontendu Centrum. Odbiór liczebności i median na rzeczywistych danych wymaga referencyjnych przypadków dla lokali, gruntów zabudowanych i niezabudowanych.
-2. Centrum: #94 → #95 → #98 → #96 → #97 → #99. PR #98 jest oparty na gałęzi #95. Po scaleniu #95 trzeba sprawdzić bazę #98 i w razie potrzeby przepiąć ją na `main`. PR #77 jest zamknięty.
-3. Przy łączeniu zachować obie grupy zmian w `DECISIONS.md` i `docs/PROJECT_STATE.md`. W `scripts/rcn-browser-smoke.mjs` zachować asercje klas stawek oraz sprawdzenie CSP. Próba w osobnym katalogu pokazała 269/269 testów w 3,24 s. Test dymka potrzebuje co najmniej trzech stawek w badanym miesiącu, aby narysować punkt. Po takim dopasowaniu fikstury Edge pokazał dymek i zero zgłoszeń CSP. Cały scenariusz zatrzymał się na końcowej asercji przez `CDP Fetch.fulfillRequest: Invalid InterceptionId`. Przed scaleniem #97 trzeba dopasować fiksturę i sprawdzić obsługę anulowanego przechwycenia.
+2. Właściciel zatwierdził kolejność #94 → #95 → #98 → #96 → #97 → #99. Po #95 zmieniono bazę #98 na `main`. PR #98 zachował te same siedem plików. PR #77 jest zamknięty.
+3. Rozwiązanie konfliktów w dokumentacji zachowuje ustalenia wszystkich etapów. W #97 zachowano asercje klas stawek i sprawdzenie CSP, a fikstura dostarcza co najmniej trzy stawki w badanym miesiącu. Test oznacza `Invalid InterceptionId` jako spodziewane wyłącznie po potwierdzeniu anulowania tego samego żądania. Pełny test RCN w Edge po rozwiązaniu konfliktów przeszedł w lokalnym trybie Report-Only, bez zgłoszeń CSP i bez ruchu zewnętrznego. [Wyniki RCN i CSP](../reports/csp-naglowki.md).
 4. CSP na Renderze pozostaje w trybie Report-Only. Po decyzji o wdrożeniu powtórzyć odczyt produkcyjnych nagłówków i udokumentować wyniki RCN na rzeczywistych aktach.
 
 [Stan projektu](PROJECT_STATE.md) · [Przewodnik odbioru](REVIEW_GUIDE.md).

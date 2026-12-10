@@ -1,9 +1,10 @@
 # Stan projektu — Centrum Analiz Nieruchomości
 
-Wersja Centrum: 2026.12.04
+Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Aktualny stan
 
+- Właściciel zatwierdził etap F2. W [#99](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/99) potwierdzono warunkowe zachowanie wysokości 0 m, krok próbkowania w PDF i percentyle Gmin. [Wyniki i ograniczenia](../reports/audyt-f2.md).
 - Lokalna próba wymuszenia CSP przeszła przez moduły i próby eksportów. Wykazała ograniczenie dla zapisanych Narzędzi HTML oraz potrzebę dostępu HTTPS do odkrywanych usług WMS. Render pozostaje w trybie Report-Only. [Wyniki i ograniczenia](../reports/csp-naglowki.md) · [Instrukcja ustawień](hosting-headers.md).
 
 - 5 grudnia 2026 stan kodu audytowanego na main to `f5f7bcc`. Render wcześniej potwierdził ręczne wdrożenie tej rewizji, a odczyt siedmiu publicznych plików potwierdził zgodność z Git. Auto-Deploy był wyłączony przy wdrożeniu. Produkcyjny CSP pracuje w trybie Report-Only. [Opublikowana aplikacja](https://centrum-analiz-nieruchomosci.onrender.com/#/start).
