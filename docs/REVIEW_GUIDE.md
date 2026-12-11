@@ -2,11 +2,13 @@
 
 ## Rewizja i zakres
 
+[Aktualny raport dla Claude’a](AUDIT_DEPLOYMENT_2026-12-11.md) opisuje wdrożenie `647d0e6`, odbiór na Renderze i otwarte sprawdzenia. Historyczna macierz niżej odnosi się do próby dla `f5f7bcc`.
+
 Wyjściową rewizją wcześniejszego audytu był `988bcdb` z PR #70. Nowy [pakiet audytu](AUDIT_PACKAGE.md) opisuje stan main i Render `f5f7bcc`, dowody z 5 grudnia 2026, wyniki wcześniejszych prób i sprawy bez rozstrzygającego dowodu. Recenzent bez sieci może uruchomić testy Node oraz otworzyć pliki i zrzuty z ZIP-a. Repozytorium i ZIP mają rozdzielne wersjonowanie. [Stan projektu](PROJECT_STATE.md).
 
 | Zmiana | PR i przedmiot odbioru |
 |---|---|
-| A | [#77](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/77) — kwalifikacja stawek i wspólna lista do analizy. Oczekuje na rzeczywisty akt wieloskładnikowy. |
+| A | [#77](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/77) — kwalifikacja stawek i wspólna lista do analizy. Zamknięto. Zakres frontendu przejął [#95](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/95). |
 | B | [#78](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/78) — widoczność i przewijanie popupów. Scalono i wdrożono. |
 | C | [#79](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/79) — CSP Report-Only i kontrola wstawianej treści. Scalono i wdrożono. |
 | G1 | [#80](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/80) — cele dotykowe Startu i nawigacji. Scalono i wdrożono. |

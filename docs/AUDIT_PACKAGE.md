@@ -1,5 +1,7 @@
 # Pakiet do niezależnego audytu Centrum Analiz Nieruchomości
 
+[Raport uzupełniający dla kodu 647d0e6 i odbioru na Renderze z 11 grudnia](AUDIT_DEPLOYMENT_2026-12-11.md).
+
 Stan pomiaru 5 grudnia 2026. Punktem odniesienia jest poprzedni audyt `988bcdb` (PR #70). Kod oceniany w tym pakiecie to `f5f7bcce82f4941810054d72309e58ee5c35f725`. [Poprzedni przewodnik odbioru](REVIEW_GUIDE.md).
 
 ## 1. Stan i historia
