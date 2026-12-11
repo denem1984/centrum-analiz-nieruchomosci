@@ -20,6 +20,7 @@ test("warstwy GUGiK używają WMS Raster dla HD i siatki WMTS EPSG:3857 dla stan
   assert.equal(high.options.crs.code, "EPSG:3857");
   assert.equal(high.options.version, "1.1.1");
   assert.equal(high.options.format, "image/png");
+  assert.equal(high.options.crossOrigin, "anonymous");
   assert.equal(standard.options.maxNativeZoom, 19);
   assert.equal(standard.options.crossOrigin, "anonymous");
   assert.equal(standard.options.maxZoom, 19);
