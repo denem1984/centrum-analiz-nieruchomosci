@@ -157,8 +157,9 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     publish(progress, "progress");
     render();
     try {
-      const { message, state = "success" } = await operation(publish);
-      publish(message, state);
+      const result = await operation(publish);
+      publish(result.message, result.state ?? "success");
+      return result;
     } catch {
       publish(failure, "error");
     } finally {
@@ -166,20 +167,70 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       if (!lifetime.signal.aborted) render();
     }
   }
+  async function readEntry(input, signal) {
+    const { location } = verification.get();
+    const point = location?.kind === "adres" ? location.point : null;
+    const addressPoint = point?.role === "address" ? { lat: point.lat, lng: point.lon } : undefined;
+    const parcel = await readParcel({ ...input, addressPoint, signal });
+    signal.throwIfAborted();
+    return parcel && { ...parcel, addressContext: parcel.matchesAddress ? encodeContext(location).encoded : null };
+  }
+
+  function storeEntry(entry) {
+    const existing = parcels.findIndex(item => item.id === entry.id);
+    if (existing >= 0) parcels[existing] = entry;
+    else parcels.push(entry);
+  }
+
   function addParcel(input) {
     return run("Pobieranie danych działki do raportu…", async () => {
-      const { location } = verification.get();
-      const point = location?.kind === "adres" ? location.point : null;
-      const addressPoint = point?.role === "address" ? { lat: point.lat, lng: point.lon } : undefined;
-      const parcel = await readParcel({ ...input, addressPoint, signal: lifetime.signal });
-      lifetime.signal.throwIfAborted();
+      const parcel = await readEntry(input, lifetime.signal);
       if (!parcel) return { message: "Nie znaleziono działki w tym miejscu.", state: "warning" };
-      const entry = { ...parcel, addressContext: parcel.matchesAddress ? encodeContext(location).encoded : null };
-      const existing = parcels.findIndex(item => item.id === parcel.id);
-      if (existing >= 0) parcels[existing] = entry;
-      else parcels.push(entry);
+      storeEntry(parcel);
       return { message: "Działka " + parcel.id + " jest na liście raportu." };
     }, "Nie udało się pobrać działki do raportu. Spróbuj ponownie.", true);
+  }
+
+  async function addParcelList(entries, { resolve, select, onProgress, signal }) {
+    const result = await run("Pobieranie działek z listy…", async () => {
+      const batchSignal = AbortSignal.any([lifetime.signal, signal]);
+      const results = [];
+      const existing = new Set(parcels.map(parcel => parcel.id));
+      onProgress(0);
+      // Bound the number of simultaneous parcel and enrichment requests.
+      const batchSize = 3;
+      for (let start = 0; start < entries.length; start += batchSize) {
+        batchSignal.throwIfAborted();
+        const batch = await Promise.all(entries.slice(start, start + batchSize).map(async entry => {
+          try {
+            let selection = await resolve(entry, batchSignal);
+            if (!selection) return { id: entry.id, state: "missing" };
+            if (existing.has(entry.id)) return { id: entry.id, state: "existing", selection };
+            const parcel = await readEntry({
+              selection,
+              onEgib: egib => { selection = { ...selection, egib, egibState: egib ? "ready" : "error" }; },
+            }, batchSignal);
+            if (parcel?.id === entry.id) return { id: entry.id, state: "added", selection, parcel };
+          } catch {
+            batchSignal.throwIfAborted();
+          }
+          return { id: entry.id, state: "error" };
+        }));
+        batchSignal.throwIfAborted();
+        for (const { id, state, selection, parcel } of batch) {
+          if (selection && !select(selection)) {
+            results.push({ id, state: "error" });
+            continue;
+          }
+          if (parcel) storeEntry(parcel);
+          results.push({ id, state });
+        }
+        onProgress(results.length);
+      }
+      const accepted = results.filter(({ state }) => state === "added" || state === "existing").length;
+      return { results, message: "Działki z listy ujęte w raporcie: " + accepted + "." };
+    }, "Nie udało się dokończyć importu działek.");
+    return result?.results;
   }
   function addSnapshot() {
     const mapNode = getMapNode();
@@ -209,7 +260,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   }
   const unsubscribe = verification.subscribe(renderUnit);
   render();
-  return { refresh: render, addParcel, addSnapshot, cleanup() {
+  return { refresh: render, addParcel, addParcelList, addSnapshot, cleanup() {
     lifetime.abort();
     unsubscribe();
     hideMapNotice();
