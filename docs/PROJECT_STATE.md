@@ -22,7 +22,7 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 - Oferty scalono w kolejności [#5 backendu](https://github.com/denem1984/Analizator-cen-ofertowych/pull/5) jako `7993b63`, [#100 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/100) jako `0fd7585`.
 - Poprawkę położenia działek z [PR #101](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/101) scalono jako `ca88665`.
-- Do odbioru jest zapis wczytanych zdjęć w PDF Analizy działki. [Wyniki i sposób sprawdzenia](../reports/ortofoto-hd-w-pdf.md).
+- Do odbioru jest zapis wczytanych zdjęć w PDF Analizy działki w [PR #102](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/102). [Wyniki i sposób sprawdzenia](../reports/ortofoto-hd-w-pdf.md).
 
 - [Naprawy po audycie f5f7bcc](AUDIT_FIX_ROUND3.md) zawierają wyniki odbioru lokalnego. [Kontrakt zakresu ceny RCN](api-rcn-fields.md) opisuje pola potrzebne przy odbiorze rzeczywistych aktów. PR #77 zamknięto bez scalania.
 - [#97](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/97) — pełny lokalny test RCN w Edge zaliczony na gałęzi i w zestawieniu z #95 oraz #98 w obu trybach CSP. [Wynik i odtworzenie](../reports/csp-naglowki.md).
