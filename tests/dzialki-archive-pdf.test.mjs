@@ -80,7 +80,7 @@ test("obraz PDF przycina oba gotowe podkłady i zapisuje je przed animacją Leaf
   }
   function pane(side, children) {
     const layer = {
-      children, matches: () => false, querySelectorAll: () => children,
+      children, matches: () => false, querySelectorAll: () => children, classList: { contains: () => false },
       style: { opacity: "0.8" },
     };
     return {

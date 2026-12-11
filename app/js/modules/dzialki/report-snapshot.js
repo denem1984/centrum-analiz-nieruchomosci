@@ -1,3 +1,5 @@
+import { HD_ORTHO_LAYER_CLASS } from "../../location/imagery.js";
+
 const TILE_SELECTOR = "img.leaflet-tile, canvas.leaflet-tile, img.dzialki-slope-image";
 const LABEL_SELECTOR = ".dzialki-egib-label-icon span, .leaflet-tooltip, .leaflet-control-scale-line";
 
@@ -93,12 +95,14 @@ function collectMapElements(mapNode, frame, split) {
   panes.sort((a, b) => z(a) - z(b));
   for (const pane of panes) {
     const side = pane.dataset.archiveSide;
+    const base = Boolean(side) || pane.classList.contains("leaflet-tile-pane");
     const clip = split === null || !side ? null : side === "left"
       ? { x: 0, width: split }
       : { x: split, width: frame.width - split };
     const layers = [...pane.children].sort((a, b) => z(a) - z(b));
     for (const layer of layers) {
       const groupOpacity = Number(defaultView.getComputedStyle(layer).opacity);
+      const highOrtho = base && layer.classList.contains(HD_ORTHO_LAYER_CLASS);
       if (!groupOpacity) continue;
       const elements = layer.matches(TILE_SELECTOR + ", svg, " + LABEL_SELECTOR)
         ? [layer] : [...layer.querySelectorAll(TILE_SELECTOR + ", svg, " + LABEL_SELECTOR)];
@@ -112,15 +116,15 @@ function collectMapElements(mapNode, frame, split) {
         // Export the finished drawing at the layer opacity, even before the animation frame is painted.
         const readyMpzp = node.localName === "canvas" && node.dataset.reportPlanningLayer === "mpzp"
           && node.dataset.tileState === "loaded" && node.dataset.planningPending !== "true";
-        const readyArchive = side && node.matches(TILE_SELECTOR) && node.classList.contains("leaflet-tile-loaded");
-        const opacity = node === layer || readyMpzp || readyArchive ? groupOpacity : groupOpacity * Number(computed.opacity);
+        const readyBase = base && node.matches(TILE_SELECTOR) && node.classList.contains("leaflet-tile-loaded");
+        const opacity = node === layer || readyMpzp || readyBase ? groupOpacity : groupOpacity * Number(computed.opacity);
         if (node.matches(TILE_SELECTOR)) {
           const slopeReady = node.classList.contains("dzialki-slope-image") && node.complete && node.naturalWidth;
           if (!slopeReady && !node.classList.contains("leaflet-tile-loaded")) continue;
           items.push({ kind: "tile", node, opacity, bounds, source: node.currentSrc || node.src,
             filter: computed.filter, planningLayer: node.dataset.reportPlanningLayer,
             slopeStep: Number(node.dataset.reportSlopeStep),
-            clip, base: Boolean(side) || pane.classList.contains("leaflet-tile-pane") });
+            clip, base, highOrtho });
         } else if (node.localName === "svg") {
           const vector = node.cloneNode(true);
           // XMLSerializer supplies the namespace. A second xmlns from setAttribute can make the SVG undecodable.
@@ -180,6 +184,20 @@ function planningCoverage(document, frame) {
   return { draw, visibleLayers };
 }
 
+function hasTilePixels(probe, image) {
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  if (!width || !height) return false;
+  probe.canvas.width = width;
+  probe.canvas.height = height;
+  probe.drawImage(image, 0, 0);
+  const { data } = probe.getImageData(0, 0, width, height);
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] !== 0) return true;
+  }
+  return false;
+}
+
 export async function captureReportMap(mapNode, signal) {
   const document = mapNode.ownerDocument;
   const frame = mapNode.getBoundingClientRect();
@@ -202,6 +220,8 @@ export async function captureReportMap(mapNode, signal) {
   const imageSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
   let baseCount = 0;
   let missing = 0;
+  let blankOrtho = 0;
+  let orthoProbe;
   for (let i = 0; i < items.length; i += 8) {
     const batch = items.slice(i, i + 8);
     const images = await Promise.all(batch.map(async item => {
@@ -231,6 +251,13 @@ export async function captureReportMap(mapNode, signal) {
       } else if (image) {
         ctx.save();
         try {
+          if (item.highOrtho) {
+            orthoProbe ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+            if (!hasTilePixels(orthoProbe, image)) {
+              blankOrtho += 1;
+              continue;
+            }
+          }
           if (item.clip) {
             ctx.beginPath();
             ctx.rect(item.clip.x, 0, item.clip.width, frame.height);
@@ -253,7 +280,8 @@ export async function captureReportMap(mapNode, signal) {
     ctx.fillRect(split - 0.5, 0, 1, frame.height);
   }
   if (popup) drawPopup(ctx, popup);
-  if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
+  if (blankOrtho) notices.push("Ortofotomapa GUGiK HD – kafelki bez obrazu: " + blankOrtho + ".");
+  else if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
   if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
   const visiblePlanningLayers = coverage.visibleLayers();
   const slopeStep = visiblePlanningLayers.includes("slope")

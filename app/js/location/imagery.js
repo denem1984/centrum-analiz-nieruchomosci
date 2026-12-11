@@ -1,5 +1,6 @@
 export const ORTHO_WMS = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/";
 export const STANDARD_ORTHO_WMTS = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution";
+export const HD_ORTHO_LAYER_CLASS = "gugik-ortho-hd";
 export const ORTHO_INDEX = ORTHO_WMS + "SkorowidzeWgAktualnosci";
 export const ESRI_MAP = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer";
 export const ESRI_TILES = ESRI_MAP + "/tile/{z}/{y}/{x}";
@@ -29,7 +30,10 @@ export function createOrthoLayer(L, id, maxZoom = 22) {
       crossOrigin: "anonymous", attribution: GUGIK_ATTRIBUTION });
   }
   const options = orthoWmsOptions(id, maxZoom);
-  return L.tileLayer.wms(ORTHO_WMS + PHOTO_BASES[id].endpoint, { ...options, crs: L.CRS?.EPSG3857, uppercase: true });
+  // Reuse the displayed tile in PDF without a second, CORS-enabled download.
+  return L.tileLayer.wms(ORTHO_WMS + PHOTO_BASES[id].endpoint, {
+    ...options, crs: L.CRS?.EPSG3857, uppercase: true, crossOrigin: "anonymous", className: HD_ORTHO_LAYER_CLASS,
+  });
 }
 
 const indexLayerName = /^SkorowidzeOrtofotomapy(?:20\d{2}|Starsze)$/;
