@@ -4,10 +4,11 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Aktualny stan
 
+- 11 grudnia 2026 ręcznie opublikowano rewizję `647d0e6`. Auto-Deploy jest wyłączony, CSP jest w trybie Report-Only. Odbiór w Edge potwierdził 6 ofert komercyjnych dla Pisza przy 30 km, położenie numeru działki w Rucianem-Nidzie i PDF Olsztyna z 20/20 kafelkami HD. [Aktualny raport dla Claude’a](AUDIT_DEPLOYMENT_2026-12-11.md) · [Render](https://centrum-analiz-nieruchomosci.onrender.com/#/start).
+
 - Właściciel zatwierdził etap F2. W [#99](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/99) potwierdzono warunkowe zachowanie wysokości 0 m, krok próbkowania w PDF i percentyle Gmin. [Wyniki i ograniczenia](../reports/audyt-f2.md).
 - Lokalna próba wymuszenia CSP przeszła przez moduły i próby eksportów. Wykazała ograniczenie dla zapisanych Narzędzi HTML oraz potrzebę dostępu HTTPS do odkrywanych usług WMS. Render pozostaje w trybie Report-Only. [Wyniki i ograniczenia](../reports/csp-naglowki.md) · [Instrukcja ustawień](hosting-headers.md).
 
-- 5 grudnia 2026 stan kodu audytowanego na main to `f5f7bcc`. Render wcześniej potwierdził ręczne wdrożenie tej rewizji, a odczyt siedmiu publicznych plików potwierdził zgodność z Git. Auto-Deploy był wyłączony przy wdrożeniu. Produkcyjny CSP pracuje w trybie Report-Only. [Opublikowana aplikacja](https://centrum-analiz-nieruchomosci.onrender.com/#/start).
 - [#91](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/91) został wdrożony. Testy przy dworcu w Olsztynie potwierdziły przeznaczenie terenu, a przy ratuszu poprawny stan pustej odpowiedzi RU po ponowieniu.
 - [#90](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/90) został wdrożony. Edge potwierdził siedem domyślnie zwiniętych grup warstw i precyzyjny zoom w Analizie działki i Podobnych.
 - [#71](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/71) i [#76](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/76) są scalone. Test w Edge nad Ukielem potwierdził nachylenie, profil i zapis mapy z legendą. Potwierdzenie pojawiło się na mapie i nie trafiło do PDF.
@@ -22,7 +23,7 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 - Oferty scalono w kolejności [#5 backendu](https://github.com/denem1984/Analizator-cen-ofertowych/pull/5) jako `7993b63`, [#100 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/100) jako `0fd7585`.
 - Poprawkę położenia działek z [PR #101](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/101) scalono jako `ca88665`.
-- Do odbioru jest zapis wczytanych zdjęć w PDF Analizy działki w [PR #102](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/102). [Wyniki i sposób sprawdzenia](../reports/ortofoto-hd-w-pdf.md).
+- Właściciel odebrał produkcyjny zapis wczytanych zdjęć HD do PDF. [PR #102](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/102). [Wyniki i sposób sprawdzenia](../reports/ortofoto-hd-w-pdf.md).
 
 - [Naprawy po audycie f5f7bcc](AUDIT_FIX_ROUND3.md) zawierają wyniki odbioru lokalnego. [Kontrakt zakresu ceny RCN](api-rcn-fields.md) opisuje pola potrzebne przy odbiorze rzeczywistych aktów. PR #77 zamknięto bez scalania.
 - [#97](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/97) — pełny lokalny test RCN w Edge zaliczony na gałęzi i w zestawieniu z #95 oraz #98 w obu trybach CSP. [Wynik i odtworzenie](../reports/csp-naglowki.md).

@@ -1,5 +1,7 @@
 # Naprawy po audycie f5f7bcc
 
+[Odbiór Rendera z 11 grudnia i aktualne sprawdzenia dla Claude’a](AUDIT_DEPLOYMENT_2026-12-11.md).
+
 Stan po odbiorze F2 i powtórzeniu pełnego testu Gmin 9 grudnia 2026 r. Audyt dotyczył `f5f7bcc`, a bazą prób łączenia poprawek był `1ffcf70`. [Materiały audytu](AUDIT_PACKAGE.md).
 
 | Ustalenie | Wynik i ograniczenie | Zmiana |
