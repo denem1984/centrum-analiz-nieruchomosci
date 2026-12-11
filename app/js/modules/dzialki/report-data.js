@@ -1,3 +1,4 @@
+import { parcelParts } from "../../location/shared.js";
 import { buildMapClickFeatureInfoUrl } from "./egib-layers.js";
 import { parseKiegFeatureInfo, readKiegParcelId, interiorPoint, parcelContainsPoint } from "./egib.js";
 import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRows } from "../../location/property-verification.js";
@@ -25,7 +26,7 @@ const POG_SYMBOLS = [
   ["SK", "komunikacyjna"],
 ];
 
-export async function collectReportParcel({ selection, point, addressPoint, signal, fetchImpl = globalThis.fetch }) {
+export async function collectReportParcel({ selection, point, addressPoint, signal, onEgib, fetchImpl = globalThis.fetch }) {
   const api = createSearchApi({ fetchImpl, timeoutMs: 20000, retries: 0 });
   let id = selection?.parcel?.id;
   let xml;
@@ -34,10 +35,10 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
     id = readKiegParcelId(xml);
     if (!id) return null;
   }
-  const match = /^(\d{6}_\d\.\d{4})\.([\dA-Za-z/.-]{1,32})$/.exec(id);
-  if (!match) throw new Error("Nieprawidłowy identyfikator działki.");
+  const parts = parcelParts(id);
+  if (!parts) throw new Error("Nieprawidłowy identyfikator działki.");
 
-  const record = selection?.geometry ? null : await api.parcel(match[1], match[2], { signal }).catch(() => null);
+  const record = selection?.geometry ? null : await api.parcel(parts.districtId, parts.number, { signal }).catch(() => null);
   signal?.throwIfAborted();
   const found = record?.id === id ? record : null;
   const geometry = selection?.geometry ?? found?.geometry;
@@ -51,6 +52,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
       : { incomplete: true },
   ]);
   signal?.throwIfAborted();
+  onEgib?.(egib);
   const plan = (planning.plans ?? []).filter(Boolean).map(item => [item.tytul, item.uchwala, item.status, item.obowiazujeOd || item.data,
     item.zone && "W punkcie: " + item.zone].filter(Boolean).join(" · "));
   if (planning.mpzp?.nazwaAktu && !(planning.plans ?? []).some(item => item?.tytul?.trim() === planning.mpzp.nazwaAktu.trim())) {
@@ -78,7 +80,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
       ["Powiat", selection?.countyName || names.countyName],
       ["Gmina", selection?.communeName || names.communeName],
       ["Obręb", selection?.region?.name || names.regionName],
-      ["Numer działki", selection?.parcel.number || match[2]],
+      ["Numer działki", selection?.parcel.number || parts.number],
       ["Powierzchnia", area],
       ["Grupa rejestrowa", [egib?.group, egib?.groupDescription].filter(Boolean).join(" - ")],
       ["Klasoużytki", egib?.classUse?.map(item => [item.code, item.description].filter(Boolean).join(" - ")).join(", ")],

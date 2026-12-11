@@ -633,6 +633,18 @@ export function mountEgibLayers(container, options = {}) {
     return layer;
   }
 
+  function fitSelections(ids) {
+    const bounds = leaflet.latLngBounds([]);
+    for (const id of ids) {
+      const entry = selected.get(id);
+      if (entry) bounds.extend(entry.layer.getBounds());
+    }
+    if (bounds.isValid()) {
+      map.closePopup();
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 20, animate: false });
+    }
+  }
+
   function updateSearchSelection(selection) {
     const id = String(selection?.parcel?.id ?? "");
     const entry = selected.get(id);
@@ -874,6 +886,8 @@ export function mountEgibLayers(container, options = {}) {
     attach,
     cleanup,
     addSearchSelection,
+    addSelected,
+    fitSelections,
     updateSearchSelection,
     restoreSelections,
     refreshAppearance,

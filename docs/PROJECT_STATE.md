@@ -21,6 +21,8 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
+- Hurtowy import działek do mapy i PDF z [PR #105](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/105) działa na Renderze w rewizji `5282c02`. [Wyniki i instrukcja odbioru](../reports/dzialki-import-listy.md).
+
 - Do odbioru jest rozdzielenie trzech statusów POG i zapasowe strefy z opublikowanego GML. [Odbiór lokalny i źródła](../reports/pog-statusy.md).
 
 - Oferty scalono w kolejności [#5 backendu](https://github.com/denem1984/Analizator-cen-ofertowych/pull/5) jako `7993b63`, [#100 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/100) jako `0fd7585`.

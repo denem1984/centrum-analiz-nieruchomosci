@@ -100,7 +100,7 @@ export function buildMpzpInfoUrl(latlng, teryt = null) {
     + "lat=" + latlng.lat + "&lon=" + latlng.lng;
 }
 export function buildDzinfoUrl(parcelId) {
-  if (!/^\d{6}_\d\.\d{4}\.[0-9A-Za-z./-]{1,32}$/.test(parcelId ?? "")) throw new TypeError("Nieprawidłowy identyfikator działki.");
+  if (!/^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?[0-9A-Za-z./-]{1,32}$/.test(parcelId ?? "")) throw new TypeError("Nieprawidłowy identyfikator działki.");
   const url = new URL(BACKENDS.Dzialki.baseUrl + "/api/dzinfo");
   url.searchParams.set("id", parcelId);
   return url.toString();
