@@ -1,4 +1,5 @@
 import { safePlanningHref } from "./planning-services.js";
+import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
 function line(document, container, label, value) {
@@ -20,17 +21,30 @@ function link(document, container, label, value) {
 }
 
 export function renderMpzp(document, container, data) {
-  const plans = Array.isArray(data?.plans) ? data.plans : [];
+  const plans = Array.isArray(data?.plans) ? data.plans.filter(Boolean) : [];
   const details = data?.mpzp;
   if (!plans.length && !details) {
     if (data?.municipalEmpty) line(document, container, "", "Gminny WMS nie wskazał planu w klikniętym punkcie.");
     return false;
   }
   const links = [];
+  const pointZones = new Set(plans.map(plan => text(plan.zone).trim()).filter(Boolean));
+  const parcelZones = new Set();
+  for (const zone of Array.isArray(details?.strefy) ? details.strefy : []) {
+    if (!zone) continue;
+    const label = [zone.etykieta, zone.opis].map(value => text(value).trim()).filter(Boolean).join(" – ");
+    if (label) parcelZones.add(label);
+    links.push({ label: ["Ustalenia szczegółowe", zone.etykieta].filter(Boolean).join(" – "), href: zone.ustalenia });
+  }
+  for (const zone of pointZones) line(document, container, "Oznaczenie w punkcie", zone);
+  for (const zone of parcelZones) line(document, container, "Oznaczenie zwrócone dla działki", zone);
+  if (!pointZones.size && !parcelZones.size) {
+    line(document, container, "", "Źródło nie zwróciło oznaczenia terenu.");
+    renderMpzpDrawing(document, container, data.geometry, data.drawingSource, data.drawingOptions);
+  }
   for (const plan of plans) {
     line(document, container, "MPZP", plan.tytul || "plan miejscowy");
     line(document, container, "Uchwała", plan.uchwala);
-    line(document, container, "Przeznaczenie we wskazanym punkcie", plan.zone);
     line(document, container, "Status", plan.status);
     if (plan.data && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
     line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
@@ -40,10 +54,6 @@ export function renderMpzp(document, container, data) {
     if (!plans.length) line(document, container, "MPZP", details.nazwaAktu || "plan miejscowy");
     line(document, container, "Uchwała nr", details.numerUchwaly);
     line(document, container, "Data uchwały", details.dataUchwaly);
-    for (const zone of Array.isArray(details.strefy) ? details.strefy : []) {
-      line(document, container, "Przeznaczenie na działce", [zone.etykieta, zone.opis].filter(Boolean).join(" – "));
-      links.push({ label: ["Ustalenia szczegółowe", zone.etykieta].filter(Boolean).join(" – "), href: zone.ustalenia });
-    }
     for (const [key, label] of [["legenda", "Legenda"], ["uchwala", "Uchwała"], ["rysunek", "Rysunek"], ["gml", "GML"]]) {
       links.push({ label, href: details.linki?.[key] });
     }

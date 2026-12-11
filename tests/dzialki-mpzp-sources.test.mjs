@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { communesAt, registeredMapUrl, municipalUrl, municipalPlans, nationalPointPlans } from "../app/js/modules/dzialki/mpzp-municipal.js";
+import { mpzpDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
+import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
+import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { loadMpzp, buildPlanningGetMapUrl } from "../app/js/modules/dzialki/planning-services.js";
 
 test("rysunek na granicy uwzględnia wszystkie gminy z przecinającej kafel geometrii PRG", async () => {
@@ -102,4 +105,50 @@ test("punkt MPZP dostaje strefę z zarejestrowanego WMS, a poprawna pusta odpowi
   assert.deepEqual(missing, { plans: [], mpzp: null, incomplete: false, municipalEmpty: true });
   assert.equal(calls.some(url => url.includes("vmpzp.igeomap.pl")), false);
   assert.throws(() => nationalPointPlans("<html><body></body></html>"));
+});
+
+
+test("symbole MPZP dla punktu i działki są widoczne nad uchwałą i zachowują zakres", () => {
+  const { document } = createFakeDom();
+  const root = document.createElement("div");
+  renderMpzp(document, root, {
+    plans: [{ tytul: "Plan testowy", zone: "3U – Usługi" }, { tytul: "Ten sam teren", zone: "3U – Usługi" }],
+    mpzp: { strefy: [{ etykieta: "2MN", opis: "Mieszkania" }, { etykieta: "1KD", opis: "Droga" }] },
+  });
+  assert.deepEqual(root.children.slice(0, 3).map(row => row.textContent), [
+    "Oznaczenie w punkcie: 3U – Usługi",
+    "Oznaczenie zwrócone dla działki: 2MN – Mieszkania",
+    "Oznaczenie zwrócone dla działki: 1KD – Droga",
+  ]);
+  assert.match(root.children[3].textContent, /Plan testowy/);
+  assert.equal(root.querySelector("details"), null);
+});
+
+test("metadane gminy nie zatrzymują odczytu symbolu w popupie działki", async () => {
+  const result = await loadMpzp({ lat: 53, lng: 17 }, "998877_2.0001.12/3", {
+    includeDrawing: true,
+    async fetchImpl(address) {
+      const url = new URL(address);
+      if (url.pathname === "/api/mpzp-gmina-info") return Response.json({ plans: [{ tytul: "Plan testowy" }] });
+      if (url.pathname === "/api/dzinfo") return Response.json({ mpzp: null });
+      assert.equal(url.hostname, "mapy.geoportal.gov.pl");
+      return new Response("<table><tr><th>Nazwa MPZP</th><th>Oznaczenie</th></tr><tr><td>Plan testowy</td><td>3U</td></tr></table>");
+    },
+  });
+  assert.equal(result.plans[0].zone, "3U");
+});
+
+test("podgląd MPZP przekazuje dokładny URL WMS, a obrys i raster mają wspólny układ", () => {
+  const ring = [[-0.01,-0.01],[0.01,-0.01],[0.01,0.01],[-0.01,0.01],[-0.01,-0.01]];
+  const geometry = { type: "Polygon", coordinates: [ring] };
+  const drawing = mpzpDrawing(geometry, { endpoint: "https://wms.example.com/mpzp", crs: "EPSG:4326",
+    layers: ["app.RysunkiAktuPlanowania.MPZP", "lin"] });
+  assert.equal(drawing.url, "https://wms.example.com/mpzp?service=WMS&request=GetMap&layers=app.RysunkiAktuPlanowania.MPZP&styles=&format=image%2Fpng&transparent=true&version=1.1.1&width=620&height=420&srs=EPSG%3A4326&bbox=-0.025095238095238098%2C-0.017%2C0.025095238095238098%2C0.017");
+  assert.match(drawing.outline, /^M186\.47 333\.53 L433\.53 333\.53 L433\.53 86\.47/);
+  const local = mpzpDrawing({ type: "MultiPolygon", coordinates: [[ring], [ring]] });
+  const url = new URL(local.url);
+  assert.equal(url.searchParams.get("srs"), "EPSG:3857");
+  assert.equal(url.searchParams.get("layers"), "raster");
+  assert.equal((local.outline.match(/M/g) ?? []).length, 2);
+  assert.equal(mpzpDrawing(null), null);
 });

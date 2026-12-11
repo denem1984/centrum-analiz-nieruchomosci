@@ -105,7 +105,7 @@ try {
     if(args[2])assert.ok(outcome.pixels>0);
     if(["municipal","city-service"].includes(mode))assert.equal(outcome.source,"WMS gminny");
     if(mode==="transparent")assert.match(outcome.source,/WMS gminny/);
-    if(!args[2])assert.match(outcome.popup,/Przeznaczenie we wskazanym punkcie/);
+    if(!args[2])assert.match(outcome.popup,/Oznaczenie w punkcie/);
   }
   console.log("Sprawdzono rysunek, popup i obraz raportu:",out);
 } finally {

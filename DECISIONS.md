@@ -466,3 +466,7 @@ Mapę HD wczytujemy z CORS i używamy jej gotowych obrazów w zapisie PDF. Zapis
 ## D79 — Import listy działek (2026-12-11)
 
 W Analizie działki wklejenie pełnych identyfikatorów zaznacza potwierdzone geometrie i dodaje je do szkicu PDF. Import korzysta z istniejącego zapytania ULDK i obsługuje wynik częściowy. Wspólna lokalizacja Startu zachowuje dotychczasową wartość. [Zakres i odbiór](reports/dzialki-import-listy.md).
+
+## D80 — Oznaczenia i rysunek planu w popupie działki (2026-12-11)
+
+W pop-upie planu miejscowego oznaczenia ze źródeł punktowych i z danych działki są widoczne nad uchwałą. Przy braku oznaczenia użytkownik może otworzyć fragment rysunku z obrysem działki. [Wyniki i odbiór](reports/mpzp-oznaczenia-popup.md).
