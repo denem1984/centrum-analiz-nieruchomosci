@@ -82,7 +82,7 @@ try {
   const payload = JSON.stringify({ geometry, drawingSource: source, plans: [{ tytul: "Plan testowy" }] });
   await evaluate('(async()=>{const {renderMpzp}=await import("/js/modules/dzialki/planning-popup.js");'
     + 'const {mapPopupOptions,fitOpenMapPopup}=await import("/js/location/map-popup.js");'
-    + 'const map=L.map("map").setView([53,17],16);fitOpenMapPopup(map);const data=' + payload + ';'
+    + 'const map=L.map("map").setView([53,17],16);fitOpenMapPopup(map,{resizable:true});window.resizeTestMap=map;const data=' + payload + ';'
     + 'const root=document.createElement("section");root.className="dzialki-planning-popup";'
     + 'const show=(d)=>{root.replaceChildren();renderMpzp(document,root,d); return root.textContent;};'
     + 'window.mpzpPreview=()=>show(data);const summary=show({...data,plans:[{tytul:"Plan testowy",zone:"3U – Usługi"}],'
@@ -103,8 +103,55 @@ try {
   await waitFor('(()=>{const popup=document.querySelector(".leaflet-popup"),map=document.querySelector("#map");'
     + 'return popup.getBoundingClientRect().top>=map.getBoundingClientRect().top+7;})()');
   await screenshot("02-rysunek-i-obrys.png");
-  await writeFile(join(out, "wynik.json"), JSON.stringify({ symbols, drawing: drawing.url, requests, publicRaster: Boolean(publicData) }, null, 2));
-  console.log("PASS symbole przed uchwałą, rysunek i obrys, jeden odczyt na żądanie. " + out);
+  const countBlue = async () => await evaluate("(async () => {"
+    + "const { captureReportMap } = await import('/js/modules/dzialki/report-snapshot.js');"
+    + "const shot = await captureReportMap(document.getElementById('map'), new AbortController().signal);"
+    + "const img = new Image(); img.src=shot.image; await img.decode();"
+    + "const c=document.createElement('canvas');c.width=img.width;c.height=img.height;"
+    + "const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const data=ctx.getImageData(0,0,c.width,c.height).data;"
+    + "let count=0;for(let i=0;i<data.length;i+=4)if(data[i]<20&&data[i+1]>75&&data[i+1]<130&&data[i+2]>155)count++;return count;})()", true);
+  const expandedBlue = await countBlue();
+  await evaluate('document.querySelector(".dzialki-mpzp-drawing").open=false');
+  const collapsedBlue = await countBlue();
+  assert.ok(expandedBlue > 10, "niebieski obrys w zapisanym obrazie popupu");
+  assert.equal(collapsedBlue, 0, "zwinięty podgląd jest pomijany");
+  await evaluate('document.querySelector(".dzialki-mpzp-drawing").open=true');
+  await evaluate('(()=>{const root=document.querySelector(".dzialki-planning-popup");for(let i=0;i<38;i++){'
+    + 'const p=document.createElement("p");p.textContent="Fikcyjna treść do pomiaru wysokości "+i;root.append(p);}return true;})()');
+  const metrics = () => evaluate('(()=>{const b=document.querySelector(".leaflet-popup-content"),p=b.closest(".leaflet-popup").getBoundingClientRect();'
+    + 'const t=document.querySelector(".analysis-map-popup-resize").getBoundingClientRect(),m=document.querySelector("#map").getBoundingClientRect();'
+    + 'return {width:b.clientWidth,height:b.clientHeight,handle:{x:t.left+t.width/2,y:t.top+t.height/2},'
+    + 'inside:p.left>=m.left+7&&p.right<=m.right-7&&p.top>=m.top+7&&p.bottom<=m.bottom-7,'
+    + 'center:window.resizeTestMap.getCenter()};})()');
+  await delay(120);
+  const normal = await metrics();
+  const end = { x: normal.handle.x + 115, y: Math.min(646, normal.handle.y + 105) };
+  await page.command("Input.dispatchMouseEvent", { type: "mousePressed", ...normal.handle, button: "left", buttons: 1, clickCount: 1 });
+  await page.command("Input.dispatchMouseEvent", { type: "mouseMoved", ...end, button: "left", buttons: 1 });
+  await page.command("Input.dispatchMouseEvent", { type: "mouseReleased", ...end, button: "left", clickCount: 1 });
+  await delay(180);
+  const resized = await metrics();
+  assert.ok(resized.width >= normal.width + 90 && resized.height >= normal.height + 30 && resized.inside,
+    "przeciągnięcie powiększa szerokość i wysokość w granicach mapy: " + JSON.stringify({ normal, resized }));
+  assert.deepEqual(resized.center, normal.center);
+  await page.command("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  await page.command("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  await delay(120);
+  const keyboard = await metrics();
+  assert.ok(keyboard.width >= resized.width + 25 && keyboard.inside, "strzałka powiększa okno przy uchwycie");
+  await screenshot("03-powiekszony-popup.png");
+  await evaluate('document.querySelector(".analysis-map-popup-resize").click()');
+  await delay(130);
+  const max = await metrics();
+  assert.ok(max.width > keyboard.width && max.inside);
+  await evaluate('document.querySelector(".analysis-map-popup-resize").click()');
+  await delay(130);
+  const reset = await metrics();
+  assert.ok(reset.width <= 380 && reset.width < max.width && reset.height === normal.height && reset.inside,
+    "przywrócenie domyślnego limitu rozmiaru po doładowaniu treści");
+
+  await writeFile(join(out, "wynik.json"), JSON.stringify({ symbols, drawing: drawing.url, requests, publicRaster: Boolean(publicData), expandedBlue, collapsedBlue, normal, resized, keyboard, max, reset }, null, 2));
+  console.log("PASS rysunek i obrys w eksporcie, zwinięcie, przeciąganie, klawiatura i granice popupu. " + out);
 } finally {
   await budget.close();
   await browser?.command("Browser.close", {}, 2000).catch(() => {});

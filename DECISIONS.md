@@ -470,3 +470,7 @@ W Analizie działki wklejenie pełnych identyfikatorów zaznacza potwierdzone ge
 ## D80 — Oznaczenia i rysunek planu w popupie działki (2026-12-11)
 
 W pop-upie planu miejscowego oznaczenia ze źródeł punktowych i z danych działki są widoczne nad uchwałą. Przy braku oznaczenia użytkownik może otworzyć fragment rysunku z obrysem działki. [Wyniki i odbiór](reports/mpzp-oznaczenia-popup.md).
+
+## D81 — Rysunek MPZP w PDF i ręczny rozmiar popupu (2026-12-11)
+
+Zapis widoku mapy zachowuje widoczną część rozwiniętego rysunku MPZP w popupie wraz z obrysem działki. W Analizie działki użytkownik może powiększyć lub zmniejszyć popup, a Widok mapy w PDF odtwarza jego stan z chwili dodawania widoku. [Wynik testów](reports/pdf-rysunek-i-rozmiar-popupu.md).

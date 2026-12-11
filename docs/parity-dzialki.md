@@ -51,6 +51,7 @@ Status „zrobione” oznacza implementację lokalnej funkcji i testy bez sieci;
 | Mapa nachylenia w procentach i profil terenu | Nowa funkcja Centrum według referencji Geoportalu | Warstwa i profil potwierdzone w lokalnym Edge na danych GUGiK | D61 | [Dokładny URL, wyniki i odbiór](../reports/nachylenie-profil-terenu.md). |
 | Import listy pełnych identyfikatorów | Nowa funkcja Centrum na życzenie właściciela | Edge z atrapami potwierdził obrysy, wynik częściowy i pobranie PDF. | D79 | [Odbiór importu](../reports/dzialki-import-listy.md). |
 | Oznaczenia MPZP w popupie | Istniejący WMS i punktowa identyfikacja | Oznaczenia przed uchwałą oraz podgląd rysunku z obrysem. | D80 | [Odbiór](../reports/mpzp-oznaczenia-popup.md). |
+| Rysunek MPZP wewnątrz popupu w PDF i zmiana rozmiaru okna | Rozwinięcie dotychczasowego podglądu planu | Edge oraz pliki PDF na danych publicznych. | D81 | [Wyniki i odbiór](../reports/pdf-rysunek-i-rozmiar-popupu.md). |
 
 W `index.html` rewizji `a1aa39d` wywołania wyszukiwania i przypisania pól raportu znajdują się na jednej długiej fizycznej linii `560`. Wiersze macierzy rozróżniają te wywołania po ich celu; nie podaję nieistniejących osobnych numerów linii.
 

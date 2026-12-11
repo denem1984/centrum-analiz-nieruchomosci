@@ -551,7 +551,7 @@ export function mountDzialki(container, ctx = {}) {
       map = createMap(L, mapContainer, view);
       imageryInfo?.attach(map);
       imageryInfo?.select(selectedBase);
-      fitOpenMapPopup(map);
+      fitOpenMapPopup(map, { resizable: true });
       if (typeof globalThis.ResizeObserver === "function") {
         mapResizeObserver = new ResizeObserver(() => {
           if (map && !disposed) map.invalidateSize({ pan: false, animate: false });

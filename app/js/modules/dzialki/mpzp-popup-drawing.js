@@ -86,6 +86,8 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       image.height = HEIGHT;
       image.alt = "Rysunek planu miejscowego z niebieskim obrysem działki";
       image.src = canvas.toDataURL("image/png");
+      await image.decode();
+      signal?.throwIfAborted();
       const svg = document.createElementNS(SVG_NS, "svg");
       svg.setAttribute("viewBox", "0 0 " + WIDTH + " " + HEIGHT);
       svg.setAttribute("aria-hidden", "true");
