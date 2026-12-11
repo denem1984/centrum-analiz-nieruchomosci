@@ -186,7 +186,8 @@ export async function planningRequest(url, { signal, fetchImpl = globalThis.fetc
 }
 
 export async function loadMpzp(latlng, parcelId, options = {}) {
-  const { signal, backendAvailable = true } = options;
+  const { signal, backendAvailable = true, includeDrawing = false } = options;
+  let drawingSource;
   let failed = !backendAvailable;
   let municipalEmpty = false;
   let teryt = /^\d{6}_/.test(parcelId ?? "") ? parcelId.slice(0, 6) : null;
@@ -204,7 +205,8 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     }
     const gmina = teryt && backendAvailable ? await read(buildMpzpInfoUrl(latlng, teryt)) : null;
     if (gmina && (!Array.isArray(gmina.plans) || gmina.error || gmina.exists === null)) failed = true;
-    if (Array.isArray(gmina?.plans) && gmina.plans.length) return gmina.plans;
+    const gminaPlans = Array.isArray(gmina?.plans) ? gmina.plans : [];
+    if (gminaPlans.length && (!includeDrawing || gminaPlans.some(plan => typeof plan?.zone === "string" && plan.zone.trim()))) return gminaPlans;
     let nationalPlans = [];
     try {
       const html = await planningRequest(nationalInfoUrl(latlng), { ...options, format: "text" });
@@ -217,6 +219,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
       try {
         const service = await municipalService(teryt, (url, format) => planningRequest(url, { ...options, format }));
         if (service) {
+          if (includeDrawing) drawingSource = service;
           const layers = service.infoLayers.join(",");
           const url = pointInfoUrl(service.endpoint, layers, latlng);
           checkedStandard = url === standardUrl;
@@ -235,6 +238,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
         } catch (error) { signal?.throwIfAborted(); if (error.status !== 404) failed = true; }
       }
     }
+    if (gminaPlans.length) return gminaPlans;
     if (nationalPlans.length) return nationalPlans;
     const ru = backendAvailable ? await read(buildMpzpInfoUrl(latlng)) : null;
     if (ru && (typeof ru.found !== "boolean" || ru.error || (ru.found && !Array.isArray(ru.plany)))) failed = true;
@@ -247,5 +251,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
   })();
   const [plans, details] = await Promise.all([plansTask, backendAvailable && parcelId ? read(buildDzinfoUrl(parcelId)) : null]);
   if (details?.error) failed = true;
-  return { plans, mpzp: details?.mpzp ?? null, incomplete: failed, municipalEmpty };
+  const result = { plans, mpzp: details?.mpzp ?? null, incomplete: failed, municipalEmpty };
+  if (drawingSource) result.drawingSource = drawingSource;
+  return result;
 }

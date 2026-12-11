@@ -454,7 +454,7 @@ try {
     const station = encodeContext({ ...location, kind: "miejscowosc", point: planningPoint });
     assert.ok(station.encoded, station.reason);
     await step("dworzec", () => checkPlanning("dworzec", station.encoded, olsztynMpzp
-      ? { mpzpState: ["ready", "incomplete"], mpzp: /DWORCA GŁÓWNEGO.*XLVI\/757\/13.*Przeznaczenie we wskazanym punkcie/i }
+      ? { mpzpState: ["ready", "incomplete"], mpzp: /Oznaczenie w punkcie.*DWORCA GŁÓWNEGO.*XLVI\/757\/13/i }
       : { mpzpState: "ready", mpzp: /DWORCA GŁÓWNEGO/i, pog: /POG – strefa: 11SK/ }));
   } else {
     await step("planowanie", () => checkPlanning("planowanie", encoded));

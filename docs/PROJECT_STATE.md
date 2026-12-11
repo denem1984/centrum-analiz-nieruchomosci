@@ -21,6 +21,8 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
+- Kolejność odbioru zmian planowania: [PR #104 z poprawką POG](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/104), następnie [oznaczenia MPZP i podgląd rysunku](../reports/mpzp-oznaczenia-popup.md).
+
 - Hurtowy import działek do mapy i PDF z [PR #105](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/105) działa na Renderze w rewizji `5282c02`. [Wyniki i instrukcja odbioru](../reports/dzialki-import-listy.md).
 
 - Do odbioru jest rozdzielenie trzech statusów POG i zapasowe strefy z opublikowanego GML. [Odbiór lokalny i źródła](../reports/pog-statusy.md).

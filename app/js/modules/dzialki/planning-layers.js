@@ -499,8 +499,9 @@ export function mountPlanningLayers(container, options = {}) {
         if (signal.aborted) throw error;
         backendAvailable = false;
       }
-      const result = await loadMpzp(event.latlng, id, { ...requestOptions, backendAvailable });
-      return { ...result, incomplete: result.incomplete || parcelFailed };
+      const geometry = selection?.geometry;
+      const result = await loadMpzp(event.latlng, id, { ...requestOptions, backendAvailable, includeDrawing: Boolean(geometry) });
+      return { ...result, geometry, drawingOptions: requestOptions, incomplete: result.incomplete || parcelFailed };
     }, renderMpzp, NO_MPZP, true);
     let pogMunicipality;
     const forPog = () => pogMunicipality ??= selection?.parcel?.id
