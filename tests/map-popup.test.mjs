@@ -19,6 +19,18 @@ test("rozmiar małej mapy ogranicza popup również w atrapach DOM", () => {
   });
 });
 
+test("ręczny rozmiar wymusza szerokość i nadal mieści się w widocznym obszarze", () => {
+  const size = { width: 820, height: 610 };
+  const element = { ownerDocument: { defaultView: { innerWidth: 1200, innerHeight: 900 } },
+    getBoundingClientRect: () => ({ left: 110, top: 90, right: 930, bottom: 700 }) };
+  const map = { getContainer: () => element, getSize: () => ({ x: 820, y: 610 }) };
+  const fitted = mapPopupOptions(map, size);
+  assert.deepEqual([fitted.minWidth, fitted.maxWidth, fitted.maxHeight], [740, 740, 540]);
+  const reduced = mapPopupOptions(map, { width: 100, height: 50 });
+  assert.deepEqual([reduced.minWidth, reduced.maxHeight], [240, 140]);
+  assert.deepEqual([mapPopupOptions(map).minWidth, mapPopupOptions(map).maxWidth], [0, 380]);
+});
+
 test("popup przejmuje fokus, przewija tylko treść, pasuje po aktualizacji i oddaje fokus", async () => {
   const mapEvents = new Map(), domEvents = new Map(), popupEvents = new Map();
   const bounds = { top: 10, left: 10, right: 310, bottom: 160 };
@@ -31,7 +43,7 @@ test("popup przejmuje fokus, przewija tylko treść, pasuje po aktualizacji i od
     removeEventListener: (key) => domEvents.delete(key),
   };
   const body = {
-    tabIndex: -1, scrollTop: 0, scrollHeight: 500, clientHeight: 50,
+    tabIndex: -1, scrollTop: 0, scrollHeight: 500, clientHeight: 50, style: {},
     classList: { contains: name => name === "leaflet-popup-content" },
     addEventListener() {}, removeEventListener() {}, setAttribute() {},
     focus() { document.activeElement = body; },
@@ -60,6 +72,7 @@ test("popup przejmuje fokus, przewija tylko treść, pasuje po aktualizacji i od
   mapEvents.get("popupopen")({ popup });
   assert.equal(document.activeElement, body);
   assert.equal(body.tabIndex, 0);
+  assert.equal(body.style.maxHeight, "80px");
 
   popupEvents.get("contentupdate")();
   nodeBounds = { ...bounds, top: -20 };

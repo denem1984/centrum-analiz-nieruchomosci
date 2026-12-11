@@ -27,6 +27,25 @@ function position(node, frame) {
   return { x: rect.left - frame.left, y: rect.top - frame.top, width: rect.width, height: rect.height };
 }
 
+function collectPopupDrawing(content, frame) {
+  const view = content.querySelector(".dzialki-mpzp-drawing[open] .dzialki-mpzp-drawing-view");
+  const image = view?.querySelector("img");
+  const svg = view?.querySelector("svg");
+  const path = svg?.querySelector("path");
+  if (!image?.complete || !image.naturalWidth || !path) return null;
+  const imageBounds = position(image, frame), outlineBounds = position(svg, frame);
+  const viewBox = svg.viewBox.baseVal;
+  if (!imageBounds.width || !imageBounds.height || !viewBox.width || !viewBox.height) return null;
+  const style = content.ownerDocument.defaultView.getComputedStyle(path);
+  return {
+    image, imageBounds, outlineBounds,
+    viewBox: { x: viewBox.x, y: viewBox.y, width: viewBox.width, height: viewBox.height },
+    outline: new Path2D(path.getAttribute("d")),
+    stroke: style.stroke,
+    strokeWidth: parseFloat(style.strokeWidth),
+  };
+}
+
 function collectPopup(mapNode, frame) {
   const popup = mapNode.querySelector(".leaflet-popup-pane .leaflet-popup");
   const wrapper = popup?.querySelector(".leaflet-popup-content-wrapper");
@@ -54,11 +73,12 @@ function collectPopup(mapNode, frame) {
     }
   }
   const tip = popup.querySelector(".leaflet-popup-tip");
-  return { box: position(wrapper, frame), clip, words, tip: tip ? position(tip, frame) : null };
+  return { box: position(wrapper, frame), clip, words, tip: tip ? position(tip, frame) : null,
+    drawing: collectPopupDrawing(content, frame) };
 }
 
 function drawPopup(ctx, popup) {
-  const { box, clip, words, tip } = popup;
+  const { box, clip, words, tip, drawing } = popup;
   ctx.save();
   ctx.fillStyle = "#fff";
   ctx.shadowColor = "rgba(0,0,0,0.28)";
@@ -77,6 +97,23 @@ function drawPopup(ctx, popup) {
   ctx.beginPath();
   ctx.rect(clip.x, clip.y, clip.width, clip.height);
   ctx.clip();
+  if (drawing) {
+    const { image, imageBounds, outlineBounds, viewBox, outline, stroke, strokeWidth } = drawing;
+    ctx.drawImage(image, imageBounds.x, imageBounds.y, imageBounds.width, imageBounds.height);
+    // Match SVG's default centered, proportional viewBox and its non-scaling stroke.
+    const scale = Math.min(outlineBounds.width / viewBox.width, outlineBounds.height / viewBox.height);
+    if (scale > 0) {
+      ctx.save();
+      ctx.translate(outlineBounds.x + (outlineBounds.width - viewBox.width * scale) / 2,
+        outlineBounds.y + (outlineBounds.height - viewBox.height * scale) / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-viewBox.x, -viewBox.y);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = strokeWidth / scale;
+      ctx.stroke(outline);
+      ctx.restore();
+    }
+  }
   ctx.textBaseline = "middle";
   for (const word of words) {
     ctx.font = word.font;
