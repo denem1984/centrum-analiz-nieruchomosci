@@ -43,7 +43,7 @@ function withParams(url, entries) {
 }
 
 export function buildEgibGeometryUrl(parcelId) {
-  if (typeof parcelId !== "string" || !/^\d{6}_\d\.\d{4}\.[0-9A-Za-z./-]{1,32}$/.test(parcelId)) {
+  if (typeof parcelId !== "string" || !/^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?[0-9A-Za-z./-]{1,32}$/.test(parcelId)) {
     throw new TypeError("Nieprawidłowy identyfikator działki dla zapytania EGiB.");
   }
   return withParams(new URL(ULDK_ENDPOINT), [

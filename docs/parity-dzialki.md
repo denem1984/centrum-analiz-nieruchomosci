@@ -49,6 +49,7 @@ Status „zrobione” oznacza implementację lokalnej funkcji i testy bez sieci;
 | Lista elementów raportu: dodawanie, usuwanie i czyszczenie | [FAKT z kodu: `index.html:189–194,862–965`] | zrobione | M4f | Lista zachowana między zakładkami i czyszczona po odświeżeniu (D15). |
 | Eksport raportu PDF z działką i widokiem warstw | [FAKT z kodu: `index.html:993–1110`] | zrobione, pobranie w Edge i oględziny PDF | M4f | Lokalne biblioteka i font, mapy i legendy oraz jawne braki. [Dowody i ograniczenia](../reports/m4f-report-pdf.md). |
 | Mapa nachylenia w procentach i profil terenu | Nowa funkcja Centrum według referencji Geoportalu | Warstwa i profil potwierdzone w lokalnym Edge na danych GUGiK | D61 | [Dokładny URL, wyniki i odbiór](../reports/nachylenie-profil-terenu.md). |
+| Import listy pełnych identyfikatorów | Nowa funkcja Centrum na życzenie właściciela | Edge z atrapami potwierdził obrysy, wynik częściowy i pobranie PDF. | D79 | [Odbiór importu](../reports/dzialki-import-listy.md). |
 
 W `index.html` rewizji `a1aa39d` wywołania wyszukiwania i przypisania pól raportu znajdują się na jednej długiej fizycznej linii `560`. Wiersze macierzy rozróżniają te wywołania po ich celu; nie podaję nieistniejących osobnych numerów linii.
 

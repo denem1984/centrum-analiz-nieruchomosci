@@ -221,6 +221,47 @@
   outline-offset: 2px;
 }
 
+[data-module="dzialki"] .dzialki-parcel-import {
+  margin-top: 0.6rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border, #c7d4da);
+  border-radius: 0.45rem;
+}
+
+[data-module="dzialki"] .dzialki-parcel-import summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+[data-module="dzialki"] .dzialki-parcel-import form {
+  margin-top: 0.7rem;
+}
+
+[data-module="dzialki"] .dzialki-parcel-import textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border, #9fb3be);
+  border-radius: 0.35rem;
+  font: inherit;
+  resize: vertical;
+}
+
+[data-module="dzialki"] .dzialki-parcel-import p,
+[data-module="dzialki"] .dzialki-parcel-import ul {
+  margin: 0.4rem 0;
+  overflow-wrap: anywhere;
+}
+
+[data-module="dzialki"] .dzialki-parcel-import ul {
+  padding-inline-start: 1.15rem;
+}
+
+[data-module="dzialki"] .dzialki-parcel-import button {
+  margin-block: 0.25rem;
+}
+
 [data-module="dzialki"] .dzialki-search-source,
 [data-module="dzialki"] .dzialki-search-status {
   margin: 0;

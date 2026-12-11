@@ -456,3 +456,7 @@ Etykieta EGiB i lokalizacja po wyszukaniu używają wspólnego obliczenia środk
 ## D77 — Gotowe kafelki GUGiK HD w PDF (2026-12-11)
 
 Mapę HD wczytujemy z CORS i używamy jej gotowych obrazów w zapisie PDF. Zapis korzysta z widoczności warstwy po doczytaniu kafelka i oznacza całkowicie przezroczysty kafelek jako brak obrazu. [Próby PDF](reports/ortofoto-hd-w-pdf.md).
+
+## D79 — Import listy działek (2026-12-11)
+
+W Analizie działki wklejenie pełnych identyfikatorów zaznacza potwierdzone geometrie i dodaje je do szkicu PDF. Import korzysta z istniejącego zapytania ULDK i obsługuje wynik częściowy. Wspólna lokalizacja Startu zachowuje dotychczasową wartość. [Zakres i odbiór](reports/dzialki-import-listy.md).

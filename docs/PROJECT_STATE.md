@@ -21,6 +21,8 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
+- Hurtowy import działek do mapy i PDF przygotowano do odbioru w gałęzi `fix/import-listy-dzialek`. [Wyniki i instrukcja odbioru](../reports/dzialki-import-listy.md).
+
 - Oferty scalono w kolejności [#5 backendu](https://github.com/denem1984/Analizator-cen-ofertowych/pull/5) jako `7993b63`, [#100 Centrum](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/100) jako `0fd7585`.
 - Poprawkę położenia działek z [PR #101](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/101) scalono jako `ca88665`.
 - Właściciel odebrał produkcyjny zapis wczytanych zdjęć HD do PDF. [PR #102](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/102). [Wyniki i sposób sprawdzenia](../reports/ortofoto-hd-w-pdf.md).

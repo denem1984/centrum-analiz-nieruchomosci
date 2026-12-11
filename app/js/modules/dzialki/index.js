@@ -10,6 +10,7 @@ import { createBaseLayers, createMap, BASE_LAYER_OPTIONS } from "./layers-base.j
 import { loadLeaflet } from "./leaflet-loader.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { mountParcelSearch } from "./search-ui.js";
+import { mountParcelListImport } from "./parcel-list-import.js";
 import { countVisibleKiegTiles, EGiB_MIN_ZOOM, mountEgibLayers } from "./egib-layers.js";
 import { mountPlanningLayers, MPZP_SYMBOLS_HELP } from "./planning-layers.js";
 import { mountThematicLayers } from "./thematic-layers.js";
@@ -382,6 +383,17 @@ export function mountDzialki(container, ctx = {}) {
       return layers;
     },
   });
+  const parcelImport = !ctx.startDemo ? mountParcelListImport(searchArea, {
+    addList: parcelPdf.addParcelList,
+    lookupSelection(id) {
+      const state = getDzialkiState();
+      return state.selectedMapParcels.find(item => item.parcel.id === id)
+        ?? (state.selectedParcel?.parcel.id === id ? state.selectedParcel : null);
+    },
+    select: selection => egibLayerController.addSelected(selection),
+    fitSelection: ids => egibLayerController.fitSelections(ids),
+    isReady: () => Boolean(map && mapStatus.hidden),
+  }) : null;
   mapTools = mountMapTools(toolsGroup.body, {
     menuContainer: mapFrame,
     resultContainer: mapFrame,
@@ -567,6 +579,7 @@ export function mountDzialki(container, ctx = {}) {
       mapStatus.textContent = "";
       mapStatus.hidden = true;
       parcelPdf.refresh();
+      parcelImport?.refresh();
       syncZoom();
       const savedState = getDzialkiState();
       if (savedState.mapSelectionInitialized) {
@@ -590,6 +603,7 @@ export function mountDzialki(container, ctx = {}) {
     detachRetry();
     terrain?.cleanup();
     mapTools?.cleanup();
+    parcelImport?.cleanup();
     parcelPdf?.cleanup();
     imageryInfo?.cleanup();
     archiveStatus.cleanup();
