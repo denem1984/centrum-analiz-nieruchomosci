@@ -53,6 +53,7 @@ export function renderMpzp(document, container, data) {
 }
 
 export function renderAdoptedPog(document, container, data) {
+  line(document, container, "Wejście w życie", data?.plan?.wejscieWZycie);
   for (const zone of data?.zones ?? []) {
     line(document, container, "POG – strefa", zone.oznaczenie);
     line(document, container, "", zone.nazwa);
@@ -62,17 +63,24 @@ export function renderAdoptedPog(document, container, data) {
   }
   if (data?.plan) {
     line(document, container, "", data.plan.tytul || "Plan ogólny");
-    line(document, container, "Obowiązuje od", data.plan.obowiazujeOd);
+    line(document, container, "Uchwała", data.plan.nrUchwaly);
+    line(document, container, "Data uchwały", data.plan.dataUchwaly);
+    line(document, container, "Data publikacji", data.plan.dataPublikacji);
+
+    if (!data.plan.wejscieWZycie) line(document, container, "Wersja danych od", data.plan.wersjaOd ?? data.plan.obowiazujeOd);
     line(document, container, "Status", data.plan.status);
     link(document, container, "Rejestr Urbanistyczny", data.plan.href);
+    link(document, container, "Uchwała w Dzienniku Urzędowym", data.plan.legalUrl);
+    link(document, container, "Dane planu w BIP", data.plan.sourceUrl);
   }
+  line(document, container, "Źródło", data?.source);
   return Boolean(data?.zones?.length || data?.plan);
 }
 
 export function renderDraftPog(document, container, records) {
   for (const record of records ?? []) {
     line(document, container, "Projektowany POG – strefa", [record.Oznaczenie || record.Symbol || "strefa", record.Nazwa].filter(Boolean).join(" – "));
-    for (const label of ["Symbol", "Status", "Profil podstawowy", "Profil dodatkowy", "Maksymalna wysokość zabudowy", "Minimalny udział powierzchni biologicznie czynnej", "Obowiązuje od"]) line(document, container, label, record[label]);
+    for (const label of ["Symbol", "Status", "Profil podstawowy", "Profil dodatkowy", "Maksymalna wysokość zabudowy", "Minimalny udział powierzchni biologicznie czynnej", "Obowiązuje od"]) line(document, container, label === "Obowiązuje od" ? "Wersja danych od" : label, record[label]);
   }
   return Boolean(records?.length);
 }

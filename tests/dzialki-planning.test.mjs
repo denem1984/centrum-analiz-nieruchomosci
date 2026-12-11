@@ -17,13 +17,14 @@ const RU = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-pog/ows";
 const GUGIK = "https://mapy.geoportal.gov.pl/wss/ext/ProjektowanePlanyOgolneGmin";
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 
-test("pięć WMS odtwarza pełne URL-e starego frontu, rozmiary, CRS i kolejność osi", () => {
+test("WMS używa pełnych URL-i, rozmiarów, CRS i osobnych stanów planu ogólnego", () => {
   const defaults = "&format=image%2Fpng&transparent=true&version=";
   const cases = [
     ["mpzp", MPZP + "?service=WMS&request=GetMap&layers=plany%2Craster%2Cwektor-str%2Cwektor-lzb%2Cwektor-pow%2Cwektor-lin%2Cwektor-pkt%2Cgranice&styles=" + defaults + "1.1.1&width=1024&height=1024&srs=EPSG%3A3857&bbox=1,2,3,4"],
     ["buildingLines", MPZP + "?service=WMS&request=GetMap&layers=wektor-lzb&styles=default" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A3857&bbox=1,2,3,4"],
     ["pogAdopted", RU + "?service=WMS&request=GetMap&layers=APP.POG.PrawnieWiazacyLubRealizowany&styles=" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A4326&bbox=1,2,3,4"],
-    ["pogDraftRu", RU + "?service=WMS&request=GetMap&layers=APP.POG.WOpracowaniu%2CAPP.POG.WTrakciePrzyjmowania&styles=%2C" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A4326&bbox=1,2,3,4"],
+    ["pogPending", RU + "?service=WMS&request=GetMap&layers=APP.POG.WTrakciePrzyjmowania&styles=" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A4326&bbox=1,2,3,4"],
+    ["pogDraftRu", RU + "?service=WMS&request=GetMap&layers=APP.POG.WOpracowaniu&styles=" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A4326&bbox=1,2,3,4"],
     ["pogDraftGugik", GUGIK + "?service=WMS&request=GetMap&layers=strefaPlanistyczna&styles=default" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A3857&bbox=1,2,3,4"],
   ];
   for (const [id, url] of cases) assert.equal(buildPlanningGetMapUrl(id, [1, 2, 3, 4]), url);
@@ -40,7 +41,7 @@ test("zapytania popupów mają dokładne stare adresy i parametry", () => {
   assert.throws(() => buildMpzpInfoUrl({ lat: 53, lng: 17 }, "9988772"));
 });
 
-test("GetFeatureInfo Rejestru Urbanistycznego wybiera środek w EPSG:4326 i tylko warstwy obowiązujących planów", () => {
+test("GetFeatureInfo Rejestru Urbanistycznego wybiera środek w EPSG:4326 i tylko warstwy wybranego statusu", () => {
   const event = { lat: 53, lng: 17 };
   const suffix = "&STYLES=&CRS=EPSG%3A4326&BBOX=52.99995000%2C16.99995000%2C53.00005000%2C17.00005000"
     + "&WIDTH=101&HEIGHT=101&I=50&J=50&FORMAT=image%2Fpng&INFO_FORMAT=application%2Fjson&FEATURE_COUNT=8";
@@ -50,6 +51,10 @@ test("GetFeatureInfo Rejestru Urbanistycznego wybiera środek w EPSG:4326 i tylk
     + "%2CAPP.POG.SP.PrawnieWiazacyLubRealizowany%2CAPP.POG.SR.PrawnieWiazacyLubRealizowany%2CAPP.POG.SI.PrawnieWiazacyLubRealizowany"
     + "%2CAPP.POG.SN.PrawnieWiazacyLubRealizowany%2CAPP.POG.SC.PrawnieWiazacyLubRealizowany%2CAPP.POG.SG.PrawnieWiazacyLubRealizowany"
     + "%2CAPP.POG.SO.PrawnieWiazacyLubRealizowany%2CAPP.POG.SK.PrawnieWiazacyLubRealizowany";
+  for (const [id, status] of [["pogPending", "WTrakciePrzyjmowania"], ["pogDraftRu", "WOpracowaniu"]]) {
+    const expected = pogLayers.replaceAll("PrawnieWiazacyLubRealizowany", status);
+    assert.equal(buildRuPlanInfoUrl("pog", event, id), RU + prefix + expected + "&QUERY_LAYERS=" + expected + suffix);
+  }
   const mpzpLayer = "APP.MPZP.PrawnieWiazacyLubRealizowany";
   assert.equal(buildRuPlanInfoUrl("pog", event), RU + prefix + pogLayers + "&QUERY_LAYERS=" + pogLayers + suffix);
   assert.equal(buildRuPlanInfoUrl("mpzp", event), RU.replace("wms-pog", "wms-mpzp") + prefix + mpzpLayer + "&QUERY_LAYERS=" + mpzpLayer + suffix);
@@ -114,11 +119,11 @@ function setup(t, options = {}) {
   return { ...dom, ...leaflet, map, controller, timers, input, change, status, tick: (ms) => { clock += ms; for (const [id, timer] of [...timers]) if (timer.at <= clock) { timers.delete(id); timer.fn(); } } };
 }
 
-test("panel ma pięć wyłączonych opcji i trzy informacje; monitor nie uznaje 0/0 za kompletność i sprząta", (t) => {
+test("panel ma sześć wyłączonych opcji i cztery informacje; monitor nie uznaje 0/0 za kompletność i sprząta", (t) => {
   const fake = setup(t);
-  assert.equal(fake.document.querySelectorAll("[data-planning-layer]").length, 5);
+  assert.equal(fake.document.querySelectorAll("[data-planning-layer]").length, 6);
   assert.equal(fake.map.layers.size, 0);
-  assert.equal(fake.document.querySelectorAll("button.dzialki-layer-help-button").length, 3);
+  assert.equal(fake.document.querySelectorAll("button.dzialki-layer-help-button").length, 4);
   fake.change("mpzp", true);
   const layer = fake.layers[0];
   assert.equal(layer.options.tileSize, 1024);

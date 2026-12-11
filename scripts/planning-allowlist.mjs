@@ -1,5 +1,5 @@
 import { PLANNING_LAYERS, EMAPA_POG_BASE, nationalInfoUrl, buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl,
-  buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
+  buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, POG_RU_STATUSES, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
 import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registryUrl, registeredMapUrl, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 
@@ -83,7 +83,9 @@ export function isAllowedPlanningRequest(raw, method) {
       if (!kind || bbox.length !== 4 || !bbox.every(Number.isFinite)
           || Math.abs(bbox[2] - bbox[0] - 2 * RU_PLAN_INFO_RADIUS) > 1e-8
           || Math.abs(bbox[3] - bbox[1] - 2 * RU_PLAN_INFO_RADIUS) > 1e-8) return false;
-      return url.href === buildRuPlanInfoUrl(kind, { lat: (bbox[0] + bbox[2]) / 2, lng: (bbox[1] + bbox[3]) / 2 });
+      const point = { lat: (bbox[0] + bbox[2]) / 2, lng: (bbox[1] + bbox[3]) / 2 };
+      return kind === "mpzp" ? url.href === buildRuPlanInfoUrl(kind, point)
+        : Object.keys(POG_RU_STATUSES).some(id => url.href === buildRuPlanInfoUrl(kind, point, id));
     }
     if (url.origin === "https://wms.e-mapa.net" && /^\/cgi-bin\/pog\/\d{6}$/.test(url.pathname)) {
       const teryt = url.pathname.slice(-6);

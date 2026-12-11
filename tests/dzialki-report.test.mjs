@@ -125,7 +125,7 @@ test("lokalna czcionka i biblioteka PDF zachowują zgodność z przypiętymi zas
 test("raport odróżnia legendy MPZP od POG dla każdego zapisanego widoku", () => {
   const state = getDzialkiState();
   assert.deepEqual(reportMapLegends(state, "MN - test"), []);
-  for (const key of ["pogAdopted", "pogDraftRu", "pogDraftGugik"]) {
+  for (const key of ["pogAdopted", "pogPending", "pogDraftRu", "pogDraftGugik"]) {
     const pog = { ...state, planningLayers: { [key]: true } };
     const legends = reportMapLegends(pog, "MN - test", [key]);
     assert.equal(legends.length, 1);
@@ -137,7 +137,7 @@ test("raport odróżnia legendy MPZP od POG dla każdego zapisanego widoku", () 
   assert.deepEqual(reportMapLegends(enabled, "MN - test", []), []);
   const onlyPog = reportMapLegends(enabled, "MN", ["pogAdopted"]);
   assert.equal(onlyPog.length, 1);
-  assert.match(onlyPog[0].rows[0][1], /uchwalony/);
+  assert.match(onlyPog[0].rows[0][1], /obowiązujący/);
   assert.doesNotMatch(onlyPog[0].rows[0][1], /projektowany/);
   assert.deepEqual(reportMapLegends(enabled, "MN", ["mpzp", "pogAdopted", "pogDraftGugik"])
     .map(legend => legend.label), ["Orientacyjne oznaczenia MPZP", "Oznaczenia stref planu ogólnego (POG)"]);
