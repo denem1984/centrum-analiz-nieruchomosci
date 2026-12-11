@@ -131,7 +131,7 @@ function collectMapElements(mapNode, frame, split) {
           vector.removeAttribute("style");
           vector.setAttribute("width", bounds.width);
           vector.setAttribute("height", bounds.height);
-          items.push({ kind: "svg", opacity, bounds, source: "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(vector)) });
+          items.push({ kind: "svg", opacity, bounds, planningLayer: node.dataset.reportPlanningLayer, source: "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(vector)) });
         } else if (node.textContent.trim()) {
           items.push({ kind: "label", bounds, text: node.textContent.trim(), color: computed.color, font: computed.font });
         }

@@ -56,13 +56,23 @@ export function planningSmokeFixture(raw, { planningReview = false, transparentK
   if (url.pathname.includes("FeatureServer")) return json({ features: [{ attributes: { teryt: "9988", nazwa: "Fikcyjny powiat" } }] });
   if (url.pathname.includes("KrajowaIntegracjaEwidencjiGruntow")) return result("text/xml", `<FeatureInfoResponse><Attribute Name="Identyfikator działki">${id}</Attribute><Attribute Name="Pole pow. w ewidencji gruntów">0,1234 ha</Attribute><Attribute Name="Grupa rejestrowa">7</Attribute><Attribute Name="Oznaczenie użytku">B</Attribute></FeatureInfoResponse>`);
   if (url.pathname === "/api/mpzp-gmina-info") return json({ exists: !planningReview, plans: planningReview ? [] : [{ tytul: "Fikcyjny plan testowy", status: "Test", links: [{ label: "Fikcyjna uchwała", href: "https://example.org/plan" }] }] });
+  if (url.pathname.endsWith("/wms-pog/ows") && request === "getfeatureinfo") {
+    const status = params.get("LAYERS")?.split(",")[0].split(".").at(-1);
+    const zone = status === "WTrakciePrzyjmowania" ? "77SU" : status === "WOpracowaniu" ? "3SJ" : "17SW";
+    return json({ type: "FeatureCollection", features: [
+      { properties: { Tytuł: "Fikcyjny plan ogólny", ...status === "WTrakciePrzyjmowania" && {
+        "Data uchwały": "2026-10-15", "Data wejścia w życie": "2026-12-20",
+      } } },
+      { properties: { Oznaczenie: zone, Nazwa: "Strefa fikcyjna" } },
+    ] });
+  }
   if (url.pathname.endsWith("/wms-mpzp/ows")) return json({ type: "FeatureCollection", features: [] });
   if (request === "getfeatureinfo" && (url.hostname === "vmpzp.igeomap.pl" || url.pathname.endsWith("KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego"))) return result("text/html", "brak wyniku dla wskazanego obszaru");
   if (url.pathname === "/api/mpzp-info") return json({ found: false, plany: [] });
   if (url.pathname === "/api/dzinfo") return json({ mpzp: planningReview ? null : { nazwaAktu: "Plan testowy", strefy: [{ etykieta: "MN", opis: "Dane fikcyjne" }] } });
   if (url.pathname === "/api/rwdz-feature-info") return result("text/xml",'<FeatureInfoResponse><Feature><Attribute Name="nazwa_zamierzenia">Fikcyjna inwestycja testowa</Attribute><Attribute Name="stan_sprawy">Test</Attribute></Feature></FeatureInfoResponse>');
   if (request === "getcapabilities") return result("text/xml", '<WMS_Capabilities version="1.3.0"><Capability/></WMS_Capabilities>');
-  if (url.hostname === "wms.e-mapa.net") return result("text/xml", '<FeatureInfoResponse><Layer name="app.StrefaPlanistyczna"><Feature><Attribute name="oznaczenie" value="SJ"/><Attribute name="nazwa" value="Strefa testowa"/><Attribute name="maksWysokoscZabudowy" value="12"/></Feature></Layer></FeatureInfoResponse>');
+  if (url.hostname === "wms.e-mapa.net") return result("text/xml", '<FeatureInfoResponse><Layer name="app.StrefaPlanistyczna"><Feature><Attribute name="oznaczenie" value="SJ"/><Attribute name="status" value="prawnie wiążący lub realizowany"/><Attribute name="nazwa" value="Strefa testowa"/><Attribute name="maksWysokoscZabudowy" value="12"/></Feature></Layer></FeatureInfoResponse>');
   if (url.pathname.endsWith("ProjektowanePlanyOgolneGmin")) {
     const profile = planningReview ? '<li><span class="list-item-value">Profil podstawowy</span>' + 'Fikcyjny długi opis strefy do próby przewijania. '.repeat(12) + '</li>' : '';
     return result("text/html", '<div class="accordion-content"><ul><li><span class="list-item-value">Oznaczenie</span>SJ</li><li><span class="list-item-value">Nazwa</span>Strefa fikcyjna</li>' + profile + '</ul></div>');

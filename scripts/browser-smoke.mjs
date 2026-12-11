@@ -2787,13 +2787,13 @@ async function runBrowserSmoke() {
       do {
         await sleep(500);
         popup = await evaluate(popupExpression);
-      } while (Date.now() < popupDeadline && (popup.sections.length !== 3 || popup.sections.some(section => section.state === "loading")));
+      } while (Date.now() < popupDeadline && (popup.sections.length !== 5 || popup.sections.some(section => section.state === "loading")));
       const assertions = [
-        { name: "Pięć warstw domyślnie wyłączonych", pass: initial.count === 5 && initial.allOff },
-        { name: "Trzy informacje o warstwach", pass: initial.helpCount === 3 },
+        { name: "Sześć warstw domyślnie wyłączonych", pass: initial.count === 6 && initial.allOff },
+        { name: "Cztery informacje o warstwach", pass: initial.helpCount === 4 },
         ...layers.map(layer => ({ name: "Kompletne kafelki: " + layer.id, pass: layer.state === "complete" && layer.total > 0 && layer.loaded === layer.total })),
-        { name: "Trzy sekcje wspólnego popupu", pass: popup.sections.length === 3 },
-        { name: "Popup zakończył żądania bez błędu lub niepełności", pass: popup.sections.length === 3 && popup.sections.every(section => ["ready", "empty"].includes(section.state)) },
+        { name: "Pięć sekcji wspólnego popupu", pass: popup.sections.length === 5 },
+        { name: "Popup zakończył żądania bez błędu lub niepełności", pass: popup.sections.length === 5 && popup.sections.every(section => ["ready", "empty"].includes(section.state)) },
         { name: "Brak wyjątków JavaScript", pass: pageExceptions.length === 0 },
       ];
       const screenshot = await pageCdp.command("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
@@ -2812,7 +2812,7 @@ async function runBrowserSmoke() {
         await sleep(300);
         mobile = await evaluate(`(() => ({width:innerWidth, scrollWidth:document.documentElement.scrollWidth,
           count:document.querySelectorAll('[data-planning-layer]').length}))()`);
-        assertions.push({ name: "Widok 390 px bez poziomego przewijania", pass: mobile.scrollWidth <= mobile.width + 1 && mobile.count === 5 });
+        assertions.push({ name: "Widok 390 px bez poziomego przewijania", pass: mobile.scrollWidth <= mobile.width + 1 && mobile.count === 6 });
         const mobilePng = await pageCdp.command("Page.captureScreenshot", { format:"png", captureBeyondViewport:true });
         await writeFile(join(resultDir, "m4d2-mobile.png"), Buffer.from(mobilePng.data, "base64"));
       }

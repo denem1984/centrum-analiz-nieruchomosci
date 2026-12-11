@@ -4,17 +4,23 @@ import { attachTileRetry } from "./tile-retry.js";
 import { buildMapClickFeatureInfoUrl, countVisibleKiegTiles, EGiB_MIN_ZOOM } from "./egib-layers.js";
 import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.js";
 import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP, NO_DRAFT_ZONE, buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
-  buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
+  buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp } from "./planning-services.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
 import { mapPopupOptions } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
+import { parcelContainsPoint } from "./egib.js";
+import { communesAt } from "./mpzp-municipal.js";
+import { createMunicipalPogSnapshots, municipalPogAt, municipalPogStyle,
+  pogDetails, pogStatusLayer, zonesInPogBounds } from "./planning-pog.js";
 
 const HELP = {
   mpzp: "Typowe oznaczenia MPZP — dokładne znaczenie ustala konkretna uchwała: MN – zabudowa jednorodzinna; MW – wielorodzinna; MU – mieszkaniowo-usługowa; U – usługi; UC – handel wielkopowierzchniowy; UO – oświata; UZ – zdrowie; US – sport/rekreacja; P – produkcja, składy, magazyny; PU – produkcyjno-usługowa; R – rolnictwo; RM – zabudowa zagrodowa; ZL/LS – lasy; ZP – parki; ZN – zieleń nieurządzona; ZC – cmentarze; ZD – ogrody działkowe; WS – wody; KDG/KDZ/KDL/KDD – drogi; KK – kolej; KS – parkingi; E/W/K/G/C – infrastruktura techniczna.",
   buildingLines: "Linie zabudowy, w tym nieprzekraczalne, z planów publikowanych wektorowo przez gminy. Rodzaje oznaczeń pokazuje legenda poniżej. Wymagają dużego zbliżenia (skala 1:5 000 lub bliższa); brak linii na mapie nie oznacza braku ograniczeń w planie. Plany dostępne wyłącznie jako raster nie mają osobnej geometrii linii. Źródło: Geoportal / KIMPZP.",
+  pogPending: "Obejmuje plany w procedurze przyjmowania, w tym uchwalone oczekujące na wejście w życie. Datę podajemy, gdy źródło ją udostępnia.",
   pogDraftGugik: "Legenda stref planistycznych – GUGiK. Kliknij mapę w obrębie strefy, aby zobaczyć jej oznaczenie i dane.",
 };
-const OLSZTYN_CITY = "286201";
+const MUNICIPAL_POG_LAYERS = ["pogAdopted", "pogPending"];
+const POG_DETAIL_LAYERS = [...MUNICIPAL_POG_LAYERS, "pogDraftRu"];
 export const MPZP_SYMBOLS_HELP = HELP.mpzp;
 export const PLANNING_LEGEND_URLS = Object.freeze({
   buildingLines: "https://opendata.geoportal.gov.pl/Geoportal/ikony/mpzp/mpzp-lzb.png",
@@ -39,11 +45,14 @@ export function mountPlanningLayers(container, options = {}) {
   const now = options.nowFn ?? Date.now;
   const entries = new Map();
   const capabilities = new Map();
+  const lifetime = new AbortController();
+  const readSnapshot = options.readMunicipalPogSnapshot ?? createMunicipalPogSnapshots({ fetchImpl, signal: lifetime.signal });
   let map, L, disposed = false, viewTimer = null, coverageController = null, popupController = null, activePopupRoot = null;
   let popupBackendStatus = null;
   let activePopup = null;
   let coverageGeneration = 0;
   const enabled = () => readState().planningLayers;
+  const hasPlanningPopup = () => enabled().mpzp || enabled().pogDraftGugik || POG_DETAIL_LAYERS.some(id => enabled()[id]);
 
   for (const [id, def] of Object.entries(PLANNING_LAYERS)) {
     const row = node(document, "div", undefined, "dzialki-planning-row");
@@ -94,12 +103,12 @@ export function mountPlanningLayers(container, options = {}) {
     input.addEventListener("change", () => {
       writeState({ planningLayers: { ...enabled(), [id]: input.checked } });
       sync(entry);
-      if (id === "pogAdopted") scheduleCoverage();
+      if (MUNICIPAL_POG_LAYERS.includes(id)) scheduleCoverage();
     });
     retry.addEventListener("click", () => {
       for (const layer of entry.layers) layer.redraw?.();
       sync(entry);
-      if (id === "pogAdopted") scheduleCoverage();
+      if (MUNICIPAL_POG_LAYERS.includes(id)) scheduleCoverage();
     });
   }
   container.append(node(document, "p", options.displayOnly
@@ -116,14 +125,15 @@ export function mountPlanningLayers(container, options = {}) {
     const stats = countVisibleKiegTiles(entry.layers, map);
     entry.status.dataset.loaded = String(stats.loaded);
     entry.status.dataset.total = String(stats.total);
-    const awaitingCoverage = entry.id === "pogAdopted" && ["loading", "error"].includes(entry.coverage);
+    const awaitingCoverage = ["loading", "error"].includes(entry.coverage);
+    const vectorReady = Boolean(entry.vector) && entry.coverage === "ready";
     const mpzpTiles = entry.id === "mpzp" ? Object.values(entry.layers[0]?._tiles ?? {}).filter(r => r.current !== false) : [];
     const partialDrawing = mpzpTiles.some(r => r.el?.dataset?.mpzpPartial === "true" && r.el?.complete);
     const allTilesLoaded = stats.total > 0 && stats.missing === 0;
-    const complete = allTilesLoaded && !awaitingCoverage && !partialDrawing;
+    const complete = vectorReady || (allTilesLoaded && !awaitingCoverage && !partialDrawing);
     const exhausted = now() - entry.started >= 40000 || entry.coverage === "error" || (partialDrawing && stats.missing === 0);
     entry.status.dataset.state = complete ? "complete" : exhausted ? "incomplete" : "loading";
-    entry.status.textContent = (allTilesLoaded ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ")
+    entry.status.textContent = vectorReady ? entry.coverageText : (allTilesLoaded ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ")
       + stats.loaded + "/" + stats.total + (entry.coverageText ? ". " + entry.coverageText : "");
     if (entry.id === "mpzp") {
       const sources = new Set(mpzpTiles.flatMap(r => (r.el?.dataset?.mpzpSource || "").split(" + ")).filter(Boolean));
@@ -152,6 +162,7 @@ export function mountPlanningLayers(container, options = {}) {
       if (map?.hasLayer(layer)) map.removeLayer(layer);
     }
     entry.layers = [];
+    removeVector(entry);
   }
   function watch(entry, layer) {
     entry.layers.push(layer);
@@ -193,7 +204,7 @@ export function mountPlanningLayers(container, options = {}) {
       entry.status.dataset.state = "inactive";
       entry.status.textContent = "Warstwa wyłączona.";
       entry.retry.hidden = true;
-      if (entry.id === "pogAdopted") { coverageController?.abort(); entry.coverage = "inactive"; entry.coverageText = ""; }
+      entry.coverage = "inactive"; entry.coverageText = "";
       return;
     }
     entry.started = now();
@@ -229,55 +240,153 @@ export function mountPlanningLayers(container, options = {}) {
       throw error;
     }
   }
-  function scheduleCoverage() {
-    if (viewTimer !== null) clearTimer(viewTimer);
-    coverageController?.abort();
-    const generation = ++coverageGeneration;
-    const entry = entries.get("pogAdopted");
+  async function municipalityAt(latlng, signal) {
+    const current = readState().selectedParcel;
+    if (current?.parcel?.id && parcelContainsPoint(current.geometry, latlng)) return current.parcel.id.slice(0, 6);
+    const id = await parcelIdAt(latlng, signal).catch(() => { signal.throwIfAborted(); return null; });
+    if (id) return id.slice(0, 6);
+    const codes = await communesAt({ x: latlng.lng, y: latlng.lat }, 4326, url => planningRequest(url, { signal, fetchImpl }));
+    if (codes.length !== 1) throw new Error("Nie ustalono gminy w tym miejscu.");
+    return codes[0];
+  }
+
+  async function emapaPog(teryt, latlng, signal) {
+    if (!await hasCapabilities(teryt, signal)) return null;
+    const project = await (options.loadProjection ?? loadPlanningProjection)();
+    signal.throwIfAborted();
+    const xml = await planningRequest(buildEmapaInfoUrl(teryt, project([latlng.lng, latlng.lat])), { signal, fetchImpl, format: "text" });
+    return parseEmapaInfo(xml, options.DOMParser ?? globalThis.DOMParser);
+  }
+
+  function municipalVersion(data, layerId) {
+    if (!data) return null;
+    const { plan, zones } = data;
+    const planStatus = pogStatusLayer(plan?.status ?? plan?.Status);
+    const matchingZones = zones.filter(zone => (pogStatusLayer(zone.status ?? zone.Status) ?? planStatus) === layerId);
+    if (!matchingZones.length && planStatus !== layerId) return null;
+    const pointPlan = planStatus === layerId ? {
+      ...plan, tytul: plan.tytul ?? plan["Tytuł"],
+      wejscieWZycie: plan.dataWejsciaWZycie ?? plan["Data wejścia w życie"],
+      wersjaOd: plan.obowiazujeOd ?? plan["Obowiązuje od"],
+      status: plan.status ?? plan.Status,
+    } : null;
+    return { zones: matchingZones, plan: pointPlan, source: "Gminny WMS" };
+  }
+
+  function removeVector(entry) {
+    if (!entry.vector) return;
+    map.removeLayer(entry.vector.layer);
+    map.removeLayer(entry.vector.renderer);
+    entry.vector = null;
+  }
+
+  function drawSnapshot(entry, snapshot) {
+    const bounds = map.getBounds().pad(0.15);
+    const visible = zonesInPogBounds(snapshot, [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]);
+    if (!visible.length) { removeVector(entry); return false; }
+    if (!entry.vector) {
+      const pane = map.getPane("municipalPogPane") ?? map.createPane("municipalPogPane");
+      pane.style.zIndex = "395";
+      const renderer = L.svg({ pane: "municipalPogPane" });
+      const layer = L.geoJSON(null, { renderer, interactive: false, style: feature => municipalPogStyle(feature, entry.id),
+        attribution: "Dane POG: BIP gminy" });
+      entry.vector = { layer, renderer };
+      map.addLayer(layer);
+    }
+    const { layer, renderer } = entry.vector;
+    layer.clearLayers().addData(visible);
+    // Leaflet reuses its renderer for subsequent moves. The PDF uses the same SVG.
+    renderer._container.dataset.reportPlanningLayer = entry.id;
+    return true;
+  }
+
+  function clearSupplement(entry) {
+    removeVector(entry);
     while (entry.layers.length > 1) {
       entry.retries.pop().cancel();
       const old = entry.layers.pop();
       if (map?.hasLayer(old)) map.removeLayer(old);
     }
-    if (!enabled().pogAdopted || !map || disposed) return;
+    entry.municipalCode = null;
+  }
+
+  function scheduleCoverage() {
+    if (viewTimer !== null) clearTimer(viewTimer);
+    coverageController?.abort();
+    const generation = ++coverageGeneration;
+    const current = MUNICIPAL_POG_LAYERS.filter(id => enabled()[id]).map(id => entries.get(id));
+    if (!current.length || !map || disposed) return;
     if (map.getZoom() < 13) {
-      entry.coverage = "below-zoom";
-      entry.coverageText = "Uzupełnienie gminne dostępne od przybliżenia 13";
-      monitor(entry);
+      for (const entry of current) {
+        clearSupplement(entry);
+        entry.coverage = "below-zoom";
+        entry.coverageText = "Uzupełnienie gminne dostępne od przybliżenia 13";
+        monitor(entry);
+      }
       return;
     }
-    entry.coverage = "loading";
-    entry.coverageText = "Sprawdzanie uzupełnienia gminnego POG";
-    monitor(entry);
+    for (const entry of current) {
+      entry.coverage = "loading";
+      if (!entry.vector && !entry.municipalCode) entry.coverageText = "Sprawdzanie uzupełnienia gminnego POG";
+      monitor(entry);
+    }
     viewTimer = setTimer(async () => {
       viewTimer = null;
       const controller = new AbortController();
       coverageController = controller;
+      const { signal } = controller;
+      const stale = () => signal.aborted || disposed || generation !== coverageGeneration;
       try {
-        const id = await parcelIdAt(map.getCenter(), controller.signal);
-        if (!id) throw new Error("Nie ustalono gminy w środku widoku");
-        const teryt = id.slice(0, 6);
-        const available = teryt !== OLSZTYN_CITY && await hasCapabilities(teryt, controller.signal);
-        if (controller.signal.aborted || disposed || generation !== coverageGeneration) return;
-        if (available) {
-          const project = await (options.loadProjection ?? loadPlanningProjection)();
-          if (controller.signal.aborted || disposed || generation !== coverageGeneration) return;
-          watch(entry, (options.createEmapaLayer ?? createEmapaLayer)(L, { project, teryt, documentRef: document }));
-          entry.coverageText = "Uzupełnienie gminne POG aktywne";
-        } else {
-          entry.coverageText = teryt === OLSZTYN_CITY ? "Dane Olsztyna z Rejestru Urbanistycznego"
-            : "Brak usługi gminnej POG (HTTP 404); dostępna warstwa Rejestru Urbanistycznego";
+        const center = map.getCenter();
+        const teryt = await municipalityAt(center, signal);
+        const snapshots = await Promise.all(current.map(entry => readSnapshot(teryt, entry.id).catch(() => null)));
+        if (stale()) return;
+        const remaining = [];
+        for (const [index, entry] of current.entries()) {
+          if (snapshots[index] && drawSnapshot(entry, snapshots[index])) {
+            entry.coverage = "ready";
+            entry.coverageText = "Strefy z opublikowanego GML gminy · uchwała " + snapshots[index].plan.nrUchwaly;
+            monitor(entry);
+          } else {
+            removeVector(entry);
+            if (entry.municipalCode !== teryt) clearSupplement(entry);
+            remaining.push(entry);
+          }
         }
-        entry.coverage = available ? "ready" : "no-data";
-      } catch (error) {
-        if (controller.signal.aborted || disposed || generation !== coverageGeneration) return;
-        entry.coverage = "error";
-        entry.coverageText = "Nie udało się sprawdzić uzupełnienia gminnego POG";
+        if (!remaining.length) return;
+        const info = await emapaPog(teryt, center, signal);
+        if (stale()) return;
+        const matches = remaining.filter(entry => municipalVersion(info, entry.id));
+        const projection = matches.some(entry => entry.municipalCode !== teryt)
+          ? await (options.loadProjection ?? loadPlanningProjection)() : null;
+        if (stale()) return;
+        for (const entry of remaining) {
+          if (matches.includes(entry)) {
+            if (entry.municipalCode !== teryt) {
+              watch(entry, (options.createEmapaLayer ?? createEmapaLayer)(L, { project: projection, teryt, documentRef: document }));
+              entry.municipalCode = teryt;
+            }
+            entry.coverage = "ready";
+            entry.coverageText = "Uzupełnienie gminne POG aktywne";
+          } else {
+            clearSupplement(entry);
+            entry.coverage = "no-data";
+            entry.coverageText = "Brak gminnych danych dla tego statusu w środku widoku";
+          }
+          monitor(entry);
+        }
+      } catch {
+        if (stale()) return;
+        for (const entry of current) {
+          if (entry.vector) continue;
+          clearSupplement(entry);
+          entry.coverage = "error";
+          entry.coverageText = "Nie udało się sprawdzić uzupełnienia gminnego POG";
+          monitor(entry);
+        }
       }
-      monitor(entry);
     }, 500);
   }
-
   function resetView() {
     for (const entry of entries.values()) if (enabled()[entry.id]) { entry.started = now(); monitor(entry); }
     scheduleCoverage();
@@ -301,7 +410,7 @@ export function mountPlanningLayers(container, options = {}) {
   }
   function extendPopup(content, event, selection = null) {
     popupController?.abort();
-    if (disposed || !(enabled().mpzp || enabled().pogAdopted || enabled().pogDraftGugik)) return content;
+    if (disposed || !hasPlanningPopup()) return content;
     const controller = new AbortController();
     popupController = controller;
     const signal = controller.signal;
@@ -393,16 +502,16 @@ export function mountPlanningLayers(container, options = {}) {
       const result = await loadMpzp(event.latlng, id, { ...requestOptions, backendAvailable });
       return { ...result, incomplete: result.incomplete || parcelFailed };
     }, renderMpzp, NO_MPZP, true);
-    if (enabled().pogAdopted) section("Uchwalony plan ogólny", async () => {
-      const id = await parcelId();
-      if (!id) throw new Error("Nie ustalono gminy.");
-      const teryt = id.slice(0, 6);
-      if (teryt === OLSZTYN_CITY) return loadRuPlanInfo("pog", event.latlng, requestOptions);
-      if (!await hasCapabilities(teryt, signal)) return { zones: [], plan: null };
-      const project = await (options.loadProjection ?? loadPlanningProjection)();
-      const xml = await planningRequest(buildEmapaInfoUrl(teryt, project([event.latlng.lng, event.latlng.lat])), { ...requestOptions, format: "text" });
-      return parseEmapaInfo(xml, options.DOMParser ?? globalThis.DOMParser);
-    }, renderAdoptedPog, "Usługa planowania nie zwróciła danych uchwalonego planu ogólnego dla tego punktu.");
+    let pogMunicipality;
+    const forPog = () => pogMunicipality ??= selection?.parcel?.id
+      ? Promise.resolve(selection.parcel.id.slice(0, 6)) : municipalityAt(event.latlng, signal);
+    for (const id of POG_DETAIL_LAYERS.filter(id => enabled()[id])) {
+      section(PLANNING_LAYERS[id].label, () => pogDetails(id, event.latlng, {
+        ...requestOptions,
+        snapshot: async () => municipalPogAt(await readSnapshot(await forPog(), id), event.latlng),
+        municipal: async () => municipalVersion(await emapaPog(await forPog(), event.latlng, signal), id),
+      }), renderAdoptedPog, "Usługi nie zwróciły danych planu ogólnego w tym statusie dla tego punktu.");
+    }
     if (enabled().pogDraftGugik) section("Projektowany plan ogólny – GUGiK", async () => {
       const bounds = map.getBounds(), size = map.getSize();
       const sw = mercator(bounds.getWest(), bounds.getSouth()), ne = mercator(bounds.getEast(), bounds.getNorth());
@@ -415,7 +524,7 @@ export function mountPlanningLayers(container, options = {}) {
   async function standaloneClick(event) {
     if (options.isMapInteractionBlocked?.()) return;
     popupController?.abort();
-    if (disposed || !map || !L || !(enabled().mpzp || enabled().pogAdopted || enabled().pogDraftGugik || options.hasAdditionalPopup?.())) return;
+    if (disposed || !map || !L || !(hasPlanningPopup() || options.hasAdditionalPopup?.())) return;
     const egib = getDzialkiState().egibLayers;
     if (map.getZoom() >= EGiB_MIN_ZOOM && (egib.numbers || egib.parcels)) return;
     const base = node(document,"p","Informacje dla wskazanego miejsca.");
@@ -445,6 +554,7 @@ export function mountPlanningLayers(container, options = {}) {
     cleanup() {
       if (disposed) return;
       disposed = true;
+      lifetime.abort();
       if (viewTimer !== null) clearTimer(viewTimer);
       coverageController?.abort();
       popupController?.abort();

@@ -9,8 +9,9 @@ export const EMAPA_POG_BASE = "https://wms.e-mapa.net/cgi-bin/pog/";
 export const PLANNING_LAYERS = Object.freeze({
   mpzp: { label: "MPZP – plany miejscowe", url: MPZP_WMS, layers: "plany,raster,wektor-str,wektor-lzb,wektor-pow,wektor-lin,wektor-pkt,granice", version: "1.1.1", styles: "", crs: "EPSG3857", opacity: 0.6, tileSize: 1024 },
   buildingLines: { label: "Linie zabudowy w MPZP (w tym nieprzekraczalne)", url: MPZP_WMS, layers: "wektor-lzb", version: "1.3.0", styles: "default", crs: "EPSG3857", opacity: 0.95, tileSize: 256 },
-  pogAdopted: { label: "Plan ogólny gminy – uchwalony", url: POG_RU_WMS, layers: "APP.POG.PrawnieWiazacyLubRealizowany", version: "1.3.0", styles: "", crs: "EPSG4326", opacity: 0.6, tileSize: 256 },
-  pogDraftRu: { label: "Plan ogólny gminy – projektowany (Rejestr Urbanistyczny)", url: POG_RU_WMS, layers: "APP.POG.WOpracowaniu,APP.POG.WTrakciePrzyjmowania", version: "1.3.0", styles: ",", crs: "EPSG4326", opacity: 0.6, tileSize: 256 },
+  pogAdopted: { label: "Plan ogólny gminy – obowiązujący", url: POG_RU_WMS, layers: "APP.POG.PrawnieWiazacyLubRealizowany", version: "1.3.0", styles: "", crs: "EPSG4326", opacity: 0.6, tileSize: 256 },
+  pogPending: { label: "Plan ogólny gminy – w trakcie przyjmowania", url: POG_RU_WMS, layers: "APP.POG.WTrakciePrzyjmowania", version: "1.3.0", styles: "", crs: "EPSG4326", opacity: 0.6, tileSize: 256 },
+  pogDraftRu: { label: "Plan ogólny gminy – projektowany (Rejestr Urbanistyczny)", url: POG_RU_WMS, layers: "APP.POG.WOpracowaniu", version: "1.3.0", styles: "", crs: "EPSG4326", opacity: 0.6, tileSize: 256 },
   pogDraftGugik: { label: "Plan ogólny gminy – projektowany (GUGiK)", url: POG_GUGIK_WMS, layers: "strefaPlanistyczna", version: "1.3.0", styles: "default", crs: "EPSG3857", opacity: 0.6, tileSize: 256 },
 });
 
@@ -21,6 +22,7 @@ export function nationalInfoUrl(latlng) {
 }
 export const RU_PLAN_INFO_RADIUS = 0.00005;
 const RU_ADOPTED = "PrawnieWiazacyLubRealizowany";
+export const POG_RU_STATUSES = Object.freeze({ pogAdopted: RU_ADOPTED, pogPending: "WTrakciePrzyjmowania", pogDraftRu: "WOpracowaniu" });
 const RU_POG_ZONES = ["SW", "SJ", "SZ", "SU", "SH", "SP", "SR", "SI", "SN", "SC", "SG", "SO", "SK"];
 
 // Public GetFeatureInfo example from GUGiK's KIMPZP documentation. Opened by the user.
@@ -46,11 +48,13 @@ function commune(teryt) {
   return teryt;
 }
 
-export function buildRuPlanInfoUrl(kind, latlng) {
+export function buildRuPlanInfoUrl(kind, latlng, layerId = "pogAdopted") {
   const { lat, lng } = point(latlng);
   if (kind !== "mpzp" && kind !== "pog") throw new TypeError("Nieznany typ planu.");
   const isPog = kind === "pog";
-  const layers = isPog ? [PLANNING_LAYERS.pogAdopted.layers, ...RU_POG_ZONES.map(code => "APP.POG." + code + "." + RU_ADOPTED)].join(",")
+  const status = POG_RU_STATUSES[layerId];
+  if (isPog && !Object.hasOwn(POG_RU_STATUSES, layerId)) throw new TypeError("Nieznany status planu ogólnego.");
+  const layers = isPog ? [PLANNING_LAYERS[layerId].layers, ...RU_POG_ZONES.map(code => "APP.POG." + code + "." + status)].join(",")
     : "APP.MPZP." + RU_ADOPTED;
   // WMS 1.3.0 with EPSG:4326 uses latitude followed by longitude.
   const bbox = [lat - RU_PLAN_INFO_RADIUS, lng - RU_PLAN_INFO_RADIUS, lat + RU_PLAN_INFO_RADIUS, lng + RU_PLAN_INFO_RADIUS];
@@ -62,7 +66,7 @@ export function buildRuPlanInfoUrl(kind, latlng) {
 }
 
 export async function loadRuPlanInfo(kind, latlng, options) {
-  const data = await planningRequest(buildRuPlanInfoUrl(kind, latlng), options);
+  const data = await planningRequest(buildRuPlanInfoUrl(kind, latlng, options?.layerId), options);
   if (data?.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowa odpowiedź Rejestru Urbanistycznego.");
   const plans = [], zones = [];
   for (const { properties: fields } of data.features) {
@@ -77,7 +81,11 @@ export async function loadRuPlanInfo(kind, latlng, options) {
         minUdzialPowierzchniBiologicznieCzynnej: fields["Minimalny udział powierzchni biologicznie czynnej"],
       });
     } else if (fields?.["Tytuł"]) {
-      plans.push({ tytul: fields["Tytuł"], status: fields.Status, obowiazujeOd: fields["Wersja obowiązuje od"],
+      const date = fields["Wersja obowiązuje od"];
+      const details = kind === "pog" ? { wersjaOd: date, wejscieWZycie: fields["Data wejścia w życie"],
+        nrUchwaly: fields["Numer uchwały"] ?? fields["Nr uchwały"], dataUchwaly: fields["Data uchwały"],
+        dataPublikacji: fields["Data publikacji"] } : { obowiazujeOd: date };
+      plans.push({ tytul: fields["Tytuł"], status: fields.Status, ...details,
         href, links: href ? [{ label: "Rejestr Urbanistyczny", href }] : [] });
     } else {
       throw new Error("Nie rozpoznano danych aktu planowania przestrzennego.");
@@ -171,8 +179,8 @@ export function parseDraftZoneInfo(html, Parser = globalThis.DOMParser) {
   }).filter((record) => record.Oznaczenie || record.Symbol || record.Nazwa).slice(0, 2);
 }
 
-export async function planningRequest(url, { signal, fetchImpl = globalThis.fetch, format = "json" } = {}) {
-  const response = await fetchImpl(url, { method: "GET", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000) });
+export async function planningRequest(url, { signal, fetchImpl = globalThis.fetch, format = "json", timeout = 20000 } = {}) {
+  const response = await fetchImpl(url, { method: "GET", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout) });
   if (!response.ok) throw Object.assign(new Error("Usługa planowania nie odpowiedziała poprawnie."), { status: response.status });
   return format === "json" ? response.json() : response.text();
 }

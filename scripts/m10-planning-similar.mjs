@@ -374,8 +374,8 @@ try {
       if (expected.pog) {
         assert.equal(sections[1].state, "ready", sections[1].summary);
         assert.match(sections[1].summary, expected.pog);
-        assert.equal(sent.has("emapaCap"), false, "Olsztyn nie powinien odpytywać e-mapy o POG.");
-        assert.match(layers.find(layer => layer.id === "pogAdopted").summary, /Dane Olsztyna z Rejestru Urbanistycznego/);
+        assert.ok(sent.has("ruPogInfo"), "Brak sprawdzenia POG w Rejestrze Urbanistycznym.");
+
       }
     }
     return { sections, layers, tiles: Object.fromEntries(tiles), parcelIdentified: Boolean(parcelId), municipal };
