@@ -76,6 +76,7 @@ test("RCN startuje z atrapą mapy i zamyka poligon po kliknięciu pierwszego wie
     },
   });
   assert.match(el("status").textContent, /Wybrano moduł: Lokale/);
+  assert.equal(el("includeTentative").checked, true);
   el("area_mode").value = "polygon";
   el("area_mode").dispatch("change");
   for (const [lat, lng] of [[53.7, 20.4], [53.7, 20.5], [53.8, 20.5]]) {

@@ -34,6 +34,21 @@ function contract({ count = 1, area = 120, price = 480_000, mode = "lokale", sco
 
 const review = (records, mode = "lokale") => reviewRcnRows(prepareRcnRecords(records, mode), mode);
 
+test("stawki za lokale z API pozostają dostępne przy cenie aktu i powiązaniu z gruntem", () => {
+  const rows = review([
+    { ...sourceFlat, price_source: "tran_cena_brutto", parcel_count: 2, building_count: 1 },
+    { ...sourceFlat, transaction_id: "B", price_source: "tran_cena_brutto", price: 250000, price_m2: 5000 },
+    { ...sourceFlat, transaction_id: "C", ...contract({ count: 1, area: 50, price: 300000 }),
+      act_parcels_count: 2, act_buildings_count: 1 },
+  ]);
+  assert.deepEqual(rows.map(row => row.rate_class), ["unconfirmed", "unconfirmed", "confirmed"]);
+  assert.deepEqual(rows.map(row => row.comparable_rate), [8000, 5000, 6000]);
+  assert.equal(selectRcnRates(rows, true).active.median, 6000);
+  assert.equal(selectRcnRates(rows).active.count, 1);
+  const legacy = { ...sourceFlat, price_source: "tran_cena_brutto" };
+  assert.equal(review([legacy, { ...legacy }])[1].rate_reason, "repeated_component");
+});
+
 test("cena przypisana do działki i stara cena aktu pozostają odrębnymi klasami", () => {
   const rows = review([
     sourceParcel,
@@ -119,17 +134,18 @@ test("przełącznik dodaje tylko porównywalną stawkę orientacyjną i liczy r�
   ]);
   assert.equal(selectRcnRates(rows).active.count, 3);
   const expanded = selectRcnRates(rows, true);
-  assert.equal(expanded.active.count, 4);
-  assert.equal(expanded.active.average, 9000);
-  assert.equal(expanded.active.median, 9000);
+  assert.equal(expanded.active.count, 5);
+  assert.equal(expanded.active.average, 8800);
+  assert.equal(expanded.active.median, 8000);
   assert.equal(expanded.counts.unconfirmed, 2);
-  assert.match(qualificationFacts(expanded).find(([key]) => key.startsWith("Z uwzględnieniem"))[1], /12,5%/);
+  assert.match(qualificationFacts(expanded).find(([key]) => key.startsWith("Z uwzględnieniem"))[1], /0%/);
   const [one, two] = review([
     { ...sourceFlat, local_id: "A", price_source: "nier_cena_brutto" },
     { ...sourceFlat, local_id: "B", price_source: "nier_cena_brutto" },
   ]);
-  assert.equal(one.rate_reason, "repeated_act");
-  assert.equal(two.rate_reason, "repeated_act");
+  assert.equal(one.rate_reason, "property_price");
+  assert.equal(two.rate_reason, "property_price");
+  assert.equal(selectRcnRates([one, two], true).active.count, 2);
 });
 
 test("zgodność ceny i powierzchni używa tolerancji względnej z minimum grosza", () => {

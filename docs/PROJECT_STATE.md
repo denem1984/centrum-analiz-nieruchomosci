@@ -21,6 +21,8 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
+- Lokalny odbiór Analizy RCN dla lokali. [Stawki z RCN i rozdzielenie etapów filtrowania](../reports/rcn-stawki-lokali.md).
+
 - Lokalny odbiór: [rysunek MPZP z obrysem w PDF i ręczny rozmiar popupu](../reports/pdf-rysunek-i-rozmiar-popupu.md).
 
 - Kolejność odbioru zmian planowania: [PR #104 z poprawką POG](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/104), następnie [oznaczenia MPZP i podgląd rysunku](../reports/mpzp-oznaczenia-popup.md).

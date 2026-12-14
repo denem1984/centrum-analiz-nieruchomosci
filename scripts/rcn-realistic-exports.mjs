@@ -258,6 +258,8 @@ try {
   await page.command("Page.navigate", { url: origin + "/#/rcn?ctx=" + encoded });
   await check(`rcn('city')?.value === ${JSON.stringify(city)} && !rcn('searchBtn').disabled`);
   await evaluate("rcn('searchBtn').click()");
+  await checkUi(fixtureExpected.expanded);
+  await evaluate("rcn('includeTentative').click()");
   const base = await checkUi(fixtureExpected.base);
   await evaluate("rcn('rcn-qualification').scrollIntoView()");
   await screenshot("rcn-proba-8");

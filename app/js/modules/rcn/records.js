@@ -26,7 +26,7 @@ export const RATE_REASONS = Object.freeze({
   area_unit_unknown: "Brak potwierdzonej powierzchni działki w m².",
   source_excluded: "Źródło wyłączyło stawkę z analizy.",
   property_price: "Cena nieruchomości bez potwierdzonego przypisania do lokalu.",
-  repeated_act: "Cena nieruchomości może obejmować kilka pozycji tego samego aktu.",
+  transaction_price: "API podaje stawkę z ceny aktu bez potwierdzonego przypisania do lokalu.",
   repeated_component: "Powtórzenie pozycji lub aktu liczonego już w jednym wierszu.",
   conflicting_record: "Sprzeczne dane dla tej samej pozycji lub aktu.",
   scope_mismatch: "Podstawa stawki nie pasuje do wybranego typu nieruchomości.",
@@ -94,7 +94,7 @@ function classifyContract(row, mode) {
   const kindMatches = built
     ? Number.isSafeInteger(row.act_parcels_count) && row.act_parcels_count > 0
       && asFiniteNumber(row.act_parcels_area_total_m2) > 0 && row.act_premises_count === 0
-    : row.act_buildings_count === 0 && row[mode === "lokale" ? "act_parcels_count" : "act_premises_count"] === 0;
+    : mode === "lokale" || (row.act_buildings_count === 0 && row.act_premises_count === 0);
   if (!(row.act_components_complete === true && row.transaction_scope_complete === true
     && row.act_has_mixed_components === false && String(row.transaction_id ?? "").trim()
     && scopes.includes(scope) && correctBasis && kindMatches && Number.isSafeInteger(count) && count > 0)) {
@@ -120,7 +120,7 @@ function classifyLegacy(row, mode) {
   if (row.analysis_included === false) return classify(row, "excluded", "source_excluded");
   const source = componentBasis[mode].source;
   const assigned = row.price_source === source;
-  const tentative = mode === "lokale" && row.price_source === "nier_cena_brutto";
+  const tentative = mode === "lokale" && ["nier_cena_brutto", "tran_cena_brutto"].includes(row.price_source);
   if (!assigned && !tentative) {
     return classify(row, "unconfirmed", mode === "lokale" ? "source_not_provided" : "land_price_unknown");
   }
@@ -128,8 +128,9 @@ function classifyLegacy(row, mode) {
     return classify(row, "excluded", "rate_mismatch");
   }
   const basis = { price: row.price, area: row.area };
-  return classify(row, assigned ? "confirmed" : "unconfirmed", assigned ? "" : "property_price",
-    row.price / row.area, basis);
+  const reason = row.price_source === "tran_cena_brutto" ? "transaction_price" : "property_price";
+  return classify(row, assigned ? "confirmed" : "unconfirmed", assigned ? "" : reason,
+    mode === "lokale" ? row.price_m2 : row.price / row.area, basis);
 }
 
 const identity = (value) => String(value ?? "").trim();
@@ -140,7 +141,6 @@ function signature(row) {
 }
 
 function flagRepeatedRows(rows) {
-  const componentCounts = new Map();
   const byObservation = new Map();
   const actsWithContract = new Set(rows.filter(row => row.rate_act).map(row => identity(row.transaction_id)));
   const mixedActs = new Map(rows.filter(row => row.rate_reason === "mixed_act" && identity(row.transaction_id))
@@ -154,10 +154,6 @@ function flagRepeatedRows(rows) {
       continue;
     }
     const component = identity(row.local_id) || identity(row.id);
-    if (act) {
-      if (!componentCounts.has(act)) componentCounts.set(act, new Set());
-      componentCounts.get(act).add(component || recordKey(row));
-    }
     if (!act || (!row.rate_act && !component)) continue;
     if (actsWithContract.has(act) && !row.rate_act && row.comparable_rate != null) {
       classify(row, "excluded", "repeated_component");
@@ -166,11 +162,6 @@ function flagRepeatedRows(rows) {
     const key = JSON.stringify([act, row.rate_act ? null : component]);
     if (!byObservation.has(key)) byObservation.set(key, []);
     byObservation.get(key).push(row);
-  }
-  for (const row of rows) {
-    if (row.rate_reason === "property_price" && (componentCounts.get(identity(row.transaction_id))?.size ?? 0) > 1) {
-      classify(row, "unconfirmed", "repeated_act");
-    }
   }
   for (const group of byObservation.values()) {
     if (group.length < 2) continue;

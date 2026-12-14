@@ -51,6 +51,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   const $ = (id) => root.getElementById(id);
   const shared = context.sharedSearch;
   const location = context.location;
+  const tentativeRatesByMode = { lokale: true };
   const fmtMoney = (v) => v == null ? "—" : new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 }).format(v) + " zł";
   const fmtNum = (v, d = 2) => v == null ? "—" : new Intl.NumberFormat("pl-PL", { maximumFractionDigits: d }).format(v);
   const fmtPct = (v) => v == null ? "—" : (v > 0 ? "+" : "") + new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 }).format(v) + "%";
@@ -144,6 +145,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       return;
     }
 
+    $("includeTentative").checked = tentativeRatesByMode[module] ?? false;
     baseRecords = [];
     lastRecords = [];
     lastAnalysis = selectRcnRates([]);
@@ -1220,7 +1222,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function refreshFromBaseRecords() {
     const candidates = activeCandidateRecords();
-    const visibleRecords = reviewRcnRows(candidates, activeModuleFromInputs());
+    const mode = activeModuleFromInputs();
+    const visibleRecords = reviewRcnRows(candidates, mode);
     lastAnalysis = selectRcnRates(visibleRecords.filter(row => !excludedTransactionKeys.has(recordKey(row))),
       $("includeTentative").checked);
     lastRecords = lastAnalysis.records;
@@ -1230,7 +1233,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     renderStats(stats);
     renderRows(visibleRecords);
     renderStreets(stats.streets || []);
-    renderMap(lastRecords, analysisCenter || selectedPlace || getCenter(visibleRecords.length ? visibleRecords : baseRecords));
+    const showResultsWithoutRates = !lastRecords.length && lastAnalysis.rows.length > 0;
+    renderMap(showResultsWithoutRates ? lastAnalysis.rows : lastRecords,
+      analysisCenter || selectedPlace || getCenter(visibleRecords.length ? visibleRecords : baseRecords),
+      showResultsWithoutRates);
     renderCharts(lastRecords, stats);
     const d = lastDiagnostics || {};
     const isParquetSource = d.source_mode === "local_parquet" || d.source_mode === "r2_parquet";
@@ -1255,11 +1261,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const warning = $("rcn-scope-warning");
     warning.hidden = d.used_teryt_gmina_fallback !== true;
     warning.textContent = warning.hidden ? "" : "API rozszerzyło zakres z miejscowości na całą gminę. Wyniki mogą obejmować inne miejscowości.";
-    renderAudit(lastDiagnostics, visibleRecords.length, lastRecords.length);
+    renderAudit(lastDiagnostics, { received: baseRecords.length, visible: visibleRecords.length,
+      selected: lastAnalysis.rows.length, rates: stats.price_m2_count });
   }
 
 
-  function renderAudit(diagnostics, baseCount, finalCount) {
+  function renderAudit(diagnostics, counts) {
     const panel = $("auditPanel");
     const body = $("auditTable")?.querySelector("tbody");
     if (!panel || !body) return;
@@ -1268,8 +1275,15 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       return;
     }
     const stages = [...(diagnostics.audit_stages || [])];
-    if (baseCount != null) {
-      stages.push({ stage: "Po stronie przeglądarki", before: baseCount, after: finalCount, removed: baseCount - finalCount, note: "np. promień lub dowolny obszar na mapie / ręczne wykluczenia" });
+    if (counts) {
+      const { received, visible, selected, rates } = counts;
+      stages.push(
+        { stage: "Filtry lokalne", before: received, after: visible, removed: received - visible,
+          note: "Daty, promień, obszar rysowany i powierzchnia" },
+        { stage: "Pominięcie ręczne", before: visible, after: selected, removed: visible - selected },
+        { stage: "Stawki w statystykach", before: selected, after: rates, removed: selected - rates,
+          note: "Kwalifikacja cen do obliczeń. Transakcje pozostają w tabeli." },
+      );
     }
     body.innerHTML = stages.map(s => `
       <tr>
@@ -1302,6 +1316,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function renderQualification(analysis) {
     $("rcn-qualification").hidden = !analysis.rows.length;
     $("rcn-rate-notice").textContent = analysis.active.notice;
+    const indicative = $("rcn-indicative-rates");
+    const count = analysis.active.count - analysis.main.count;
+    indicative.hidden = activeModuleFromInputs() !== "lokale" || count === 0;
+    indicative.textContent = indicative.hidden ? ""
+      : `Stawki w analizie bez potwierdzenia przypisania ceny do lokalu: ${count}. Cena z RCN może obejmować kilka lokali. Zakres statystyk zmienisz w sekcji „Kwalifikacja stawek”.`;
     $("rcn-rate-source").textContent = analysis.oldSource ? "Źródło nie podaje składu aktu w części danych." : "";
     const facts = $("rcn-rate-facts");
     const entries = qualificationFacts(analysis).filter(([label]) => label !== "Ostrzeżenie" && label !== "Kompletność");
@@ -1690,7 +1709,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     map.fitBounds(bounds, { padding: [MAP_FIT_PADDING_PX, MAP_FIT_PADDING_PX], maxZoom: 18, animate: false });
   }
 
-  function renderMap(records, centerForCircle = null) {
+  function renderMap(records, centerForCircle = null, showResultsWithoutRates = false) {
     if (!markersLayer || !radiusLayer) return;
     try { if (map) map.invalidateSize(true); } catch (e) {}
     markersLayer.clearLayers();
@@ -1698,10 +1717,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (analysisMarkerLayer) analysisMarkerLayer.clearLayers();
     const pts = records.filter(r => isValidPolandPoint(r.lat, r.lon)).map(r => ({...r, lat: Number(r.lat), lon: Number(r.lon), price_m2: unitPriceValue(r), price: asFiniteNumber(r.price), area: asFiniteNumber(r.area)}));
     const visible = pts.slice(0, 1500);
-    const prices = visible.map(r => r.price_m2).filter(v => Number.isFinite(v));
+    const prices = showResultsWithoutRates ? [] : visible.map(r => r.price_m2).filter(v => Number.isFinite(v));
     const { min, max } = rateExtrema(prices);
     $("rcn-map-count").textContent = records.length
-      ? `W analizie ${records.length} · z lokalizacją ${pts.length} · na mapie ${visible.length}${pts.length > visible.length ? " (limit 1500)" : ""}`
+      ? `${showResultsWithoutRates ? "Transakcje bez stawek w analizie" : "W analizie"} ${records.length} · z lokalizacją ${pts.length} · na mapie ${visible.length}${pts.length > visible.length ? " (limit 1500)" : ""}`
       : "";
     renderLegend(min, max, visible.length !== prices.length);
 
@@ -2272,7 +2291,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     lastDiagnostics = null;
     renderAudit(null);
     renderMap([]);
-    setModule(currentLayer === "dzialki" ? activeModuleFromInputs() : "lokale");
+    const module = currentLayer === "dzialki" ? activeModuleFromInputs() : "lokale";
+    delete tentativeRatesByMode[module];
+    if (module === "lokale") tentativeRatesByMode.lokale = true;
+    setModule(module);
     if (currentLayer !== "dzialki") {
       if ($("exclude_outliers")) $("exclude_outliers").checked = true;
       if ($("function")) $("function").value = "mieszkalna";
@@ -2525,7 +2547,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   $("searchBtn").addEventListener("click", () => { similarMode = false; search(); });
   $("similarBtn").addEventListener("click", () => { similarMode = true; search(); });
   $("clearBtn").addEventListener("click", clearFilters);
-  $("includeTentative").addEventListener("change", refreshCalculatedOnly);
+  $("includeTentative").addEventListener("change", () => {
+    tentativeRatesByMode[activeModuleFromInputs()] = $("includeTentative").checked;
+    refreshCalculatedOnly();
+  });
   $("exportBtn").addEventListener("click", async () => {
     const analysis = lastAnalysis;
     if (!analysis.rows.length) {
