@@ -474,3 +474,7 @@ W pop-upie planu miejscowego oznaczenia ze źródeł punktowych i z danych dzia�
 ## D81 — Rysunek MPZP w PDF i ręczny rozmiar popupu (2026-12-11)
 
 Zapis widoku mapy zachowuje widoczną część rozwiniętego rysunku MPZP w popupie wraz z obrysem działki. W Analizie działki użytkownik może powiększyć lub zmniejszyć popup, a Widok mapy w PDF odtwarza jego stan z chwili dodawania widoku. [Wynik testów](reports/pdf-rysunek-i-rozmiar-popupu.md).
+
+## D82 — Stawki z RCN w analizie lokali (2026-12-14)
+
+- Lokale domyślnie uwzględniają także stawki zwracane przez dotychczasowe API z cen nieruchomości lub aktów. Interfejs oznacza źródło ceny i pozwala wybrać tylko stawki potwierdzone. Analiza lokali z potwierdzoną podstawą stawki nie jest uzależniona od liczby powiązanych działek ani budynków. [Odbiór](reports/rcn-stawki-lokali.md).

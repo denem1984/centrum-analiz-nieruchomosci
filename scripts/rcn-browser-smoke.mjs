@@ -244,6 +244,9 @@ try {
   await choosePlace();
   assert.ok(await evaluate(`new Date().toLocaleDateString("sv-SE") === el("date_to").value`));
   await evaluate("el('searchBtn').click()");
+  await check("el('rcn-map-count').textContent.includes('na mapie 11')");
+  assert.ok(await evaluate("el('includeTentative').checked && !el('rcn-indicative-rates').hidden"));
+  await evaluate("el('includeTentative').click()");
   await check("el('rcn-map-count').textContent.includes('na mapie 9')");
   assert.ok(await evaluate("el('rcn-demo-note').hidden === false && !!window.Chart.getChart(el('priceChart'))"));
   assert.equal(requests.length, 0);
@@ -296,7 +299,9 @@ try {
   await evaluate("el('searchBtn').click()");
   await check("el('resultsTable').tBodies[0].rows.length === 12");
   await check("el('rcn-scope-warning').hidden");
-  assert.ok(await evaluate("el('rcn-map-count').textContent.includes('z lokalizacją 9')"));
+  assert.ok(await evaluate("el('rcn-map-count').textContent.includes('z lokalizacją 11')"));
+  await evaluate("el('includeTentative').click()");
+  await check("el('rcn-map-count').textContent.includes('z lokalizacją 9')");
   if (cspMode) await checkPriceTooltip();
   // Marker clicks may scroll the results container, but must keep the map in the viewport.
   await evaluate("el('map').scrollIntoView({ block: 'center', behavior: 'instant' })");
