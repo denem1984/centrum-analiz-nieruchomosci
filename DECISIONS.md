@@ -483,3 +483,7 @@ Zapis widoku mapy zachowuje widoczną część rozwiniętego rysunku MPZP w popu
 ## D83 — Dane WroSIP w Analizie działki
 
 Gdy wszystkie zwrócone działki pochodzą z powiatu wrocławskiego i brak grup rejestrowych, Centrum pokazuje oficjalną mapę powiatu razem z jej legendą. Gdy źródła planistyczne nie podają pełnego oznaczenia, popup pozwala rozwinąć informację WroSIP dla klikniętego punktu. Odpowiedź powiatu jest wyświetlana w ramce i pozostaje w domenie źródła. PDF zgłasza brak powiatowego rastra zamiast używać legendy krajowej. [Wyniki odbioru](reports/dzialki-wlasnosc-oznaczenia.md).
+
+## D84 — Komunikaty o ograniczeniach przed eksportem
+
+Komunikaty o błędach usług, niepełnych mapach i ograniczeniach prób są widoczne w aplikacji przed pobraniem. Wyniki, liczebności, zakresy, dane źródłowe i legendy trafiają do plików. Komunikat o pominięciu powiatowego rastra WroSIP pozostaje przy widoku mapy w roboczej liście. [Wyniki odbioru](reports/komunikaty-poza-raportami.md).

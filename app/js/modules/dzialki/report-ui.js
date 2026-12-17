@@ -60,12 +60,17 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   unitHint.id = "dzialki-pdf-unit-hint";
   unitBlock.append(unitLabel, unitAddress, unitHint);
   root.append(unitBlock);
+  const exportNotice = node("p");
+  exportNotice.id = "dzialki-pdf-limits";
+  exportNotice.className = "dzialki-help";
+  root.append(exportNotice);
   const save = button(root, "dzialki-pdf-save", "Pobierz PDF", () => run("Tworzenie PDF…", async () => {
     const { location, state } = verification.get();
     const unit = !unitBlock.hidden && includeUnit.checked ? parcelUnitReport(location, state) : null;
     await download(parcels, snapshots, lifetime.signal, unit);
     return { message: "PDF gotowy do pobrania." };
   }, "Nie udało się utworzyć PDF. Spróbuj ponownie."));
+  save.setAttribute("aria-describedby", exportNotice.id);
   const clear = button(root, "dzialki-pdf-clear", "Wyczyść listę", () => {
     parcels.length = snapshots.length = 0;
     hideMapNotice();
@@ -111,6 +116,14 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       });
       remove.disabled = busy;
       remove.setAttribute("aria-label", "Usuń " + label);
+      if (item.notices?.length) {
+        const details = node("details");
+        const summary = node("summary", "Ograniczenia zapisu");
+        const reasons = node("ul");
+        reasons.append(...item.notices.map(reason => node("li", reason)));
+        details.append(summary, reasons);
+        li.append(details);
+      }
       list.append(li);
     }
   }
@@ -129,15 +142,21 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     includeUnit.checked = unitChoice.checked;
     includeUnit.disabled = busy || save.disabled;
     unitAddress.textContent = unit.address;
-    unitHint.textContent = match ? "Punkt adresowy leży na działce dodanej do raportu."
-      : "Zaznacz, jeśli raport dotyczy działki lub widoku mapy dla tego adresu.";
+    unitHint.textContent = [
+      match ? "Punkt adresowy leży na działce dodanej do raportu."
+        : "Zaznacz, jeśli raport dotyczy działki lub widoku mapy dla tego adresu.",
+      ...unit.notices,
+    ].join(" ");
   }
   function render() {
     add.disabled = busy || !getDzialkiState().selectedParcel;
     addMap.disabled = busy || !getMapNode();
     save.disabled = clear.disabled = busy || (!parcels.length && !snapshots.length);
     renderList(parcelList, parcels, "parcel", parcel => parcel.id);
-    renderList(snapshotList, snapshots, "map", (map, i) => "Widok " + (i + 1) + " · " + map.layers[0] + (map.notices.length ? " · niepełny" : ""));
+    renderList(snapshotList, snapshots, "map", (map, i) => "Widok " + (i + 1) + " · " + map.layers[0]);
+    const hasLimits = [...parcels, ...snapshots].some(item => item.notices?.length);
+    exportNotice.hidden = !hasLimits;
+    exportNotice.textContent = hasLimits ? "Sprawdź ograniczenia zapisu przy działkach lub widokach powyżej." : "";
     renderUnit();
   }
   async function run(progress, operation, failure, onMap = false) {
@@ -187,7 +206,10 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       const parcel = await readEntry(input, lifetime.signal);
       if (!parcel) return { message: "Nie znaleziono działki w tym miejscu.", state: "warning" };
       storeEntry(parcel);
-      return { message: "Działka " + parcel.id + " jest na liście raportu." };
+      return {
+        message: "Działka " + parcel.id + " jest na liście raportu." + (parcel.notices?.length ? " " + parcel.notices[0] : ""),
+        state: parcel.notices?.length ? "warning" : "success",
+      };
     }, "Nie udało się pobrać działki do raportu. Spróbuj ponownie.", true);
   }
 
@@ -250,11 +272,11 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       const state = getDzialkiState();
       const map = await capture(mapNode, lifetime.signal);
       lifetime.signal.throwIfAborted();
-      map.notices.push(...notices);
-      snapshots.push({ ...map, layers: reportMapLayers(state),
+      const reasons = [...new Set([...map.notices, ...notices])];
+      snapshots.push({ ...map, notices: reasons, layers: reportMapLayers(state, map),
         legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers, map.slopeStep, map) });
-      return map.notices.length
-        ? { message: "Dodano niepełny widok mapy. PDF wskaże braki.", state: "warning" }
+      return reasons.length
+        ? { message: "Dodano widok mapy. " + reasons[0], state: "warning" }
         : { message: "Dodano widok mapy do raportu." };
     }, "Nie udało się zapisać widoku mapy. Spróbuj ponownie po wczytaniu warstw.", true);
   }

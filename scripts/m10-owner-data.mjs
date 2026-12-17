@@ -414,10 +414,9 @@ async function checkRcnExport(run) {
   if (!combined) assert.ok(!text.includes(heading), "Raport standardowy zawiera sekcję ofertową.");
   if (combined) {
     const count = formatOfferNumber(offerResult.offers.length).replace(/[\u00a0\u202f]/g, " ");
-    const failed = offerResult.sources.filter(source => source.failed).length;
     assert.ok((text.match(new RegExp(heading, "g")) ?? []).length === 1);
     for (const label of ["SIMC " + simc, "TERC " + teryt, "Wszystkie wyniki · " + count,
-      "Cena całkowita (zł)", "Cena za m² (zł/m²)", "niedostępne " + failed,
+      "Cena całkowita (zł)", "Cena za m² (zł/m²)", "Portale w zapytaniu",
       "Zakres RCN · transakcje 2026-01-05 – 2026-01-18"]) {
       assert.ok(text.includes(label), "Brak oczekiwanego podsumowania Ofert: " + label);
     }

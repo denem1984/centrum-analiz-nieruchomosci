@@ -214,8 +214,22 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
     for (let i = 0; i < 40 && !await evaluate("document.querySelector('.dzialki-ownership-shape')"); i++) await sleep(250);
     assertions.push({ name: "Widok własności zawiera fikcyjny poligon grupy rejestrowej",
       pass: !!await evaluate("document.querySelector('.dzialki-ownership-shape')") });
+    await evaluate(`(() => {
+      const fixture = document.createElement('p');
+      fixture.id = 'fixture-map-report-limit';
+      fixture.dataset.reportLayer = 'Testowa warstwa';
+      fixture.dataset.state = 'incomplete';
+      fixture.textContent = 'Testowa warstwa nie zwróciła kafelka.';
+      document.querySelector('[data-report-layer]').parentElement.append(fixture);
+    })()`);
     await click("pdf-add-map");
     await waitFor(state => state.maps === expectedMaps);
+    const warning = await notice();
+    assertions.push({ name: "Ograniczenie zapisu jest widoczne na środku mapy i przy zapisanym widoku",
+      pass: warning.state === "warning" && warning.centered && warning.outsideMap && warning.text.includes("nie zwróciła kafelka")
+        && await evaluate("!document.getElementById('dzialki-pdf-limits').hidden && document.getElementById('dzialki-pdf-snapshots').textContent.includes('Testowa warstwa')") });
+    await capture("pdf-warning-in-app.png");
+    await evaluate("document.getElementById('fixture-map-report-limit').remove()");
   }
   await evaluate("document.querySelector('[data-module-link=\"rcn\"]').click()");
   await evaluate("document.querySelector('[data-module-link=\"dzialki\"]').click()");

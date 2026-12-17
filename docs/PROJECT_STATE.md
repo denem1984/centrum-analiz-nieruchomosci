@@ -21,7 +21,9 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
-- Do odbioru jest mapa własności WroSIP i odczyt oznaczeń MPZP w powiecie wrocławskim. [Wyniki i instrukcja odbioru](../reports/dzialki-wlasnosc-oznaczenia.md).
+- Do odbioru są ostrzeżenia widoczne wyłącznie w aplikacji przy zapisie map i eksportach. [Wyniki i instrukcja](../reports/komunikaty-poza-raportami.md).
+
+- [PR #109](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/109) opublikowano na Renderze jako `c215e95`. Odbiór potwierdził WroSIP i symbol 12MN w Bielanach Wrocławskich oraz krajową paletę i legendę PDF w Pile. [Opis warstwy](../reports/dzialki-wlasnosc-oznaczenia.md).
 
 - Lokalny odbiór Analizy RCN dla lokali. [Stawki z RCN i rozdzielenie etapów filtrowania](../reports/rcn-stawki-lokali.md).
 

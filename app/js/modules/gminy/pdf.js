@@ -45,7 +45,7 @@ export function createGminyPdf(JsPDF, font, { analysis, rows, source, year }) {
       doc.setDrawColor(rule);
       doc.line(15, y + 13.5, 195, y + 13.5);
     }
-    line("Wynik porównuje wskaźniki w ramach wybranego zakresu. Ceny nieruchomości wymagają osobnej analizy.", 15, 248, { size: 8, color: muted });
+    line("Wynik porównuje wskaźniki w ramach wybranego zakresu.", 15, 248, { size: 8, color: muted });
     line("Budownictwo · średnia z trzech lat do " + year + " r. włącznie.", 15, 255, { size: 8, color: muted });
     if (source === "GUS BDL") {
       doc.setFontSize(8);

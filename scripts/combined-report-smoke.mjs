@@ -271,7 +271,7 @@ try {
   const word = xlsx.CFB.read(await download(/^raport_rcn_z_ofertami\.docx$/), { type: "buffer" });
   const documentXml = new TextDecoder().decode(xlsx.CFB.find(word, "/word/document.xml").content);
   assert.match(documentXml, /Kondygnacja przykładowego lokalu.*Analiza cen ofertowych/s);
-  assert.doesNotMatch(documentXml, /Gemini/);
+  assert.doesNotMatch(documentXml, /Gemini|Ostrzeżenie|z ograniczonym promieniem|Sprawdź, czy wyniki/);
   await evaluate("go('oferty')");
   await check("part('oferty','offers')?.children.length === 5 && part('oferty','selected').children.length === 1 && !part('oferty','export').disabled");
   await evaluate("go('podobne')");
@@ -305,7 +305,8 @@ try {
   await evaluate("go('raport')");
   await check("document.querySelectorAll('[data-report-section]').length === 6 && !document.querySelector('[data-report-state=missing]')");
   assert.match(await evaluate("block('dzialki').textContent"), /Dane niepełne.*286201_1\.0001\.12\/3/);
-  assert.match(await evaluate("block('rcn').textContent"), /Transakcje w analizie\s*9.*Mediana transakcyjna/);
+  assert.match(await evaluate("block('rcn').textContent"), /Transakcje w analizie\s*11.*Mediana transakcyjna/);
+  assert.match(await evaluate("block('rcn').querySelector('details').textContent"), /Ograniczenia danych.*Źródło nie podaje składu aktu/);
   assert.match(await evaluate("block('oferty').textContent"), /Oferty po usunięciu duplikatów\s*5.*Mediana ofertowa/);
   assert.match(await evaluate("block('podobne').textContent"), /porównawcze\s*3/);
   assert.match(await evaluate("block('gminy').textContent"), /GUS Bank Danych Lokalnych.*Nowy Sącz/);

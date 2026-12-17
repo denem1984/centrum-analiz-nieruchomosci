@@ -1,5 +1,4 @@
 import { locationLine } from "../../location/shared.js";
-import { REPORT_STATES } from "../../location/combined-report.js";
 import { loadPdfResources } from "../dzialki/report-pdf.js";
 
 const ink = "#173641";
@@ -10,11 +9,6 @@ const width = 178;
 const x = 16;
 const lineHeight = 4.5;
 const bottom = 274;
-const stateColors = {
-  ready: ["#e4f3ec", "#155838"],
-  partial: ["#fff1d9", "#795316"],
-  empty: ["#e7eef0", "#354c55"],
-};
 const clock = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
 const text = (value) => String(value).replace(/[\u0000-\u001F\u007F]/g, " ").replaceAll("–", "-");
 
@@ -67,11 +61,11 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date()) {
     header("Raport zbiorczy", 17, 33);
   }
 
-  function sectionHeader({ label, state, source }) {
+  function sectionHeader({ label, source }) {
     const heading = lines(label, 13, width - 10);
     const height = 5 + heading.length * 5.6;
     const sourceHeight = source ? lines(source, 8.5, width).length * lineHeight : 0;
-    ensureSpace(height + 10 + sourceHeight + 15);
+    ensureSpace(height + 4.5 + sourceHeight + 15);
     doc.setFillColor("#e7f2f4");
     doc.rect(x, y, width, height, "F");
     doc.setFillColor(accent);
@@ -79,13 +73,6 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date()) {
     style(13, accent);
     heading.forEach((line, index) => doc.text(line, x + 5, y + 7 + index * 5.6));
     y += height + 2.5;
-    const [background, foreground] = stateColors[state];
-    const status = REPORT_STATES[state];
-    style(8.5, foreground);
-    doc.setFillColor(background);
-    doc.rect(x, y, doc.getTextWidth(status) + 6, 6, "F");
-    doc.text(status, x + 3, y + 4.2);
-    y += 7.5;
     if (source) body(source, 8.5, muted);
     y += 2;
   }

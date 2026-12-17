@@ -5,6 +5,7 @@ import vm from "node:vm";
 import { prepareRcnRecords, recordKey, reviewRcnRows } from "../app/js/modules/rcn/records.js";
 import { rcnSample, qualificationFacts, selectRcnRates, wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "../app/js/modules/rcn/report-xlsx.js";
+import { omitWordTemplateNotices } from "../app/js/modules/rcn/report-word.js";
 import { transactionReport } from "../app/js/location/combined-report.js";
 
 const sourceParcel = {
@@ -12,6 +13,30 @@ const sourceParcel = {
   price_source: "dzi_cena_brutto", area: 100, area_unit: "geometria_m2",
   price_m2: 200, analysis_included: true, date: "2025-01-03",
 };
+
+test("Word zachowuje wyniki z akapitu serwera i usuwa tylko rozpoznane komunikaty", () => {
+  const body = { children: [] };
+  function paragraph(...content) {
+    const runs = content.map(textContent => ({ textContent }));
+    const node = {
+      localName: "p",
+      getElementsByTagNameNS: () => runs,
+      get text() { return runs.map(run => run.textContent).join(""); },
+      remove() { body.children.splice(body.children.indexOf(this), 1); },
+    };
+    body.children.push(node);
+    return node;
+  }
+  const actual = paragraph("Średnia cena wzrosła o 8%. ", "Zmiana ta pokazuje kierunek rynku w analizowanym okresie i powinna być interpretowana ",
+    "łącznie z liczbą transakcji, rozrzutem cen oraz cechami nieruchomości podobnych.");
+  paragraph("Grupy obejmujące mniej niż trzy transakcje mają charakter orientacyjny i nie powinny być podstawą samodzielnych wniosków.");
+  const scope = paragraph("Raport ma charakter analityczny i pomocniczy. Nie stanowi operatu szacunkowego ani opinii rzeczoznawcy majątkowego w rozumieniu przepisów o gospodarce nieruchomościami i nie powinien być jedyną podstawą decyzji o charakterze transakcyjnym, kredytowym lub podatkowym.");
+  const paragraphWithEstimate = paragraph("Szacowany zakres wartości: 100 000–150 000 zł.");
+  assert.equal(omitWordTemplateNotices(body), true);
+  assert.deepEqual(body.children, [actual, scope, paragraphWithEstimate]);
+  assert.deepEqual(body.children.map(node => node.text), ["Średnia cena wzrosła o 8%.", "Raport ma charakter analityczny i pomocniczy.", "Szacowany zakres wartości: 100 000–150 000 zł."]);
+  assert.equal(omitWordTemplateNotices(body), false);
+});
 
 const sourceFlat = {
   transaction_id: "TX-L", local_id: "LOKAL-A", price: 400_000, area: 50, price_m2: 8000,
@@ -178,8 +203,9 @@ test("wspólne progi 2/3/9/10 w zestawieniu i danych do PDF, Word oraz XLSX", ()
       const row = facts.find(([key]) => key === "Mediana transakcyjna");
       if (expected == null) assert.equal(row, undefined);
       else assert.ok(row);
-      assert.equal(facts.some(([, value]) => String(value).includes("Próba mała")), n === 3 || n === 9);
+      assert.equal(facts.some(([, value]) => String(value).includes("Próba mała")), false);
     }
+    assert.equal(analysis.active.notice.includes("Próba mała"), n === 3 || n === 9);
   }
 });
 

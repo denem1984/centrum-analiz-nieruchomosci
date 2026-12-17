@@ -50,11 +50,18 @@ export function qualificationFacts(analysis) {
   const delta = withTentative.median != null && main.median > 0 ? (withTentative.median / main.median - 1) * 100 : null;
   rows.push(["Z uwzględnieniem niepotwierdzonych", "n=" + withTentative.count + " · mediana " + rate(withTentative.median)
     + (delta == null ? "" : " · różnica " + number.format(delta) + "%")]);
-  if (withTentative.count !== active.count && withTentative.notice) rows.push(["Próba porównawcza", withTentative.notice]);
-  if (active.notice) rows.push(["Ostrzeżenie", active.notice]);
-  if (analysis.oldSource) rows.push(["Kompletność", RATE_REASONS.source_not_provided]);
   for (const [reason, count] of Object.entries(analysis.reasons)) rows.push([RATE_REASONS[reason], count]);
   return rows;
+}
+
+export function qualificationNotices({ active, withTentative, oldSource }) {
+  const notices = [];
+  if (active.notice) notices.push(active.notice);
+  if (withTentative.count !== active.count && withTentative.notice) {
+    notices.push("Próba porównawcza · " + withTentative.notice);
+  }
+  if (oldSource) notices.push(RATE_REASONS.source_not_provided);
+  return notices;
 }
 
 export function rcnTransactionRows(analysis, activeOnly = false) {

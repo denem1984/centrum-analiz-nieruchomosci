@@ -183,7 +183,7 @@ function verifyWorkbook(bytes, expected) {
   assert.deepEqual(expectedClasses.map(label => audit.filter(row => row[7] === label).length), fixtureExpected.classes);
   assert.ok(audit.filter(row => row[7] === "Wykluczona").every(row => row[6] === null && /Akt mieszany/.test(row[8])));
   assert.ok(active.every(row => sourceRows.get(row[14])?.price_m2 === row[6]));
-  assert.equal(facts.has("Ostrzeżenie"), expected.count === 8);
+  assert.equal(facts.has("Ostrzeżenie"), false);
   const file = archive(bytes);
   for (const [i, name] of workbook.SheetNames.entries()) {
     const sheet = workbook.Sheets[name];
@@ -220,7 +220,7 @@ async function word(name, expected, offers) {
   assert.equal((xml.match(/<w:drawing>/g) ?? []).length, 2);
   assert.equal((xml.match(/<w:tbl>/g) ?? []).length, offers ? 7 : 3);
   assert.match(xml, /Żółte Łąki/);
-  assert.equal(xml.includes("Próba mała (n=8)"), expected.count === 8);
+  assert.doesNotMatch(xml, /Próba mała \(n=8\)/);
   if (offers) {
     const appendix = xml.slice(xml.indexOf("Analiza cen ofertowych"));
     assert.ok(xml.indexOf("Kwalifikacja stawek RCN") < xml.indexOf("Analiza cen ofertowych"));

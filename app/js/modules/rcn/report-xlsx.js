@@ -23,9 +23,9 @@ export function rcnWorkbook(xlsx, analysis, streets, filters = []) {
   const formats = { 2: currency, 3: decimal, 4: currency, 5: decimal, 6: currency };
   sheet("Transakcje", RCN_TRANSACTION_HEADERS, rcnTransactionRows(analysis, true), widths, formats);
   sheet("Statystyki", ["Miara", "Wartość"], qualificationFacts(analysis), [48, 77]);
-  sheet("Średnie wg ulic", ["Ulica", "Liczba", "Średnia", "Mediana", "Min", "Max", "Wielkość próby"],
+  sheet("Średnie wg ulic", ["Ulica", "Liczba", "Średnia", "Mediana", "Min", "Max"],
     streets.map(entry => [entry.street, entry.count, entry.avg_price_m2, entry.median_price_m2,
-      entry.min_price_m2, entry.max_price_m2, entry.notice]), [30, 12, 18, 18, 18, 18, 55],
+      entry.min_price_m2, entry.max_price_m2]), [30, 12, 18, 18, 18, 18],
     { 2: currency, 3: currency, 4: currency, 5: currency });
   sheet("Diagnostyka", ["Pozycja", "Liczba"], [
     ["Wiersze po filtrach i ręcznych pominięciach", analysis.rows.length],

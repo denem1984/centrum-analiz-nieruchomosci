@@ -82,18 +82,18 @@ export function climateForMunicipality(location, series, checkedOn = today()) {
   return { gmina, hazards, checkedOn };
 }
 
-export function climateRows(climate) {
+export function climateRows(climate, { includeReasons = true } = {}) {
   if (!climate) return ["Pobieranie danych Klimada…"];
   const { gmina, hazards, checkedOn } = climate;
   return [
     gmina.name + " · TERYT " + gmina.terc7,
-    ...hazards.map(hazard => hazard.label + " · " + climateValue(hazard, gmina)),
+    ...hazards.map(hazard => hazard.label + " · " + climateValue(hazard, gmina, includeReasons)),
     "Odczyt " + dateLabel(checkedOn) + " · ocena na poziomie gminy",
   ];
 }
 
-function climateValue({ code, level, reason }, gmina) {
-  return (level === null ? reason : level + "/5")
+function climateValue({ code, level, reason }, gmina, includeReasons) {
+  return (level === null ? (includeReasons ? reason : "Brak danych") : level + "/5")
     + (code && code !== gmina.terc7 ? " · historyczny TERYT " + code : "");
 }
 
@@ -164,9 +164,10 @@ export function verificationReport({ climate, energy, demo = false }) {
     facts: climate ? [
       ["Ryzyko klimatyczne", CLIMATE_SCOPE],
       ["Gmina", climateDetails[0]],
-      ...climate.hazards.map(hazard => [hazard.label, climateValue(hazard, climate.gmina)]),
+      ...climate.hazards.map(hazard => [hazard.label, climateValue(hazard, climate.gmina, false)]),
     ] : [["Ryzyko klimatyczne", CLIMATE_SCOPE]],
-    rows: [climateDetails.at(-1), ...energyRows(energy)],
+    rows: [...(climate ? [climateDetails.at(-1)] : []), ...energyRows(energy)],
+    notices: climate ? climateDetails.slice(1, -1).filter((_, index) => climate.hazards[index].level === null) : climateDetails,
   };
 }
 

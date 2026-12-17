@@ -64,7 +64,10 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
     const description = [zone.etykieta, zone.opis].filter(Boolean).join(" - ");
     if (description) plan.push(description);
   }
-  if (planning.incomplete) plan.push("Wynik niepełny. Część informacji planistycznych jest niedostępna.");
+  const notices = [];
+  if (!egib) notices.push("Nie udało się odczytać danych ewidencyjnych działki.");
+  if (planning.incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");
+  else if (!plan.some(Boolean)) notices.push("Źródła nie zwróciły szczegółów planu miejscowego. Sprawdź jego rysunek na mapie.");
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates ?? [];
   const recordedArea = egib?.area && egib.area !== "brak danych" ? egib.area : "";
   const approximateArea = recordedArea ? 0 : polygons.reduce((total, polygon) => total + polygon.reduce((area, ring, i) => {
@@ -74,6 +77,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const area = recordedArea || (approximateArea > 0 ? "ok. " + Math.round(approximateArea).toLocaleString("pl-PL") + " m² (z geometrii)" : "");
   return {
     id,
+    notices,
     matchesAddress: Boolean(addressPoint && parcelContainsPoint(geometry, addressPoint)),
     fields: [
       ["Województwo", selection?.voivodeshipName || names.voivodeshipName],
@@ -84,7 +88,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
       ["Powierzchnia", area],
       ["Grupa rejestrowa", [egib?.group, egib?.groupDescription].filter(Boolean).join(" - ")],
       ["Klasoużytki", egib?.classUse?.map(item => [item.code, item.description].filter(Boolean).join(" - ")).join(", ")],
-      ["Zagospodarowanie (MPZP)", plan.filter(Boolean).join("\n") || "Sprawdzone źródła nie zwróciły szczegółów. Rysunek MPZP może nadal pokazywać plan."],
+      ["Zagospodarowanie (MPZP)", plan.filter(Boolean).join("\n")],
     ],
   };
 }
@@ -96,20 +100,25 @@ export function parcelUnitReport(location, verification) {
   const differentUnit = unitNumber && energy?.scope === "unit"
     && energy.unitNumber.toLocaleLowerCase("pl") !== unitNumber.toLocaleLowerCase("pl");
   const gmina = location.canonicalGmina ?? location.gmina;
+  const notices = climate
+    ? climateRows(climate).slice(1, -1).filter((_, index) => climate.hazards[index].level === null)
+    : ["Dane Klimada 2.0 nie są jeszcze dostępne."];
+  if (differentUnit) notices.push("Zapisane świadectwo energetyczne dotyczy innego lokalu.");
   return {
     address: address + (unitNumber ? " · lokal " + unitNumber : ""),
     climateTitle: "Klimada 2.0 · " + CLIMATE_SCOPE + (demo ? " · dane przykładowe" : ""),
-    climate: climate ? climateRows(climate) : [
+    climate: climate ? climateRows(climate, { includeReasons: false }) : [
       gmina.name + " · TERYT " + gmina.terc7,
-      ...CLIMATE_HAZARDS.map(({ label }) => label + " · Brak danych przy zapisie PDF"),
+      ...CLIMATE_HAZARDS.map(({ label }) => label + " · Brak danych"),
     ],
     energy: differentUnit
-      ? ["Świadectwo energetyczne · zapis dotyczy innego numeru lokalu. Brak danych dla tego lokalu."]
+      ? ["Świadectwo energetyczne · brak danych"]
       : energyRows(energy),
+    notices,
   };
 }
 
-export function reportMapLayers(state) {
+export function reportMapLayers(state, { countyOwnershipOmitted = false } = {}) {
   const base = BASE_LAYER_OPTIONS[state.baseLayer].label;
   const comparison = state.archiveComparison;
   const archive = comparison?.enabled
@@ -120,7 +129,7 @@ export function reportMapLayers(state) {
     ...Object.keys(EGiB_LABELS).filter(id => state.egibLayers[id]).map(id => EGiB_LABELS[id]),
     ...Object.entries(PLANNING_LAYERS).filter(([id]) => state.planningLayers[id]).map(([, item]) => item.label),
     ...Object.entries(THEMATIC_LAYERS).filter(([id]) => state.thematicLayers[id]).map(([, item]) => item.label),
-    ...(state.thematicLayers.ownership ? ["Mapa własności"] : []),
+    ...(state.thematicLayers.ownership && !countyOwnershipOmitted ? ["Mapa własności"] : []),
     ...(state.terrainSlope ? [SLOPE_LABEL] : []),
   ];
 }
@@ -132,10 +141,7 @@ export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []
       label: SLOPE_LABEL,
       rows: SLOPE_CLASSES.map(({ rgb, label }) => ["#" + rgb.map(value => value.toString(16).padStart(2, "0")).join(""), label]),
       columns: 2,
-      notes: [
-        ...(Number.isFinite(slopeStep) && slopeStep > 0 ? ["Odstęp punktów siatki wynosi " + slopeStep + " m."] : []),
-        "Rozdzielczość mapy nachylenia zależy od odstępu siatki i danych wysokościowych NMT. Drobne zmiany terenu mogą być niewidoczne.",
-      ],
+      notes: Number.isFinite(slopeStep) && slopeStep > 0 ? ["Odstęp punktów siatki wynosi " + slopeStep + " m."] : [],
     });
   }
   if (state.thematicLayers.ownership && !countyOwnershipOmitted) legends.push({

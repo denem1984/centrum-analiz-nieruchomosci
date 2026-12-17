@@ -13,7 +13,7 @@ import { buildParcelUrl } from "../app/js/modules/dzialki/search.js";
 import { buildMpzpInfoUrl, buildDzinfoUrl } from "../app/js/modules/dzialki/planning-services.js";
 import { createParcelPdf } from "../app/js/modules/dzialki/report-pdf.js";
 
-test("raport mapowy korzysta ze sprawdzonych URL-i i jawnie oznacza niepełny MPZP", async () => {
+test("dane MPZP i komunikat o niedostępnym źródle są rozdzielone", async () => {
   const point = { lat: 53.15, lng: 16.74 };
   const id = "998877_2.0001.12/3";
   const responses = new Map([
@@ -37,7 +37,8 @@ test("raport mapowy korzysta ze sprawdzonych URL-i i jawnie oznacza niepełny MP
   const fields = Object.fromEntries(parcel.fields);
   assert.equal(fields.Gmina, "Łąki Żółte");
   assert.equal(fields.Powierzchnia, "0,1234 ha");
-  assert.match(fields["Zagospodarowanie (MPZP)"], /Fikcyjny plan\nWynik niepełny/);
+  assert.equal(fields["Zagospodarowanie (MPZP)"], "Fikcyjny plan");
+  assert.match(parcel.notices.join(" "), /Część informacji o planie miejscowym jest niedostępna/);
   assert.deepEqual(new Set(visited), new Set(responses.keys()));
   assert.equal(await collectReportParcel({ point, fetchImpl: async () => ({ ok: true, text: async () => "<FeatureInfoResponse/>" }) }), null);
   await assert.rejects(() => collectReportParcel({ point, fetchImpl: async () => ({ ok: true, text: async () => "<ServiceExceptionReport/>" }) }));
@@ -107,7 +108,8 @@ test("blok lokalu oddzielnie oznacza braki Klimady i pomija świadectwo innego l
   assert.match(unit.address, /lokal 12B$/);
   assert.match(unit.climate[1], /^Powodzie · Brak danych/);
   assert.match(unit.climate[2], /^Podtopienia · Brak danych/);
-  assert.match(unit.energy[0], /innego numeru lokalu/);
+  assert.equal(unit.energy[0], "Świadectwo energetyczne · brak danych");
+  assert.match(unit.notices.join(" "), /świadectwo energetyczne dotyczy innego lokalu/);
   assert.equal(parcelUnitReport({ ...startAddress, kind: "miejscowosc" }, {}), null);
   assert.equal(parcelUnitReport({ ...startAddress, street: { name: "Świerkowa" } }, {}), null);
 });
@@ -153,6 +155,41 @@ test("widok własności i wszystkie 17 grup mieszczą się na jednej stronie PDF
   assert.equal(legends[0].rows.length, 17);
   const view = { image, width: 900, height: 920, layers: ["OpenStreetMap", "Numery działek", "Mapa własności"],
     attributions: "Leaflet | OpenStreetMap | GUGiK / Geoportal", notices: ["Niepełny obraz: pominięte elementy mapy: 2."], legends };
-  const doc = createParcelPdf(jsPDF, font.toString("base64"), [{ id: "998877_2.0001.1", fields: [] }], [view]);
+  const paragraphs = [];
+  function RecordingPdf(options) {
+    const doc = new jsPDF(options);
+    const text = doc.text;
+    doc.text = (...args) => { paragraphs.push(String(args[0])); return text.apply(doc, args); };
+    return doc;
+  }
+  const doc = createParcelPdf(RecordingPdf, font.toString("base64"), [{ id: "998877_2.0001.1", fields: [] }], [view]);
   assert.equal(doc.getNumberOfPages(), 2);
+  assert.match(paragraphs.join(" "), /Mapa własności - grupy rejestrowe/);
+  assert.doesNotMatch(paragraphs.join(" "), /Niepełny obraz|pominięte elementy/);
+});
+
+test("niedostępna warstwa wyświetla komunikat na mapie i szczegóły w liście przy eksporcie", async () => {
+  const { document } = createFakeDom();
+  const mapViewport = document.createElement("section");
+  const mapNode = document.createElement("div");
+  mapViewport.append(mapNode);
+  document.body.append(mapViewport);
+  const reason = "Próba testowa: brak kafelka.";
+  const report = mountParcelPdf(document.body, {
+    mapViewport, getMapNode: () => mapNode, getViewKey: () => "test",
+    getLayerStates: () => [], verification: createPropertyVerification(),
+    async capture() { return { notices: [reason], visiblePlanningLayers: [] }; },
+  });
+  try {
+    const outcome = await report.addSnapshot();
+    assert.equal(outcome.state, "warning");
+    const notice = document.getElementById("dzialki-report-dismiss").parentElement;
+    assert.equal(notice.dataset.state, "warning");
+    assert.match(notice.textContent, /brak kafelka/);
+    assert.equal(notice.parentElement, mapViewport);
+    assert.match(document.getElementById("dzialki-pdf-snapshots").textContent, /Ograniczenia zapisu.*brak kafelka/);
+    assert.equal(document.getElementById("dzialki-pdf-limits").hidden, false);
+    document.getElementById("dzialki-pdf-clear").click();
+    assert.equal(document.getElementById("dzialki-pdf-limits").hidden, true);
+  } finally { report.cleanup(); }
 });

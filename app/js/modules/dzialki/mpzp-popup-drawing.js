@@ -49,6 +49,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
   const details = document.createElement("details");
   details.className = "dzialki-mpzp-drawing";
   const title = document.createElement("summary");
+  title.dataset.appOnly = "";
   title.textContent = "Pokaż rysunek planu z obrysem działki";
   const status = document.createElement("p");
   status.setAttribute("role", "status");

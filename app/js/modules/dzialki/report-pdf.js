@@ -127,7 +127,6 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
     if (parcels.length || unitReport || index > 0) nextPage();
     title("Widok mapy " + (index + 1));
     paragraph("Włączone warstwy: " + map.layers.join(", "), { size: 9 });
-    for (const notice of map.notices) paragraph(notice, { size: 9, color: "#8a4b08" });
     const legends = map.legends.map(layoutLegend);
     const captionHeight = map.attributions ? paragraphHeight(map.attributions, 8, width) : 0;
     const first = legends[0];
