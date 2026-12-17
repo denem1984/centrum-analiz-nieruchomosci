@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { collectReportParcel, parcelUnitReport, reportMapLegends } from "../app/js/modules/dzialki/report-data.js";
+import { collectReportParcel, parcelUnitReport, reportMapLayers, reportMapLegends } from "../app/js/modules/dzialki/report-data.js";
 import { getDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { mountParcelPdf } from "../app/js/modules/dzialki/report-ui.js";
 import { createPropertyVerification } from "../app/js/location/property-verification.js";
@@ -150,7 +150,10 @@ test("widok własności i wszystkie 17 grup mieszczą się na jednej stronie PDF
   const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
   const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==";
   const state = { ...getDzialkiState(), thematicLayers: { ownership: true }, planningLayers: { mpzp: true } };
-  const legends = reportMapLegends(state, "MN", []);
+  assert.deepEqual(reportMapLegends(state, "MN", []), []);
+  assert.ok(!reportMapLayers(state).includes("Mapa własności"));
+  const legends = reportMapLegends(state, "MN", ["ownership"]);
+  assert.ok(reportMapLayers(state, { visiblePlanningLayers: ["ownership"] }).includes("Mapa własności"));
   assert.equal(legends.length, 1);
   assert.equal(legends[0].rows.length, 17);
   const view = { image, width: 900, height: 920, layers: ["OpenStreetMap", "Numery działek", "Mapa własności"],

@@ -118,7 +118,7 @@ export function parcelUnitReport(location, verification) {
   };
 }
 
-export function reportMapLayers(state, { countyOwnershipOmitted = false } = {}) {
+export function reportMapLayers(state, { visiblePlanningLayers = [] } = {}) {
   const base = BASE_LAYER_OPTIONS[state.baseLayer].label;
   const comparison = state.archiveComparison;
   const archive = comparison?.enabled
@@ -129,12 +129,12 @@ export function reportMapLayers(state, { countyOwnershipOmitted = false } = {}) 
     ...Object.keys(EGiB_LABELS).filter(id => state.egibLayers[id]).map(id => EGiB_LABELS[id]),
     ...Object.entries(PLANNING_LAYERS).filter(([id]) => state.planningLayers[id]).map(([, item]) => item.label),
     ...Object.entries(THEMATIC_LAYERS).filter(([id]) => state.thematicLayers[id]).map(([, item]) => item.label),
-    ...(state.thematicLayers.ownership && !countyOwnershipOmitted ? ["Mapa własności"] : []),
+    ...(state.thematicLayers.ownership && visiblePlanningLayers.includes("ownership") ? ["Mapa własności"] : []),
     ...(state.terrainSlope ? [SLOPE_LABEL] : []),
   ];
 }
 
-export function reportMapLegends(state, planningHelp, visiblePlanningLayers = [], slopeStep = null, { countyOwnershipOmitted = false } = {}) {
+export function reportMapLegends(state, planningHelp, visiblePlanningLayers = [], slopeStep = null) {
   const legends = [];
   if (state.terrainSlope && visiblePlanningLayers.includes("slope")) {
     legends.push({
@@ -144,7 +144,7 @@ export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []
       notes: Number.isFinite(slopeStep) && slopeStep > 0 ? ["Odstęp punktów siatki wynosi " + slopeStep + " m."] : [],
     });
   }
-  if (state.thematicLayers.ownership && !countyOwnershipOmitted) legends.push({
+  if (state.thematicLayers.ownership && visiblePlanningLayers.includes("ownership")) legends.push({
     label: "Mapa własności - grupy rejestrowe",
     rows: OWNERSHIP_LEGEND,
     columns: 2,

@@ -196,7 +196,7 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
   await click("report-dismiss");
   const dismissedError = (await notice()).hidden;
   let planning = null;
-  const expectedMaps = 2;
+  const expectedMaps = planningReview ? 2 : 3;
   if (planningReview) {
     planning = await inspectPlanningPresentation({ evaluate, command, sleep, capture });
     assertions.push(...planning.assertions);
@@ -223,13 +223,44 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
       document.querySelector('[data-report-layer]').parentElement.append(fixture);
     })()`);
     await click("pdf-add-map");
-    await waitFor(state => state.maps === expectedMaps);
+    await waitFor(state => state.maps === 2);
     const warning = await notice();
     assertions.push({ name: "Ograniczenie zapisu jest widoczne na środku mapy i przy zapisanym widoku",
       pass: warning.state === "warning" && warning.centered && warning.outsideMap && warning.text.includes("nie zwróciła kafelka")
         && await evaluate("!document.getElementById('dzialki-pdf-limits').hidden && document.getElementById('dzialki-pdf-snapshots').textContent.includes('Testowa warstwa')") });
     await capture("pdf-warning-in-app.png");
     await evaluate("document.getElementById('fixture-map-report-limit').remove()");
+    await evaluate(`document.querySelector('.dzialki-ownership-shape').ownerSVGElement.classList
+      .add('dzialki-thematic-tile-ownership-wrosip')`);
+    await click("pdf-add-map");
+    const skipped = await waitFor(state => state.text.includes("Użyj obrazów mapy i legendy"));
+    assertions.push({ name: "WroSIP kieruje do importu obrazów bez dodawania samych konturów", pass: skipped.maps === 2
+      && await evaluate("!document.getElementById('dzialki-report-ownership-files').hidden") });
+    await capture("pdf-ownership-files-notice.png");
+    await click("report-ownership-files");
+    await evaluate(`(async () => {
+      for (const [id,label,w,h] of [["map","Fikcyjna mapa własności",500,290],["legend","Fikcyjna legenda",330,100]]) {
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0,0,w,h);
+        ctx.fillStyle = "#f4d45e"; ctx.fillRect(12,40,w/2-12,h-52);
+        ctx.fillStyle = "#6db3bd"; ctx.fillRect(w/2,40,w/2-12,h-52);
+        ctx.strokeStyle = "#194a91"; ctx.lineWidth = 3; ctx.strokeRect(35,47,w/2-60,h-67);
+        ctx.font = "22px sans-serif"; ctx.fillStyle = "#172b3a"; ctx.fillText(label,12,30);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve));
+        const data = new DataTransfer();
+        data.items.add(new File([blob], id + ".png", {type:"image/png"}));
+        const input = document.getElementById("dzialki-pdf-ownership-" + id);
+        input.files = data.files;
+        input.dispatchEvent(new Event("change",{bubbles:true}));
+      }
+    })()`);
+    await capture("pdf-ownership-files-form.png");
+    await click("pdf-ownership-add");
+    const imported = await waitFor(state => state.maps === expectedMaps);
+    assertions.push({ name: "Obrazy mapy i legendy trafiają razem do raportu", pass: imported.text.includes("mapę własności z legendą")
+      && await evaluate("document.getElementById('dzialki-pdf-snapshots').textContent.includes('Mapa własności WroSIP')") });
   }
   await evaluate("document.querySelector('[data-module-link=\"rcn\"]').click()");
   await evaluate("document.querySelector('[data-module-link=\"dzialki\"]').click()");

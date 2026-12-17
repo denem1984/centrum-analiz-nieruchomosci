@@ -140,6 +140,17 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
     y += imageHeight + 3;
     if (map.attributions) paragraph(map.attributions, { size: 8, color: "#4c606c" });
     y += 4;
+    if (map.ownershipLegend) {
+      const { image, width: legendWidth, height: legendHeight } = map.ownershipLegend;
+      const label = "Legenda mapy własności WroSIP";
+      const heading = paragraphHeight(label, 15, width);
+      const minScale = Math.min(width / legendWidth, 45 / legendHeight);
+      ensureSpace(heading + minScale * legendHeight);
+      paragraph(label, { size: 15, color: "#084b5b" });
+      const legendScale = Math.min(width / legendWidth, (bottom - y) / legendHeight);
+      doc.addImage(image, "PNG", margin, y, legendWidth * legendScale, legendHeight * legendScale);
+      y += legendHeight * legendScale;
+    }
     for (const legend of legends) legendBlock(legend);
   }
   const pages = doc.getNumberOfPages();

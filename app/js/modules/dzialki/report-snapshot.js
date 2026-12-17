@@ -170,7 +170,9 @@ function collectMapElements(mapNode, frame, split) {
           vector.removeAttribute("style");
           vector.setAttribute("width", bounds.width);
           vector.setAttribute("height", bounds.height);
-          items.push({ kind: "svg", opacity, bounds, planningLayer: node.dataset.reportPlanningLayer, source: "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(vector)) });
+          items.push({ kind: "svg", opacity, bounds,
+            planningLayer: node.querySelector(".dzialki-ownership-shape") ? "ownership" : node.dataset.reportPlanningLayer,
+            source: "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(vector)) });
         } else if (node.textContent.trim()) {
           items.push({ kind: "label", bounds, text: node.textContent.trim(), color: computed.color, font: computed.font });
         }
@@ -248,9 +250,7 @@ export async function captureReportMap(mapNode, signal) {
   const coverage = planningCoverage(document, frame);
   const attributions = mapNode.querySelector(".leaflet-control-attribution")?.textContent.trim() ?? "";
   const countyOwnershipOmitted = Boolean(mapNode.querySelector("." + WROSIP_OWNERSHIP_CLASS));
-  const notices = countyOwnershipOmitted
-    ? ["Mapa własności WroSIP jest widoczna w aplikacji. Serwis powiatu ogranicza zapis obrazu do PDF."]
-    : [];
+  const notices = [];
   const canvas = document.createElement("canvas");
   const ratio = Math.min(2, 2000 / Math.max(frame.width, frame.height));
   canvas.width = Math.ceil(frame.width * ratio);
