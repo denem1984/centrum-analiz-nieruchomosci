@@ -1,5 +1,5 @@
 import { normalizeQuery } from "../../location/normalize.js";
-import { offersPlace, saveOffersReport, saveSelectedOffersReport, summarizeOffers } from "../../location/market-report.js";
+import { offersPlace, saveOffersReport, saveSelectedOffersReport, selectedOfferRows, summarizeOffers } from "../../location/market-report.js";
 import { askingPriceReport, combinedReport } from "../../location/combined-report.js";
 import { locationNotice } from "../../location/shared.js";
 import { createOffersClient, searchValues } from "./client.js";
@@ -53,6 +53,7 @@ function mountOffers(container, context) {
   let sortKey = "";
   let sortDirection = 1;
   const selectedIds = new Set();
+  let selectedSummary;
 
   function node(tag, text = "") {
     const element = document.createElement(tag);
@@ -265,7 +266,6 @@ function mountOffers(container, context) {
       if (sharedPlace) {
         const summary = summarizeOffers(normalized, query, sharedPlace, { demo });
         saveOffersReport(summary);
-        combinedReport.save(location, "oferty", askingPriceReport(summary));
       }
       renderResult(normalized, (shared || repeatedName) && query.propertyType !== "mieszkanie");
       announce("Znaleziono " + offerCount(result.offers.length, true) + ".");
@@ -405,6 +405,11 @@ function mountOffers(container, context) {
     part("rate").textContent = format(rate, " zł/m²");
     part("difference").textContent = difference == null ? "—" : (difference > 0 ? "+" : "") + format(difference, "%");
     part("difference").classList.toggle("oferty-error", difference > 20);
+    if (sharedPlace && selectedSummary?.selected) {
+      combinedReport.save(location, "oferty", askingPriceReport({
+        ...selectedSummary, ...selectedSummary.selected, offers: selectedOfferRows(offers), subjectRate: rate,
+      }));
+    }
   }
 
   function renderSelected() {
@@ -413,8 +418,11 @@ function mountOffers(container, context) {
     part("selected").replaceChildren(...offers.map(makeRow));
     part("selectedWrap").hidden = offers.length === 0;
     part("export").disabled = exporting || offers.length === 0;
+    if (sharedPlace) {
+      selectedSummary = saveSelectedOffersReport(offers);
+      if (!offers.length) combinedReport.remove(location, "oferty");
+    }
     renderComparison(offers);
-    if (sharedPlace) saveSelectedOffersReport(offers);
   }
 
   for (const button of root.querySelectorAll("[data-offerty-sort]")) {

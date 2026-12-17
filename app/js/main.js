@@ -2,6 +2,7 @@ import { APP_STAGE, BACKENDS, BACKEND_IDS } from "./config.js";
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "./health.js";
 import { decodeContext, encodeContext, contextStore } from "./context.js";
 import { combinedReport } from "./location/combined-report.js";
+import { setParcelReportLocation } from "./modules/dzialki/report-ui.js";
 import { propertyVerification, verificationReport } from "./location/property-verification.js";
 import { saveOffersReport } from "./location/market-report.js";
 import { MODULES, MODULE_BY_ID } from "./modules/registry.js";
@@ -303,6 +304,7 @@ function init() {
       for (const { cleanup } of retainedViews.values()) cleanup?.();
       retainedViews.clear();
       saveOffersReport(undefined);
+      setParcelReportLocation(key);
     }
     combinedReport.useLocation(context);
     propertyVerification.useLocation(context, isModuleDemo("start"));

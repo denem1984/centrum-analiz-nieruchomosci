@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
-import { askingPriceReport, createCombinedReportStore, parcelReport, transactionReport } from "../app/js/location/combined-report.js";
+import { askingPriceReport, createCombinedReportStore, parcelReport, rateComparison, transactionReport } from "../app/js/location/combined-report.js";
 import { createCombinedPdf } from "../app/js/modules/raport/pdf.js";
+import { transactionMapLayout } from "../app/js/modules/raport/transaction-map.js";
 
 const location = {
   version: "2", source: "start", kind: "dzialka", match: "exact",
@@ -26,16 +27,19 @@ test("raport gromadzi weryfikację i pięć modułów dla tego samego kontekstu 
   assert.ok(store.save(location, "gminy", result));
   store.useLocation(structuredClone(location));
   assert.equal(store.read(location).sections.find(({ id }) => id === "gminy").state, "ready");
+  assert.ok(store.save(location, "oferty", result));
+  store.remove(location, "oferty");
+  assert.deepEqual(store.read(location).sections.map(({ id }) => id), ["gminy"]);
   const other = structuredClone(location);
   other.place.simc7 = "0223456";
   store.useLocation(other);
   assert.equal(store.save(location, "gminy", result), false);
-  assert.deepEqual(saved, ["gminy"]);
+  assert.deepEqual(saved, ["gminy", "oferty", "oferty"]);
   assert.deepEqual(store.read(other).sections, []);
   unsubscribe();
   assert.ok(store.save(other, "rcn", { ...result, state: "empty" }));
   assert.deepEqual(store.read(other).sections.map(({ id, state }) => [id, state]), [["rcn", "empty"]]);
-  assert.deepEqual(saved, ["gminy"]);
+  assert.deepEqual(saved, ["gminy", "oferty", "oferty"]);
   store.useLocation(null);
   store.useLocation(location);
   assert.deepEqual(store.read(location).sections, []);
@@ -108,4 +112,54 @@ test("RCN i Oferty rozróżniają braki i liczą ceny w odrębnych próbach", ()
   assert.deepEqual(offers.chart.rows.map(({ label, value }) => [label, value]), [
     ["5500 – 6000 zł/m²", 1], ["6000 – 6500 zł/m²", 1],
   ]);
+});
+
+test("mapa i wykres korzystają z tej samej próby RCN, a porównanie wymaga rzeczywistej stawki", () => {
+  const rows = [
+    { lat: 53.1, lon: 21, address: "ul. Testowa 4", comparable_rate: 7000 },
+    { lat: 53.1, lon: 21, address: "ul. Testowa 4", comparable_rate: 7500 },
+    { lat: 53.11, lon: 21.02, address: "ul. Żółta 6", comparable_rate: 9500 },
+    { address: "bez współrzędnych", comparable_rate: 8000 },
+  ];
+  const stats = { count: 4, price_m2_count: 4, avg_price_m2: 8000, median_price_m2: 7750,
+    min_price_m2: 7000, max_price_m2: 9500, avg_area: 40,
+    avg_transaction_value: 320000, min_transaction_value: 280000, max_transaction_value: 380000 };
+  const result = transactionReport(location, { city: location.place.name, teryt: "020101" }, stats,
+    { property: "lokale", rateLabel: "Ceny", records: rows, subjectRate: 7200 });
+  assert.equal(result.chart.rows.reduce((total, row) => total + row.value, 0), 4);
+  assert.equal(result.map.points.length, 2);
+  assert.deepEqual(result.map.points.map(({ address, count }) => [address, count]), [["ul. Testowa 4", 2], ["ul. Żółta 6", 1]]);
+  const plan = transactionMapLayout(result.map.points);
+  assert.equal(plan.labels.length, 2);
+  assert.deepEqual(plan.tiles.map(tile => tile.url), [9146, 9147, 9148, 9149].flatMap(x => [5328, 5329]
+    .map(y => "https://tile.openstreetmap.org/14/" + x + "/" + y + ".png")));
+  assert.equal(Object.fromEntries(result.facts)["Średnia powierzchnia"], "40 m²");
+  assert.ok(Math.abs(result.comparison.difference + 10) < 0.0001);
+  assert.equal(rateComparison(null, 7200), null);
+  assert.doesNotMatch(JSON.stringify(result.facts), /Potwierdzona|Niepotwierdzona|Wykluczona|Stawki w statystykach|Zakres analizy|n=\d/);
+});
+
+test("pełny załącznik działki jest po części rynkowej i nie drukuje ograniczeń", async () => {
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  const store = createCombinedReportStore();
+  store.useLocation(location);
+  const offers = { state: "ready", offers: [{ location: "Wybrane ogłoszenie", priceM2: 8100 }] };
+  store.save(location, "oferty", offers);
+  store.save(location, "rcn", { state: "ready", facts: [["Średnia cena transakcji", "320 000 zł"]] });
+  const appendix = { parcels: [{ id: "020101_2.0001.99", fields: [["Powierzchnia", "45 m²"]], notices: ["Treść kontrolna"] }],
+    snapshots: [], unitReport: { address: "Ulica Żółta 10 · lokal 3", climateTitle: "Klimada", climate: ["Powódź 2/5"], energy: ["SCHE/TEST"] } };
+  store.save(location, "dzialki", { state: "ready", appendix });
+  appendix.parcels.length = 0;
+  const text = [];
+  function RecordingPdf(options) {
+    const doc = new jsPDF(options);
+    const write = doc.text;
+    doc.text = (...args) => { text.push(String(args[0])); return write.apply(doc, args); };
+    return doc;
+  }
+  const doc = createCombinedPdf(RecordingPdf, font.toString("base64"), store.read(location));
+  assert.ok(doc.getNumberOfPages() >= 2);
+  assert.match(text.join(" "), /Średnia cena transakcji.*Wybrane ogłoszenie.*Raport o nieruchomości.*020101_2\.0001\.99.*Lokal mieszkalny.*Powódź 2\/5.*SCHE\/TEST/);
+  assert.doesNotMatch(text.join(" "), /Treść kontrolna|Rozkład nieruchomości podobnych|Podobieństwo gmin/);
 });

@@ -1,5 +1,6 @@
-import { combinedReport, REPORT_STATES } from "../../location/combined-report.js";
+import { combinedReport, REPORT_STATES, reportComparisonRows, reportNumber } from "../../location/combined-report.js";
 import { locationLine } from "../../location/shared.js";
+import { propertyVerification } from "../../location/property-verification.js";
 import { downloadCombinedPdf, reportLocationDetails } from "./pdf.js";
 import { addDashboardIcon } from "../../dashboard-icons.js";
 
@@ -103,6 +104,19 @@ function mountCombinedReport(container, ctx) {
       for (const notice of section.notices) add(list, "li", notice);
     }
     if (section.chart) renderChart(card, section.chart);
+    if (section.comparison) {
+      const { mean, rate } = section.comparison;
+      const rows = reportComparisonRows(section.comparison);
+      renderChart(card, { title: "Cena za m² na tle średniej", max: Math.max(mean, rate),
+        rows: rows.slice(0, 2).map(([label, value, display]) => ({ label, value, display })) });
+      add(card, "p", rows[2][0] + " " + rows[2][2], "combined-detail");
+    }
+    if (section.offers?.length) {
+      add(card, "h4", "Wybrane ogłoszenia");
+      renderTable(card, section.offers.map(row => [row.location || row.source || "Oferta", reportNumber(row.priceM2, " zł/m²")]));
+    }
+    if (section.map) add(card, "p", "Mapa adresów transakcji pojawi się w PDF.", "combined-detail");
+    if (section.appendix) add(card, "p", "Pełny raport Analizy działki znajdzie się na końcu PDF.", "combined-detail");
     link(card, section.route ?? section.id, section.route ? "Otwórz weryfikację w Starcie" : "Otwórz moduł " + section.label);
   }
   const cards = new Map();
@@ -111,6 +125,11 @@ function mountCombinedReport(container, ctx) {
     empty.hidden = sections.length > 0;
     download.disabled = exporting || !sections.length;
     let orderChanged = false;
+    for (const [id, card] of cards) {
+      if (sections.some(section => section.id === id)) continue;
+      card.remove();
+      cards.delete(id);
+    }
     for (const section of sections) {
       let card = cards.get(section.id);
       if (!card) {
@@ -135,7 +154,7 @@ function mountCombinedReport(container, ctx) {
     download.disabled = true;
     status.textContent = "Przygotowywanie raportu PDF…";
     try {
-      await downloadCombinedPdf(report, controller.signal);
+      await downloadCombinedPdf({ ...report, unitNumber: propertyVerification.get().state?.unitNumber }, controller.signal);
       status.textContent = "Raport PDF jest gotowy.";
     } catch (error) {
       if (!controller.signal.aborted) status.textContent = error.message || "Nie udało się przygotować raportu PDF.";

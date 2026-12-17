@@ -62,6 +62,14 @@ function summarizeOfferPrices(offers) {
   };
 }
 
+export function selectedOfferRows(offers) {
+  return offers.map(({ location, source, area, price, priceM2 }) => ({ location, source, area, price, priceM2 }));
+}
+
+export function rateBands(values) {
+  return priceBands(priced(values));
+}
+
 export function summarizeOffers(result, query, place, { demo, now = new Date() }) {
   return {
     place: { ...place },
@@ -85,10 +93,12 @@ export function saveOffersReport(summary) {
 
 export function saveSelectedOffersReport(rows) {
   if (latestOffers) {
-    saveOffersReport({
+    const summary = {
       ...latestOffers,
       selected: rows.length ? summarizeOfferPrices(rows) : undefined,
-    });
+    };
+    saveOffersReport(summary);
+    return summary;
   }
 }
 

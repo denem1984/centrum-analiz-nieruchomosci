@@ -301,6 +301,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     setText("transactionsTitle", built ? "Transakcje grunt + budynki" : "Transakcje");
     setText("subjectAreaFieldLabel", built ? "Powierzchnia gruntu analizowanej nieruchomości (m²)" : (unbuilt ? "Powierzchnia działki analizowanej (m²)" : "Powierzchnia analizowana m²"));
     setText("subjectValueFieldLabel", built ? "Cena całej nieruchomości analizowanej" : "Wartość analizowanej nieruchomości");
+    $("subject_building_area")?.closest("label")?.classList.toggle("hidden", !built);
     setText("similarModuleNote", built
       ? "Dopasowanie powierzchni porównuje sumę powierzchni działek. Cena/m² używa kompletnej pow. użytkowej RCN, a gdy jej brak — szacunku z pow. zabudowy i kondygnacji nadziemnych. Szacunek nie jest pow. użytkową; cena obejmuje grunt."
       : (unbuilt ? "Dopasowanie powierzchni i cena/m² dotyczą powierzchni działki." : ""));
@@ -1072,6 +1073,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     };
 
     const avgTransactionValue = sample.count >= 3 && prices.length ? prices.reduce((a,b)=>a+b,0) / prices.length : null;
+    const transactionExtrema = sample.count >= 3 ? rateExtrema(prices) : { min: null, max: null };
     const estimated = !builtLand && subjectArea > 0 && avg
       ? { method: "avg_price_m2", by_avg: avg * subjectArea, low: avg * 0.8 * subjectArea, high: avg * 1.2 * subjectArea, by_median: med ? med * subjectArea : null }
       : null;
@@ -1124,6 +1126,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       estimated,
       subject_value: subjectValue,
       avg_transaction_value: avgTransactionValue,
+      min_transaction_value: transactionExtrema.min,
+      max_transaction_value: transactionExtrema.max,
       subject_diff_to_avg_transaction: subjectDiffToEstimated,
       subject_diff_to_avg_transaction_pct: subjectDiffToEstimatedPct,
       trend,
@@ -1241,6 +1245,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const d = lastDiagnostics || {};
     const isParquetSource = d.source_mode === "local_parquet" || d.source_mode === "r2_parquet";
     const sourceLabel = d.source_label || (isParquetSource ? "Rejestr Cen Nieruchomości – geoportal.gov.pl" : "WFS Geoportalu");
+    const built = isBuiltLandModule();
+    const subjectRateArea = Number($(built ? "subject_building_area" : "subject_area")?.value);
     combinedReport.save(location, "rcn", transactionReport(location, displayedReportParams(), stats, {
       property: $("layer").value === "dzialki" ? landModeLabel()
         : "lokale · funkcja " + ($("function").selectedOptions?.[0]?.textContent || "wszystkie"),
@@ -1250,6 +1256,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       fallback: d.used_teryt_gmina_fallback === true,
       limited: d.wynik_ograniczony_limitem === true,
       analysis: lastAnalysis,
+      records: lastRecords,
+      subjectRate: subjectRateArea > 0 ? getSubjectValue() / subjectRateArea : null,
+      built,
     }));
     const loadedCount = d.pobrano_zrodlo ?? d.pobrano_z_wfs;
     const limitNote = d.wynik_ograniczony_limitem ? ` Kandydatów przed limitem: ${d.kandydaci_przed_limitem}. Limit: ${d.limit_lokalnej_bazy}.` : "";
@@ -2700,7 +2709,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     el.addEventListener("input", refreshSubjectAreaFilter);
   });
 
-  ["subject_value"].forEach(id => {
+  ["subject_value", "subject_building_area"].forEach(id => {
     const el = $(id);
     if (!el) return;
     const recalc = () => {

@@ -10,6 +10,14 @@ import { waitForReportLayers } from "./report-readiness.js";
 const parcels = [];
 const snapshots = [];
 let unitChoice = { key: null, checked: false };
+let draftLocation;
+
+export function setParcelReportLocation(key) {
+  if (draftLocation === key) return;
+  draftLocation = key;
+  parcels.length = snapshots.length = 0;
+  unitChoice = { key: null, checked: false };
+}
 
 async function readReportImage(file, document, signal) {
   const bitmap = await createImageBitmap(file);
@@ -26,7 +34,7 @@ async function readReportImage(file, document, signal) {
 
 export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey, getLayerStates, planningHelp,
   readParcel = collectReportParcel, capture = captureReportMap, download = downloadParcelPdf,
-  verification = propertyVerification, readImage = readReportImage }) {
+  verification = propertyVerification, readImage = readReportImage, onDraft = () => {} }) {
   const { ownerDocument: document } = container;
   const lifetime = new AbortController();
   let busy = false;
@@ -102,7 +110,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   includeUnit.type = "checkbox";
   includeUnit.id = "dzialki-pdf-include-unit";
   includeUnit.setAttribute("aria-describedby", "dzialki-pdf-unit-address dzialki-pdf-unit-hint");
-  includeUnit.addEventListener("change", () => { unitChoice.checked = includeUnit.checked; });
+  includeUnit.addEventListener("change", () => { unitChoice.checked = includeUnit.checked; publishDraft(); });
   unitLabel.append(includeUnit, node("span", "Dołącz dane lokalu ze Startu"));
   const unitAddress = node("p"), unitHint = node("p");
   unitAddress.id = "dzialki-pdf-unit-address";
@@ -114,9 +122,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   exportNotice.className = "dzialki-help";
   root.append(exportNotice);
   const save = button(root, "dzialki-pdf-save", "Pobierz PDF", () => run("Tworzenie PDF…", async () => {
-    const { location, state } = verification.get();
-    const unit = !unitBlock.hidden && includeUnit.checked ? parcelUnitReport(location, state) : null;
-    await download(parcels, snapshots, lifetime.signal, unit);
+    await download(parcels, snapshots, lifetime.signal, currentUnit());
     return { message: "PDF gotowy do pobrania." };
   }, "Nie udało się utworzyć PDF. Spróbuj ponownie."));
   save.setAttribute("aria-describedby", exportNotice.id);
@@ -125,6 +131,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     hideMapNotice();
     status.textContent = "Wyczyszczono listę raportu.";
     render();
+    publishDraft();
   });
   const status = node("p");
   status.id = "dzialki-pdf-status";
@@ -166,6 +173,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
         hideMapNotice();
         status.textContent = "Usunięto pozycję z raportu.";
         render();
+        publishDraft();
         (document.getElementById(remove.id) ?? (clear.disabled ? addMap : clear)).focus();
       });
       remove.disabled = busy;
@@ -201,6 +209,14 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
         : "Zaznacz, jeśli raport dotyczy działki lub widoku mapy dla tego adresu.",
       ...unit.notices,
     ].join(" ");
+  }
+  function currentUnit() {
+    const { location, state } = verification.get();
+    return !unitBlock.hidden && includeUnit.checked ? parcelUnitReport(location, state) : null;
+  }
+  const hasDraft = () => parcels.length > 0 || snapshots.length > 0;
+  function publishDraft() {
+    onDraft(hasDraft() ? { parcels, snapshots, unitReport: currentUnit() } : null);
   }
   function render() {
     add.disabled = busy || !getDzialkiState().selectedParcel;
@@ -239,7 +255,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       publish(failure, "error");
     } finally {
       busy = false;
-      if (!lifetime.signal.aborted) render();
+      if (!lifetime.signal.aborted) { render(); publishDraft(); }
     }
   }
   async function readEntry(input, signal) {
@@ -346,9 +362,9 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       return result;
     });
   }
-  const unsubscribe = verification.subscribe(renderUnit);
+  const unsubscribe = verification.subscribe(() => { renderUnit(); if (hasDraft()) publishDraft(); });
   render();
-  return { refresh: render, addParcel, addParcelList, addSnapshot, cleanup() {
+  return { refresh: render, hasDraft, addParcel, addParcelList, addSnapshot, cleanup() {
     lifetime.abort();
     unsubscribe();
     hideMapNotice();
