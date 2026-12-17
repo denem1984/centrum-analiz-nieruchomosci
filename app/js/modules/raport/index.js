@@ -96,6 +96,12 @@ function mountCombinedReport(container, ctx) {
       const rows = add(card, "ul");
       for (const row of section.rows) add(rows, "li", row);
     }
+    if (section.notices.length) {
+      const notes = add(card, "details");
+      add(notes, "summary", "Ograniczenia danych");
+      const list = add(notes, "ul");
+      for (const notice of section.notices) add(list, "li", notice);
+    }
     if (section.chart) renderChart(card, section.chart);
     link(card, section.route ?? section.id, section.route ? "Otwórz weryfikację w Starcie" : "Otwórz moduł " + section.label);
   }

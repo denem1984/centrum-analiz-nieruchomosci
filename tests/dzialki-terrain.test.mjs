@@ -86,6 +86,6 @@ test("Raport rozróżnia włączone nachylenie od nachylenia widocznego na zapis
   assert.equal(legend.rows.length, 6);
   assert.deepEqual(legend.rows[0], ["#2d7abf", "0–<2%"]);
   assert.match(legend.notes[0], /odstęp punktów siatki wynosi 4 m/i);
-  assert.match(legend.notes[1], /rozdzielczość mapy nachylenia.*NMT/i);
-  assert.equal(reportMapLegends(state, "", ["slope"])[0].notes.length, 1);
+  assert.equal(legend.notes.length, 1);
+  assert.equal(reportMapLegends(state, "", ["slope"])[0].notes.length, 0);
 });

@@ -16,6 +16,11 @@ const levelLabels = [
   ["piętrem, ekspozycją", "kondygnacją, ekspozycją"],
   ["ekspozycji, piętra oraz", "ekspozycji, kondygnacji oraz"],
 ];
+const templateNotices = [
+  "Zmiana ta pokazuje kierunek rynku w analizowanym okresie i powinna być interpretowana łącznie z liczbą transakcji, rozrzutem cen oraz cechami nieruchomości podobnych.",
+  "Grupy obejmujące mniej niż trzy transakcje mają charakter orientacyjny i nie powinny być podstawą samodzielnych wniosków.",
+  "Nie stanowi operatu szacunkowego ani opinii rzeczoznawcy majątkowego w rozumieniu przepisów o gospodarce nieruchomościami i nie powinien być jedyną podstawą decyzji o charakterze transakcyjnym, kredytowym lub podatkowym.",
+];
 
 function wordParagraph(xml, text, kind) {
   function node(name, parent) {
@@ -76,6 +81,27 @@ function updateLevelLabels(body) {
   return changed;
 }
 
+export function omitWordTemplateNotices(body) {
+  let changed = false;
+  for (const paragraph of Array.from(body.children).filter(node => node.localName === "p")) {
+    const runs = Array.from(paragraph.getElementsByTagNameNS(word, "t"));
+    const text = runs.map(run => run.textContent).join("").trimEnd();
+    const notice = templateNotices.find(value => text === value || text.endsWith(" " + value));
+    if (!notice) continue;
+    let remaining = text.slice(0, -notice.length).trimEnd().length;
+    if (!remaining) paragraph.remove();
+    else {
+      // Trim the suffix across runs without changing the formatting of the preceding result.
+      for (const run of runs) {
+        run.textContent = run.textContent.slice(0, remaining);
+        remaining -= run.textContent.length;
+      }
+    }
+    changed = true;
+  }
+  return changed;
+}
+
 function appendQualification(xml, body, analysis) {
   function element(name) {
     return xml.createElementNS(word, "w:" + name);
@@ -118,12 +144,13 @@ export async function prepareRcnWord(base, offers, rcn, cfb, window, records, an
   if (!part?.content) throw new Error("Raport RCN nie zawiera dokumentu Word.");
   const { xml, body } = readDocument(new TextDecoder("utf-8", { fatal: true }).decode(part.content), window);
   const updated = updateLevelLabels(body);
+  const noticesRemoved = omitWordTemplateNotices(body);
   const legendAdded = appendRcnMapLegend(body, records, cfb, archive, window);
   if (analysis) appendQualification(xml, body, analysis);
   if (offers) {
     const section = addOffersSection(body, cfb, archive, window);
     appendOfferAnalysis(body, section, offers, rcn);
-  } else if (!updated && !legendAdded && !analysis) return base;
+  } else if (!updated && !noticesRemoved && !legendAdded && !analysis) return base;
   const bytes = utf8.encode(new window.XMLSerializer().serializeToString(xml));
   part.content = bytes;
   part.size = bytes.length;

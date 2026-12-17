@@ -1,4 +1,4 @@
-import { qualificationFacts } from "../modules/rcn/rates.js";
+import { qualificationFacts, qualificationNotices } from "../modules/rcn/rates.js";
 import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
 
@@ -25,9 +25,9 @@ function locationKey(location) {
   return location?.version === "2" ? encodeContext(location).encoded : null;
 }
 
-function copyReportSection({ state, source, rows = [], facts = [], chart }) {
+function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart }) {
   return {
-    state, source, rows: [...rows], facts: facts.map(pair => [...pair]),
+    state, source, rows: [...rows], facts: facts.map(pair => [...pair]), notices: [...notices],
     ...(chart && { chart: { ...chart, rows: chart.rows.map(row => ({ ...row })) } }),
   };
 }
@@ -70,15 +70,14 @@ export function parcelReport(location, selection, demo) {
   if (!id || !location?.district || selection.region?.code !== location.district.id
       || (location.parcel && location.parcel.id !== id)) return null;
   const { egib, egibState } = selection;
-  const rows = [];
+  const notices = [];
   const facts = [["Numer działki", id], ["Obręb", selection.region.name], ["Powierzchnia", egib?.area || "Brak danych"]];
   if (egib?.groupDescription) facts.push(["Grupa rejestrowa", egib.group + " · " + egib.groupDescription]);
   if (egib?.classUse?.length) facts.push(["Klasoużytki", egib.classUse.map(({ code }) => code).join(", ")]);
-  if (egibState === "loading") rows.push("Obrys jest dostępny. Pobieranie danych ewidencyjnych w toku.");
-  if (egibState === "error") rows.push("Obrys jest dostępny. Pobranie danych ewidencyjnych nie powiodło się.");
-  if (egibState === "demo") rows.push("Podgląd obejmuje przykładowy obrys działki.");
+  if (egibState === "loading") notices.push("Obrys jest dostępny. Pobieranie danych ewidencyjnych w toku.");
+  if (egibState === "error") notices.push("Obrys jest dostępny. Pobranie danych ewidencyjnych nie powiodło się.");
   const complete = egibState === "ready" && egib?.area && egib.area !== "brak danych";
-  return { state: complete ? "ready" : "partial", source: demo ? "Obrys przykładowy" : "GUGiK ULDK i EGiB/KIEG", rows, facts };
+  return { state: complete ? "ready" : "partial", source: demo ? "Obrys przykładowy" : "GUGiK ULDK i EGiB/KIEG", notices, facts };
 }
 
 export function transactionReport(location, params, stats, { property, rateLabel, source, demo, fallback, limited, analysis }) {
@@ -88,10 +87,11 @@ export function transactionReport(location, params, stats, { property, rateLabel
   const place = location.place && normalizeQuery(params.city) === normalizeQuery(location.place.name)
     && params.teryt === (location.place.terc7 ?? location.gmina.terc7).slice(0, 6);
   if (!whole && !place) return null;
-  const scope = whole ? "gmina " + gmina.name : location.place.name + (params.street ? " · " + params.street : "");
+  const scope = whole || fallback ? "gmina " + gmina.name : location.place.name + (params.street ? " · " + params.street : "");
   const area = params.area_mode === "polygon" ? " · obszar z mapy"
     : params.use_radius === "true" ? " · promień " + params.radius_m + " m" : "";
   const rows = [];
+  const notices = analysis ? qualificationNotices(analysis) : [];
   const facts = [
     ["Rodzaj", property],
     ["Zakres", scope + area],
@@ -110,16 +110,16 @@ export function transactionReport(location, params, stats, { property, rateLabel
     facts.push(["Mediana transakcyjna", reportNumber(stats.median_price_m2, " zł/m²")],
       ["Średnia transakcyjna", reportNumber(stats.avg_price_m2, " zł/m²")]);
   }
-  if (fallback) rows.push("API rozszerzyło zakres miejscowości na całą gminę.");
-  if (limited) rows.push("Wynik ograniczony limitem liczby rekordów.");
+  if (fallback) notices.push("API rozszerzyło zakres miejscowości na całą gminę.");
+  if (limited) notices.push("Wynik ograniczony limitem liczby rekordów.");
   const total = analysis?.rows.length ?? stats.count;
   const state = !total ? "empty" : fallback || limited || stats.price_m2_count < total || analysis?.active.notice
     ? "partial" : "ready";
-  return { state, source: demo ? "Transakcje przykładowe" : source, rows, facts };
+  return { state, source: demo ? "Transakcje przykładowe" : source, rows, facts, notices };
 }
 
 export function askingPriceReport({ propertyType, place, count, unitPrices, priceBands, radius, areaFilter, failedSources, limitedRadiusSources, demo }) {
-  const rows = [];
+  const notices = [];
   const facts = [
     ["Zakres", place.name + " · " + propertyType + " · promień " + reportNumber(radius, " km")],
     ["Powierzchnia", areaFilter],
@@ -128,9 +128,8 @@ export function askingPriceReport({ propertyType, place, count, unitPrices, pric
   ];
   if (unitPrices.count) facts.push(["Mediana ofertowa", reportNumber(unitPrices.median, " zł/m²")],
     ["Średnia ofertowa", reportNumber(unitPrices.mean, " zł/m²")]);
-  if (failedSources) rows.push("Niedostępne portale " + reportNumber(failedSources) + ".");
-  if (limitedRadiusSources) rows.push("Portale z ograniczonym promieniem " + reportNumber(limitedRadiusSources) + ".");
-  if (propertyType !== "mieszkanie") rows.push("Portale mogą uwzględnić miejscowości o tej samej nazwie.");
+  if (failedSources) notices.push("Niedostępne portale " + reportNumber(failedSources) + ".");
+  if (limitedRadiusSources) notices.push("Portale z ograniczonym promieniem " + reportNumber(limitedRadiusSources) + ".");
   const state = !count ? "empty" : failedSources || limitedRadiusSources || unitPrices.count < count ? "partial" : "ready";
   const bands = priceBands?.unit ?? [];
   const chart = bands.length ? {
@@ -141,5 +140,5 @@ export function askingPriceReport({ propertyType, place, count, unitPrices, pric
       value: count, display: reportNumber(count),
     })),
   } : null;
-  return { state, source: demo ? "Oferty przykładowe" : "Portale uwzględnione w analizie Ofert", rows, facts, chart };
+  return { state, source: demo ? "Oferty przykładowe" : "Portale uwzględnione w analizie Ofert", notices, facts, chart };
 }

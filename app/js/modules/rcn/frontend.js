@@ -1315,7 +1315,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function renderQualification(analysis) {
     $("rcn-qualification").hidden = !analysis.rows.length;
-    $("rcn-rate-notice").textContent = analysis.active.notice;
+    const { active, withTentative } = analysis;
+    $("rcn-rate-notice").textContent = [
+      active.notice,
+      withTentative.count !== active.count && withTentative.notice ? "Próba porównawcza · " + withTentative.notice : "",
+    ].filter(Boolean).join(" ");
     const indicative = $("rcn-indicative-rates");
     const count = analysis.active.count - analysis.main.count;
     indicative.hidden = activeModuleFromInputs() !== "lokale" || count === 0;
@@ -1323,7 +1327,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       : `Stawki w analizie bez potwierdzenia przypisania ceny do lokalu: ${count}. Cena z RCN może obejmować kilka lokali. Zakres statystyk zmienisz w sekcji „Kwalifikacja stawek”.`;
     $("rcn-rate-source").textContent = analysis.oldSource ? "Źródło nie podaje składu aktu w części danych." : "";
     const facts = $("rcn-rate-facts");
-    const entries = qualificationFacts(analysis).filter(([label]) => label !== "Ostrzeżenie" && label !== "Kompletność");
+    const entries = qualificationFacts(analysis);
     facts.innerHTML = entries.map(([label, value]) => "<dt>" + escapeHtml(label) + "</dt><dd>"
       + escapeHtml(typeof value === "number" ? fmtNum(value) + (label.endsWith("transakcyjna") ? " zł/m²" : "") : value) + "</dd>").join("");
   }

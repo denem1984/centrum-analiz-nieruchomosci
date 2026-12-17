@@ -59,6 +59,7 @@ test("tekst dodatku rozdziela ceny, zasięg, filtry i liczebności", () => {
   assert.match(text, /promień 5 km · pow\. 50–80 m²/);
   assert.match(text, /2024-01-01 – 2026-10-31 · ulica lub opis Testowa/);
   assert.match(text, /osobnych prób/);
+  assert.doesNotMatch(text, /niedostępne|ograniczonym promieniem|Sprawdź/);
   assert.doesNotMatch(text, /https?:/);
 });
 

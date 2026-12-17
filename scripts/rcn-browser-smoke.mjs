@@ -338,13 +338,14 @@ try {
   await rename(join(downloads, "rcn_wyniki.xlsx"), join(downloads, "lokale.xlsx"));
   const summary = new Map(xlsx.utils.sheet_to_json(workbook.Sheets.Statystyki, { header: 1 }));
   assert.equal(summary.get("Stawki w statystykach"), 8);
-  assert.match(summary.get("Ostrzeżenie"), /Próba mała \(n=8\)/);
+  assert.equal(summary.has("Ostrzeżenie"), false);
+  assert.match(await evaluate("el('rcn-rate-notice').textContent"), /Próba mała \(n=8\)/);
   const word = cfb.read(await readDownload("raport_rcn.docx"), { type: "buffer" });
   const xml = new TextDecoder().decode(cfb.find(word, "/word/document.xml").content);
   for (const label of ["Kondygnacje 1–2", "Kondygnacje 3–4", "Kondygnacja 5 lub wyższa", "kondygnacją, ekspozycją", "kondygnacji oraz"]) assert.ok(xml.includes(label), label);
   assert.match(xml, /<w:b\/><w:sz w:val="18"\/><\/w:rPr><w:t>Kondy<\/w:t><w:softHyphen\/><w:t>gnacja<\/w:t>/);
   assert.match(xml, /<w:t>2<\/w:t>/);
-  assert.match(xml, /Próba mała \(n=8\)/);
+  assert.doesNotMatch(xml, /Próba mała \(n=8\)/);
   assert.match(xml, /Kwalifikacja stawek RCN/);
   assert.doesNotMatch(xml, /piętr|Analiza cen ofertowych|Gemini/i);
   assert.equal(new TextDecoder().decode(cfb.find(word, "/word/styles.xml").content), styleFile);

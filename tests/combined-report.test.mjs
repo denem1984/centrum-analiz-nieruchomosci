@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { readFile } from "node:fs/promises";
 import { askingPriceReport, createCombinedReportStore, parcelReport, transactionReport } from "../app/js/location/combined-report.js";
+import { createCombinedPdf } from "../app/js/modules/raport/pdf.js";
 
 const location = {
   version: "2", source: "start", kind: "dzialka", match: "exact",
@@ -38,6 +41,33 @@ test("raport gromadzi weryfikację i pięć modułów dla tego samego kontekstu 
   assert.deepEqual(store.read(location).sections, []);
 });
 
+test("PDF zbiorczy drukuje tabele i wykresy bez statusów i komunikatów aplikacji", async () => {
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  const text = [];
+  function RecordingPdf(options) {
+    const doc = new jsPDF(options);
+    const write = doc.text;
+    doc.text = (...args) => { text.push(String(args[0])); return write.apply(doc, args); };
+    return doc;
+  }
+  const store = createCombinedReportStore();
+  store.useLocation(location);
+  store.save(location, "oferty", askingPriceReport({
+    place: location.place, propertyType: "mieszkanie", count: 2, radius: 1, areaFilter: "bez filtra powierzchni",
+    unitPrices: { count: 2, median: 6000, mean: 6150 }, failedSources: 2, limitedRadiusSources: 1,
+    priceBands: { unit: [{ lower: 5500, upper: 6500, count: 2 }] },
+  }));
+  const report = store.read(location);
+  assert.equal(report.sections[0].state, "partial");
+  assert.match(report.sections[0].notices.join(" "), /Niedostępne portale 2.*ograniczonym promieniem 1/);
+  createCombinedPdf(RecordingPdf, font.toString("base64"), report);
+  const file = text.join(" ");
+  assert.match(file, /Mediana ofertowa/);
+  assert.match(file, /Liczba ofert według stawki/);
+  assert.doesNotMatch(file, /Dane niepełne|Niedostępne portale|ograniczonym promieniem/);
+});
+
 test("Działki zapisują obrys tylko w wybranym obrębie i oznaczają braki EGiB", () => {
   const candidate = {
     parcel: location.parcel,
@@ -46,7 +76,7 @@ test("Działki zapisują obrys tylko w wybranym obrębie i oznaczają braki EGiB
     egibState: "error",
   };
   assert.equal(parcelReport(location, candidate, false).state, "partial");
-  assert.match(parcelReport(location, candidate, false).rows[0], /nie powiodło się/);
+  assert.match(parcelReport(location, candidate, false).notices[0], /nie powiodło się/);
   assert.equal(parcelReport(location, { ...candidate, parcel: { id: "020101_2.0001.8" } }, false), null);
   const egib = { area: "750 m²", classUse: [{ code: "RIIIb" }] };
   const ready = parcelReport(location, { ...candidate, egib, egibState: "ready" }, false);
@@ -61,6 +91,10 @@ test("RCN i Oferty rozróżniają braki i liczą ceny w odrębnych próbach", ()
   const labels = { property: "lokale", rateLabel: "Ceny transakcyjne", source: "RCN" };
   const transactions = transactionReport(location, params, stats, labels);
   assert.equal(transactions.state, "partial");
+  const limited = transactionReport(location, params, stats, { ...labels, fallback: true, limited: true });
+  assert.equal(Object.fromEntries(limited.facts).Zakres, "gmina Testowa");
+  assert.match(limited.notices.join(" "), /ograniczony limitem/);
+  assert.doesNotMatch(limited.rows.join(" "), /limit|rozszerzyło/);
   assert.equal(Object.fromEntries(transactions.facts)["Mediana transakcyjna"], "5000 zł/m²");
   assert.equal(transactionReport(location, { ...params, teryt: "022202" }, stats, labels), null);
   assert.equal(transactionReport(location, params, { count: 0, price_m2_count: 0 }, labels).state, "empty");

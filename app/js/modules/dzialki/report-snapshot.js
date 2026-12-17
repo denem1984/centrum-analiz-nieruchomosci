@@ -59,7 +59,7 @@ function collectPopup(mapNode, frame) {
   const words = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement;
-    if (parent.closest("button, [hidden]")) continue;
+    if (parent.closest("button, [hidden], [role=status], [data-app-only]")) continue;
     const style = document.defaultView.getComputedStyle(parent);
     if (style.visibility !== "visible" || style.display === "none") continue;
     for (const match of node.textContent.matchAll(/\S+/gu)) {

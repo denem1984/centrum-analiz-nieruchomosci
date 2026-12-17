@@ -33,6 +33,7 @@ export function mountTerrainPanel(container, { startDrawing, clearDrawing }) {
   const retrySlope = node("button", "Ponów pobieranie mapy", "dashboard-action dzialki-slope-retry");
   retrySlope.type = "button";
   slopeInfo.append(legend, node("p", "10% oznacza 1 m różnicy wysokości na 10 m w poziomie.", "dzialki-help"), slopeStatus, retrySlope);
+  slopeInfo.append(node("p", "Rozdzielczość zależy od odstępu siatki i danych NMT. Drobne zmiany terenu mogą być niewidoczne.", "dzialki-help"));
   slopeInfo.hidden = !toggle.checked;
   const title = node("h4", "Profil terenu");
   const buttons = node("div", "", "dzialki-measure-buttons");

@@ -30,7 +30,7 @@ for (const includeTentative of [false, true]) {
     const facts = new Map(stats);
     assert.equal(facts.get("Mediana transakcyjna"), expected.median);
     assert.equal(facts.get("Średnia transakcyjna"), expected.mean);
-    assert.equal(facts.has("Ostrzeżenie"), expected.count === 8);
+    assert.equal(facts.has("Ostrzeżenie"), false);
     assert.deepEqual(labels.map(label => audit.filter(row => row[7] === label).length), fixtureExpected.classes);
     assert.ok(audit.filter(row => row[7] === "Wykluczona").every(row => row[6] === null));
     assert.deepEqual(active.map(row => row[14]), word.map(row => row.transaction_id));

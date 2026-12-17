@@ -81,17 +81,13 @@ export function offerReportContent(offers, rcn) {
     ["Cena za m² (zł/m²)", offers.unitPrices],
   ].map(([label, values]) => [label, ...[values.count, values.median, values.mean].map(value => format(value))]);
   const notes = [
-    "Portale w zapytaniu " + format(offers.sources) + " · niedostępne " + format(offers.failedSources)
-      + " · z ograniczonym promieniem " + format(offers.limitedRadiusSources) + ".",
+    "Portale w zapytaniu " + format(offers.sources) + ".",
     "Zakres RCN · transakcje " + [rcn.date_from || "bez dolnej daty", rcn.date_to || "bez górnej daty"].join(" – ")
       + (rcn.street ? " · ulica lub opis " + rcn.street : "")
       + (rcn.use_radius === "true" ? " · promień " + rcn.radius_m + " m" : "")
       + (rcn.area_mode === "polygon" ? " · obszar wyznaczony na mapie" : "") + ".",
-    "Ceny transakcyjne RCN i ceny ofertowe pochodzą z osobnych prób. Filtry miejscowości, ulicy, okresu i promienia mogą dawać różny zasięg.",
+    "Ceny transakcyjne RCN i ceny ofertowe pochodzą z osobnych prób.",
   ];
-  if (offers.propertyType !== "mieszkanie") {
-    notes.push("Dla tego typu portale filtrują według nazwy miejscowości. Sprawdź, czy wyniki dotyczą wybranej lokalizacji.");
-  }
   return { context, prices, notes };
 }
 

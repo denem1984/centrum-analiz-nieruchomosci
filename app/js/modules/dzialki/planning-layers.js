@@ -438,6 +438,7 @@ export function mountPlanningLayers(container, options = {}) {
       function appendMapLink() {
         // An ordinary link also works when the provider does not expose CORS for HTML.
         const anchor = node(document, "a", "Otwórz usługę MPZP w Geoportalu");
+        anchor.dataset.appOnly = "";
         anchor.href = MPZP_WMS;
         anchor.target = "_blank";
         anchor.rel = "noopener noreferrer";

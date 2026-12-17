@@ -273,7 +273,7 @@ function mountGminy(container, context) {
     part("results").hidden = !results.length;
     part("empty").hidden = results.length > 0;
     part("empty").textContent = "Brak innych gmin spełniających filtry.";
-    status("Zakres rankingu · " + scopeLabel);
+    status("Zakres rankingu · " + scopeLabel + ". Ceny nieruchomości wymagają osobnej analizy.");
   }
 
   function detailCard(row, target, weights) {
