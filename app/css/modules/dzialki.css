@@ -725,6 +725,14 @@
 [data-module="dzialki"] .dzialki-planning-help,
 [data-module="dzialki"] .dzialki-planning-status { font-size: .875rem; line-height: 1.5; margin: .35rem 0 .5rem; }
 [data-module="dzialki"] .dzialki-planning-help { padding: .7rem; background: #f2f6fa; border: 1px solid #d3dfe9; border-radius: .5rem; }
+[data-module="dzialki"] .dzialki-county-plan-details { margin: .4rem 0; }
+[data-module="dzialki"] .dzialki-county-plan-details summary { cursor: pointer; }
+[data-module="dzialki"] .dzialki-county-plan-details iframe {
+  width: 100%;
+  height: 15rem;
+  border: 1px solid #d5e0e6;
+  display: block;
+}
 [data-module="dzialki"] .dzialki-planning-help img { display: block; max-width: 100%; height: auto; margin-top: .5rem; }
 .dzialki-planning-popup { font-size: .875rem; }
 .dzialki-planning-popup section { border-top: 1px solid #d3dfe9; margin-top: .7rem; padding-top: .4rem; }

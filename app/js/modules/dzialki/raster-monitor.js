@@ -55,7 +55,8 @@ export function mountRasterMonitor(map, layer, status, retryButton, options = {}
     status.dataset.total = String(stats.total);
     const message = (complete ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ") + stats.loaded + "/" + stats.total;
     const empty = options.emptyMessage && complete && tilesAreTransparent(tiles, status.ownerDocument);
-    const text = empty ? message + ". " + options.emptyMessage : message;
+    const source = options.sourceLabel ? options.sourceLabel + " · " : "";
+    const text = source + (empty ? message + ". " + options.emptyMessage : message);
     if (status.textContent !== text) status.textContent = text;
     retryButton.hidden = complete || !exhausted;
     if (!complete && !exhausted) timer = setTimer(() => {

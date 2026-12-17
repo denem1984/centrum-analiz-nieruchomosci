@@ -121,6 +121,9 @@ test("symbole MPZP dla punktu i działki są widoczne nad uchwałą i zachowują
     "Oznaczenie zwrócone dla działki: 1KD – Droga",
   ]);
   assert.match(root.children[3].textContent, /Plan testowy/);
+  const table = "<table><tr><th>tytul</th><th>Identyfikatorterenu</th><th>Symbolterenu</th><th>NAZWA_TERENU</th></tr>"
+    + "<tr><td>Plan testowy</td><td>3U</td><td>U</td><td>Teren usług</td></tr></table>";
+  assert.equal(nationalPointPlans(table)[0].zone, "3U – Teren usług");
   assert.equal(root.querySelector("details"), null);
 });
 
@@ -151,4 +154,38 @@ test("podgląd MPZP przekazuje dokładny URL WMS, a obrys i raster mają wspóln
   assert.equal(url.searchParams.get("layers"), "raster");
   assert.equal((local.outline.match(/M/g) ?? []).length, 2);
   assert.equal(mpzpDrawing(null), null);
+});
+
+
+test("GeoServer zachowuje akt, a brak opisu strefy w powiecie wrocławskim pozwala otworzyć WroSIP", async () => {
+  const table = '<table><tr><th>tytul</th><th>dokumentuchwalajacy</th><th>status</th><th>lacze_gml</th></tr>'
+    + '<tr><td>Fikcyjny plan</td><td>Uchwała nr TR/1/2020</td><td>obowiązujący</td><td>https://example.org/plan.gml</td></tr></table>';
+  const countyUrl = "https://serwis.wrosip.pl/gpservices/wroSIP_MPZP_WMS/MapServer/WMSServer?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=0&QUERY_LAYERS=0&SRS=EPSG%3A4326&BBOX=16.99995000%2C52.99995000%2C17.00005000%2C53.00005000&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text%2Fhtml&FEATURE_COUNT=8&FORMAT=image%2Fpng&STYLES=";
+  const result = await loadMpzp({ lat: 53, lng: 17 }, "022399_2.0001.1/2", {
+    includeDrawing: true,
+    async fetchImpl(address) {
+      const { pathname, hostname } = new URL(address);
+      if (pathname === "/api/mpzp-gmina-info") return Response.json({ exists: false, plans: [] });
+      if (pathname === "/api/dzinfo") return Response.json({ mpzp: null });
+      if (hostname === "mapy.geoportal.gov.pl") return new Response(table);
+      if (pathname === "/eziudp/api.php") return Response.json({ data: [] });
+      throw new Error("Nieoczekiwane żądanie " + address);
+    },
+  });
+  assert.equal(result.countyInfoUrl, countyUrl);
+  assert.deepEqual(result.plans.map(({ tytul, uchwala, status, links }) => [tytul, uchwala, status, links]), [
+    ["Fikcyjny plan", "TR/1/2020", "obowiązujący", [{ label: "GML", href: "https://example.org/plan.gml" }]],
+  ]);
+  const { document } = createFakeDom();
+  const root = document.createElement("section");
+  assert.equal(renderMpzp(document, root, result), true);
+  const details = root.querySelector("details");
+  assert.equal(details.querySelector("a").href, countyUrl);
+  assert.equal(details.querySelector("iframe"), null);
+  details.open = true;
+  details.dispatch("toggle");
+  details.dispatch("toggle");
+  assert.equal(details.querySelectorAll("iframe").length, 1);
+  assert.equal(details.querySelector("iframe").src, countyUrl);
+  assert.equal(details.querySelector("iframe").getAttribute("sandbox"), "");
 });

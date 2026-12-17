@@ -2,9 +2,10 @@ import { checkBackend, getBackendStatus, subscribeBackendStatus } from "../../he
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { planningRequest } from "./planning-services.js";
 import { mountRasterMonitor } from "./raster-monitor.js";
+import { wrosipCovers, WROSIP_OWNERSHIP, WROSIP_OWNERSHIP_CLASS, WROSIP_OWNERSHIP_LEGEND } from "./wrosip.js";
 import { createParcelPanes } from "../../location/map-view.js";
 import { THEMATIC_LAYERS, THEMATIC_LEGENDS, OWNERSHIP_LEGEND, ownershipStyle, KIUT_LEGEND,
-  buildOwnershipUrl, enrichOwnership, buildRwdzInfoUrl, parseRwdz } from "./thematic-services.js";
+  buildOwnershipUrl, enrichOwnership, buildRwdzInfoUrl, hasOwnershipGroup, parseRwdz } from "./thematic-services.js";
 
 const groupCache = new Map();
 function element(document,tag,text,className) {
@@ -98,7 +99,10 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
       if (id === "ownership") options.onOwnershipChange?.();
       sync(entry);
     });
-    retry.addEventListener("click",() => id === "ownership" ? scheduleOwnership(true) : entry.monitor?.retry());
+    retry.addEventListener("click",() => {
+      if (entry.monitor) entry.monitor.retry();
+      else if (id === "ownership") scheduleOwnership(true);
+    });
   }
   investmentContainer.append(element(document,"p","Wczytane kafelki nie potwierdzają pełnej publikacji danych. Brak symbolu nie dowodzi braku zagrożenia lub postępowania.","dzialki-help"));
 
@@ -173,7 +177,33 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     signal.throwIfAborted();
     if (result.state !== "ready") throw new Error("Backend nie odpowiedział.");
   }
+  function showCountyOwnership(entry) {
+    entry.legend.hidden = true;
+    if (!entry.countyLegend) {
+      entry.countyLegend = element(document, "div", undefined, "dzialki-legend-image-scroll");
+      const legend = element(document, "img");
+      legend.alt = "Legenda mapy własności powiatu wrocławskiego";
+      legend.src = WROSIP_OWNERSHIP_LEGEND;
+      entry.countyLegend.append(legend);
+      entry.container.append(entry.countyLegend);
+    }
+    entry.countyLegend.hidden = false;
+    const layer = L.tileLayer.wms(WROSIP_OWNERSHIP, {
+      pane: "dzialki-ownership-pane", layers: "0", styles: "", version: "1.1.1",
+      crs: L.CRS.EPSG4326, format: "image/png", transparent: true, crossOrigin: false,
+      attribution: "© Powiat Wrocławski – WroSIP", className: WROSIP_OWNERSHIP_CLASS,
+      maxZoom: 22, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1,
+    });
+    entry.monitor = mountRasterMonitor(map, layer, entry.status, entry.retry,
+      { ...options, sourceLabel: "WroSIP, mapa powiatu" });
+  }
+
   function clearOwnership() {
+    const entry = entries.get("ownership");
+    entry.monitor?.cleanup();
+    entry.monitor = null;
+    if (entry.countyLegend) entry.countyLegend.hidden = true;
+    entry.legend.hidden = !enabled().ownership;
     if (ownershipLayer && map?.hasLayer(ownershipLayer)) map.removeLayer(ownershipLayer);
     ownershipLayer = null;
   }
@@ -195,6 +225,11 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
         if (!data || data.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowa odpowiedź mapy własności.");
         if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
         const features = data.features.filter((feature) => feature?.geometry);
+        if (features.length && features.every(feature => wrosipCovers(feature.properties?.id_dzialki)
+            && !hasOwnershipGroup(feature) && !cache.has(feature.properties?.id_dzialki))) {
+          showCountyOwnership(entry);
+          return;
+        }
         ownershipLayer = L.geoJSON({ type: "FeatureCollection", features }, {
           pane: "dzialki-ownership-pane", interactive: false, style: ownershipStyle,
         }).addTo(map);

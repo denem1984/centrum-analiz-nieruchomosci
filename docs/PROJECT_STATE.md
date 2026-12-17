@@ -21,6 +21,8 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
+- Do odbioru jest mapa własności WroSIP i odczyt oznaczeń MPZP w powiecie wrocławskim. [Wyniki i instrukcja odbioru](../reports/dzialki-wlasnosc-oznaczenia.md).
+
 - Lokalny odbiór Analizy RCN dla lokali. [Stawki z RCN i rozdzielenie etapów filtrowania](../reports/rcn-stawki-lokali.md).
 
 - Lokalny odbiór: [rysunek MPZP z obrysem w PDF i ręczny rozmiar popupu](../reports/pdf-rysunek-i-rozmiar-popupu.md).

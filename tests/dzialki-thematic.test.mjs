@@ -214,3 +214,36 @@ test("RWDZ i MPZP współdzielą popup także bez EGiB; zamknięcie anuluje oba 
   assert.ok(signals.every(signal=>signal.aborted));
   assert.ok(root.querySelectorAll("section").every(section=>section.dataset.state==="cancelled"));
 });
+
+
+test("własność przełącza na raster i legendę powiatu, kiedy krajowe dane nie mają grup", async t => {
+  const item = feature(1);
+  item.properties.id_dzialki = "022399_2.0001.1/2";
+  const fake = setup(t, { fetchImpl: async (url, opts) => {
+    assert.equal(opts.method, "GET");
+    assert.equal(new URL(url).pathname, "/api/ownership-national");
+    return Response.json({ type: "FeatureCollection", features: [item] });
+  } });
+  fake.change("ownership", true);
+  fake.tick(350);
+  await flush();
+  assert.equal(fake.layers.length, 1);
+  const layer = fake.layers[0];
+  const endpoint = "https://serwis.wrosip.pl/gpservices/wroSIP_analiza_WMS/MapServer/WMSServer";
+  assert.equal(layer.url ?? layer._url, endpoint);
+  assert.equal(layer.options.crs, "EPSG:4326");
+  assert.equal(layer.options.layers, "0");
+  assert.equal(layer.options.crossOrigin, false);
+  assert.match(fake.status("ownership").textContent, /WroSIP/);
+  const legend = fake.document.querySelectorAll("img").find(node => node.src?.startsWith(endpoint)).parentElement;
+  assert.equal(legend.querySelector("img").src, endpoint + "?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetLegendGraphic&LAYER=0&FORMAT=image%2Fpng");
+  fake.change("ownership", false);
+  assert.equal(fake.map.hasLayer(layer), false);
+  assert.equal(legend.hidden, true);
+  item.properties.GRUPA_REJESTROWA = "7";
+  fake.change("ownership", true);
+  fake.tick(350);
+  await flush();
+  assert.equal(fake.layers.length, 1);
+  assert.equal(fake.status("ownership").dataset.state, "ready");
+});

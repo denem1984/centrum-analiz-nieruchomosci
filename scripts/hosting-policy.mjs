@@ -34,7 +34,7 @@ const fixedMaps = [
   "https://services.gugik.gov.pl", "https://uldk.gugik.gov.pl", "https://mapy.geoportal.gov.pl",
   "https://integracja.gugik.gov.pl", "https://integracja01.gugik.gov.pl", "https://integracja02.gugik.gov.pl",
   "https://rejestr-urbanistyczny.gov.pl", "https://opendata.geoportal.gov.pl", "https://vmpzp.igeomap.pl",
-  "https://wms.e-mapa.net", "https://wody.isok.gov.pl", "https://server.arcgisonline.com",
+  "https://wms.e-mapa.net", "https://serwis.wrosip.pl", "https://wody.isok.gov.pl", "https://server.arcgisonline.com",
   "https://tile.openstreetmap.org", "https://*.tile.openstreetmap.org",
 ];
 
@@ -46,6 +46,6 @@ export function hostingPolicy({ municipalHttps = true } = {}) {
       "https://ryzyko.ios.gov.pl", ...arbitraryMunicipalHosts].join(" "),
     ["img-src 'self' data: blob:", ...fixedMaps].join(" "),
     "font-src 'self'", "object-src 'none'", "base-uri 'none'",
-    "frame-src 'self'", "frame-ancestors 'none'", "form-action 'self'", "worker-src 'self' blob:",
+    "frame-src 'self' https://serwis.wrosip.pl", "frame-ancestors 'none'", "form-action 'self'", "worker-src 'self' blob:",
   ].join("; ");
 }
