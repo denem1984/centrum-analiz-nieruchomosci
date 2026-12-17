@@ -669,6 +669,8 @@
 .dzialki-report-notice[data-state="warning"] { border-inline-start-color: #8a4b08; }
 .dzialki-report-notice[data-state="error"] { border-inline-start-color: #9d2e2e; }
 .dzialki-report-notice button { flex: 0 0 auto; white-space: nowrap; pointer-events: auto; }
+.dzialki-report-notice:has(#dzialki-report-ownership-files:not([hidden])) { flex-wrap: wrap; }
+.dzialki-report-notice:has(#dzialki-report-ownership-files:not([hidden])) span { flex-basis: 100%; }
 
 .dzialki-report-notice[data-state="progress"] span::before {
   content: "";
@@ -805,6 +807,9 @@
 .dzialki-pdf li { margin-bottom: .35rem; }
 .dzialki-pdf button { margin: .2rem; }
 .dzialki-pdf li button { padding: .35rem .6rem; min-height: 2rem; }
+.dzialki-pdf fieldset { min-inline-size: 0; margin: .75rem 0; border: 1px solid var(--dzialki-border); border-radius: .5rem; }
+.dzialki-pdf fieldset label, .dzialki-pdf input[type="file"] { display: block; max-width: 100%; }
+.dzialki-pdf input[type="file"] { margin: .25rem 0 .6rem; }
 .dzialki-pdf-unit { margin: .75rem 0 .45rem; overflow-wrap: anywhere; }
 .dzialki-pdf-unit label { display: flex; align-items: baseline; gap: .45rem; font-weight: 650; }
 .dzialki-pdf-unit input { flex: 0 0 auto; margin: 0; }

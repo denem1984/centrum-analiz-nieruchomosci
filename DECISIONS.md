@@ -487,3 +487,7 @@ Gdy wszystkie zwrócone działki pochodzą z powiatu wrocławskiego i brak grup 
 ## D84 — Komunikaty o ograniczeniach przed eksportem
 
 Komunikaty o błędach usług, niepełnych mapach i ograniczeniach prób są widoczne w aplikacji przed pobraniem. Wyniki, liczebności, zakresy, dane źródłowe i legendy trafiają do plików. Komunikat o pominięciu powiatowego rastra WroSIP pozostaje przy widoku mapy w roboczej liście. [Wyniki odbioru](reports/komunikaty-poza-raportami.md).
+
+## D85 — Mapa własności w PDF
+
+Zapis widoku własności wymaga widocznej warstwy grup rejestrowych. Zapis z krajowych geometrii automatycznie dołącza legendę z paletą Centrum. Gdy przeglądarka może tylko wyświetlić warstwę WroSIP, użytkownik może dodać do raportu własne obrazy mapy i odpowiadającej jej legendy. Informacja o ograniczeniu jest widoczna w aplikacji. [Próba i sposób odbioru](reports/mapa-wlasnosci-w-pdf.md).
