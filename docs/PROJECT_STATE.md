@@ -21,7 +21,8 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
-- Do lokalnego odbioru jest zapis mapy własności i jej legendy z plików, gdy zapasowy WroSIP pozwala jedynie wyświetlić obraz w przeglądarce. [Wyniki i instrukcja](../reports/mapa-wlasnosci-w-pdf.md).
+- Do lokalnego odbioru jest raport zbiorczy z mapą i wykresami RCN, zaznaczonymi ofertami oraz pełnym załącznikiem Analizy działki. [Wyniki i instrukcja](../reports/raport-zbiorczy-rynek-dzialka.md).
+- [PR #111](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/111) wdrożono jako `b405bbf`. PDF docelowo zachowuje mapę WroSIP i legendę po wybraniu plików. [Zakres](../reports/mapa-wlasnosci-w-pdf.md).
 - [PR #110](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/110) opublikowano jako `f3e78eb`. Komunikaty o ograniczeniach eksportu pozostają w aplikacji. [Zakres](../reports/komunikaty-poza-raportami.md).
 
 - [PR #109](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/109) opublikowano na Renderze jako `c215e95`. Odbiór potwierdził WroSIP i symbol 12MN w Bielanach Wrocławskich oraz krajową paletę i legendę PDF w Pile. [Opis warstwy](../reports/dzialki-wlasnosc-oznaczenia.md).

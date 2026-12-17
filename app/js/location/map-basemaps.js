@@ -7,6 +7,7 @@ export const ARCHIVE_HD_WMS_URL =
   "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolutionTime";
 export const ARCHIVE_HD_FIRST_YEAR = 2012;
 export const ARCHIVE_HD_MIN_ZOOM = 14;
+export const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 export const ARCHIVE_FIRST_YEAR = 1995;
 export const ARCHIVE_LAST_YEAR = 2025;
 const ESRI_MAPS = "https://server.arcgisonline.com/ArcGIS/rest/services/";
@@ -80,7 +81,7 @@ export function createBaseLayers(L) {
   const common = { pane: "tilePane", maxZoom: 22, maxNativeZoom: 19 };
   return {
     osm: L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      OSM_TILES,
       { ...common, attribution: BASE_LAYER_OPTIONS.osm.attribution },
     ),
     topographic: L.tileLayer(ESRI_MAPS + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {

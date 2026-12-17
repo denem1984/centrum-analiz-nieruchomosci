@@ -30,9 +30,16 @@ function loadFont() {
 }
 
 export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date(), unitReport = null) {
-  if (!parcels.length && !snapshots.length) throw new Error("Raport jest pusty.");
   const doc = new JsPDF({ unit: "mm", format: "a4", compress: true, putOnlyUsedFonts: true });
   doc.setProperties({ title: "Raport o nieruchomości", author: "Centrum Analiz Nieruchomości" });
+  writeParcelPdf(doc, font, { parcels, snapshots, date, unitReport });
+  return doc;
+}
+
+export function writeParcelPdf(doc, font, { parcels, snapshots, date = new Date(), unitReport = null }, append = false) {
+  if (!parcels.length && !snapshots.length) throw new Error("Raport jest pusty.");
+  if (append) doc.addPage();
+  const firstPage = doc.getNumberOfPages();
   doc.addFileToVFS(FONT_FILE, font);
   doc.addFont(FONT_FILE, "NotoSans", "normal");
   doc.setFont("NotoSans", "normal");
@@ -153,17 +160,16 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
     }
     for (const legend of legends) legendBlock(legend);
   }
-  const pages = doc.getNumberOfPages();
-  for (let page = 1; page <= pages; page++) {
+  const lastPage = doc.getNumberOfPages();
+  for (let page = firstPage; page <= lastPage; page++) {
     doc.setPage(page);
     doc.setDrawColor("#cbd7dd");
     doc.line(margin, 282, margin + width, 282);
     doc.setTextColor("#4c606c");
     doc.setFontSize(8);
     doc.text("Centrum Analiz Nieruchomości", margin, 287);
-    doc.text(page + " / " + pages, margin + width, 287, { align: "right" });
+    doc.text((page - firstPage + 1) + " / " + (lastPage - firstPage + 1), margin + width, 287, { align: "right" });
   }
-  return doc;
 }
 
 export async function loadPdfResources(signal) {

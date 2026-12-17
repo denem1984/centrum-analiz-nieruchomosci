@@ -73,6 +73,8 @@ function municipalFixture(url) {
   return null;
 }
 let mockParcelReport = false;
+let mockReportTiles = false;
+let reportTileCount = 0;
 const htmlFixture = '<strong data-audit-marker="tekst">Żółć & opis</strong>';
 const fixtureSource = cspMode ? (await readFile(new URL("../app/js/modules/rcn/demo.js", import.meta.url), "utf8"))
   .replace('const street = index % 2 ? "ul. Przykładowa" : "ul. Testowa";', "const street = " + JSON.stringify(htmlFixture) + ";") : "";
@@ -152,6 +154,17 @@ try {
     if (method === "Fetch.requestPaused") {
       const url = new URL(params.request.url);
       const local = url.origin === origin;
+      if (mockReportTiles && url.hostname === "tile.openstreetmap.org" &&
+          /^\/\d+\/\d+\/\d+\.png$/.test(url.pathname) && params.request.method === "GET") {
+        reportTileCount++;
+        const tile = planningSmokeFixture(nationalTile);
+        void page.command("Fetch.fulfillRequest", {
+          requestId: params.requestId, responseCode: 200,
+          responseHeaders: [{ name: "Content-Type", value: "image/png" }, { name: "Access-Control-Allow-Origin", value: origin }],
+          body: tile.body,
+        }).catch(error => errors.push(error.message));
+        return;
+      }
       const fixture = !local && params.request.method === "GET" && (mockMunicipalWms
         ? municipalFixture(url) : mockParcelReport && parcelFixtures.get(endpoint(url)));
       if (fixture) {
@@ -237,6 +250,9 @@ try {
   await evaluate("go('dzialki')");
   await check("document.getElementById('dzialki-parcel-report')?.dataset.egibState === 'demo'");
   await rcnSearch();
+  await evaluate("change(rcn('subject_area'), '60', 'input'), change(rcn('subject_value'), '540000', 'input')");
+  const tableHeader = await evaluate("getComputedStyle(rcn('resultsTable').querySelector('thead th')).backgroundColor");
+  assert.equal(tableHeader, "rgb(33, 79, 135)");
   if (cspMode) {
     await check(`rcn('resultsTable').textContent.includes(${JSON.stringify(htmlFixture)})`);
     assert.ok(await evaluate("!rcn('resultsTable').querySelector('[data-audit-marker]')"));
@@ -254,7 +270,12 @@ try {
   await check("part('oferty','submit') && !part('oferty','submit').disabled");
   await evaluate("part('oferty','form').requestSubmit()");
   await check("part('oferty','status').textContent.includes('Znaleziono')");
+  await evaluate("go('raport')");
+  await check("!block('oferty')");
+  await evaluate("go('oferty')");
+  await check("part('oferty','offers').children.length === 5");
   await evaluate("part('oferty','offers').querySelector('input[type=checkbox]').click()");
+  await evaluate("change(part('oferty','myPrice'), '540000', 'input'), change(part('oferty','myArea'), '60', 'input')");
   await check("!part('oferty','export').disabled");
   await evaluate("part('oferty','export').click()");
   const workbook = xlsx.read(await download(/^wybrane_oferty_Olsztyn_\d{4}-\d{2}-\d{2}\.xlsx$/), { type: "buffer" });
@@ -307,15 +328,28 @@ try {
   assert.match(await evaluate("block('dzialki').textContent"), /Dane niepełne.*286201_1\.0001\.12\/3/);
   assert.match(await evaluate("block('rcn').textContent"), /Transakcje w analizie\s*11.*Mediana transakcyjna/);
   assert.match(await evaluate("block('rcn').querySelector('details').textContent"), /Ograniczenia danych.*Źródło nie podaje składu aktu/);
-  assert.match(await evaluate("block('oferty').textContent"), /Oferty po usunięciu duplikatów\s*5.*Mediana ofertowa/);
+  assert.match(await evaluate("block('oferty').textContent"), /Wybrane oferty\s*1.*Mediana ofertowa.*Odchylenie od średniej/);
+  assert.match(await evaluate("block('rcn').textContent"), /Średnia cena transakcji.*Średnia powierzchnia.*Odchylenie od średniej.*Mapa adresów/);
+  assert.doesNotMatch(await evaluate("block('rcn').textContent"), /Stawki w statystykach|Tylko potwierdzone|n=\d/);
   assert.match(await evaluate("block('podobne').textContent"), /porównawcze\s*3/);
   assert.match(await evaluate("block('gminy').textContent"), /GUS Bank Danych Lokalnych.*Nowy Sącz/);
-  assert.equal(await evaluate("document.querySelectorAll('.combined-facts').length"), 6);
+  assert.equal(await evaluate("document.querySelectorAll('.combined-facts').length"), 7);
   assert.ok(await evaluate("block('oferty').querySelectorAll('progress').length > 0 && block('gminy').querySelectorAll('progress').length === 3"));
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.combined-report .dashboard-empty')).display"), "none");
   await screenshot("raport-desktop");
+  mockReportTiles = true;
+  await evaluate(`(async () => {
+    const { combinedReport } = await import("/js/location/combined-report.js");
+    const { contextStore } = await import("/js/context.js");
+    const location = contextStore.get();
+    const section = combinedReport.read(location).sections.find(({ id }) => id === "rcn");
+    combinedReport.save(location, "rcn", { ...section, map: { ...section.map, demo: false } });
+  })()`);
   await evaluate("document.getElementById('combined-download').click()");
   await pdf(combinedFile);
+  assert.ok(reportTileCount > 0 && reportTileCount <= 12, "Nie pobrano ograniczonej liczby kafelków do mapy PDF.");
+  mockReportTiles = false;
+  await rename(join(output, (await readdir(output)).find(file => combinedFile.test(file))), join(output, "raport-rynku.pdf"));
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await page.command("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
   assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
@@ -377,6 +411,13 @@ try {
   mockParcelReport = false;
   assert.deepEqual(fixtureHits.sort(), [...parcelFixtures.keys()].sort());
   assert.equal(await evaluate("parcelPdf('include-unit').checked"), true);
+  await evaluate("go('raport')");
+  await check("block('dzialki').textContent.includes('Pełny raport Analizy działki')");
+  await evaluate("document.getElementById('combined-download').click()");
+  await pdf(combinedFile);
+  await rename(join(output, (await readdir(output)).find(file => combinedFile.test(file))), join(output, "raport-z-dzialka-lokal.pdf"));
+  await evaluate("go('dzialki')");
+  await check("parcelPdf('snapshots').textContent.includes('Widok 1')");
   const parcelFile = /^raport-nieruchomosc-\d{4}-\d{2}-\d{2}\.pdf$/;
   for (const include of [true, false]) {
     assert.equal(await evaluate("parcelPdf('include-unit').checked"), include);

@@ -72,6 +72,7 @@ export function mountDzialki(container, ctx = {}) {
   let mapTools = null;
   let terrain = null;
   let parcelPdf = null;
+  let parcelSummary = null;
   let mapResizeObserver = null;
   let pendingSearchSelection = null;
   let retryController = null;
@@ -141,7 +142,10 @@ export function mountDzialki(container, ctx = {}) {
     } : undefined,
     onSelect: (selection) => { showSelectedParcel(selection); parcelPdf?.refresh(); },
     onEgib: (selection) => { egibLayerController?.updateSearchSelection(selection); parcelPdf?.refresh(); },
-    onReport: (selection) => combinedReport.save(ctx.location, "dzialki", parcelReport(ctx.location, selection, ctx.startDemo)),
+    onReport: (selection) => {
+      parcelSummary = parcelReport(ctx.location, selection, ctx.startDemo);
+      if (!parcelPdf?.hasDraft()) combinedReport.save(ctx.location, "dzialki", parcelSummary);
+    },
   });
 
   const mapLayersPanel = element("section", undefined, "dzialki-map-layers");
@@ -348,6 +352,18 @@ export function mountDzialki(container, ctx = {}) {
   });
   parcelPdf = mountParcelPdf(controls, {
     mapViewport,
+    onDraft(appendix) {
+      if (!appendix) {
+        if (parcelSummary) combinedReport.save(ctx.location, "dzialki", parcelSummary);
+        else combinedReport.remove(ctx.location, "dzialki");
+        return;
+      }
+      combinedReport.save(ctx.location, "dzialki", {
+        state: "ready", appendix,
+        facts: [["Działki w załączniku", appendix.parcels.length], ["Zapisane widoki mapy", appendix.snapshots.length]],
+        notices: [...new Set([...appendix.parcels, ...appendix.snapshots].flatMap(item => item.notices ?? []))],
+      });
+    },
     getMapNode: () => map && mapStatus.hidden ? mapContainer : null,
     planningHelp: MPZP_SYMBOLS_HELP,
     getViewKey() {
@@ -355,7 +371,7 @@ export function mountDzialki(container, ctx = {}) {
       const size = map.getSize();
       const state = getDzialkiState();
       return JSON.stringify([lat, lng, map.getZoom(), size.x, size.y, mapContainer.dataset.archiveSplit,
-        reportMapLayers(state), state.selectedMapParcels.map(item => item.parcel.id), state.appearance]);
+        reportMapLayers(state), state.thematicLayers.ownership, state.selectedMapParcels.map(item => item.parcel.id), state.appearance]);
     },
     getLayerStates() {
       if (ctx.startDemo) return [];

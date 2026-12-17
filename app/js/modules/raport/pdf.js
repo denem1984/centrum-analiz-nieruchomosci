@@ -1,5 +1,7 @@
 import { locationLine } from "../../location/shared.js";
-import { loadPdfResources } from "../dzialki/report-pdf.js";
+import { loadPdfResources, writeParcelPdf } from "../dzialki/report-pdf.js";
+import { reportComparisonRows, reportNumber } from "../../location/combined-report.js";
+import { loadTransactionBasemap, transactionMapLayout } from "./transaction-map.js";
 
 const ink = "#173641";
 const accent = "#075b70";
@@ -17,7 +19,7 @@ export function reportLocationDetails({ voivodeship, powiat, gmina, place, stree
     + (place ? " · SIMC " + place.simc7 : "") + (street ? " · ULIC " + street.ulic5 : "");
 }
 
-export function createCombinedPdf(JsPDF, font, report, date = new Date()) {
+export function createCombinedPdf(JsPDF, font, report, date = new Date(), basemap = null) {
   if (!report.sections.length) throw new Error("Brak wyników do raportu.");
   const doc = new JsPDF({ unit: "mm", format: "a4", compress: true, putOnlyUsedFonts: true });
   doc.setProperties({ title: "Raport zbiorczy - " + locationLine(report.location), author: "Centrum Analiz Nieruchomości" });
@@ -61,11 +63,13 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date()) {
     header("Raport zbiorczy", 17, 33);
   }
 
-  function sectionHeader({ label, source }) {
+  function sectionHeader({ label, source, facts = [] }) {
     const heading = lines(label, 13, width - 10);
     const height = 5 + heading.length * 5.6;
     const sourceHeight = source ? lines(source, 8.5, width).length * lineHeight : 0;
-    ensureSpace(height + 4.5 + sourceHeight + 15);
+    const tableHeight = facts.length ? 7 + facts.reduce((sum, [key, value]) => sum + 2.6 + lineHeight *
+      Math.max(lines(key, 9.5, 60).length, lines(value, 9.5, width - 72).length), 0) : 0;
+    ensureSpace(height + 4.5 + sourceHeight + Math.max(15, Math.min(tableHeight, 100)));
     doc.setFillColor("#e7f2f4");
     doc.rect(x, y, width, height, "F");
     doc.setFillColor(accent);
@@ -77,16 +81,15 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date()) {
     y += 2;
   }
 
-  function table(facts) {
-    const labelWidth = 66;
+  function table(facts, headings = ["Pozycja", "Wartość"], labelWidth = 66) {
     const padding = 3;
     const rowInset = 2.6;
     function tableHeader() {
       doc.setFillColor("#e7f2f4");
       doc.rect(x, y, width, 7, "F");
       style(9, accent);
-      doc.text("Pozycja", x + padding, y + 4.8);
-      doc.text("Wartość", x + labelWidth + padding, y + 4.8);
+      doc.text(headings[0], x + padding, y + 4.8);
+      doc.text(headings[1], x + labelWidth + padding, y + 4.8);
       y += 7;
     }
     const firstHeight = Math.max(
@@ -129,13 +132,13 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date()) {
     y += 3;
   }
 
-  function chart({ title, rows, max }) {
-    const bars = rows.map(row => ({ ...row, labels: lines(row.label, 9, width - 20) }));
+  function chart({ title, rows, max }, comparison = false) {
+    const bars = rows.map(row => ({ ...row, labels: lines(row.label, 9, width - 43) }));
     const chartHeight = bars.reduce((height, bar) => height + bar.labels.length * lineHeight + 5, 6);
     ensureSpace(chartHeight <= bottom - 43 ? chartHeight : 21);
     body(title, 11, accent);
     y += 1;
-    for (const { labels, value, display } of bars) {
+    for (const [index, { labels, value, display }] of bars.entries()) {
       const height = labels.length * lineHeight + 5;
       if (y + height > bottom) {
         newPage();
@@ -149,23 +152,87 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date()) {
       doc.setFillColor("#dfecef");
       doc.rect(x, y, width, 2.5, "F");
       if (value > 0) {
-        doc.setFillColor("#087486");
+        doc.setFillColor(comparison && index === 1 ? "#98541f" : "#087486");
         doc.rect(x, y, width * Math.min(value / max, 1), 2.5, "F");
       }
       y += 5;
     }
   }
 
+  function priceComparison(comparison) {
+    const entries = reportComparisonRows(comparison);
+    ensureSpace(44);
+    chart({ title: "Cena za m² na tle średniej", max: Math.max(comparison.mean, comparison.rate),
+      rows: entries.slice(0, 2).map(([label, value, display]) => ({ label, value, display })) }, true);
+    body(entries[2][0] + "  " + entries[2][2], 10.5, accent);
+    y += 3;
+  }
+
+  function transactionMap(map) {
+    const layout = transactionMapLayout(map.points);
+    if (!layout) return;
+    const scale = width / layout.width, mapHeight = layout.height * scale;
+    ensureSpace(mapHeight + 24);
+    body("Rozmieszczenie adresów transakcji", 12, accent);
+    y += 2;
+    if (basemap) doc.addImage(basemap, "PNG", x, y, width, mapHeight);
+    else {
+      doc.setFillColor("#eef4f5");
+      doc.rect(x, y, width, mapHeight, "F");
+      doc.setDrawColor("#dce8eb");
+      for (let i = 1; i < 8; i++) doc.line(x + width * i / 8, y, x + width * i / 8, y + mapHeight);
+      for (let i = 1; i < 4; i++) doc.line(x, y + mapHeight * i / 4, x + width, y + mapHeight * i / 4);
+    }
+    doc.setDrawColor(rule);
+    doc.rect(x, y, width, mapHeight);
+    style(9, accent);
+    doc.text("N", x + width - 5, y + 6, { align: "center" });
+    doc.setFillColor("#087486");
+    doc.setDrawColor("#ffffff");
+    for (const { x: px, y: py } of layout.points) doc.circle(x + px * scale, y + py * scale, 0.9, "FD");
+    for (const { x: px, y: py, number } of layout.labels) {
+      doc.setFillColor("#123c4b");
+      doc.circle(x + px * scale, y + py * scale, 2.8, "FD");
+      style(7, "#ffffff");
+      doc.text(String(number), x + px * scale, y + py * scale + 0.85, { align: "center" });
+    }
+    y += mapHeight + 2;
+    const mapped = layout.points.reduce((count, point) => count + point.count, 0);
+    body("Transakcje na mapie " + reportNumber(mapped) + " · Punkty " + reportNumber(layout.points.length)
+      + (basemap ? " · © OpenStreetMap contributors" : " · WGS 84"), 8.5, muted);
+    if (layout.labels.length) {
+      if (layout.named > layout.labels.length) {
+        body("Numery oznaczają " + layout.labels.length + " z " + layout.named + " punktów z opisem adresowym.", 8.5, muted);
+      }
+      table(layout.labels.map(point => [point.number + "  " + point.address, reportNumber(point.count)]),
+        ["Numer i adres", "Transakcje"], 140);
+    }
+  }
+
+  const { location, sections: reportSections } = report;
+  const appendix = reportSections.find(section => section.appendix)?.appendix;
+  const locationFacts = [
+    ["Miejscowość", location.place?.name],
+    ["Adres", appendix?.unitReport?.address ?? [location.street?.name, location.street?.number].filter(Boolean).join(" ")],
+    ["Numer lokalu", !appendix?.unitReport && report.unitNumber],
+    ["Gmina", location.gmina?.name],
+    ["Powiat", location.powiat?.name],
+    ["Województwo", location.voivodeship?.name],
+    ["Obręb", location.district?.name],
+    ["Działka", location.parcel?.id],
+  ].filter(([, value]) => value);
   header("Raport zbiorczy nieruchomości", 22, 42);
-  body(locationLine(report.location), 12);
-  body(reportLocationDetails(report.location), 9, muted);
   body("Sporządzono " + clock.format(date) + " · czas polski", 9, muted);
-  const sections = report.sections.map(({ id }) => id);
+  y += 3;
+  sectionHeader({ label: "Dane nieruchomości" });
+  if (locationFacts.length) table(locationFacts);
+  const sections = reportSections.map(({ id }) => id);
   if (sections.includes("rcn") && sections.includes("oferty")) {
     body("Ceny transakcyjne i ofertowe dotyczą oddzielnych prób i filtrów.", 8.5, muted);
   }
   y += 3;
-  for (const section of report.sections) {
+  for (const section of reportSections) {
+    if (section.appendix) continue;
     sectionHeader(section);
     if (section.facts.length) table(section.facts);
     for (const row of section.rows) body(row);
@@ -173,6 +240,12 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date()) {
       y += 3;
       chart(section.chart);
     }
+    if (section.comparison) priceComparison(section.comparison);
+    if (section.map) transactionMap(section.map);
+    if (section.offers?.length) table(section.offers.map(row => [
+      [row.location, row.source].filter(Boolean).join(" · ") || "Oferta",
+      [reportNumber(row.area, " m²"), reportNumber(row.price, " zł"), reportNumber(row.priceM2, " zł/m²")].join(" · "),
+    ]), ["Lokalizacja i portal", "Powierzchnia · cena · stawka"], 87);
     y += 6;
   }
 
@@ -185,11 +258,19 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date()) {
     doc.text("Centrum Analiz Nieruchomości", x, 287);
     doc.text(i + " / " + pages, 194, 287, { align: "right" });
   }
+  if (appendix) {
+    doc.setPage(pages);
+    writeParcelPdf(doc, font, { ...appendix, date }, true);
+  }
   return doc;
 }
 
 export async function downloadCombinedPdf(report, signal) {
-  const { JsPDF, font } = await loadPdfResources(signal);
+  const map = report.sections.find(section => section.map)?.map;
+  const layout = map && !map.demo ? transactionMapLayout(map.points) : null;
+  const [{ JsPDF, font }, basemap] = await Promise.all([
+    loadPdfResources(signal), layout ? loadTransactionBasemap(layout, signal) : null,
+  ]);
   signal.throwIfAborted();
-  createCombinedPdf(JsPDF, font, report).save("raport_zbiorczy_" + report.location.gmina.terc7 + ".pdf");
+  createCombinedPdf(JsPDF, font, report, new Date(), basemap).save("raport_zbiorczy_" + report.location.gmina.terc7 + ".pdf");
 }

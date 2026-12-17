@@ -491,3 +491,7 @@ Komunikaty o błędach usług, niepełnych mapach i ograniczeniach prób są wid
 ## D85 — Mapa własności w PDF
 
 Zapis widoku własności wymaga widocznej warstwy grup rejestrowych. Zapis z krajowych geometrii automatycznie dołącza legendę z paletą Centrum. Gdy przeglądarka może tylko wyświetlić warstwę WroSIP, użytkownik może dodać do raportu własne obrazy mapy i odpowiadającej jej legendy. Informacja o ograniczeniu jest widoczna w aplikacji. [Próba i sposób odbioru](reports/mapa-wlasnosci-w-pdf.md).
+
+## D86 — Rozbudowa raportu zbiorczego
+
+Raport zbiorczy korzysta z transakcji przyjętych do statystyk RCN oraz zaznaczonych ofert. Podkład mapy transakcji ładuje się dopiero podczas tworzenia PDF. Dopisanie załącznika Analizy działki korzysta z tego samego generatora co raport osobny i zachowuje jego układ, także dla lokalu. Dane szkicu są powiązane z bieżącą lokalizacją. [Wyniki i sposób odbioru](reports/raport-zbiorczy-rynek-dzialka.md).
