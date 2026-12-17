@@ -20,11 +20,36 @@ function link(document, container, label, value) {
   container.append(anchor, document.createElement("br"));
 }
 
+function wrosipPlanDetails(document, container, value) {
+  const href = safePlanningHref(value);
+  if (!href || new URL(href).origin !== "https://serwis.wrosip.pl") return;
+  const details = document.createElement("details");
+  details.className = "dzialki-county-plan-details";
+  const summary = document.createElement("summary");
+  summary.textContent = "Symbol i przeznaczenie terenu w WroSIP";
+  details.append(summary);
+  const help = document.createElement("p");
+  help.textContent = "W tabeli powiatu sprawdź Identyfikatorterenu i przewiń w prawo do kolumny NAZWA_TERENU.";
+  details.append(help);
+  link(document, details, "Otwórz dane powiatu w osobnej karcie", href);
+  details.addEventListener("toggle", () => {
+    if (!details.open || details.querySelector("iframe")) return;
+    const frame = document.createElement("iframe");
+    frame.title = "Informacja planistyczna WroSIP dla wskazanego punktu";
+    frame.setAttribute("sandbox", "");
+    frame.referrerPolicy = "no-referrer";
+    frame.src = href;
+    details.append(frame);
+  });
+  container.append(details);
+}
+
 export function renderMpzp(document, container, data) {
   const plans = Array.isArray(data?.plans) ? data.plans.filter(Boolean) : [];
   const details = data?.mpzp;
   if (!plans.length && !details) {
     if (data?.municipalEmpty) line(document, container, "", "Gminny WMS nie wskazał planu w klikniętym punkcie.");
+    wrosipPlanDetails(document, container, data?.countyInfoUrl);
     return false;
   }
   const links = [];
@@ -39,7 +64,10 @@ export function renderMpzp(document, container, data) {
   for (const zone of pointZones) line(document, container, "Oznaczenie w punkcie", zone);
   for (const zone of parcelZones) line(document, container, "Oznaczenie zwrócone dla działki", zone);
   if (!pointZones.size && !parcelZones.size) {
-    line(document, container, "", "Źródło nie zwróciło oznaczenia terenu.");
+    line(document, container, "", "Dotychczasowe źródła nie zwróciły oznaczenia terenu.");
+  }
+  wrosipPlanDetails(document, container, data.countyInfoUrl);
+  if (!pointZones.size && !parcelZones.size) {
     renderMpzpDrawing(document, container, data.geometry, data.drawingSource, data.drawingOptions);
   }
   for (const plan of plans) {

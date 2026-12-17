@@ -1,4 +1,5 @@
 import { BACKENDS } from "../../config.js";
+import { wrosipPlanInfoUrl } from "./wrosip.js";
 import { communesAt, municipalInfoUrl, municipalPlans, municipalService, nationalPointPlans, pointInfoUrl } from "./mpzp-municipal.js";
 
 export const MPZP_WMS = "https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego";
@@ -253,5 +254,12 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
   if (details?.error) failed = true;
   const result = { plans, mpzp: details?.mpzp ?? null, incomplete: failed, municipalEmpty };
   if (drawingSource) result.drawingSource = drawingSource;
+  const parcelZones = Array.isArray(details?.mpzp?.strefy) ? details.mpzp.strefy : [];
+  const hasDescription = plans.some(plan => typeof plan?.zone === "string" && plan.zone.includes(" – "))
+    || parcelZones.some(zone => typeof zone?.opis === "string" && zone.opis.trim());
+  if (includeDrawing && !hasDescription) {
+    const url = wrosipPlanInfoUrl(teryt, latlng);
+    if (url) result.countyInfoUrl = url;
+  }
   return result;
 }

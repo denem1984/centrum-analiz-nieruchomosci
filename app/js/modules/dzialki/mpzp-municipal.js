@@ -143,16 +143,19 @@ export function nationalPointPlans(html) {
     const labels = rows.shift()?.map(s => s.toLowerCase()) ?? [];
     for (const row of rows) {
       const get = (...names) => names.map(name => row[labels.indexOf(name)]).find(Boolean);
-      const tytul = get("nazwa mpzp","nazwa planu","nazwaplanu","tytuł"), uchwala = get("uchwalenie","nr uchwały","uchwała","numeruchwały");
-      const zone = [get("oznaczenie","symbol","identyfikatorterenu"), get("opis_oznac","przeznaczenie","symbolterenu")].filter(Boolean).join(" – ");
+      const tytul = get("nazwa mpzp","nazwa planu","nazwaplanu","tytuł","tytul");
+      const uchwala = get("uchwalenie","nr uchwały","uchwała","numeruchwały")
+        || get("dokumentuchwalajacy")?.match(/\bnr\s+([A-Z\d][A-Z\d/.-]+)/i)?.[1];
+      const zone = [get("oznaczenie","identyfikatorterenu","symbol"), get("opis_oznac","przeznaczenie","nazwa_terenu","opis_terenu","symbolterenu")].filter(Boolean).join(" – ");
       const act = JSON.stringify([uchwala,get("numerplanu")]);
       if (!tytul && uchwala && zone) zonesByAct.set(act, new Set([...(zonesByAct.get(act) ?? []),zone]));
       if (!tytul) continue;
       const key = JSON.stringify([tytul, uchwala || "", zone]);
       const href = get("www","link","linkdotekstu");
-      plans.set(key, { act, tytul, uchwala, zone, status: get("statusplanu"), data: get("data uchwalenia","datauchwalenia"),
+      const gml = get("lacze_gml");
+      plans.set(key, { act, tytul, uchwala, zone, status: get("statusplanu","status","state"), data: get("data uchwalenia","datauchwalenia"),
         obowiazujeOd: get("data obowiązywania","datawejściawżycie"),
-        links: href?.startsWith("https://") ? [{ label: "Dokument planu", href }] : [] });
+        links: [{ label: "Dokument planu", href }, { label: "GML", href: gml }].filter(link => link.href?.startsWith("https://")) });
     }
   }
   if (!plans.size) throw new Error("Nierozpoznana informacja punktowa KIMPZP.");

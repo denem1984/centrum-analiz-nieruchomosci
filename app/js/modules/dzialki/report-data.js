@@ -125,7 +125,7 @@ export function reportMapLayers(state) {
   ];
 }
 
-export function reportMapLegends(state, planningHelp, visiblePlanningLayers = [], slopeStep = null) {
+export function reportMapLegends(state, planningHelp, visiblePlanningLayers = [], slopeStep = null, { countyOwnershipOmitted = false } = {}) {
   const legends = [];
   if (state.terrainSlope && visiblePlanningLayers.includes("slope")) {
     legends.push({
@@ -138,7 +138,7 @@ export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []
       ],
     });
   }
-  if (state.thematicLayers.ownership) legends.push({
+  if (state.thematicLayers.ownership && !countyOwnershipOmitted) legends.push({
     label: "Mapa własności - grupy rejestrowe",
     rows: OWNERSHIP_LEGEND,
     columns: 2,

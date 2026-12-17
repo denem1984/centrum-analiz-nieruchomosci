@@ -478,3 +478,8 @@ Zapis widoku mapy zachowuje widoczną część rozwiniętego rysunku MPZP w popu
 ## D82 — Stawki z RCN w analizie lokali (2026-12-14)
 
 - Lokale domyślnie uwzględniają także stawki zwracane przez dotychczasowe API z cen nieruchomości lub aktów. Interfejs oznacza źródło ceny i pozwala wybrać tylko stawki potwierdzone. Analiza lokali z potwierdzoną podstawą stawki nie jest uzależniona od liczby powiązanych działek ani budynków. [Odbiór](reports/rcn-stawki-lokali.md).
+
+
+## D83 — Dane WroSIP w Analizie działki
+
+Gdy wszystkie zwrócone działki pochodzą z powiatu wrocławskiego i brak grup rejestrowych, Centrum pokazuje oficjalną mapę powiatu razem z jej legendą. Gdy źródła planistyczne nie podają pełnego oznaczenia, popup pozwala rozwinąć informację WroSIP dla klikniętego punktu. Odpowiedź powiatu jest wyświetlana w ramce i pozostaje w domenie źródła. PDF zgłasza brak powiatowego rastra zamiast używać legendy krajowej. [Wyniki odbioru](reports/dzialki-wlasnosc-oznaczenia.md).

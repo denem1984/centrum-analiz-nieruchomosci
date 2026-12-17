@@ -18,6 +18,10 @@ export const OWNERSHIP_LEGEND = Object.freeze([
   [UNKNOWN_OWNERSHIP_COLOR, "Nieustalona grupa rejestrowa"],
 ]);
 
+export function hasOwnershipGroup(feature) {
+  return Object.hasOwn(OWNERSHIP_COLORS, String(feature?.properties?.GRUPA_REJESTROWA ?? "").trim());
+}
+
 export function ownershipStyle(feature) {
   const group = String(feature?.properties?.GRUPA_REJESTROWA ?? "").trim();
   const fillColor = Object.hasOwn(OWNERSHIP_COLORS, group) ? OWNERSHIP_COLORS[group] : UNKNOWN_OWNERSHIP_COLOR;
