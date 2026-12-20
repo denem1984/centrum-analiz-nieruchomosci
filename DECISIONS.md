@@ -495,3 +495,7 @@ Zapis widoku własności wymaga widocznej warstwy grup rejestrowych. Zapis z kra
 ## D86 — Rozbudowa raportu zbiorczego
 
 Raport zbiorczy korzysta z transakcji przyjętych do statystyk RCN oraz zaznaczonych ofert. Podkład mapy transakcji ładuje się dopiero podczas tworzenia PDF. Dopisanie załącznika Analizy działki korzysta z tego samego generatora co raport osobny i zachowuje jego układ, także dla lokalu. Dane szkicu są powiązane z bieżącą lokalizacją. [Wyniki i sposób odbioru](reports/raport-zbiorczy-rynek-dzialka.md).
+
+## D87 — Format adresów WMS w EZiUDP
+
+Rozpoznawanie gminnego WMS dla MPZP przyjmuje adres HTTPS w czystej postaci oraz wartość z prefiksem `WMS=`. Adres po odczycie przechodzi dotychczasową walidację, a parametry WMS tworzy istniejący kod. [Odbiór MPZP i PDF w Olsztynie](reports/mpzp-ratusz-pdf.md).

@@ -79,6 +79,7 @@ test("punkt MPZP dostaje strefę z zarejestrowanego WMS, a poprawna pusta odpowi
     + "</tr><tr>" + values.map(value => "<td>" + value + "</td>").join("") + "</tr></table>";
   let answer = row(["Identyfikatorterenu", "Symbolterenu", "Numerplanu", "Numeruchwały"], ["3U", "Usługi", "9", "XX/9"])
     + row(["Nazwaplanu", "Numerplanu", "Numeruchwały", "Datauchwalenia"], ["Plan testowy", "9", "XX/9", "2020-06-18"]);
+  let registeredAddress = "WMS=" + city + "?service=WMS&version=1.3.0&request=GetCapabilities";
   const calls = [];
   const load = () => loadMpzp({ lat: 53, lng: 17 }, "998877_2.0001.12/3", { fetchImpl: async address => {
     calls.push(address);
@@ -86,12 +87,15 @@ test("punkt MPZP dostaje strefę z zarejestrowanego WMS, a poprawna pusta odpowi
     if (url.pathname === "/api/mpzp-gmina-info") return Response.json({ exists: false, plans: [] });
     if (url.pathname === "/api/dzinfo") return Response.json({ mpzp: null });
     if (url.pathname === "/api/mpzp-info") return Response.json({ found: false, plany: [] });
-    if (url.pathname === "/eziudp/api.php") return Response.json({ data: [{ teryt: "998877_2", zbior: "MPZP", uslugi: { przegladania: [city] } }] });
+    if (url.pathname === "/eziudp/api.php") return Response.json({ data: [{ teryt: "998877_2", zbior: "MPZP", uslugi: { przegladania: [registeredAddress] } }] });
     if (url.hostname === "mapy.geoportal.gov.pl") return new Response("brak wyniku dla wskazanego obszaru");
     if (url.hostname === "rejestr-urbanistyczny.gov.pl") return Response.json({ type: "FeatureCollection", features: [] });
     assert.ok(address.startsWith(city), address);
-    if (url.searchParams.get("REQUEST") === "GetCapabilities") return new Response("katalog testowy");
-    assert.equal(url.searchParams.get("QUERY_LAYERS"), "LU.ZoningElement,LU.SpatialPlan");
+    if (url.searchParams.get("REQUEST") === "GetCapabilities") {
+      assert.equal(address, "https://wms.example.com/mpzp?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities");
+      return new Response("katalog testowy");
+    }
+    assert.equal(address, "https://wms.example.com/mpzp?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=LU.ZoningElement%2CLU.SpatialPlan&QUERY_LAYERS=LU.ZoningElement%2CLU.SpatialPlan&SRS=EPSG%3A4326&BBOX=16.99995000%2C52.99995000%2C17.00005000%2C53.00005000&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text%2Fhtml&FEATURE_COUNT=8&FORMAT=image%2Fpng&STYLES=");
     return new Response(answer);
   } });
   const found = await load();
@@ -103,6 +107,8 @@ test("punkt MPZP dostaje strefę z zarejestrowanego WMS, a poprawna pusta odpowi
   answer = empty;
   const missing = await load();
   assert.deepEqual(missing, { plans: [], mpzp: null, incomplete: false, municipalEmpty: true });
+  registeredAddress = city;
+  assert.deepEqual(await load(), missing);
   assert.equal(calls.some(url => url.includes("vmpzp.igeomap.pl")), false);
   assert.throws(() => nationalPointPlans("<html><body></body></html>"));
 });

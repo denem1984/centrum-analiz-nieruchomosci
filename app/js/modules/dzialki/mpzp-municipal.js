@@ -42,8 +42,10 @@ export async function municipalService(code, request) {
     const registry = await request(registryUrl(code), "json");
     endpoints = registry.data.filter(row => row.teryt?.split("_")[0] === code && /MPZP/i.test(row.zbior))
       .flatMap(row => row.uslugi?.przegladania ?? []).flatMap(address => {
+        if (typeof address !== "string") return [];
         try {
-          const url = new URL(address);
+          // EZiUDP publikuje adresy bezpośrednio lub z prefiksem rodzaju usługi „WMS=”.
+          const url = new URL(address.trim().replace(/^WMS\s*=\s*/i, ""));
           if (url.protocol !== "https:" || !/\.[a-z]{2,}$/.test(url.hostname) || url.port || url.username || url.password) return [];
           for (const key of [...url.searchParams.keys()]) if (/^(service|request|version)$/i.test(key)) url.searchParams.delete(key);
           url.hash = "";
