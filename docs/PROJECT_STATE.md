@@ -21,7 +21,8 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
-- Do lokalnego odbioru jest raport zbiorczy z mapą i wykresami RCN, zaznaczonymi ofertami oraz pełnym załącznikiem Analizy działki. [Wyniki i instrukcja](../reports/raport-zbiorczy-rynek-dzialka.md).
+- Do lokalnego odbioru jest poprawka odczytu adresów WMS z EZiUDP. Próba w Olsztynie potwierdziła pusty wynik MPZP przy ratuszu oraz odczyt i zapis symbolu 2KDZ przy dworcu. [Wyniki i podgląd](../reports/mpzp-ratusz-pdf.md).
+- [PR #112](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/112) opublikowano jako `102ab57`. Edge na Renderze potwierdził mapę i wykresy RCN, tylko zaznaczone oferty i pełny załącznik Analizy działki. [Zakres](../reports/raport-zbiorczy-rynek-dzialka.md).
 - [PR #111](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/111) wdrożono jako `b405bbf`. PDF docelowo zachowuje mapę WroSIP i legendę po wybraniu plików. [Zakres](../reports/mapa-wlasnosci-w-pdf.md).
 - [PR #110](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/110) opublikowano jako `f3e78eb`. Komunikaty o ograniczeniach eksportu pozostają w aplikacji. [Zakres](../reports/komunikaty-poza-raportami.md).
 
