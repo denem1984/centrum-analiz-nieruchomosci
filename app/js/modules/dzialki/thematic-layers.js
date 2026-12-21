@@ -5,7 +5,7 @@ import { mountRasterMonitor } from "./raster-monitor.js";
 import { wrosipCovers, WROSIP_OWNERSHIP, WROSIP_OWNERSHIP_CLASS, WROSIP_OWNERSHIP_LEGEND } from "./wrosip.js";
 import { createParcelPanes } from "../../location/map-view.js";
 import { THEMATIC_LAYERS, THEMATIC_LEGENDS, OWNERSHIP_LEGEND, ownershipStyle, KIUT_LEGEND,
-  buildOwnershipUrl, enrichOwnership, buildRwdzInfoUrl, hasOwnershipGroup, parseRwdz } from "./thematic-services.js";
+  buildOwnershipUrl, enrichOwnership, fillBialystokOwnership, buildRwdzInfoUrl, hasOwnershipGroup, parseRwdz } from "./thematic-services.js";
 
 const groupCache = new Map();
 function element(document,tag,text,className) {
@@ -221,17 +221,25 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
       const controller = new AbortController(); ownershipController = controller; ownershipLoading = true;
       try {
         await ready(controller.signal);
-        const data = await planningRequest(buildOwnershipUrl(map.getBounds()),{fetchImpl,signal:controller.signal});
+        const bounds = map.getBounds();
+        const data = await planningRequest(buildOwnershipUrl(bounds),{fetchImpl,signal:controller.signal});
         if (!data || data.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowa odpowiedź mapy własności.");
         if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
-        const features = data.features.filter((feature) => feature?.geometry);
-        if (features.length && features.every(feature => wrosipCovers(feature.properties?.id_dzialki)
+        const nationalFeatures = data.features.filter((feature) => feature?.geometry);
+        if (nationalFeatures.length && nationalFeatures.every(feature => wrosipCovers(feature.properties?.id_dzialki)
             && !hasOwnershipGroup(feature) && !cache.has(feature.properties?.id_dzialki))) {
           showCountyOwnership(entry);
           return;
         }
+        const city = await fillBialystokOwnership(nationalFeatures, bounds, { fetchImpl, signal: controller.signal }).catch(() => {
+          controller.signal.throwIfAborted();
+          return { features: nationalFeatures, used: 0, partial: false };
+        });
+        if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
+        const { features } = city;
         ownershipLayer = L.geoJSON({ type: "FeatureCollection", features }, {
           pane: "dzialki-ownership-pane", interactive: false, style: ownershipStyle,
+          ...(city.used && { attribution: "© GIS Miasta Białegostoku" }),
         }).addTo(map);
         const result = await enrichOwnership(features,{fetchImpl,signal:controller.signal,cache,onProgress:(progress) => {
           if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
@@ -240,9 +248,10 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
         }});
         if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
         ownershipLayer?.setStyle?.(ownershipStyle);
-        const incomplete = result.missing > 0 || data.truncated === true || data.partial === true;
+        const incomplete = result.missing > 0 || city.partial || data.truncated === true || data.partial === true;
         entry.status.dataset.state = incomplete ? "incomplete" : features.length ? "ready" : "empty";
         entry.status.textContent = "Wczytano geometrię " + features.length + " obiektów. Nieustalone grupy: " + result.missing
+          + (city.used ? ". Dane z GIS Białegostoku: " + city.used : "")
           + (incomplete ? ". Wynik niepełny — spróbuj ponownie, aby uzupełnić dalsze grupy." : ". Dane dotyczą obiektów zwróconych przez usługę.");
         entry.retry.hidden = !incomplete;
       } catch {

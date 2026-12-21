@@ -6,6 +6,10 @@ import { planningRequest } from "./planning-services.js";
 export const RWDZ_WMS = "https://mapy.geoportal.gov.pl/wss/ext/GlownyUrzadNadzoruBudowlanego/RWDZ-WMS";
 export const ISOK_WMS = "https://wody.isok.gov.pl/wss/INSPIRE/INSPIRE_NZ_HY_MZPMRP_WMS";
 export const KIUT_WMS = "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu";
+export const BIALYSTOK_OWNERSHIP = "https://wms.gisbialystok.pl/arcgis/rest/services/Struktura_wlasnosci_wms/MapServer/4/query";
+// Zakres warstwy podany w katalogu GIS miasta, w kolejności W, S, E, N.
+const BIALYSTOK_EXTENT = [23.058014, 53.066676, 23.261965, 53.179805];
+const BIALYSTOK_LIMIT = 1000;
 export const THEMATIC_LAYERS = Object.freeze({
   rwdz: { label: "Pozwolenia na budowę (GUNB RWDZ)", url: RWDZ_WMS, layers: "pozwolenia_pkt,pozwolenia_POLYGON", styles: "", version: "1.3.0", opacity: 0.8 },
   flood: { label: "Zagrożenie powodziowe – ISOK (Wody Polskie)", url: ISOK_WMS, layers: "NZ.Fluvial,NZ.SeaWater", styles: "NZ.HazardArea_r.Default,NZ.HazardArea_sea.Default", version: "1.3.0", opacity: 0.72 },
@@ -51,6 +55,55 @@ export function buildOwnershipUrl(bounds) {
   const box = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];
   bboxValues(box);
   return BACKENDS.Dzialki.baseUrl + "/api/ownership-national?" + new URLSearchParams({ bbox:box.join(",") });
+}
+export function buildBialystokOwnershipUrl(bounds) {
+  const [west, south, east, north] = BIALYSTOK_EXTENT;
+  const box = [Math.max(bounds.getWest(), west), Math.max(bounds.getSouth(), south),
+    Math.min(bounds.getEast(), east), Math.min(bounds.getNorth(), north)];
+  if (!box.every(Number.isFinite) || box[0] >= box[2] || box[1] >= box[3]) return null;
+  return BIALYSTOK_OWNERSHIP + "?" + new URLSearchParams({ where: "1=1", geometry: box.join(","), geometryType: "esriGeometryEnvelope",
+    inSR: "4326", spatialRel: "esriSpatialRelIntersects", outFields: "obreb_gus,numer_dz,grupa_rej",
+    returnGeometry: "true", outSR: "4326", f: "geojson" });
+}
+
+export async function fillBialystokOwnership(features, bounds, options) {
+  if (features.length && !features.some(feature => /^206101_1\./.test(feature.properties?.id_dzialki ?? "") && !hasOwnershipGroup(feature))) {
+    return { features, used: 0, partial: false };
+  }
+  if (!features.length) {
+    const [west, south, east, north] = BIALYSTOK_EXTENT;
+    const lng = (bounds.getWest() + bounds.getEast()) / 2;
+    const lat = (bounds.getSouth() + bounds.getNorth()) / 2;
+    if (!(west <= lng && lng <= east && south <= lat && lat <= north)) return { features, used: 0, partial: false };
+  }
+  const url = buildBialystokOwnershipUrl(bounds);
+  if (!url) return { features, used: 0, partial: false };
+  const data = await planningRequest(url, { ...options, timeout: 8000 });
+  if (data?.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowa odpowiedź GIS Białegostoku.");
+  const city = new Map(), conflicts = new Set();
+  for (const { properties, geometry } of data.features.filter(Boolean)) {
+    const district = String(properties?.obreb_gus ?? "").trim();
+    const number = String(properties?.numer_dz ?? "").trim();
+    const group = String(properties?.grupa_rej ?? "").trim();
+    if (!/^206101_1\.\d{4}$/.test(district) || !/^\d+(?:\/\d+)?$/.test(number) || !Object.hasOwn(OWNERSHIP_COLORS, group)) continue;
+    const id = district + "." + number;
+    if (city.has(id) && city.get(id).properties.GRUPA_REJESTROWA !== group) conflicts.add(id);
+    if (!city.has(id)) city.set(id, { type: "Feature", geometry, properties: { id_dzialki: id, GRUPA_REJESTROWA: group } });
+  }
+  for (const id of conflicts) city.delete(id);
+  const partial = data.features.length >= BIALYSTOK_LIMIT || data.exceededTransferLimit === true || data.properties?.exceededTransferLimit === true;
+  if (!features.length) {
+    const result = [...city.values()].filter(item => ["Polygon", "MultiPolygon"].includes(item.geometry?.type));
+    return { features: result, used: result.length, partial };
+  }
+  let used = 0;
+  const result = features.map(feature => {
+    const match = city.get(feature.properties?.id_dzialki);
+    if (!match || hasOwnershipGroup(feature)) return feature;
+    used += 1;
+    return { ...feature, properties: { ...feature.properties, GRUPA_REJESTROWA: match.properties.GRUPA_REJESTROWA } };
+  });
+  return { features: result, used, partial };
 }
 export function buildRwdzInfoUrl({ bbox, size, pixel }) {
   bboxValues(bbox);
