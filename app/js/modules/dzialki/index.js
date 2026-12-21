@@ -267,6 +267,7 @@ export function mountDzialki(container, ctx = {}) {
   mapLayersPanel.append(investmentGroup.details,infrastructureGroup.details);
   thematicLayerController = mountThematicLayers(investmentGroup.body,infrastructureGroup.body,{
     onOwnershipChange: () => egibLayerController.refreshAppearance(),
+    onPrintOwnership: () => parcelPdf.printOwnership(),
     getBackendStatus:ctx.getBackendStatus ?? getBackendStatus,
     checkBackend:ctx.checkBackend ?? checkBackend,
     subscribeBackendStatus:ctx.subscribeBackendStatus,

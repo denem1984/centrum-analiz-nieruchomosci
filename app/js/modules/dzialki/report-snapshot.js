@@ -1,5 +1,5 @@
 import { HD_ORTHO_LAYER_CLASS } from "../../location/imagery.js";
-import { WROSIP_OWNERSHIP_CLASS } from "./wrosip.js";
+import { WROSIP_OWNERSHIP_CLASS, WROSIP_OWNERSHIP_LEGEND } from "./wrosip.js";
 
 const TILE_SELECTOR = "img.leaflet-tile, canvas.leaflet-tile, img.dzialki-slope-image";
 const LABEL_SELECTOR = ".dzialki-egib-label-icon span, .leaflet-tooltip, .leaflet-control-scale-line";
@@ -125,7 +125,7 @@ function drawPopup(ctx, popup) {
 }
 
 // Freeze geometry and styles synchronously before any optional tile reads.
-function collectMapElements(mapNode, frame, split) {
+function collectMapElements(mapNode, frame, split, includeWrosip = false) {
   const { defaultView } = mapNode.ownerDocument;
   const items = [];
   const panes = [...mapNode.querySelectorAll(".leaflet-pane:not(.leaflet-map-pane):not(.leaflet-popup-pane)")];
@@ -139,7 +139,8 @@ function collectMapElements(mapNode, frame, split) {
       : { x: split, width: frame.width - split };
     const layers = [...pane.children].sort((a, b) => z(a) - z(b));
     for (const layer of layers) {
-      if (layer.classList.contains(WROSIP_OWNERSHIP_CLASS)) continue;
+      const countyOwnership = layer.classList.contains(WROSIP_OWNERSHIP_CLASS);
+      if (countyOwnership && !includeWrosip) continue;
       const groupOpacity = Number(defaultView.getComputedStyle(layer).opacity);
       const highOrtho = base && layer.classList.contains(HD_ORTHO_LAYER_CLASS);
       if (!groupOpacity) continue;
@@ -156,20 +157,32 @@ function collectMapElements(mapNode, frame, split) {
         const readyMpzp = node.localName === "canvas" && node.dataset.reportPlanningLayer === "mpzp"
           && node.dataset.tileState === "loaded" && node.dataset.planningPending !== "true";
         const readyBase = base && node.matches(TILE_SELECTOR) && node.classList.contains("leaflet-tile-loaded");
-        const opacity = node === layer || readyMpzp || readyBase ? groupOpacity : groupOpacity * Number(computed.opacity);
+        const opacity = node === layer || readyMpzp || readyBase || countyOwnership
+          ? groupOpacity : groupOpacity * Number(computed.opacity);
         if (node.matches(TILE_SELECTOR)) {
           const slopeReady = node.classList.contains("dzialki-slope-image") && node.complete && node.naturalWidth;
           if (!slopeReady && !node.classList.contains("leaflet-tile-loaded")) continue;
           items.push({ kind: "tile", node, opacity, bounds, source: node.currentSrc || node.src,
             filter: computed.filter, planningLayer: node.dataset.reportPlanningLayer,
             slopeStep: Number(node.dataset.reportSlopeStep),
-            clip, base, highOrtho });
+            clip, base, highOrtho, countyOwnership });
         } else if (node.localName === "svg") {
           const vector = node.cloneNode(true);
           // XMLSerializer supplies the namespace. A second xmlns from setAttribute can make the SVG undecodable.
           vector.removeAttribute("style");
           vector.setAttribute("width", bounds.width);
           vector.setAttribute("height", bounds.height);
+          if (includeWrosip) {
+            for (const outline of vector.querySelectorAll("path.dzialki-selected-parcel")) {
+              const backing = outline.cloneNode();
+              backing.setAttribute("stroke", "#142e49");
+              backing.setAttribute("stroke-width", "8");
+              backing.setAttribute("fill", "none");
+              outline.before(backing);
+              outline.setAttribute("stroke", "#fff");
+              outline.setAttribute("stroke-width", "4");
+            }
+          }
           items.push({ kind: "svg", opacity, bounds,
             planningLayer: node.querySelector(".dzialki-ownership-shape") ? "ownership" : node.dataset.reportPlanningLayer,
             source: "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(vector)) });
@@ -185,6 +198,89 @@ function collectMapElements(mapNode, frame, split) {
     items.push({ kind: "scale", bounds, text: scale.textContent });
   }
   return items;
+}
+
+export async function printWrosipMap(mapNode, parcelIds, signal) {
+  const document = mapNode.ownerDocument;
+  const view = document.defaultView;
+  const frame = mapNode.getBoundingClientRect();
+  if (frame.width < 1 || frame.height < 1) throw new Error("Mapa nie jest widoczna.");
+  if (document.body.classList.contains("dzialki-wrosip-printing")) return;
+  const ratio = Number(mapNode.dataset.archiveSplit);
+  const split = ratio > 0 && ratio < 1 ? ratio * frame.width : null;
+  const items = collectMapElements(mapNode, frame, split, true);
+  if (!items.some(item => item.countyOwnership)) throw new Error("Brak widocznych kafelków WroSIP.");
+  const attribution = mapNode.querySelector(".leaflet-control-attribution")?.textContent.trim();
+
+  const make = (tag, text) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    return node;
+  };
+  const section = make("section");
+  section.className = "dzialki-wrosip-print";
+  const map = make("div");
+  map.className = "dzialki-wrosip-print-map";
+  const printScale = Math.min(182 / frame.width, 166 / frame.height);
+  map.style.width = frame.width * printScale + "mm";
+  map.style.height = frame.height * printScale + "mm";
+  map.style.backgroundColor = view.getComputedStyle(mapNode).backgroundColor;
+  const imageSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
+  const [legend, rendered] = await Promise.all([
+    readImage(document, WROSIP_OWNERSHIP_LEGEND, imageSignal),
+    Promise.all(items.map(async item => {
+      let node;
+      if (item.kind === "label" || item.kind === "scale") {
+        node = make("span", item.text);
+        node.className = item.kind === "scale" ? "print-scale" : "print-label";
+        node.style.color = item.color || "#172b3a";
+      } else if (item.node?.localName === "canvas") {
+        node = make("canvas");
+        node.width = item.node.width;
+        node.height = item.node.height;
+        node.getContext("2d").drawImage(item.node, 0, 0);
+      } else {
+        node = await readImage(document, item.source, imageSignal, item.node?.crossOrigin === "anonymous");
+        node.alt = "";
+      }
+      const { x, y, width, height } = item.bounds;
+      Object.assign(node.style, { left: x * printScale + "mm", top: y * printScale + "mm",
+        width: width * printScale + "mm", height: height * printScale + "mm",
+        fontSize: Math.min(height, 18) * printScale * 0.8 + "mm", opacity: item.opacity ?? 1,
+        filter: item.filter || "none" });
+      if (item.clip) {
+        const left = Math.max(0, item.clip.x - x) * printScale;
+        const right = Math.max(0, x + width - item.clip.x - item.clip.width) * printScale;
+        node.style.clipPath = `inset(0 ${right}mm 0 ${left}mm)`;
+      }
+      return node;
+    })),
+  ]);
+  signal.throwIfAborted();
+  map.append(...rendered);
+  if (split !== null) {
+    const separator = make("span");
+    separator.className = "print-separator";
+    separator.style.left = split * printScale + "mm";
+    map.append(separator);
+  }
+  legend.alt = "Legenda mapy własności powiatu wrocławskiego";
+  const ids = parcelIds.join(", ");
+  section.append(make("h1", "Mapa własności WroSIP"));
+  if (ids) section.append(make("p", ids));
+  section.append(map, make("h2", "Legenda mapy własności"), legend,
+    make("p", ["Źródło warstwy własności — Powiat Wrocławski · www.wrosip.pl", attribution].filter(Boolean).join(" · ")));
+
+  const cleanup = () => {
+    section.remove();
+    document.body.classList.remove("dzialki-wrosip-printing");
+    view.removeEventListener("afterprint", cleanup);
+  };
+  view.addEventListener("afterprint", cleanup, { once: true });
+  document.body.append(section);
+  document.body.classList.add("dzialki-wrosip-printing");
+  try { view.print(); }
+  catch (error) { cleanup(); throw error; }
 }
 
 function planningCoverage(document, frame) {

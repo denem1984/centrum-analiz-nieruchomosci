@@ -186,8 +186,16 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
       legend.src = WROSIP_OWNERSHIP_LEGEND;
       entry.countyLegend.append(legend);
       entry.container.append(entry.countyLegend);
+      if (options.onPrintOwnership) {
+        entry.countyPrint = element(document, "button", "Zapisz mapę WroSIP z legendą jako PDF");
+        entry.countyPrint.id = "dzialki-wrosip-print";
+        entry.countyPrint.type = "button";
+        entry.countyPrint.addEventListener("click", options.onPrintOwnership);
+        entry.countyLegend.before(entry.countyPrint);
+      }
     }
     entry.countyLegend.hidden = false;
+    if (entry.countyPrint) entry.countyPrint.hidden = false;
     const layer = L.tileLayer.wms(WROSIP_OWNERSHIP, {
       pane: "dzialki-ownership-pane", layers: "0", styles: "", version: "1.1.1",
       crs: L.CRS.EPSG4326, format: "image/png", transparent: true, crossOrigin: false,
@@ -203,6 +211,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     entry.monitor?.cleanup();
     entry.monitor = null;
     if (entry.countyLegend) entry.countyLegend.hidden = true;
+    if (entry.countyPrint) entry.countyPrint.hidden = true;
     entry.legend.hidden = !enabled().ownership;
     if (ownershipLayer && map?.hasLayer(ownershipLayer)) map.removeLayer(ownershipLayer);
     ownershipLayer = null;

@@ -503,3 +503,7 @@ Rozpoznawanie gminnego WMS dla MPZP przyjmuje adres HTTPS w czystej postaci oraz
 ## D88 — Grupy rejestrowe z GIS Białegostoku
 
 Dla widoku Białegostoku miejskie dane mogą uzupełnić brakujące grupy, dopasowując pełne identyfikatory działek. Przy pustej odpowiedzi krajowej i środku widoku w zasięgu miasta można wyświetlić geometrię z GIS miasta. Mapa i PDF używają palety Centrum i podają źródło zastosowanych danych. [Wyniki odbioru](reports/mapa-wlasnosci-bialystok.md).
+
+## D89 — Osobny PDF mapy własności WroSIP
+
+Publiczny WMS powiatu pozwala przeglądarce wyświetlić mapę i legendę jako obrazy. Jego odpowiedź CORS nie pozwala odczytać obrazu w dotychczasowym generatorze PDF. Przycisk przy warstwie WroSIP otwiera okno drukowania z mapą, obrysem wybranej działki i legendą źródłową. Dokument można zapisać osobno bez wgrywania obrazów. [Odbiór lokalny](reports/wrosip-pdf-bez-plikow.md).

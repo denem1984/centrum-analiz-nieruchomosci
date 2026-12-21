@@ -672,6 +672,34 @@
 .dzialki-report-notice:has(#dzialki-report-ownership-files:not([hidden])) { flex-wrap: wrap; }
 .dzialki-report-notice:has(#dzialki-report-ownership-files:not([hidden])) span { flex-basis: 100%; }
 
+.dzialki-wrosip-print { display: none; }
+
+@page wrosip { size: A4 portrait; margin: 12mm; }
+
+@media print {
+  html:has(body.dzialki-wrosip-printing) { background: white; }
+  body.dzialki-wrosip-printing > :not(.dzialki-wrosip-print) { display: none !important; }
+  body.dzialki-wrosip-printing { display: block; min-height: 0; margin: 0; padding: 0; background: white; }
+  .dzialki-wrosip-print {
+    display: block;
+    page: wrosip;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    color: #172b3a;
+    background: white;
+    font: 10pt/1.35 Arial, sans-serif;
+  }
+  .dzialki-wrosip-print h1 { font-size: 15pt; margin: 0 0 2mm; }
+  .dzialki-wrosip-print h2 { font-size: 11pt; margin: 3mm 0 1mm; }
+  .dzialki-wrosip-print p { margin: 1mm 0; overflow-wrap: anywhere; }
+  .dzialki-wrosip-print > img { display: block; max-width: 100%; max-height: 68mm; }
+  .dzialki-wrosip-print-map { position: relative; overflow: hidden; }
+  .dzialki-wrosip-print-map > * { position: absolute; max-width: none; display: block; }
+  .dzialki-wrosip-print-map span { white-space: nowrap; text-shadow: 0 0 1px white, 0 0 2px white; }
+  .dzialki-wrosip-print-map .print-scale { border: solid 1px currentColor; border-top: 0; background: #fffc; text-align: center; }
+  .dzialki-wrosip-print-map .print-separator { top: 0; bottom: 0; width: 0.6mm; background: white; border-inline: 1px solid #17364b; }
+}
+
 .dzialki-report-notice[data-state="progress"] span::before {
   content: "";
   display: inline-block;

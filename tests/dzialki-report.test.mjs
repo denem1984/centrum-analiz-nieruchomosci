@@ -196,3 +196,25 @@ test("niedostępna warstwa wyświetla komunikat na mapie i szczegóły w liście
     assert.equal(document.getElementById("dzialki-pdf-limits").hidden, true);
   } finally { report.cleanup(); }
 });
+
+test("osobny wydruk WroSIP czeka na kompletną warstwę i nie zmienia szkicu raportu", async () => {
+  const { document } = createFakeDom();
+  const mapNode = document.createElement("div");
+  let state = "incomplete";
+  let prints = 0;
+  const report = mountParcelPdf(document.body, {
+    getMapNode: () => mapNode, getViewKey: () => "test",
+    getLayerStates: () => [{ label: "Mapa własności", state }],
+    verification: createPropertyVerification(),
+    async printOwnershipMap(map) { assert.equal(map, mapNode); prints += 1; },
+  });
+  try {
+    assert.equal((await report.printOwnership()).state, "warning");
+    assert.equal(prints, 0);
+    state = "complete";
+    await Promise.all([report.printOwnership(), report.printOwnership()]);
+    assert.equal(prints, 1);
+    assert.equal(report.hasDraft(), false);
+    assert.equal(document.getElementById("dzialki-pdf-save").disabled, true);
+  } finally { report.cleanup(); }
+});

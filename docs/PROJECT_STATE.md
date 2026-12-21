@@ -21,6 +21,7 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
+- Do lokalnego odbioru jest osobny PDF mapy własności WroSIP z oficjalną legendą i wyróżnionym obrysem działki. [Wyniki i instrukcja](../reports/wrosip-pdf-bez-plikow.md).
 - Do lokalnego odbioru jest uzupełnianie grup rejestrowych z GIS Białegostoku. Potwierdzono poprawne kolory w aplikacji oraz mapę z legendą i źródłem w PDF. [Wyniki i podgląd](../reports/mapa-wlasnosci-bialystok.md).
 - [PR #113](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/113) opublikowano jako `51463f5`. Próba w Olsztynie potwierdziła pusty wynik MPZP przy ratuszu oraz odczyt i zapis symbolu 2KDZ przy dworcu. [Wyniki](../reports/mpzp-ratusz-pdf.md).
 - [PR #112](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/112) opublikowano jako `102ab57`. Edge na Renderze potwierdził mapę i wykresy RCN, tylko zaznaczone oferty i pełny załącznik Analizy działki. [Zakres](../reports/raport-zbiorczy-rynek-dzialka.md).

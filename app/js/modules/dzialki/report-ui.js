@@ -2,7 +2,7 @@ import { encodeContext } from "../../context.js";
 import { propertyVerification } from "../../location/property-verification.js";
 import { getDzialkiState } from "./state.js";
 import { collectReportParcel, parcelUnitReport, reportMapLayers, reportMapLegends } from "./report-data.js";
-import { captureReportMap } from "./report-snapshot.js";
+import { captureReportMap, printWrosipMap } from "./report-snapshot.js";
 import { downloadParcelPdf } from "./report-pdf.js";
 import { waitForReportLayers } from "./report-readiness.js";
 
@@ -34,7 +34,7 @@ async function readReportImage(file, document, signal) {
 
 export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey, getLayerStates, planningHelp,
   readParcel = collectReportParcel, capture = captureReportMap, download = downloadParcelPdf,
-  verification = propertyVerification, readImage = readReportImage, onDraft = () => {} }) {
+  verification = propertyVerification, readImage = readReportImage, printOwnershipMap = printWrosipMap, onDraft = () => {} }) {
   const { ownerDocument: document } = container;
   const lifetime = new AbortController();
   let busy = false;
@@ -347,7 +347,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       if (state.thematicLayers.ownership && !map.visiblePlanningLayers.includes("ownership")) {
         if (map.countyOwnershipOmitted) ownershipFiles.hidden = false;
         return { message: map.countyOwnershipOmitted
-          ? "Serwis WroSIP nie udostępnia obrazu do automatycznego zapisu. Użyj obrazów mapy i legendy."
+          ? "Osobny PDF zapiszesz przy warstwie WroSIP. Aby dołączyć mapę do raportu działki, wybierz obrazy mapy i legendy."
           : "Mapa własności nie jest widoczna na zapisanym obrazie. Poczekaj na dane lub zmień przybliżenie i spróbuj ponownie.",
         state: "warning", offerOwnershipFiles: map.countyOwnershipOmitted };
       }
@@ -362,9 +362,25 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       return result;
     });
   }
+  function printOwnership() {
+    const mapNode = getMapNode();
+    if (!mapNode) return;
+    return run("Przygotowywanie mapy WroSIP i legendy…", async () => {
+      const key = getViewKey();
+      const currentLayers = () => getMapNode() === mapNode && getViewKey() === key ? getLayerStates() : null;
+      const layers = await waitForReportLayers(currentLayers, { signal: lifetime.signal });
+      const ownership = currentLayers()?.find(({ label }) => label === "Mapa własności");
+      if (!layers || ownership?.state !== "complete") {
+        return { message: "Poczekaj na wczytanie mapy WroSIP i spróbuj ponownie.", state: "warning" };
+      }
+      const ids = getDzialkiState().selectedMapParcels.map(item => item.parcel.id);
+      await printOwnershipMap(mapNode, ids, lifetime.signal);
+      return { message: "Przygotowano widok mapy z legendą. W oknie drukowania wybierz „Zapisz jako PDF”." };
+    }, "Nie udało się przygotować mapy WroSIP lub legendy. Spróbuj ponownie po wczytaniu warstwy.", true);
+  }
   const unsubscribe = verification.subscribe(() => { renderUnit(); if (hasDraft()) publishDraft(); });
   render();
-  return { refresh: render, hasDraft, addParcel, addParcelList, addSnapshot, cleanup() {
+  return { refresh: render, hasDraft, addParcel, addParcelList, addSnapshot, printOwnership, cleanup() {
     lifetime.abort();
     unsubscribe();
     hideMapNotice();
