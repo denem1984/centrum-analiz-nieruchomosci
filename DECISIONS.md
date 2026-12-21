@@ -499,3 +499,7 @@ Raport zbiorczy korzysta z transakcji przyjętych do statystyk RCN oraz zaznaczo
 ## D87 — Format adresów WMS w EZiUDP
 
 Rozpoznawanie gminnego WMS dla MPZP przyjmuje adres HTTPS w czystej postaci oraz wartość z prefiksem `WMS=`. Adres po odczycie przechodzi dotychczasową walidację, a parametry WMS tworzy istniejący kod. [Odbiór MPZP i PDF w Olsztynie](reports/mpzp-ratusz-pdf.md).
+
+## D88 — Grupy rejestrowe z GIS Białegostoku
+
+Dla widoku Białegostoku miejskie dane mogą uzupełnić brakujące grupy, dopasowując pełne identyfikatory działek. Przy pustej odpowiedzi krajowej i środku widoku w zasięgu miasta można wyświetlić geometrię z GIS miasta. Mapa i PDF używają palety Centrum i podają źródło zastosowanych danych. [Wyniki odbioru](reports/mapa-wlasnosci-bialystok.md).

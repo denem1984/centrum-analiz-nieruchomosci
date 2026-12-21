@@ -4,13 +4,14 @@ import { Script } from "node:vm";
 import { isAllowedThematicRequest } from "./thematic-allowlist.mjs";
 import { thematicStateExpression } from "./thematic-smoke.mjs";
 import { isAllowedBrowserRequest } from "./browser-smoke.mjs";
-import { buildThematicGetMapUrl,buildOwnershipUrl,buildRwdzInfoUrl,THEMATIC_LEGENDS } from "../app/js/modules/dzialki/thematic-services.js";
+import { buildThematicGetMapUrl,buildOwnershipUrl,buildRwdzInfoUrl,THEMATIC_LEGENDS,buildBialystokOwnershipUrl } from "../app/js/modules/dzialki/thematic-services.js";
 
 test("allowlista M4d.3 zachowuje dokładne warstwy i parametry, a węzły KIUT wymagają przekierowania",() => {
   assert.doesNotThrow(()=>new Script(thematicStateExpression));
   const urls = [
     ...["rwdz","flood","kiut"].map(id=>buildThematicGetMapUrl(id,[1,2,3,4])),
     buildOwnershipUrl({getSouth:()=>53,getWest:()=>16,getNorth:()=>54,getEast:()=>17}),
+    buildBialystokOwnershipUrl({getSouth:()=>53.1,getWest:()=>23.1,getNorth:()=>53.15,getEast:()=>23.15}),
     buildRwdzInfoUrl({bbox:[1,2,3,4],size:{x:1000,y:800},pixel:{x:500,y:400}}),...Object.values(THEMATIC_LEGENDS).flat(),
   ];
   for(const url of urls){

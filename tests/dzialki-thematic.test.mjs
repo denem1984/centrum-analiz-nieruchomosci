@@ -4,7 +4,8 @@ import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { createFakeLeaflet } from "./helpers/fake-leaflet.mjs";
 import { resetDzialkiState,updateDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { mountPlanningLayers } from "../app/js/modules/dzialki/planning-layers.js";
-import { buildThematicGetMapUrl,buildOwnershipUrl,buildRwdzInfoUrl,parseRwdz,rwdzFieldLabel,enrichOwnership,THEMATIC_LEGENDS } from "../app/js/modules/dzialki/thematic-services.js";
+import { buildThematicGetMapUrl,buildOwnershipUrl,buildRwdzInfoUrl,parseRwdz,rwdzFieldLabel,enrichOwnership,THEMATIC_LEGENDS,
+  buildBialystokOwnershipUrl,fillBialystokOwnership,ownershipStyle } from "../app/js/modules/dzialki/thematic-services.js";
 import { mountThematicLayers } from "../app/js/modules/dzialki/thematic-layers.js";
 
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
@@ -177,6 +178,41 @@ test("własność rozróżnia poprawny pusty wynik, niepełne grupy i błąd us�
   mode = "missing"; fake.map.fire("moveend"); fake.tick(350); await flush(); assert.equal(fake.status("ownership").dataset.state,"incomplete");
   mode = "error"; fake.map.fire("moveend"); fake.tick(350); await flush(); assert.equal(fake.status("ownership").dataset.state,"error");
   fake.change("ownership",false); assert.equal(fake.map.layers.size,0);
+});
+
+test("miejska usługa uzupełnia grupy według pełnego ID, zachowuje krajowe dane i działa przy pustym widoku krajowym", async () => {
+  const bounds = { getWest: () => 23.1, getEast: () => 23.15, getSouth: () => 53.1, getNorth: () => 53.15 };
+  const expected = "https://wms.gisbialystok.pl/arcgis/rest/services/Struktura_wlasnosci_wms/MapServer/4/query?where=1%3D1&geometry=23.1%2C53.1%2C23.15%2C53.15&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=obreb_gus%2Cnumer_dz%2Cgrupa_rej&returnGeometry=true&outSR=4326&f=geojson";
+  assert.equal(buildBialystokOwnershipUrl(bounds), expected);
+  const national = (district, number, group) => ({...feature(1),properties:{id_dzialki:district+"."+number,GRUPA_REJESTROWA:group}});
+  const city = (district, number, group) => ({...feature(1),properties:{obreb_gus:district,numer_dz:number,grupa_rej:group}});
+  const district = "206101_1.0998";
+  const other = "206101_1.0999";
+  const entries = [city(district,"1/2",7),city(other,"1/2",4),city(district,"3",8),city(district,"3",9),city("123456_1.0998","4",1)];
+  const nationalFeatures = [national(district,"1/2",null),national(other,"1/2","5"),national(district,"3",null),national(district,"4",null)];
+  let count = 0;
+  const options = { fetchImpl: async (url, request) => {
+    count += 1;
+    assert.equal(url, expected);
+    assert.equal(request.method, "GET");
+    return Response.json({type:"FeatureCollection",features:entries,properties:{exceededTransferLimit:true}});
+  } };
+  const result = await fillBialystokOwnership(nationalFeatures, bounds, options);
+  assert.equal(result.used, 1);
+  assert.equal(result.partial, true);
+  assert.deepEqual(result.features.map(f => f.properties.GRUPA_REJESTROWA), ["7","5",null,null]);
+  assert.equal(ownershipStyle(result.features[0]).fillColor, "#ffd92f");
+  assert.equal(result.features[0].geometry, nationalFeatures[0].geometry);
+  const empty = await fillBialystokOwnership([], bounds, options);
+  assert.equal(empty.used, 2);
+  assert.deepEqual(empty.features.map(f => f.properties.id_dzialki), [district+".1/2",other+".1/2"]);
+  const outside = { ...bounds, getWest: () => 16.7, getEast: () => 16.8 };
+  assert.equal((await fillBialystokOwnership([], outside, options)).used, 0);
+  const outsideCenter = { ...bounds, getWest: () => 22.9 };
+  assert.ok(buildBialystokOwnershipUrl(outsideCenter));
+  assert.equal((await fillBialystokOwnership([], outsideCenter, options)).used, 0);
+  await fillBialystokOwnership([national(district,"1/2","7")], bounds, options);
+  assert.equal(count, 2);
 });
 test("popup RWDZ renderuje tekst bez HTML i odróżnia brak wpisu od błędu",async (t) => {
   let fail = false;
