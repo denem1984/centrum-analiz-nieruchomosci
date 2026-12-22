@@ -510,4 +510,4 @@ Dla Krakowa, Żor, Tychów, Piekar Śląskich i Sosnowca Centrum pokazuje mapę 
 
 ## D90 — Dodatkowe źródła planów miejscowych
 
-Gdy usługa krajowa nie podaje planu, Centrum czyta źródła miast i platform gminnych. Dane z serwerów bez CORS przekazuje usługa Działki z zamkniętą listą sześciu miast i 328 gmin. Odmów dostępu nie omijamy. Źródeł, które nie wskazują aktualnego planu, nie podłączamy. [Pomiar i wyniki](reports/mpzp-pokrycie.md).
+Gdy usługa krajowa nie podaje planu, Centrum czyta źródła miast i platform gminnych. Dane z serwerów bez CORS przekazuje usługa Działki z zamkniętą listą pięciu miast i 328 gmin. Odmów dostępu nie omijamy. Źródeł, które nie wskazują aktualnego planu, nie podłączamy. [Pomiar i wyniki](reports/mpzp-pokrycie.md).

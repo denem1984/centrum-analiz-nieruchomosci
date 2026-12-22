@@ -14,7 +14,6 @@ const CITIES = Object.freeze({
   "266101": relayed("kielce"),
   "246601": relayed("gliwice", { crs: "EPSG:4326" }),
   "247501": relayed("sosnowiec"),
-  "066301": relayed("lublin", { infoLayers: [] }),
 });
 // Wspólne serwery gmin bez zgody na odczyt w przeglądarce; usługa Działki ma ich zamkniętą listę.
 const RELAYED_HOSTS = new Set(["app.e-swietokrzyskie.pl", "mapa.inspire-hub.pl", "voxly.pl"]);

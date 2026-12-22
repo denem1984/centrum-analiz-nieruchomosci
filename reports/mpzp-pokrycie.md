@@ -27,9 +27,9 @@ Wynik bliski GUS oznacza, że większość pozostałych punktów prawdopodobnie 
 ## Rozwiązanie
 
 - `mpzp-point-info.js` czyta wszystkie zmierzone układy odpowiedzi. Pomija projekty, plany uchylone, plan ogólny i studium.
-- `mpzp-local-sources.js` zawiera miasta z własnym źródłem: Warszawa, Gdańsk, Białystok, Szczecin, Kielce, Gliwice, Piekary Śląskie, Sosnowiec i Lublin (Lublin: tylko rysunek).
+- `mpzp-local-sources.js` zawiera miasta z własnym źródłem: Warszawa, Gdańsk, Białystok, Szczecin, Kielce, Gliwice, Piekary Śląskie i Sosnowiec.
 - Gison jest pytany bezpośrednio. Zasięg zapytania pochodzi z katalogu serwera.
-- Usługa Działki przekazuje dane sześciu miast oraz 328 gmin z platform e-świętokrzyskie, inspire-hub i voxly. Lista jest zamknięta; adres i warstwy nie zależą od parametrów aplikacji.
+- Usługa Działki przekazuje dane pięciu miast oraz 328 gmin z platform e-świętokrzyskie, inspire-hub i voxly. Lista jest zamknięta; adres i warstwy nie zależą od parametrów aplikacji.
 - `vmpzp.igeomap.pl` jest pytany tylko z wpisu gminy albo gdy spis nie podał adresu. Usługa Działki przestrzega odpowiedzi 429 i nagłówka `Retry-After`.
 - Rysunek i opis trafiają do dotychczasowego, jedynego raportu PDF.
 
@@ -44,6 +44,7 @@ Wynik bliski GUS oznacza, że większość pozostałych punktów prawdopodobnie 
 - **Adres nie działa (404):** Konin, Wałbrzych, Oborniki Śląskie.
 - **Niepoprawny certyfikat:** Ruda Śląska, Chorzów. Rysunek krajowy Rudy Śląskiej działa.
 - **Bytom:** około 50 nakładających się arkuszy bez wskazania aktualnego. Podłączenie groziłoby pokazaniem nieobowiązującego planu.
+- **Lublin:** serwer miasta nie odpowiada usłudze Działki na Renderze, a przeglądarce wysyła błędny, podwójny nagłówek CORS. Wpis w usłudze pozostał nieużywany.
 - **Brak użytecznej usługi:** Mysłowice, Krosno, Grudziądz, Rybnik, Leszno, Słupsk, Troszyn, Wręczyca Wielka. Pozostaje Rejestr Urbanistyczny.
 
 Brak danych nie oznacza braku planu; aplikacja tego nie sugeruje.
