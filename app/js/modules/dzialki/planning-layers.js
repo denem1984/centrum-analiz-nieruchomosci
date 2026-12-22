@@ -11,8 +11,9 @@ import { installMpzpTileFallback } from "./mpzp-tiles.js";
 import { parcelContainsPoint } from "./egib.js";
 import { communesAt } from "./mpzp-municipal.js";
 import { createMunicipalPogSnapshots, municipalPogAt, municipalPogStyle,
-  pogDetails, pogStatusLayer, zonesInPogBounds } from "./planning-pog.js";
-import { pogActs } from "./pog-acts.js";
+  pogDetails, pogStatusLayer, readPogZones, zonesInPogBounds } from "./planning-pog.js";
+import { addCancelledHatch, CANCELLED_LAYER, CANCELLED_STYLE, cancelledParts } from "./pog-cancelled.js";
+import { actLayer, pogActs } from "./pog-acts.js";
 import { municipalPogInfo } from "./pog-info.js";
 import { planningCommune } from "./mpzp-local-sources.js";
 
@@ -167,6 +168,7 @@ export function mountPlanningLayers(container, options = {}) {
     }
     entry.layers = [];
     removeVector(entry);
+    removeCancelled(entry);
   }
   function watch(entry, layer) {
     entry.layers.push(layer);
@@ -303,6 +305,36 @@ export function mountPlanningLayers(container, options = {}) {
     entry.vector = null;
   }
 
+  function removeCancelled(entry) {
+    if (!entry.cancelled) return;
+    map.removeLayer(entry.cancelled.layer);
+    map.removeLayer(entry.cancelled.renderer);
+    entry.cancelled = null;
+  }
+
+  // Obrys unieważnionej części leży nad strefami niezależnie od tego, które źródło je narysowało.
+  async function drawCancelled(current, teryt, signal, stale) {
+    const { act } = await pogActs(planningCommune(teryt), { fetchImpl, signal });
+    const cancelled = act?.uniewaznienie;
+    const parts = cancelled?.zakres === "część" && cancelled.teryt ? await cancelledParts(cancelled.teryt, readPogZones, { fetchImpl, signal }) : null;
+    if (stale()) return;
+    for (const entry of current) {
+      if (!parts || entry.id !== actLayer(act)) { removeCancelled(entry); continue; }
+      if (entry.cancelled?.teryt === cancelled.teryt) continue;
+      removeCancelled(entry);
+      const pane = map.getPane("cancelledPogPane") ?? map.createPane("cancelledPogPane");
+      pane.style.zIndex = "442"; // Nad granicami i zaznaczeniem działki, pod numerami działek.
+      pane.style.pointerEvents = "none";
+      const renderer = L.svg({ pane: "cancelledPogPane" });
+      const layer = L.geoJSON([...parts.features, ...parts.infill.map(area => ({ type: "Feature", properties: {}, geometry: area.geometry }))],
+        { renderer, interactive: false, style: () => CANCELLED_STYLE, attribution: "Unieważnione części POG: rozstrzygnięcia nadzorcze, GUGiK, PIG-PIB (CC BY 4.0)" });
+      entry.cancelled = { layer, renderer, teryt: cancelled.teryt };
+      map.addLayer(layer);
+      addCancelledHatch(renderer._container);
+      renderer._container.dataset.reportPlanningLayer = CANCELLED_LAYER;
+    }
+  }
+
   function drawSnapshot(entry, snapshot) {
     const bounds = map.getBounds().pad(0.15);
     const visible = zonesInPogBounds(snapshot, [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]);
@@ -342,6 +374,7 @@ export function mountPlanningLayers(container, options = {}) {
     if (map.getZoom() < 13) {
       for (const entry of current) {
         clearSupplement(entry);
+        removeCancelled(entry);
         entry.coverage = "below-zoom";
         entry.coverageText = "Uzupełnienie gminne dostępne od przybliżenia 13";
         monitor(entry);
@@ -362,6 +395,7 @@ export function mountPlanningLayers(container, options = {}) {
       try {
         const center = map.getCenter();
         const teryt = await municipalityAt(center, signal);
+        drawCancelled(current, teryt, signal, stale).catch(() => { if (!stale()) for (const entry of current) removeCancelled(entry); });
         const snapshots = await Promise.all(current.map(entry => readSnapshot(teryt, entry.id).catch(() => undefined)));
         if (stale()) return;
         const remaining = [];

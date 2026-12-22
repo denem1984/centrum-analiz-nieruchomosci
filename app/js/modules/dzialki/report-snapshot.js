@@ -1,6 +1,8 @@
 import { HD_ORTHO_LAYER_CLASS } from "../../location/imagery.js";
 
 const TILE_SELECTOR = "img.leaflet-tile, canvas.leaflet-tile, img.dzialki-slope-image";
+// Serwery map przy pierwszym pobraniu widoku potrafią odpowiadać łącznie kilkanaście sekund.
+const MAP_SERVERS_TIMEOUT_MS = 30000;
 const LABEL_SELECTOR = ".dzialki-egib-label-icon span, .leaflet-tooltip, .leaflet-control-scale-line";
 
 function readImage(document, url, signal, crossorigin = false) {
@@ -256,7 +258,7 @@ export async function captureReportMap(mapNode, signal) {
   ctx.scale(ratio, ratio);
   ctx.fillStyle = document.defaultView.getComputedStyle(mapNode).backgroundColor || "#e5edf0";
   ctx.fillRect(0, 0, frame.width, frame.height);
-  const imageSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
+  const imageSignal = AbortSignal.any([signal, AbortSignal.timeout(MAP_SERVERS_TIMEOUT_MS)]);
   let baseCount = 0;
   let missing = 0;
   let blankOrtho = 0;
@@ -267,7 +269,8 @@ export async function captureReportMap(mapNode, signal) {
       if (item.kind === "label" || item.kind === "scale") return null;
       if (item.kind === "tile" && (!item.source || item.node.classList.contains("dzialki-slope-image")
         || item.node.crossOrigin === "anonymous" || new URL(item.source).origin === document.location.origin)) return item.node;
-      try { return await readImage(document, item.source, imageSignal, item.kind === "tile"); }
+      // Granice i kreskowanie są gotowe w przeglądarce, więc limit czasu dla serwerów map ich nie dotyczy.
+      try { return await readImage(document, item.source, item.kind === "tile" ? imageSignal : signal, item.kind === "tile"); }
       catch { return null; }
     }));
     signal.throwIfAborted();

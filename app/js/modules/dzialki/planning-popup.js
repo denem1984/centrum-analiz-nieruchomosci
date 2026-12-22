@@ -1,5 +1,6 @@
 import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
+import { cancelledHereText } from "./pog-cancelled.js";
 import { cancelledText, noZoneText } from "./pog-acts.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
@@ -96,6 +97,7 @@ export function renderMpzp(document, container, data) {
 export function renderAdoptedPog(document, container, data) {
   const cancelled = data?.plan?.uniewaznienie;
   if (cancelled) {
+    if (cancelled.tutaj) line(document, container, "Nieważność", cancelledHereText(cancelled.tutaj, cancelled.miejsce));
     line(document, container, "Uwaga", cancelledText(cancelled));
     link(document, container, "Dokument o nieważności uchwały", cancelled.legalUrl);
   }
@@ -104,7 +106,7 @@ export function renderAdoptedPog(document, container, data) {
   line(document, container, "", data?.plan?.uwagaStatusu);
   if (data?.actOnly) line(document, container, "", noZoneText(data.plan) ?? "Źródła nie zwróciły strefy dla tego punktu. Poniżej jest uchwała ogłoszona dla całej gminy.");
   for (const zone of data?.zones ?? []) {
-    line(document, container, "POG – strefa", zone.oznaczenie);
+    line(document, container, "POG – strefa", zone.oznaczenie + (zone.uniewazniona ? " (unieważniona)" : ""));
     line(document, container, "", zone.nazwa);
     for (const [key, label] of [["profilPodstawowy", "Profil podstawowy"], ["profilDodatkowy", "Profil dodatkowy"],
       ["maksNadziemnaIntensywnoscZabudowy", "Maks. intensywność zabudowy"], ["maksUdzialPowierzchniZabudowy", "Maks. udział powierzchni zabudowy"],

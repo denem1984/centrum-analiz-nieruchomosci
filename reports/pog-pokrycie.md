@@ -26,7 +26,8 @@ Cztery miasta mają ponadto uchwałę, która jeszcze nie obowiązuje albo któr
 | Rejestr Urbanistyczny | status, strefa, obszar uzupełnienia zabudowy | GET WMS 1.3.0 `GetFeatureInfo`, EPSG:4326, JSON; dopisano warstwę obszaru uzupełnienia |
 | `pog.igeomap.pl` (520 gmin ze spisu EZiUDP) | strefa, obszar uzupełnienia, uchwała, daty | GET WMS 1.1.1 `GetFeatureInfo`, EPSG:2180, HTML; rysunek jak w e-mapie |
 | Wrocław i Gdynia | strefa i rysunek z usługi miasta | GET WMS 1.3.0, EPSG:4326, XML i PNG |
-| Kopie stref 196 gmin | strefa, rysunek i obszar uzupełnienia z GML ogłoszonego z uchwałą | GET `/data/pog/<kod>.json.gz` z plików aplikacji |
+| Granice unieważnionych części planów 22 gmin | kreskowanie na mapie, opis w okienku i w PDF | GET `/data/pog/niewazne-<kod>.json` z plików aplikacji |
+| Kopie stref 195 gmin | strefa, rysunek i obszar uzupełnienia z GML ogłoszonego z uchwałą | GET `/data/pog/<kod>.json.gz` z plików aplikacji |
 | Wykaz uchwał `app/data/pog/uchwaly-WW.json` | numer, daty, odnośnik, rozstrzygnięcie o nieważności | GET do plików aplikacji |
 | GUGiK, projekty | strefa projektu, gdy Rejestr jej nie ma | dotychczasowy WMS |
 
@@ -41,7 +42,7 @@ Stan na 22.12.2026: 1167 gmin z uchwałą, w tym 41 z datą przyszłą; 3 bez da
 1. Publiczne API dzienników wojewódzkich podaje akty ze słowem kluczowym „plany ogólne”. Bierzemy uchwały o planie ogólnym, bez zmian, sprostowań i planów miejscowych.
 2. Kod gminy pochodzi z identyfikatora planu w załączonym GML, a gdy go nie ma, z tytułu uchwały. Trzy błędne lub brakujące kody poprawiono ręcznie.
 3. Data wejścia w życie pochodzi z zapisu uchwały. „Po upływie 14 dni od ogłoszenia” oznacza piętnasty dzień po ogłoszeniu. Pozostałe daty podaje Rejestr Urbanistyczny.
-4. Rozstrzygnięcia o nieważności dopasowano po numerze uchwały i województwie. Jest ich 76: 53 dotyczą całej uchwały, a 23 jej części. Zakres pochodzi z tytułu, a w 26 przypadkach, w których tytuł go nie podawał, z treści dokumentu.
+4. Rozstrzygnięcia o nieważności dopasowano po województwie, numerze i dacie uchwały. Jest ich 77: 55 dotyczy całej uchwały, a 22 jej części. Zakres pochodzi z tytułu, a w 26 przypadkach, w których tytuł go nie podawał, z treści dokumentu.
 
 Wykaz trzeba odświeżać. Po dacie `stan` nowe uchwały widać tylko wtedy, gdy podaje je Rejestr lub usługa gminy.
 
@@ -52,15 +53,15 @@ Wykaz trzeba odświeżać. Po dacie `stan` nowe uchwały widać tylko wtedy, gdy
 - Gdy znana jest tylko uchwała , aplikacja podaje daty i odnośnik oraz pisze, że strefa nie jest dostępna w sprawdzonych źródłach. Przy uchwale unieważnionej w całości pisze, że z tego powodu nie podaje strefy.
 - Daty z Rejestru bywają o jeden dzień wcześniejsze niż wynika z uchwały. Pierwszeństwo ma data z wykazu; Rejestr jest pytany o akt tylko wtedy, gdy wykaz go nie zawiera.
 - Nie podłączono serwerów bez zgody na odczyt w przeglądarce (voxly, inspire-hub) ani gison, który podaje sam akt bez strefy.
-- Dopasowanie nieważności jest automatyczne. Przy nieważności części planu aplikacja nie wskazuje, których stref ona dotyczy; trzeba to sprawdzić w dokumencie. Rozstrzygnięcie można zaskarżyć do sądu, więc trzeba też sprawdzać późniejsze wyroki.
+- Dopasowanie nieważności jest automatyczne. Przy nieważności części planu aplikacja podaje unieważnione strefy i działki oraz sprawdza, jaka część działki w nich leży. Wynik jest porównaniem granic, więc przy samej granicy strefy decyduje dokument. Rozstrzygnięcie można zaskarżyć do sądu, więc trzeba też sprawdzać późniejsze wyroki.
 
 ## Strefy z Dziennika Urzędowego
 
 Sprawdzono 599 gmin z wykazu, które nie mają usługi iGeoMap i mają uchwałę w dostępnym dzienniku. W każdej zapytano Rejestr Urbanistyczny o jeden punkt, a gdy nie było strefy, o dwa kolejne. Tam, gdzie w żadnym punkcie nie było strefy planu uchwalonego, przygotowano kopię z GML ogłoszonego razem z uchwałą.
 
-- Aplikacja ma 196 kopii (31 MB), w tym Gołdap z wcześniejszej zmiany. Ostatnio dodano 191. Przeglądarka pobiera tylko plik gminy, w której leży działka.
+- Aplikacja ma 195 kopii (31 MB), w tym Gołdap z wcześniejszej zmiany. Kopię Wiśniowej usunięto, bo stwierdzono nieważność całej uchwały. Przeglądarka pobiera tylko plik gminy, w której leży działka.
 - Rejestr ma pierwszeństwo. Kopia jest używana, gdy nie poda on strefy.
-- W 44 gminach strefy pominięto, bo stwierdzono nieważność całej uchwały. Potwierdziła to treść wszystkich 44 rozstrzygnięć: żadna sentencja nie ogranicza nieważności do części planu. Aplikacja podaje tam uchwałę i rozstrzygnięcie. W dziennikach nie było do 22.12.2026 nowych uchwał tych gmin ani wyroków w tych sprawach.
+- W 45 gminach strefy pominięto, bo stwierdzono nieważność całej uchwały. Potwierdziła to treść wszystkich 45 rozstrzygnięć: żadna sentencja nie ogranicza nieważności do części planu. Aplikacja podaje tam uchwałę i rozstrzygnięcie. W dziennikach nie było do 22.12.2026 nowych uchwał tych gmin ani wyroków w tych sprawach.
 - Wrocław i Gdynia mają własne usługi, więc nie mają kopii. Sopot jest w Rejestrze; jego kopia to zapas.
 
 Pliki przelicza `scripts/prepare-pog-snapshot.py` na WGS84 z dokładnością do 0,000001 stopnia (do 11 cm). Skrawki stref mniejsze od tej dokładności znikają. Wykaz oznacza kopię polem `s`; test pilnuje, żeby każda kopia miała wpis i odwrotnie.
@@ -78,3 +79,26 @@ Osobne PDF-y objęły działki z Kalisza, Bytomia, Sopotu i Konina oraz z Trzcia
 Sprawdzono też plany miejscowe w trzech gminach obsługiwanych przez iGeoMap, pominiętych w [pomiarze MPZP](mpzp-pokrycie.md). Wszystkie odpowiedziały, bez błędu limitu.
 
 Próba ręczna: wybierz działkę we Wrocławiu, włącz „Plan ogólny gminy – obowiązujący”, kliknij mapę i pobierz PDF. Opis powinien zawierać strefę i datę 2026-09-19.
+
+## Unieważnione części planów
+
+Przeczytano 23 rozstrzygnięcia nadzorcze przypisane wcześniej do uchwał unieważnionych w części. Jedno było przypisane błędnie, więc gmin jest 22. Każdy dokument wymienia strefy, działki albo złoża, których dotyczy nieważność. Opis z dokumentu jest w wykazie uchwał (`un.o`), a granice w plikach `niewazne-<kod>.json` (razem 27 KB).
+
+Granice powstały tak:
+
+- cała strefa lub obszar uzupełnienia zabudowy: z GML planu, a w Sławnie z Rejestru Urbanistycznego;
+- działki w strefie: część wspólna strefy i działek z ULDK (GUGiK); w Pyrzycach przyjęto całe działki, bo dziennik nie ma GML, a próbne punkty na nich leżały we właściwych strefach;
+- strefy w granicach złoża (Lublin, Ostrów Lubelski, Brzeżno): część wspólna z granicą złoża z MIDAS (PIG-PIB, CC BY 4.0). W Brzeżnie powierzchnie zgadzają się z podanymi w rozstrzygnięciu.
+
+Udział nieważnej części działki liczony jest na siatce punktów i jest przybliżony. Poniżej 1% aplikacja pisze o styku i odsyła do mapy. Gdy pliku nie uda się pobrać, zostaje ogólne ostrzeżenie z opisem i odnośnikiem; aplikacja nie pisze wtedy, że działka jest poza unieważnioną częścią.
+
+Rozbieżność w dokumencie: rozstrzygnięcie dla Nowogardu podaje działkę 91 w obrębie 7, ale strefa 11SN leży na działce 91 w obrębie 6. Zaznaczono działkę leżącą w strefie 11SN, a opis podaje tę różnicę.
+
+Poprawione przypisania:
+
+- Siennica Różana: usunięto ostrzeżenie. Dotyczyło ono Rejowca, który ma uchwałę o tym samym numerze.
+- Frysztak i Wiśniowa: dodano nieważność całej uchwały. Rozstrzygnięcia podają inny numer uchwały niż dziennik, ale rada, data i tytuł są zgodne.
+
+## Obraz mapy w PDF
+
+Serwery map mają na odpowiedź łącznie 30 s zamiast 12 s, bo pierwsze pobranie widoku bywa wolne. Granice i kreskowanie narysowane przez aplikację nie zależą już od tego limitu. Liczba zapytań się nie zmieniła.
