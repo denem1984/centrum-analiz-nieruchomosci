@@ -1,5 +1,5 @@
 import { asFiniteNumber, codeLabel, haversine, marketKind, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey } from "./records.js";
-import { rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
+import { rcnSample, selectRcnRates, statisticsCount, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
@@ -165,6 +165,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     resultQuery = renderedQuery = "";
     $("rcn-scope-warning").hidden = true;
     renderRows([]);
+    renderUnitCounts([]);
     renderMap([]);
     renderStreets([]);
     renderCharts([]);
@@ -257,8 +258,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     });
   }
 
-  function withBuiltUnit(records) {
-    const unit = builtUnit();
+  function withBuiltUnit(records, unit) {
     return unit ? applyBuiltUnit(records, unit, { floors: manualFloors, defaultFloors: $("default_floors")?.value }) : records;
   }
 
@@ -1195,9 +1195,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
 
-  function activeCandidateRecords() {
+  function activeCandidateRecords(unit) {
     // Próg skrajnych cen liczy się dla wybranego okresu, więc zawężenie dat daje to samo, co nowe wyszukiwanie.
-    const dated = applyDateFilter(withBuiltUnit(baseRecords));
+    const dated = applyDateFilter(withBuiltUnit(baseRecords, unit));
     const trimmed = new URLSearchParams(resultQuery).get("exclude_outliers") === "true" ? withoutOutliers(dated) : dated;
     const records = applyPolygonFilter(applyRadiusFilter(trimmed));
     if (!similarMode) return records;
@@ -1233,21 +1233,40 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
 
-  function refreshFromBaseRecords({ keepView = false } = {}) {
-    const candidates = activeCandidateRecords();
-    const mode = activeModuleFromInputs();
-    let visibleRecords = reviewRcnRows(candidates, mode);
+  function reviewedRecords(unit) {
+    const rows = reviewRcnRows(activeCandidateRecords(unit), activeModuleFromInputs());
     if ($("layer").value === "dzialki" && $("exclude_outliers").checked) {
-      excludeExtremes(visibleRecords, priceOnly() ? row => asFiniteNumber(row.price) : row => row.comparable_rate);
+      excludeExtremes(rows, unit === "none" ? row => asFiniteNumber(row.price) : row => row.comparable_rate);
     }
+    return rows;
+  }
+
+  const withoutSkipped = rows => rows.filter(row => !excludedTransactionKeys.has(skipKey(row)));
+
+  const unitOptions = [...$("built_unit").options].map(option => ({ option, label: option.textContent }));
+
+  // Przy każdej jednostce widać, ile transakcji zostanie w statystykach po jej wyborze.
+  // Przelicznik czeka na domyślne kondygnacje: bez nich zero wyglądałoby jak brak danych.
+  function renderUnitCounts(records = baseRecords) {
+    const counted = isBuiltLandModule() && records.length > 0;
+    for (const { option, label } of unitOptions) {
+      const ready = option.value !== "converted" || Number($("default_floors").value) > 0;
+      option.textContent = label + (!counted || !ready ? "" : " ("
+        + fmtNum(statisticsCount(withoutSkipped(reviewedRecords(option.value)), option.value, $("includeTentative").checked), 0) + ")");
+    }
+  }
+
+  function refreshFromBaseRecords({ keepView = false } = {}) {
+    let visibleRecords = reviewedRecords(builtUnit());
     renderedQuery = parametersForDisplayedResults();
     if (similarMode) visibleRecords = rankSimilar(visibleRecords, displayedReportParams(), location, isBuiltLandModule());
-    lastAnalysis = selectRcnRates(visibleRecords.filter(row => !excludedTransactionKeys.has(skipKey(row))),
+    lastAnalysis = selectRcnRates(withoutSkipped(visibleRecords),
       $("includeTentative").checked);
     const onlyPrices = priceOnly();
     lastRecords = onlyPrices ? lastAnalysis.rows : lastAnalysis.records;
     const stats = onlyPrices ? transactionPriceStats(lastRecords) : calcClientStats(lastRecords, lastAnalysis.active);
     renderBuiltUnit();
+    renderUnitCounts();
     renderStats(stats);
     renderRows(visibleRecords, keepView);
     renderStreets(stats.streets || []);
@@ -2163,6 +2182,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       resultQuery = renderedQuery = "";
       $("rcn-scope-warning").hidden = true;
       renderRows([]);
+      renderUnitCounts([]);
       renderMap([]);
       renderStats({ count: 0, price_m2_count: 0, price_m2_quality_counts: {}, market_distribution: {} });
       const requestedParams = params();

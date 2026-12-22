@@ -579,3 +579,7 @@ Transakcje ręcznie pominięte w Analizie RCN zostają pominięte po ponownym wy
 ## D107 — Tabela domów bez jednostki porównawczej
 
 Dopóki nie wybrano jednostki porównawczej, tabela gruntów zabudowanych nie pokazuje kolumn „Cena/m²”, „Pow. porównawcza m²” i „Kondygnacje”. Po wyborze jednostki kolumny wracają.
+
+## D108 — Liczba transakcji przy jednostkach porównawczych
+
+Lista jednostek porównawczych pokazuje, ile transakcji trafi do statystyk po wyborze każdej z nich. Liczba uwzględnia bieżące filtry, skrajne ceny i pominięte transakcje. Przy przeliczniku z kondygnacjami pojawia się po wpisaniu domyślnych kondygnacji.

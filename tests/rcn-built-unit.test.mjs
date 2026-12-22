@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { applyBuiltUnit, excludeExtremes, subjectUnit } from "../app/js/modules/rcn/built-unit.js";
 import { prepareRcnRecords, reviewRcnRows } from "../app/js/modules/rcn/records.js";
-import { selectRcnRates, wordExportRecords } from "../app/js/modules/rcn/rates.js";
+import { selectRcnRates, statisticsCount, wordExportRecords } from "../app/js/modules/rcn/rates.js";
 
 const mode = "grunt_zabudowany";
 const base = { layer: "dzialki", is_built_land: true, price: 800_000, area: 900, date: "2026-05-01", building_count: 1 };
@@ -48,6 +48,14 @@ test("brak jednostki zostawia wszystkie transakcje bez stawek", () => {
   assert.equal(ids(analysis), "ABCD");
   assert.equal(analysis.records.length, 0);
   assert.equal(rows[0].built_unit, undefined);
+});
+
+test("liczba przy jednostce to liczba transakcji w statystykach", () => {
+  const count = (unit, options) => statisticsCount(reviewRcnRows(applyBuiltUnit(rows, unit, options), mode), unit);
+  assert.equal(count("usable"), run("usable").records.length);
+  assert.deepEqual(["none", "usable", "footprint", "converted"].map(unit => count(unit)), [3, 1, 2, 0]);
+  assert.equal(count("converted", { defaultFloors: "2" }), 2);
+  assert.equal(statisticsCount([{ rate_class: "unconfirmed", price: 0 }, { rate_class: "excluded", price: 5 }], "none"), 0);
 });
 
 test("skrajne ceny wypadają ze statystyk, a mała próba zostaje bez zmian", () => {
