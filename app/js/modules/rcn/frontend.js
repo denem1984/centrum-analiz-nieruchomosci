@@ -1419,9 +1419,13 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     { key: "local_id", type: "text", label: "ID działki" },
   ];
 
+  // Bez jednostki porównawczej te kolumny są puste, a liczba kondygnacji na nic nie wpływa.
+  const comparisonColumns = new Set(["building_price_m2", "rate_area", "building_floors"]);
+
   function currentTableColumns() {
     const columns = $("layer")?.value !== "dzialki" ? lokalTableColumns
-      : isBuiltLandModule() ? dzialkiBuiltTableColumns : dzialkiTableColumns;
+      : !isBuiltLandModule() ? dzialkiTableColumns
+      : priceOnly() ? dzialkiBuiltTableColumns.filter(({ key }) => !comparisonColumns.has(key)) : dzialkiBuiltTableColumns;
     return similarMode ? columns.toSpliced(2, 0, { key: "similarity_score", type: "number", label: "Podobieństwo" }) : columns;
   }
 
