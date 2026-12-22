@@ -6,6 +6,7 @@ import { MARKER_COLOR, markSubjectOnMap } from "./report-word-map-marker.js";
 import { placePriceChart } from "./report-word-chart.js";
 import { placeSubjectLocation, readSubjectLocation } from "./report-word-location.js";
 import { placeUnitGroups } from "./report-word-groups.js";
+import { placeSimilarity } from "./report-word-similar.js";
 import { placeSubjectComparison } from "./report-word-subject.js";
 import { updateReportText } from "./report-word-text.js";
 import { qualificationFacts } from "./rates.js";
@@ -167,6 +168,7 @@ export async function prepareRcnWord(base, offers, rcn, cfb, window, records, { 
     placePriceChart(body, details.chart, cfb, archive, window);
     updateReportText(body, { ...details, location, nearby: subject?.nearby });
     if (details.kind === "built" && details.unit !== "none") placeUnitGroups(body, records);
+    if (details.ranked) placeSimilarity(body, details.ranked);
     if (details.comparison) placeSubjectComparison(body, details.comparison);
   }
   const marked = details && subject && await markSubjectOnMap(body, records, rcn.polygon, subject.point, cfb, archive, window).catch(() => false);
