@@ -31,7 +31,8 @@ test("dane MPZP i komunikat o niedostępnym źródle są rozdzielone", async () 
     visited.push(url);
     return { ok: true, ...responses.get(url) };
   };
-  const parcel = await collectReportParcel({ point, addressPoint: point, signal: new AbortController().signal, fetchImpl });
+  const parcel = await collectReportParcel({ point, addressPoint: point, signal: new AbortController().signal, fetchImpl,
+    readPog: async () => ({ adopted: { zones: [], plan: null }, pending: { zones: [], plan: null }, draft: { zones: [], plan: null }, draftZones: [], incomplete: false }) });
   assert.equal(parcel.id, id);
   assert.equal(parcel.matchesAddress, true);
   const fields = Object.fromEntries(parcel.fields);

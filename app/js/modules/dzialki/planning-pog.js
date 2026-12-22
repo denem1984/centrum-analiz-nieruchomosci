@@ -1,5 +1,6 @@
 import { parcelContainsPoint } from "./egib.js";
 import { loadRuPlanInfo } from "./planning-services.js";
+import { actLayer, isCancelled, polishToday, ruAct } from "./pog-acts.js";
 
 // Published municipal datasets used when live services do not cover a status.
 const MUNICIPAL_SNAPSHOTS = Object.freeze({
@@ -36,14 +37,6 @@ export function pogStatusLayer(value) {
   if (name.endsWith("/elaboration") || ["wopracowaniu", "elaboration"].includes(name)) return "pogDraftRu";
   if (name.endsWith("/legalforce") || ["prawniewiazacylubrealizowany", "prawniewiazacy", "legalforce"].includes(name)) return "pogAdopted";
   return null;
-}
-
-function polishToday() {
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const get = type => parts.find(part => part.type === type).value;
-  return [get("year"), get("month"), get("day")].join("-");
 }
 
 export function createMunicipalPogSnapshots({ fetchImpl = globalThis.fetch, signal, today = polishToday, sources = MUNICIPAL_SNAPSHOTS } = {}) {
@@ -97,7 +90,44 @@ export function municipalPogStyle(feature, layerId) {
   return { color, weight: 1.5, fillColor: color, fillOpacity: 0.3, dashArray: layerId === "pogPending" ? "5 3" : null };
 }
 
-export async function pogDetails(layerId, point, { signal, fetchImpl, municipal, snapshot }) {
+const OPEN_DATE = { pogPending: "Uchwalony – oczekuje na wejście w życie", pogAdopted: "Po dacie wejścia w życie wskazanej w uchwale" };
+
+// Dopisuje do planu uchwałę i datę wejścia w życie. Rejestr podaje w opisie punktu tylko datę wersji danych.
+export async function withAct(result, layerId, { act, signal, fetchImpl, today = polishToday() }) {
+  if (!["pogAdopted", "pogPending"].includes(layerId)) return result;
+  const { plan } = result;
+  if (plan?.wejscieWZycie) {
+    // Numer i odnośnik uzupełniamy tylko wtedy, gdy wykaz mówi o tej samej uchwale.
+    if (act?.wejscieWZycie !== plan.wejscieWZycie) return act?.uniewaznienie ? { ...result, plan: { ...plan, uniewaznienie: act.uniewaznienie } } : result;
+    return { ...result, plan: { ...act, ...Object.fromEntries(Object.entries(plan).filter(([, value]) => value)) } };
+  }
+  if (act) {
+    const { tytul, ...details } = act;
+    const late = layerId === "pogPending" && details.wejscieWZycie && details.wejscieWZycie <= today;
+    if (plan) return { ...result, plan: { ...plan, ...details,
+      ...(late ? { uwagaStatusu: "Według uchwały plan już wszedł w życie, a źródło nadal podaje status „w trakcie przyjmowania”." } : {}) } };
+    if (actLayer(act, today) !== layerId) return result;
+    return { ...result, plan: { tytul, ...details, status: isCancelled(act) ? "Stwierdzono nieważność uchwały" : OPEN_DATE[layerId] }, actOnly: !result.zones?.length };
+  }
+  if (!plan?.id) return result;
+  const found = await ruAct(plan.id, { signal, fetchImpl }).catch(() => { signal?.throwIfAborted(); return null; });
+  return found ? { ...result, plan: { ...plan, ...found } } : result;
+}
+
+export async function pogDetails(layerId, point, { acts = () => null, ...options }) {
+  const { signal } = options;
+  const [found, act] = await Promise.all([
+    pogZones(layerId, point, options).catch(error => { signal.throwIfAborted(); return { error }; }),
+    Promise.resolve().then(acts).catch(() => null),
+  ]);
+  signal.throwIfAborted();
+  if (!found.error) return withAct(found, layerId, { ...options, act });
+  const result = await withAct({ zones: [], plan: null, incomplete: true }, layerId, { ...options, act });
+  if (!result.plan) throw found.error;
+  return result;
+}
+
+async function pogZones(layerId, point, { signal, fetchImpl, municipal, snapshot }) {
   signal.throwIfAborted();
   const [national, local] = await Promise.all([
     loadRuPlanInfo("pog", point, { signal, fetchImpl, layerId, timeout: 8500 })

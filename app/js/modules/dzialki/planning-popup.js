@@ -1,5 +1,6 @@
 import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
+import { cancelledText } from "./pog-acts.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
 function line(document, container, label, value, appOnly = false) {
@@ -93,7 +94,15 @@ export function renderMpzp(document, container, data) {
 }
 
 export function renderAdoptedPog(document, container, data) {
-  line(document, container, "Wejście w życie", data?.plan?.wejscieWZycie);
+  const cancelled = data?.plan?.uniewaznienie;
+  if (cancelled) {
+    line(document, container, "Uwaga", cancelledText(cancelled));
+    link(document, container, "Dokument o nieważności uchwały", cancelled.legalUrl);
+  }
+  line(document, container, cancelled ? "Wejście w życie wg uchwały" : "Wejście w życie", data?.plan?.wejscieWZycie);
+  line(document, container, "", data?.plan?.uwagaDaty);
+  line(document, container, "", data?.plan?.uwagaStatusu);
+  if (data?.actOnly) line(document, container, "", "Źródła nie zwróciły strefy dla tego punktu. Poniżej jest uchwała ogłoszona dla całej gminy.");
   for (const zone of data?.zones ?? []) {
     line(document, container, "POG – strefa", zone.oznaczenie);
     line(document, container, "", zone.nazwa);
@@ -101,6 +110,8 @@ export function renderAdoptedPog(document, container, data) {
       ["maksNadziemnaIntensywnoscZabudowy", "Maks. intensywność zabudowy"], ["maksUdzialPowierzchniZabudowy", "Maks. udział powierzchni zabudowy"],
       ["maksWysokoscZabudowy", "Maks. wysokość zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "Min. udział powierzchni biologicznie czynnej"]]) line(document, container, label, zone[key]);
   }
+  if (data?.infill?.length) line(document, container, "Obszar uzupełnienia zabudowy", data.infill.join(", "));
+  else if (data?.infill && data.zones?.length) line(document, container, "Obszar uzupełnienia zabudowy", "źródło nie wskazało takiego obszaru w tym punkcie");
   if (data?.plan) {
     line(document, container, "", data.plan.tytul || "Plan ogólny");
     line(document, container, "Uchwała", data.plan.nrUchwaly);

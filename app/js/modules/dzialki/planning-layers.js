@@ -4,7 +4,7 @@ import { attachTileRetry } from "./tile-retry.js";
 import { buildMapClickFeatureInfoUrl, countVisibleKiegTiles, EGiB_MIN_ZOOM } from "./egib-layers.js";
 import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.js";
 import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP, NO_DRAFT_ZONE, buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
-  buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp } from "./planning-services.js";
+  buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
 import { mapPopupOptions } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
@@ -12,6 +12,9 @@ import { parcelContainsPoint } from "./egib.js";
 import { communesAt } from "./mpzp-municipal.js";
 import { createMunicipalPogSnapshots, municipalPogAt, municipalPogStyle,
   pogDetails, pogStatusLayer, zonesInPogBounds } from "./planning-pog.js";
+import { pogActs } from "./pog-acts.js";
+import { municipalPogInfo } from "./pog-info.js";
+import { planningCommune } from "./mpzp-local-sources.js";
 
 const HELP = {
   mpzp: "Typowe oznaczenia MPZP — dokładne znaczenie ustala konkretna uchwała: MN – zabudowa jednorodzinna; MW – wielorodzinna; MU – mieszkaniowo-usługowa; U – usługi; UC – handel wielkopowierzchniowy; UO – oświata; UZ – zdrowie; US – sport/rekreacja; P – produkcja, składy, magazyny; PU – produkcyjno-usługowa; R – rolnictwo; RM – zabudowa zagrodowa; ZL/LS – lasy; ZP – parki; ZN – zieleń nieurządzona; ZC – cmentarze; ZD – ogrody działkowe; WS – wody; KDG/KDZ/KDL/KDD – drogi; KK – kolej; KS – parkingi; E/W/K/G/C – infrastruktura techniczna.",
@@ -45,6 +48,7 @@ export function mountPlanningLayers(container, options = {}) {
   const now = options.nowFn ?? Date.now;
   const entries = new Map();
   const capabilities = new Map();
+  const nationalPog = new Map();
   const lifetime = new AbortController();
   const readSnapshot = options.readMunicipalPogSnapshot ?? createMunicipalPogSnapshots({ fetchImpl, signal: lifetime.signal });
   let map, L, disposed = false, viewTimer = null, coverageController = null, popupController = null, activePopupRoot = null;
@@ -258,8 +262,27 @@ export function mountPlanningLayers(container, options = {}) {
     return parseEmapaInfo(xml, options.DOMParser ?? globalThis.DOMParser);
   }
 
+  // Usługi gmin mają ten sam układ warstw. Adres iGeoMap znamy z rejestru usług, więc nie odpytujemy go na próbę.
+  async function municipalPog(teryt, latlng, signal) {
+    const info = await municipalPogInfo(teryt, latlng, { signal, fetchImpl, loadProjection: options.loadProjection });
+    return info === undefined ? emapaPog(teryt, latlng, signal) : info;
+  }
+
+  // Rejestr rysuje już ten plan, więc drugi rysunek z gminy tylko by go zasłonił.
+  async function drawnNationally(teryt, layerId, latlng, signal) {
+    const key = teryt + layerId;
+    if (!nationalPog.has(key)) {
+      const found = await loadRuPlanInfo("pog", latlng, { signal, fetchImpl, layerId, timeout: 8500 })
+        .then(data => Boolean(data.plan || data.zones.length)).catch(() => { signal.throwIfAborted(); return null; });
+      if (found === null) return false;
+      nationalPog.set(key, found);
+    }
+    return nationalPog.get(key);
+  }
+
   function municipalVersion(data, layerId) {
     if (!data) return null;
+    if ("layerId" in data) return data.layerId === layerId ? data : null;
     const { plan, zones } = data;
     const planStatus = pogStatusLayer(plan?.status ?? plan?.Status);
     const matchingZones = zones.filter(zone => (pogStatusLayer(zone.status ?? zone.Status) ?? planStatus) === layerId);
@@ -354,16 +377,22 @@ export function mountPlanningLayers(container, options = {}) {
           }
         }
         if (!remaining.length) return;
-        const info = await emapaPog(teryt, center, signal);
+        const info = await municipalPog(teryt, center, signal);
         if (stale()) return;
-        const matches = remaining.filter(entry => municipalVersion(info, entry.id));
+        const versions = remaining.filter(entry => municipalVersion(info, entry.id));
+        const drawn = await Promise.all(versions.map(entry => info.layerId ? drawnNationally(teryt, entry.id, center, signal) : false));
+        if (stale()) return;
+        const matches = versions.filter((_, index) => !drawn[index]);
         const projection = matches.some(entry => entry.municipalCode !== teryt)
           ? await (options.loadProjection ?? loadPlanningProjection)() : null;
         if (stale()) return;
         for (const entry of remaining) {
           if (matches.includes(entry)) {
             if (entry.municipalCode !== teryt) {
-              watch(entry, (options.createEmapaLayer ?? createEmapaLayer)(L, { project: projection, teryt, documentRef: document }));
+              watch(entry, info.city ? L.tileLayer.wms(info.city.endpoint, { pane: "overlayPane", layers: info.city.drawing, styles: "", version: "1.3.0", crs: L.CRS.EPSG4326,
+                format: "image/png", transparent: true, opacity: 0.6, tileSize: 512, minZoom: 13, maxZoom: 22, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1,
+                attribution: "Plan ogólny: " + info.city.name })
+                : (options.createEmapaLayer ?? createEmapaLayer)(L, { project: projection, teryt: info.layerId ? planningCommune(teryt) : teryt, igeomap: Boolean(info.layerId), documentRef: document }));
               entry.municipalCode = teryt;
             }
             entry.coverage = "ready";
@@ -371,7 +400,7 @@ export function mountPlanningLayers(container, options = {}) {
           } else {
             clearSupplement(entry);
             entry.coverage = "no-data";
-            entry.coverageText = "Brak gminnych danych dla tego statusu w środku widoku";
+            entry.coverageText = versions.includes(entry) ? "Plan rysuje Rejestr Urbanistyczny" : "Brak gminnych danych dla tego statusu w środku widoku";
           }
           monitor(entry);
         }
@@ -511,7 +540,8 @@ export function mountPlanningLayers(container, options = {}) {
       section(PLANNING_LAYERS[id].label, () => pogDetails(id, event.latlng, {
         ...requestOptions,
         snapshot: async () => municipalPogAt(await readSnapshot(await forPog(), id), event.latlng),
-        municipal: async () => municipalVersion(await emapaPog(await forPog(), event.latlng, signal), id),
+        municipal: async () => municipalVersion(await municipalPog(await forPog(), event.latlng, signal), id),
+        acts: async () => (await pogActs(planningCommune(await forPog()), requestOptions)).act,
       }), renderAdoptedPog, "Usługi nie zwróciły danych planu ogólnego w tym statusie dla tego punktu.");
     }
     if (enabled().pogDraftGugik) section("Projektowany plan ogólny – GUGiK", async () => {
