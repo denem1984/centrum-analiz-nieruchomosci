@@ -11,6 +11,7 @@ import { addDashboardIcon } from "./dashboard-icons.js";
 
 let activeModuleCleanup = null;
 let retainedLocation = null;
+let shownRoute = null;
 const retainedModules = new Set(["rcn", "oferty", "podobne", "gminy"]);
 const retainedViews = new Map();
 
@@ -103,6 +104,8 @@ function renderNavigation(activeId) {
     addDashboardIcon(link, module.id);
     if (module.id === activeId) link.setAttribute("aria-current", "page");
     nav.append(link);
+    // Na telefonie menu przewija się w poziomie; aktywny moduł ma być widoczny.
+    if (module.id === activeId) nav.scrollLeft = Math.max(0, link.offsetLeft - 16);
   }
 }
 
@@ -267,6 +270,8 @@ function renderCurrentView() {
   }
 
   renderNavigation(route);
+  if (shownRoute && shownRoute !== route) window.scrollTo?.(0, 0);
+  shownRoute = route;
   const view = document.getElementById("module-view");
   const retained = retainedViews.get(route);
   if (retained) {

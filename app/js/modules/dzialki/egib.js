@@ -186,6 +186,12 @@ function formatArea(raw) {
   return whole + "," + decimal.padEnd(4, "0") + " ha";
 }
 
+// Metry kwadratowe w jednym "stopniu kwadratowym" na danej szerokości geograficznej.
+function squareDegree(lat) {
+  const phi = lat * Math.PI / 180;
+  return (111132.954 - 559.822 * Math.cos(2 * phi)) * (111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi));
+}
+
 function geometryArea(geometry) {
   const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
   let result = 0;
@@ -198,6 +204,9 @@ function geometryArea(geometry) {
       result += (index === 0 ? 1 : -1) * Math.abs(twiceArea / 2);
     }
   }
+  // Obrys z mapy jest w stopniach, a z usługi EGiB w metrach.
+  const [lon, lat] = polygons[0]?.[0]?.[0] ?? [];
+  if (Math.abs(lon) <= 180 && Math.abs(lat) <= 90) result *= squareDegree(lat);
   return result > 0 ? result : null;
 }
 

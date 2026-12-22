@@ -200,7 +200,7 @@ export function mountParcelSearch(container, options = {}) {
   container.append(root);
 
   const report = createParcelReport(document);
-  container.append(report.section);
+  (options.reportContainer ?? container).append(report.section);
   renderParcelReport(report, getDzialkiState().selectedParcel);
 
   const api = options.api ?? createSearchApi(options.apiOptions);

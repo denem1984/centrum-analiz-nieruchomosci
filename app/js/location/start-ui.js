@@ -133,10 +133,12 @@ export function mountSharedStart(container, ctx) {
   const unmountVerification = mountVerification(column);
   const mapSection = element("div", layout);
   mapSection.className = "shared-start-map dashboard-card";
-  const mapTitle = element("h3", mapSection, "Lokalizacja na mapie");
+  const mapHead = element("div", mapSection);
+  mapHead.className = "map-card-head";
+  const mapTitle = element("h3", mapHead, "Lokalizacja na mapie");
   mapTitle.className = "dashboard-section-title";
   addDashboardIcon(mapTitle, "dzialki");
-  const mapLayers = element("div", mapSection, "", "map-layers");
+  const mapLayers = element("div", mapHead, "", "map-layers");
   const canvas = element("div", mapSection, "", "map");
   canvas.setAttribute("aria-label", "Mapa wybranej lokalizacji");
   const caption = element("p", mapSection, "Wybierz lokalizację, aby zobaczyć ją na mapie.", "map-caption");
@@ -259,14 +261,14 @@ export function mountSharedStart(container, ctx) {
     layer = null;
     if (result?.geometry) {
       layer = leaflet.geoJSON(result.geometry, { style: {
-        color: "#006779", weight: 3, fillColor: "#20a3ab", fillOpacity: 0.22,
+        color: "#1557ff", weight: 3, fillColor: "#1557ff", fillOpacity: 0.15,
       } }).addTo(map);
       const options = { padding: [26, 26], maxZoom: 18, animate: fly, duration: 1.5 };
       if (fly) map.flyToBounds(layer.getBounds(), options);
       else map.fitBounds(layer.getBounds(), options);
     } else if (result?.point) {
       const { center, zoom } = locationMapView(result.point);
-      layer = leaflet.circleMarker(center, { color: "#fff", weight: 3, fillColor: "#006779", fillOpacity: 1, radius: 10 }).addTo(map);
+      layer = leaflet.circleMarker(center, { color: "#fff", weight: 3, fillColor: "#1557ff", fillOpacity: 1, radius: 10 }).addTo(map);
       if (fly) map.flyTo(center, zoom, { duration: 1.5 });
       else map.setView(center, zoom, { animate: false });
     } else map.setView(POLAND_VIEW.center, POLAND_VIEW.zoom, { animate: false });

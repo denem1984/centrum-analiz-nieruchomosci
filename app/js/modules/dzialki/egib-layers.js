@@ -4,7 +4,7 @@ import { addDashboardIcon } from "../../dashboard-icons.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { withBialystokGroup } from "./bialystok-group.js";
 import { KIEG_ENDPOINT, parseKiegFeatureInfo, readKiegParcelId, parcelContainsPoint, parcelReferencePoint } from "./egib.js";
-import { mapPopupOptions } from "../../location/map-popup.js";
+import { floatPadding, mapPopupOptions } from "../../location/map-popup.js";
 import { createSearchApi } from "./search.js";
 import { attachTileRetry, resolveTileRetryConfig } from "./tile-retry.js";
 
@@ -629,7 +629,7 @@ export function mountEgibLayers(container, options = {}) {
   function addSearchSelection(selection) {
     const layer = addSelected(selection);
     if (layer && map && typeof layer.getBounds === "function") {
-      map.fitBounds(layer.getBounds(), { padding: [28, 28], maxZoom: 20, animate: false });
+      map.fitBounds(layer.getBounds(), { ...floatPadding(map, 28), maxZoom: 20, animate: false });
     }
     return layer;
   }
@@ -642,7 +642,7 @@ export function mountEgibLayers(container, options = {}) {
     }
     if (bounds.isValid()) {
       map.closePopup();
-      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 20, animate: false });
+      map.fitBounds(bounds, { ...floatPadding(map, 28), maxZoom: 20, animate: false });
     }
   }
 

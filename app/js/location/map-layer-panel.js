@@ -14,7 +14,6 @@ export function mountMapLayerPanel(container, map, L, { onBaseChange } = {}) {
   const panel = element("details", "", container);
   panel.className = "shared-map-layer-panel";
   addDashboardIcon(element("summary", "Podkłady mapy", panel), "layers");
-  panel.open = true;
   const selectLabel = element("label", "Podkład", panel);
   const select = element("select", "", selectLabel);
   for (const [id, { label }] of Object.entries(BASE_LAYER_OPTIONS)) {

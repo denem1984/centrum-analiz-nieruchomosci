@@ -316,3 +316,10 @@ test("punkt lokalizacji małej oraz wieloczęściowej działki leży w jej grani
     assert.deepEqual(createSearchContext(selection).point, { ...center, crs: "EPSG:4326" });
   }
 });
+
+test("powierzchnia z obrysu w stopniach jest liczona w metrach kwadratowych", () => {
+  const lon = 20, lat = 52, dLon = 0.001, dLat = 0.001;
+  const geometry = { type: "Polygon", coordinates: [[[lon, lat], [lon + dLon, lat], [lon + dLon, lat + dLat], [lon, lat + dLat], [lon, lat]]] };
+  const area = Number(parseKiegFeatureInfo("<x/>", "", geometry).area.match(/ok\. (\d+) m²/)[1]);
+  assert.ok(Math.abs(area - 7638) < 15, String(area));
+});
