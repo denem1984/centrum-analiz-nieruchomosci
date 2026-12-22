@@ -1,0 +1,94 @@
+import { asFiniteNumber, classify } from "./records.js";
+
+// Wspólna jednostka porównawcza dla gruntu zabudowanego.
+export const WALL_FACTOR = 0.8;
+
+export const BUILT_UNITS = Object.freeze({
+  none: { label: "bez jednostki porównawczej", short: "" },
+  usable: { label: "powierzchnia użytkowa", short: "pow. użytkowej" },
+  footprint: { label: "powierzchnia zabudowy", short: "pow. zabudowy" },
+  converted: { label: "powierzchnia zabudowy × kondygnacje × 0,8", short: "pow. przeliczonej" },
+});
+
+const positive = (value) => {
+  const number = asFiniteNumber(value);
+  return number > 0 ? number : null;
+};
+
+// Liczba kondygnacji wpisana ręcznie zostaje przy transakcji także po ponownym wyszukaniu.
+export function transactionKey(row) {
+  return String(row.transaction_id || row.local_id || row.id || "");
+}
+
+export function footprintArea(row) {
+  const count = asFiniteNumber(row.building_count);
+  return count > 0 && asFiniteNumber(row.building_footprint_count) === count ? positive(row.building_footprint_area) : null;
+}
+
+export function usableArea(row) {
+  return positive(row.act_buildings_area_total_m2)
+    ?? (row.building_area_complete === true ? positive(row.building_area) : null);
+}
+
+// Przy kilku budynkach jest to średnia ważona powierzchnią zabudowy.
+function sourceFloors(row, footprint) {
+  const total = row.building_estimated_area_complete === true ? positive(row.building_estimated_area) : null;
+  return total && footprint ? Math.round(total / footprint * 100) / 100 : null;
+}
+
+export function applyBuiltUnit(rows, unit, { floors = new Map(), defaultFloors = null } = {}) {
+  const result = [];
+  for (const source of rows) {
+    const row = { ...source, built_unit: unit };
+    const footprint = footprintArea(row);
+    const known = positive(floors.get(transactionKey(row))) ?? sourceFloors(row, footprint);
+    row.building_floors = known ?? (unit === "converted" ? positive(defaultFloors) : null);
+    if (unit === "none") {
+      if (row.rate_class !== "excluded") classify(row, "unconfirmed");
+      result.push(row);
+      continue;
+    }
+    const base = unit === "usable" ? usableArea(row) : footprint;
+    if (!base) continue;
+    result.push(row);
+    if (row.rate_class === "excluded") continue;
+    const price = positive(row.act_price_total_pln) ?? positive(row.price);
+    if (unit === "footprint" && row.building_floors > 1) classify(row, "excluded", "multi_storey");
+    else if (unit === "converted" && !row.building_floors) classify(row, "unconfirmed", "floors_unknown");
+    else if (!price) classify(row, "excluded", "invalid_price");
+    else {
+      const area = unit === "converted" ? base * row.building_floors * WALL_FACTOR : base;
+      classify(row, "confirmed", "", price / area, { price, area, act: true });
+    }
+  }
+  return result;
+}
+
+// Skrajne ceny (np. 1 zł) są wyłączane ze statystyk; skala logarytmiczna, bo ceny różnią się wielokrotnie.
+export function excludeExtremes(rows, value) {
+  const measured = rows.filter(row => row.rate_class !== "excluded" && value(row) > 0);
+  if (measured.length < 10) return rows;
+  const logs = measured.map(row => Math.log(value(row))).sort((a, b) => a - b);
+  const quantile = q => logs[Math.round((logs.length - 1) * q)];
+  const low = quantile(0.25), high = quantile(0.75), margin = 1.5 * (high - low);
+  for (const row of measured) {
+    const log = Math.log(value(row));
+    if (log < low - margin - 1e-9 || log > high + margin + 1e-9) {
+      classify(row, "excluded", "extreme_price");
+      row.price_m2 = row.building_price_m2 = null;
+      row.analysis_included = false;
+    }
+  }
+  return rows;
+}
+
+// Ta sama jednostka dla nieruchomości analizowanej. missing wskazuje wymagane, puste pola.
+export function subjectUnit(unit, { usable, footprint, floors }) {
+  const needed = { usable: { usable }, footprint: { footprint, floors }, converted: { footprint, floors } }[unit] ?? {};
+  const missing = Object.keys(needed).filter(key => !positive(needed[key]));
+  const multiStorey = unit === "footprint" && positive(floors) > 1;
+  if (unit === "none" || missing.length || multiStorey) return { area: null, missing, multiStorey };
+  const area = unit === "usable" ? Number(usable) : unit === "footprint" ? Number(footprint)
+    : Number(footprint) * Number(floors) * WALL_FACTOR;
+  return { area, missing, multiStorey };
+}

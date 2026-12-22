@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { applyBuiltUnit, excludeExtremes, subjectUnit } from "../app/js/modules/rcn/built-unit.js";
+import { prepareRcnRecords, reviewRcnRows } from "../app/js/modules/rcn/records.js";
+import { selectRcnRates, wordExportRecords } from "../app/js/modules/rcn/rates.js";
+
+const mode = "grunt_zabudowany";
+const base = { layer: "dzialki", is_built_land: true, price: 800_000, area: 900, date: "2026-05-01", building_count: 1 };
+const rows = prepareRcnRecords([
+  { ...base, transaction_id: "A", building_area: 160, building_area_complete: true, building_footprint_area: 100, building_footprint_count: 1 },
+  { ...base, transaction_id: "B", building_footprint_area: 125, building_footprint_count: 1 },
+  { ...base, transaction_id: "C", building_count: 2, building_footprint_area: 80, building_footprint_count: 1 },
+  { ...base, transaction_id: "D", building_footprint_area: 100, building_footprint_count: 1, ownership_share: "1/2" },
+], mode);
+const run = (unit, options) => selectRcnRates(reviewRcnRows(applyBuiltUnit(rows, unit, options), mode));
+const rates = analysis => Object.fromEntries(analysis.records.map(row => [row.transaction_id, row.comparable_rate]));
+const ids = analysis => analysis.rows.map(row => row.transaction_id).join("");
+
+test("powierzchnia użytkowa pokazuje wyłącznie transakcje, które ją podają", () => {
+  const analysis = run("usable");
+  assert.equal(ids(analysis), "A");
+  assert.deepEqual(rates(analysis), { A: 5000 });
+});
+
+test("powierzchnia zabudowy wymaga danych dla każdego budynku i jednej kondygnacji", () => {
+  assert.equal(ids(run("footprint")), "ABD");
+  assert.deepEqual(rates(run("footprint")), { A: 8000, B: 6400 });
+  const analysis = run("footprint", { floors: new Map([["A", 2]]) });
+  assert.deepEqual(rates(analysis), { B: 6400 });
+  assert.equal(analysis.rows[0].rate_reason, "multi_storey");
+});
+
+test("przelicznik mnoży powierzchnię zabudowy przez kondygnacje i 0,8", () => {
+  const empty = run("converted");
+  assert.deepEqual(rates(empty), {});
+  assert.equal(empty.rows[0].rate_reason, "floors_unknown");
+  const analysis = run("converted", { floors: new Map([["A", 2]]), defaultFloors: "1" });
+  assert.deepEqual(rates(analysis), { A: 5000, B: 8000 });
+  const [word] = wordExportRecords(analysis, true);
+  assert.equal(word.building_estimated_area, 160);
+  assert.equal(word.building_area, null);
+  assert.equal(word.building_area_basis, "estimated_footprint_floors");
+  assert.equal(word.area, 900);
+});
+
+test("brak jednostki zostawia wszystkie transakcje bez stawek", () => {
+  const analysis = run("none");
+  assert.equal(ids(analysis), "ABCD");
+  assert.equal(analysis.records.length, 0);
+  assert.equal(rows[0].built_unit, undefined);
+});
+
+test("skrajne ceny wypadają ze statystyk, a mała próba zostaje bez zmian", () => {
+  const sample = Array.from({ length: 12 }, (_, i) => ({ rate_class: "confirmed", comparable_rate: 5000 + i * 200 }));
+  const all = excludeExtremes([...sample, { rate_class: "confirmed", comparable_rate: 1 }, { rate_class: "confirmed", comparable_rate: 300_000 }], row => row.comparable_rate);
+  assert.deepEqual(all.map(row => row.rate_class === "excluded"), [...sample.map(() => false), true, true]);
+  assert.equal(excludeExtremes([{ rate_class: "confirmed", comparable_rate: 1 }], row => row.comparable_rate)[0].rate_class, "confirmed");
+});
+
+test("moja nieruchomość jest liczona w tej samej jednostce i wskazuje wymagane pola", () => {
+  assert.deepEqual(subjectUnit("none", {}), { area: null, missing: [], multiStorey: false });
+  assert.deepEqual(subjectUnit("usable", { usable: "" }).missing, ["usable"]);
+  assert.deepEqual(subjectUnit("converted", { footprint: "100" }).missing, ["floors"]);
+  assert.equal(subjectUnit("converted", { footprint: "100", floors: "2" }).area, 160);
+  assert.equal(subjectUnit("footprint", { footprint: "100", floors: "1" }).area, 100);
+  const tall = subjectUnit("footprint", { footprint: "100", floors: "2" });
+  assert.equal(tall.area, null);
+  assert.equal(tall.multiStorey, true);
+});

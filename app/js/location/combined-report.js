@@ -132,7 +132,7 @@ function transactionMap(records) {
 }
 
 export function transactionReport(location, params, stats, {
-  property, rateLabel, source, demo, fallback, limited, analysis, records = [], subjectRate, built = false,
+  property, rateLabel, source, demo, fallback, limited, analysis, records = [], subjectRate, built = false, extraFacts = [],
 }) {
   if (!location) return null;
   const gmina = location.canonicalGmina ?? location.gmina;
@@ -151,6 +151,7 @@ export function transactionReport(location, params, stats, {
     ["Daty transakcji", (params.date_from || "brak daty od") + " – " + (params.date_to || "brak daty do")],
     ["Transakcje w analizie", reportNumber(stats.count)],
   ];
+  facts.push(...extraFacts);
   const range = (min, max, unit) => Number.isFinite(min) && Number.isFinite(max)
     ? reportNumber(min) + " – " + reportNumber(max, unit) : "brak danych";
   const mean = analysis ? analysis.active.average : stats.avg_price_m2;

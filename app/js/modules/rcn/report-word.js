@@ -174,8 +174,8 @@ export function demoRcnWord({ records, stats, params, demo = true }, cfb, window
   if (records.length) {
     body.append(wordParagraph(xml, "Transakcje w analizie", "heading"));
     for (const row of records) {
-      body.append(wordParagraph(xml, [row.date, row.address || row.local_id, rateLabel(row),
-        format(row.price_m2, " zł/m²")].filter(Boolean).join(" · ")));
+      body.append(wordParagraph(xml, [row.date, row.address || row.local_id,
+        ...(row.built_unit === "none" ? [format(row.price, " zł")] : [rateLabel(row), format(row.price_m2, " zł/m²")])].filter(Boolean).join(" · ")));
     }
   }
   add(documentPath, new window.XMLSerializer().serializeToString(xml));
