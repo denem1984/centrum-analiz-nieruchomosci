@@ -28,9 +28,10 @@ function actsFile(region, fetchImpl) {
   return files.get(region);
 }
 
-// Zwraca { act, igeomap }: act to null, gdy wykaz nie zna uchwały. Nie oznacza to, że gmina nie ma planu.
+// Zwraca { act, igeomap, zones }: act to null, gdy wykaz nie zna uchwały. Nie oznacza to, że gmina nie ma planu.
+// zones oznacza, że aplikacja ma kopię stref z GML ogłoszonego razem z tą uchwałą.
 export async function pogActs(teryt, { signal, fetchImpl = globalThis.fetch } = {}) {
-  if (!/^\d{6}$/.test(teryt ?? "")) return { act: null, igeomap: false };
+  if (!/^\d{6}$/.test(teryt ?? "")) return { act: null, igeomap: false, zones: false };
   const data = await actsFile(teryt.slice(0, 2), fetchImpl);
   signal?.throwIfAborted();
   const row = data?.gminy?.[teryt];
@@ -38,7 +39,7 @@ export async function pogActs(teryt, { signal, fetchImpl = globalThis.fetch } = 
     tytul: row.t, nrUchwaly: row.nr, dataUchwaly: row.d, dataPublikacji: row.p, wejscieWZycie: row.w,
     uwagaDaty: row.uw, legalUrl: row.l, uniewaznienie: row.un ? { tytul: row.un.t, data: row.un.d, legalUrl: row.un.l, zakres: row.un.z } : undefined,
   } : null;
-  return { act, igeomap: Boolean(row?.g) };
+  return { act, igeomap: Boolean(row?.g), zones: Boolean(row?.s) };
 }
 
 // Nieważność samej części uchwały nie usuwa planu w pozostałym zakresie.

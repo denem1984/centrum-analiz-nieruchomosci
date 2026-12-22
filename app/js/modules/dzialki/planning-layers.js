@@ -10,7 +10,7 @@ import { mapPopupOptions } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
 import { parcelContainsPoint } from "./egib.js";
 import { communesAt } from "./mpzp-municipal.js";
-import { createMunicipalPogSnapshots, municipalPogAt, municipalPogStyle, onlyPublishedPog,
+import { createMunicipalPogSnapshots, municipalPogAt, municipalPogStyle,
   pogDetails, pogStatusLayer, zonesInPogBounds } from "./planning-pog.js";
 import { pogActs } from "./pog-acts.js";
 import { municipalPogInfo } from "./pog-info.js";
@@ -264,7 +264,6 @@ export function mountPlanningLayers(container, options = {}) {
 
   // Usługi gmin mają ten sam układ warstw. Adres iGeoMap znamy z rejestru usług, więc nie odpytujemy go na próbę.
   async function municipalPog(teryt, latlng, signal) {
-    if (onlyPublishedPog(planningCommune(teryt))) return null;
     const info = await municipalPogInfo(teryt, latlng, { signal, fetchImpl, loadProjection: options.loadProjection });
     return info === undefined ? emapaPog(teryt, latlng, signal) : info;
   }
@@ -363,10 +362,7 @@ export function mountPlanningLayers(container, options = {}) {
       try {
         const center = map.getCenter();
         const teryt = await municipalityAt(center, signal);
-        const snapshots = await Promise.all(current.map(entry => readSnapshot(teryt, entry.id).catch(error => {
-          if (onlyPublishedPog(teryt)) throw error;
-          return null;
-        })));
+        const snapshots = await Promise.all(current.map(entry => readSnapshot(teryt, entry.id).catch(() => undefined)));
         if (stale()) return;
         const remaining = [];
         for (const [index, entry] of current.entries()) {
@@ -403,8 +399,9 @@ export function mountPlanningLayers(container, options = {}) {
             entry.coverageText = "Uzupełnienie gminne POG aktywne";
           } else {
             clearSupplement(entry);
-            entry.coverage = "no-data";
-            entry.coverageText = versions.includes(entry) ? "Plan rysuje Rejestr Urbanistyczny" : "Brak gminnych danych dla tego statusu w środku widoku";
+            const unread = snapshots[current.indexOf(entry)] === undefined && !versions.includes(entry);
+            entry.coverage = unread ? "error" : "no-data";
+            entry.coverageText = unread ? "Nie udało się odczytać kopii stref gminy" : versions.includes(entry) ? "Plan rysuje Rejestr Urbanistyczny" : "Brak gminnych danych dla tego statusu w środku widoku";
           }
           monitor(entry);
         }
