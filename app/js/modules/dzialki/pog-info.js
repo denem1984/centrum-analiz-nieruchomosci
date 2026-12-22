@@ -4,7 +4,7 @@ import { communesAt } from "./mpzp-municipal.js";
 import { planningCommune } from "./mpzp-local-sources.js";
 import { buildDraftZoneInfoUrl, IGEOMAP_POG_BASE, parseDraftZoneInfo, planningRequest } from "./planning-services.js";
 import { createMunicipalPogSnapshots, municipalPogAt, pogDetails, pogStatusLayer } from "./planning-pog.js";
-import { cancelledText, isCancelled, pogActs, polishToday } from "./pog-acts.js";
+import { cancelledText, isCancelled, noZoneText, pogActs, polishToday } from "./pog-acts.js";
 import { loadPlanningProjection } from "./planning-projection.js";
 
 const LAYERS = "app.StrefaPlanistyczna,app.AktPlanowaniaPrzestrzennego.POG,app.ObszarUzupelnieniaZabudowy";
@@ -152,7 +152,7 @@ function planLines(label, { plan, zones, infill, actOnly, source }, draft = fals
   const cancelled = plan?.uniewaznienie;
   const lines = [(isCancelled(plan) ? "UCHWAŁA Z ROZSTRZYGNIĘCIEM O NIEWAŻNOŚCI" : label) + ": " + joined(plan?.tytul || "plan ogólny gminy", plan?.nrUchwaly && "uchwała " + plan.nrUchwaly, plan?.dataUchwaly && "z dnia " + plan.dataUchwaly)];
   if (cancelled) lines.push("UWAGA: " + cancelledText(cancelled));
-  if (plan?.wejscieWZycie) lines.push("Wejście w życie: " + joined(plan.wejscieWZycie, plan.dataPublikacji && "ogłoszenie " + plan.dataPublikacji));
+  if (plan?.wejscieWZycie) lines.push((isCancelled(plan) ? "Wejście w życie wg uchwały: " : "Wejście w życie: ") + joined(plan.wejscieWZycie, plan.dataPublikacji && "ogłoszenie " + plan.dataPublikacji));
   else if (plan && !draft) lines.push("Data wejścia w życie: źródła jej nie podały" + (plan.wersjaOd ? " (wersja danych od " + plan.wersjaOd + ")" : ""));
   if (plan?.uwagaDaty) lines.push(plan.uwagaDaty);
   if (plan?.uwagaStatusu) lines.push(plan.uwagaStatusu);
@@ -160,7 +160,7 @@ function planLines(label, { plan, zones, infill, actOnly, source }, draft = fals
     ...LIMITS.map(([key, name]) => /\d/.test(zone[key] ?? "") && name + " " + String(zone[key]).trim())));
   if (infill?.length) lines.push("Obszar uzupełnienia zabudowy: " + infill.join(", "));
   else if (infill && zones.length) lines.push("Obszar uzupełnienia zabudowy: źródło nie wskazało go w tym punkcie");
-  if (actOnly) lines.push("Strefa dla tego punktu nie jest dostępna w sprawdzonych źródłach.");
+  if (actOnly) lines.push(noZoneText(plan) ?? "Strefa dla tego punktu nie jest dostępna w sprawdzonych źródłach.");
   if (source && !actOnly) lines.push("Źródło: " + source);
   return lines;
 }

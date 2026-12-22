@@ -42,6 +42,9 @@ export async function pogActs(teryt, { signal, fetchImpl = globalThis.fetch } = 
   return { act, igeomap: Boolean(row?.g), zones: Boolean(row?.s) };
 }
 
+export const noZoneText = act => isCancelled(act) && act.uniewaznienie.zakres === "całość"
+  ? "Strefy nie podano, bo unieważniono całą uchwałę." : null;
+
 // Nieważność samej części uchwały nie usuwa planu w pozostałym zakresie.
 export const isCancelled = act => Boolean(act?.uniewaznienie && act.uniewaznienie.zakres !== "część");
 export const actLayer = (act, today = polishToday()) => !act ? null : isCancelled(act) ? "pogAdopted"

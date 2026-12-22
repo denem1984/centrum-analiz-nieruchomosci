@@ -41,7 +41,7 @@ Stan na 22.12.2026: 1167 gmin z uchwałą, w tym 41 z datą przyszłą; 3 bez da
 1. Publiczne API dzienników wojewódzkich podaje akty ze słowem kluczowym „plany ogólne”. Bierzemy uchwały o planie ogólnym, bez zmian, sprostowań i planów miejscowych.
 2. Kod gminy pochodzi z identyfikatora planu w załączonym GML, a gdy go nie ma, z tytułu uchwały. Trzy błędne lub brakujące kody poprawiono ręcznie.
 3. Data wejścia w życie pochodzi z zapisu uchwały. „Po upływie 14 dni od ogłoszenia” oznacza piętnasty dzień po ogłoszeniu. Pozostałe daty podaje Rejestr Urbanistyczny.
-4. Rozstrzygnięcia o nieważności dopasowano po numerze uchwały i województwie.
+4. Rozstrzygnięcia o nieważności dopasowano po numerze uchwały i województwie. Jest ich 76: 53 dotyczą całej uchwały, a 23 jej części. Zakres pochodzi z tytułu, a w 26 przypadkach, w których tytuł go nie podawał, z treści dokumentu.
 
 Wykaz trzeba odświeżać. Po dacie `stan` nowe uchwały widać tylko wtedy, gdy podaje je Rejestr lub usługa gminy.
 
@@ -49,10 +49,10 @@ Wykaz trzeba odświeżać. Po dacie `stan` nowe uchwały widać tylko wtedy, gdy
 
 - Dzienniki mazowiecki, opolski i warmińsko-mazurski nie udostępniły listy (błąd lub odmowa). Odmów nie omijano; uchwały z tych województw pochodzą z Rejestru, więc wykaz jest tam niepełny.
 - Dzienniki łódzki i lubuski ograniczyły liczbę zapytań. Pobieranie zatrzymano, a resztę odczytano później po jednym pliku na 25 sekund.
-- Gdy znana jest tylko uchwała (np. unieważniona w całości), aplikacja podaje daty i odnośnik oraz pisze, że strefa nie jest dostępna w sprawdzonych źródłach.
+- Gdy znana jest tylko uchwała , aplikacja podaje daty i odnośnik oraz pisze, że strefa nie jest dostępna w sprawdzonych źródłach. Przy uchwale unieważnionej w całości pisze, że z tego powodu nie podaje strefy.
 - Daty z Rejestru bywają o jeden dzień wcześniejsze niż wynika z uchwały. Pierwszeństwo ma data z wykazu; Rejestr jest pytany o akt tylko wtedy, gdy wykaz go nie zawiera.
 - Nie podłączono serwerów bez zgody na odczyt w przeglądarce (voxly, inspire-hub) ani gison, który podaje sam akt bez strefy.
-- Dopasowanie nieważności jest automatyczne. Zakres rozstrzygnięcia i późniejsze wyroki trzeba sprawdzić w dokumencie.
+- Dopasowanie nieważności jest automatyczne. Przy nieważności części planu aplikacja nie wskazuje, których stref ona dotyczy; trzeba to sprawdzić w dokumencie. Rozstrzygnięcie można zaskarżyć do sądu, więc trzeba też sprawdzać późniejsze wyroki.
 
 ## Strefy z Dziennika Urzędowego
 
@@ -60,7 +60,7 @@ Sprawdzono 599 gmin z wykazu, które nie mają usługi iGeoMap i mają uchwałę
 
 - Aplikacja ma 196 kopii (31 MB), w tym Gołdap z wcześniejszej zmiany. Ostatnio dodano 191. Przeglądarka pobiera tylko plik gminy, w której leży działka.
 - Rejestr ma pierwszeństwo. Kopia jest używana, gdy nie poda on strefy.
-- W 44 gminach strefy pominięto, bo stwierdzono nieważność uchwały w całości lub w nieustalonym zakresie. Aplikacja podaje tam uchwałę i rozstrzygnięcie.
+- W 44 gminach strefy pominięto, bo stwierdzono nieważność całej uchwały. Potwierdziła to treść wszystkich 44 rozstrzygnięć: żadna sentencja nie ogranicza nieważności do części planu. Aplikacja podaje tam uchwałę i rozstrzygnięcie. W dziennikach nie było do 22.12.2026 nowych uchwał tych gmin ani wyroków w tych sprawach.
 - Wrocław i Gdynia mają własne usługi, więc nie mają kopii. Sopot jest w Rejestrze; jego kopia to zapas.
 
 Pliki przelicza `scripts/prepare-pog-snapshot.py` na WGS84 z dokładnością do 0,000001 stopnia (do 11 cm). Skrawki stref mniejsze od tej dokładności znikają. Wykaz oznacza kopię polem `s`; test pilnuje, żeby każda kopia miała wpis i odwrotnie.
