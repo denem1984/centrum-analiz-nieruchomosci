@@ -590,4 +590,4 @@ Po wyborze jednostki zależnej od kondygnacji aplikacja uzupełnia je na bieżą
 
 ## D110 — Jedna jednostka w całym porównaniu domu
 
-Wartość każdej nieruchomości, transakcyjnej i analizowanej, dzielimy przez jej powierzchnię porównawczą ustaloną tym samym wzorem. Ekran, PDF i Word porównują ceny za m² tej jednostki, a nie ceny całych nieruchomości. „1 kondygnacja” to 100% powierzchni zabudowy. Gdy podano wartość nieruchomości analizowanej bez danych do jej powierzchni porównawczej, raport Word prosi o ich uzupełnienie.
+Wartość każdej nieruchomości, transakcyjnej i analizowanej, dzielimy przez jej powierzchnię porównawczą ustaloną tym samym wzorem. Ekran, PDF i Word porównują ceny za m² tej jednostki, a nie ceny całych nieruchomości. „1 kondygnacja” to 100% powierzchni zabudowy. Gdy podano wartość nieruchomości analizowanej bez danych do jej powierzchni porównawczej, raport Word prosi o ich uzupełnienie. Tabele grup i miejscowości w Wordzie też podają ceny za m² jednostki. Przeliczamy je tylko przy zgodnej liczebności grup.

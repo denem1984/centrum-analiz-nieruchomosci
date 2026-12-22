@@ -8,7 +8,7 @@ const VALUE = "Wartość nieruchomości analizowanej";
 
 const decimal = (value, digits, options) => value.toLocaleString("pl-PL",
   { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: "always", ...options });
-const rate = value => decimal(value, value >= 1000 ? 0 : 2) + "\u00a0zł/m²";
+export const rate = value => decimal(value, value >= 1000 ? 0 : 2) + "\u00a0zł/m²";
 const signed = (value, digits) => decimal(value, digits, { signDisplay: "exceptZero" }) + "%";
 const area = value => value.toLocaleString("pl-PL", { maximumFractionDigits: 2 });
 
@@ -79,10 +79,10 @@ export function subjectFacts({ unit, unitArea, own, formula }) {
   ];
 }
 
-const children = (node, name) => Array.from(node.children).filter(child => child.localName === name);
-const textOf = node => node.textContent.trim();
+export const children = (node, name) => Array.from(node.children).filter(child => child.localName === name);
+export const textOf = node => node.textContent.trim();
 
-function write(node, text) {
+export function write(node, text) {
   Array.from(node.getElementsByTagNameNS(word, "t")).forEach((run, index) => { run.textContent = index ? "" : text; });
 }
 

@@ -4,6 +4,7 @@ import { priceSeries } from "../app/js/modules/rcn/price-chart.js";
 import { wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { subjectLocationRequest, withSubjectDistance } from "../app/js/modules/rcn/report-word-location.js";
 import { mapPixel } from "../app/js/modules/rcn/report-word-map-marker.js";
+import { groupTextEditor, unitGroups } from "../app/js/modules/rcn/report-word-groups.js";
 import { compareSubject, subjectFacts, subjectRow, subjectTextEditor } from "../app/js/modules/rcn/report-word-subject.js";
 import { priceChartText, reportTextEditor } from "../app/js/modules/rcn/report-word-text.js";
 
@@ -94,6 +95,37 @@ test("Word dzieli wartość nieruchomości analizowanej przez jednostkę porówn
   assert.deepEqual([footprint.own, footprint.formula], [7500, ""]);
   assert.match(subjectTextEditor(footprint)("Wartość nieruchomości analizowanej (1 zł) jest wyższa od mediany cen o 1%."), /jest równa medianie transakcji\.$/);
   for (const missing of [{ unit: "none" }, { value: null }, { unitArea: null }, { rates: [] }]) assert.equal(compareSubject({ ...input, ...missing }), null);
+});
+
+test("tabele grup w Wordzie podają ceny za m² jednostki", () => {
+  const sale = (price_m2, area, building_count, building_types, market, city) => ({ price_m2, area, building_count, building_types, market, city });
+  const records = [
+    sale(4000, 999, 1, "mieszkalny", "rynekWtorny", "Testowo"), sale(6000, 500, "2", "mieszkalny, gospodarczy", "rynekWtorny", "Testowo"),
+    sale(8000, 1000, 5, "mieszkalny", "rynekPierwotny", "Testowo"), sale(9000, 3000, 0, "", "", ""),
+  ];
+  const groups = rows => unitGroups(records, rows.map(([name, count]) => ({ name, count })));
+  const area = groups([["do 1 000 m² (przedział gruntu analizowanego)", 2], ["1 000–3 000 m²", 1], ["3 000–10 000 m²", 1]]);
+  assert.equal(area.key, "area");
+  assert.deepEqual(area.rows.map(row => [row.average, row.median]), [[5000, 5000], [8000, 8000], [9000, 9000]]);
+  assert.equal(groups([["1 budynek", 1], ["2 budynki", 1], ["3 i więcej budynków", 1]]).key, "buildings");
+  assert.deepEqual(groups([["Mieszkalny", 2], ["Pozostałe zestawy", 1]]).rows.map(row => row.average), [6000, 6000]);
+  assert.equal(groups([["Testowo", 3]]).key, "place");
+  // Inna liczebność niż w tabeli zostawia ją bez zmian.
+  assert.equal(groups([["1 budynek", 2], ["2 budynki", 1]]), null);
+  assert.equal(groups([]), null);
+
+  const types = groups([["Mieszkalny", 2], ["Mieszkalny, gospodarczy", 1]]).rows, market = groups([["Rynek pierwotny", 1], ["Rynek wtórny", 2]]).rows;
+  const edit = groupTextEditor(records, { types: types.map((row, i) => ({ ...row, average: i ? 7000 : 6500 })), market });
+  assert.equal(spaces(edit("Najczęstszy zestaw to: Mieszkalny (50% zbioru). Najwyższą średnią cenę transakcji odnotowano dla zestawu „Mieszkalny” (900 000 zł), najniższą dla „X” (1 zł).")),
+    "Najczęstszy zestaw to: Mieszkalny (50% zbioru). Najwyższą średnią cenę za m² odnotowano dla zestawu „Mieszkalny, gospodarczy” (7 000 zł/m²), najniższą dla „Mieszkalny” (6 500 zł/m²).");
+  assert.equal(spaces(edit("Wyższą średnią cenę transakcji odnotowano dla kategorii „Rynek wtórny” (2 zł), niższą dla „Rynek pierwotny” (1 zł).")),
+    "Wyższą średnią cenę za m² odnotowano dla kategorii „Rynek pierwotny” (8 000 zł/m²), niższą dla „Rynek wtórny” (5 000 zł/m²).");
+  const all = "Wszystkie transakcje dotyczą kategorii „Rynek wtórny”.";
+  assert.equal(groupTextEditor(records, { market: [{ name: "Rynek wtórny", count: 2 }] })(all), "Rodzaj rynku podano dla 2 z 4 transakcji.");
+  assert.equal(groupTextEditor(records, { market: [{ name: "Rynek wtórny", count: 4 }] })(all), all);
+  const towns = [...records.slice(0, 3), ...records.slice(0, 3).map(row => ({ ...row, city: "Próbna", price_m2: row.price_m2 * 1.5 }))];
+  assert.equal(spaces(groupTextEditor(towns, { place: [] })("Wśród miejscowości z co najmniej trzema transakcjami najwyższą średnią cenę transakcji odnotowano w miejscowości A (1 zł), najniższą w miejscowości B (1 zł); różnica wynosi 9%, co świadczy o zróżnicowaniu.")),
+    "Wśród miejscowości z co najmniej trzema transakcjami najwyższą średnią cenę za m² odnotowano w miejscowości Próbna (9 000 zł/m²), najniższą w miejscowości Testowo (6 000 zł/m²); różnica wynosi 50%.");
 });
 
 test("opis lokalizacji w Wordzie nie powtarza udogodnień", () => {
