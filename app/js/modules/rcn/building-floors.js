@@ -5,7 +5,8 @@ import { footprintArea } from "./built-unit.js";
 // Kondygnacje budynków z transakcji: działka → budynki z ewidencji → liczba z ewidencji albo z BDOT10k.
 const BUILDINGS_URL = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/EGIB/WFS/UslugaZbiorcza";
 const TOPO_URL = "https://mapy.geoportal.gov.pl/wss/service/pub/guest/kompozycja_BDOT10k_WMS/MapServer/WMSServer";
-const TOPO_LAYERS = "BudMJ,BudMW,BudGo";
+// Domy, budynki gospodarcze, usługowe i produkcyjne.
+const TOPO_LAYERS = "BudMJ,BudMW,BudGo,BudU,BudP1,BudP2";
 const TIMEOUT_MS = 15_000;
 
 const withParams = (url, params) => url + "?" + new URLSearchParams(params);
@@ -46,7 +47,7 @@ function buildingsUrl(geometries) {
 function floorsUrl([east, north]) {
   const box = [north - 5, east - 5, north + 5, east + 5].map(value => value.toFixed(2)).join(",");
   return withParams(TOPO_URL, { SERVICE: "WMS", VERSION: "1.3.0", REQUEST: "GetFeatureInfo", LAYERS: TOPO_LAYERS,
-    QUERY_LAYERS: TOPO_LAYERS, STYLES: ",,", CRS: "EPSG:2180", BBOX: box, WIDTH: "101", HEIGHT: "101", I: "50", J: "50",
+    QUERY_LAYERS: TOPO_LAYERS, STYLES: ",".repeat(TOPO_LAYERS.split(",").length - 1), CRS: "EPSG:2180", BBOX: box, WIDTH: "101", HEIGHT: "101", I: "50", J: "50",
     FORMAT: "image/png", INFO_FORMAT: "text/html" });
 }
 
@@ -82,6 +83,22 @@ export function parseTopoFloors(html) {
 // Małe garaże i budynki gospodarcze nie mają własnego wpisu w BDOT10k.
 const isOutbuilding = ({ type, area }) => ["t", "i", "g", "s"].includes(type) && area < 100;
 
+// Budynki transakcji: stojące na działce, a gdy powierzchnia się nie zgadza, także zachodzące na nią od sąsiada.
+// Dobieramy je tylko wtedy, gdy dokładnie jeden zestaw ma liczbę budynków i powierzchnię z transakcji.
+export function matchBuildings(buildings, parcels, expected, amount) {
+  const inside = ([x, y]) => parcels.some(parcel => parcelContainsPoint(parcel, { lng: x, lat: y }));
+  const total = list => list.reduce((sum, { area }) => sum + area, 0);
+  const placed = buildings.map(building => ({ ...building, point: interiorPoint(building.geometry) })).filter(({ point }) => point);
+  const own = placed.filter(({ point }) => inside(point));
+  if (own.length && Math.abs(total(own) - expected) <= Math.max(1, expected * 0.01)) return own;
+  const shared = placed.filter(({ point, geometry }) => !inside(point) && geometry.coordinates.some(([ring]) =>
+    ring.some(([x, y]) => inside([x + (point[0] - x) * 0.1, y + (point[1] - y) * 0.1]))));
+  if (!shared.length || shared.length > 8) return null;
+  const sets = Array.from({ length: 2 ** shared.length - 1 }, (_, i) => [...own, ...shared.filter((_, bit) => (i + 1) >> bit & 1)])
+    .filter(list => list.length === amount && Math.abs(total(list) - expected) <= 0.5);
+  return sets.length === 1 ? sets[0] : null;
+}
+
 // Zwraca null, gdy źródła nie podają liczby lub budynki nie zgadzają się z transakcją. Błąd usługi zgłasza wyjątkiem.
 export async function transactionFloors(row, { fetchImpl = globalThis.fetch, signal } = {}) {
   const expected = footprintArea(row);
@@ -90,11 +107,9 @@ export async function transactionFloors(row, { fetchImpl = globalThis.fetch, sig
   const options = { fetchImpl, signal };
   const parcels = (await Promise.all(urls.map(url => read(url, options)))).map(parcelGeometry).filter(Boolean);
   if (!parcels.length) return null;
-  const buildings = parseBuildings(await read(buildingsUrl(parcels), options))
-    .map(building => ({ ...building, point: interiorPoint(building.geometry) }))
-    .filter(({ point }) => point && parcels.some(parcel => parcelContainsPoint(parcel, { lng: point[0], lat: point[1] })));
+  const buildings = matchBuildings(parseBuildings(await read(buildingsUrl(parcels), options)), parcels, expected, Number(row.building_count));
+  if (!buildings) return null;
   const area = buildings.reduce((sum, building) => sum + building.area, 0);
-  if (!buildings.length || Math.abs(area - expected) > Math.max(1, expected * 0.01)) return null;
   const floors = await Promise.all(buildings.map(async building => building.floors
     ?? (isOutbuilding(building) ? 1 : parseTopoFloors(await read(floorsUrl(building.point), options)))));
   if (floors.some(value => !value)) return null;
