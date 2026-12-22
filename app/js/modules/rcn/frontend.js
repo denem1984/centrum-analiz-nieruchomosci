@@ -2636,6 +2636,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const { caption, trend } = priceChartText(series, { unit, homes });
     return {
       kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0,
+      similarity: Number(displayedReportParams().subject_area) > 0,
       chart: { caption, image: chartImage(Chart, config, root.ownerDocument) },
     };
   }

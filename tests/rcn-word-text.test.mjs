@@ -60,4 +60,7 @@ test("grunt zabudowany nazywa wybraną jednostkę, a bez niej nie wspomina o cen
   for (const text of [indicator, "Średnia cena łączna / m² budynków (pomocniczo)", "Wskaźnik pomocniczy – liczba transakcji",
     "Rozkład cen jednostkowych pozwala ocenić, czy zbiór jest skupiony."]) assert.equal(none(text), "");
   assert.equal(none("3. Wskaźnik pomocniczy i przebieg cen"), "3. Przebieg cen");
+  const weights = "Wagi podobieństwa zastosowane przy ocenie transakcji porównawczych: powierzchnia - 50%.";
+  assert.equal(none(weights), weights);
+  assert.equal(reportTextEditor({ kind: "built", unit: "none", trend: "", count: 598, similarity: false })(weights), "");
 });
