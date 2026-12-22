@@ -30,7 +30,7 @@ export function buildRuActsUrl(planId) {
 }
 
 // „PL.ZIPPZP.10_998877-POG_2POG_20260924T081834” to wersja planu „2POG” ze zbioru „PL.ZIPPZP.10/998877-POG”.
-const planKey = planId => /_(\d{6}-POG)_(.+)_\d{8}T\d+$/.exec(planId ?? "")?.slice(1).join("/");
+export const planKey = planId => /_(\d{6}-POG)_(.+)_\d{8}T\d+$/.exec(planId ?? "")?.slice(1).join("/");
 
 // Zbiór gminy może zawierać dokumenty kilku planów, więc odnośnik do innego planu wyklucza dokument.
 export function parseRuActs(xml, planId) {
@@ -67,7 +67,25 @@ export function parseRuActs(xml, planId) {
   return { ...Object.fromEntries(Object.entries(act ?? {}).filter(([, value]) => value)), ...(cancelled.length ? { uniewaznienie: cancelled.at(-1) } : {}) };
 }
 
+// Rejestr oddaje najwyżej 10 obiektów naraz. Bez kompletu można by przeoczyć rozstrzygnięcie o nieważności.
+export async function readRuPages(url, options, maxPages = 8) {
+  const pages = [];
+  for (let read = 0; pages.length < maxPages;) {
+    const xml = await planningRequest(url + (read ? "&STARTINDEX=" + read : ""), { ...options, format: "text" });
+    const head = /<wfs:FeatureCollection\b[^>]*>/.exec(xml)?.[0];
+    if (!head) throw new Error("Nieprawidłowa odpowiedź usługi WFS.");
+    const count = name => Number(new RegExp("\\b" + name + '="(\\d+)"').exec(head)?.[1]);
+    pages.push(xml);
+    read += count("numberReturned");
+    if (!Number.isFinite(read)) throw new Error("Usługa WFS nie podała liczby obiektów.");
+    if (read >= count("numberMatched")) return pages;
+    // Gdy porcji byłoby za dużo, nie pobieramy na próżno.
+    if (count("numberMatched") > count("numberReturned") * maxPages) break;
+  }
+  throw new Error("Nie pobrano wszystkich obiektów z usługi WFS.");
+}
+
 export async function ruAct(planId, options) {
   const url = buildRuActsUrl(planId);
-  return url ? parseRuActs(await planningRequest(url, { ...options, format: "text" }), planId) : null;
+  return url ? parseRuActs((await readRuPages(url, options)).join("\n"), planId) : null;
 }

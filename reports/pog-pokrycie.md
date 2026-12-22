@@ -45,6 +45,26 @@ Skutki:
 
 Ministerstwo zapowiadało, że dane w Rejestrze mogą być niepełne do 30.11.2026 ([komunikat](https://www.gov.pl/web/zagospodarowanieprzestrzenne/rejestr-urbanistyczny-uruchomiony)). Nie ma pewności, kiedy trafią do niego wszystkie plany.
 
+## Wszystkie strefy na działce
+
+Raport PDF wymienia każdą strefę planu ogólnego na działce i jej przybliżony udział w powierzchni. Tak samo podaje obszar uzupełnienia zabudowy. Okienko na mapie nadal opisuje kliknięty punkt.
+
+| Źródło granic | Żądanie |
+| --- | --- |
+| Rejestr Urbanistyczny | GET WFS 2.0.0 `app-pog:StrefaPlanistyczna` i `app-pog:ObszarUzupelnieniaZabudowy`, BBOX działki, EPSG:2180, GML; porcje po 10 obiektów, najwyżej 8 porcji, po kolei |
+| iGeoMap | GET WFS 2.0.0 `ms:app.StrefaPlanistyczna` i `ms:app.ObszarUzupelnieniaZabudowy`, BBOX, EPSG:2180, GML |
+| Wrocław | GET ArcGIS REST `app_pog_wroclaw/MapServer/32` i `/34`, zasięg w EPSG:2180, JSON |
+
+Stary front nie miał odpowiednika tych żądań. EPSG:2180 jest potrzebny, bo Rejestr zaokrągla współrzędne geograficzne do 0,0001 stopnia, czyli do około 11 m.
+
+- Udział powstaje z porównania granic na 400 liniach przecinających działkę. Wynik jest przybliżony.
+- Strefy poniżej 1% działki są wymienione osobno jako styk. Mogą wynikać z niedokładności granic. Udziały poniżej 0,05% są pomijane.
+- Strefy sąsiedniej gminy, innego statusu i zakończonych wersji nie są brane pod uwagę.
+- Długa działka, na przykład drogowa, może mieć w swoim zasięgu ponad 80 stref z Rejestru. Aplikacja nie pobiera ich wtedy, żeby nie obciążać serwera.
+- Gdy granic nie da się pobrać w całości, raport podaje strefę z jednego punktu i tak ją oznacza, a aplikacja pokazuje uwagę. Dotyczy to też projektów z GUGiK oraz usług Gdyni i e-mapy.
+
+Ten sam limit 10 obiektów dotyczy dokumentów Rejestru. Aplikacja czyta teraz wszystkie porcje, żeby nie przeoczyć rozstrzygnięcia o nieważności.
+
 ## Ograniczenia
 
 - Rejestr odpowiadał 22.12.2026 nawet po 11 sekundach. Aplikacja czeka na niego do 20 sekund, wcześniej 8,5.
@@ -55,8 +75,8 @@ Ministerstwo zapowiadało, że dane w Rejestrze mogą być niepełne do 30.11.20
 
 ## Odbiór
 
-Próba ręczna: wybierz działkę 060315_5.0008.467 (Rejowiec), włącz „Plan ogólny gminy – obowiązujący”, kliknij mapę i pobierz PDF. Opis powinien zawierać strefę 4SO, datę 2026-09-15 i źródło „Usługa gminy (iGeoMap)”.
+Próba ręczna: wybierz działkę 060315_5.0008.467 (Rejowiec), włącz „Plan ogólny gminy – obowiązujący”, kliknij mapę i pobierz PDF. Opis powinien zawierać strefy 4SO (ok. 72% działki) i 6SU (ok. 28%), datę 2026-09-15 i źródło „Usługa gminy (iGeoMap)”.
 
 ## Obraz mapy w PDF
 
-Serwery map mają na odpowiedź łącznie 30 s zamiast 12 s, bo pierwsze pobranie widoku bywa wolne. Granice narysowane przez aplikację nie zależą od tego limitu.
+Serwery map mają na odpowiedź łącznie 30 s zamiast 12 s, bo pierwsze pobranie widoku bywa wolne. Granice narysowane przez aplikację nie zależą od tego limitu. Wczytany rysunek planu trafia do PDF także wtedy, gdy jego pojawianie się na ekranie jeszcze trwa.

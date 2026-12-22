@@ -53,7 +53,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
       : api.egib(id, { signal, mapGeometry: geometry }).catch(() => null)),
     position ? loadMpzp(position, id, { signal, fetchImpl }).catch(() => ({ incomplete: true }))
       : { incomplete: true },
-    position ? readPog(position, id, { signal, fetchImpl }).then(pogReport).catch(() => null) : null,
+    position ? readPog(position, id, { signal, fetchImpl, geometry }).then(pogReport).catch(() => null) : null,
   ]);
   signal?.throwIfAborted();
   onEgib?.(egib);
