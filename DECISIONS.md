@@ -511,3 +511,7 @@ Dla Krakowa, Żor, Tychów, Piekar Śląskich i Sosnowca Centrum pokazuje mapę 
 ## D90 — Dodatkowe źródła planów miejscowych
 
 Gdy usługa krajowa nie podaje planu, Centrum czyta źródła miast i platform gminnych. Dane z serwerów bez CORS przekazuje usługa Działki z zamkniętą listą pięciu miast i 328 gmin. Odmów dostępu nie omijamy. Źródeł, które nie wskazują aktualnego planu, nie podłączamy. [Pomiar i wyniki](reports/mpzp-pokrycie.md).
+
+## D91 — Plany ogólne spoza Rejestru i daty wejścia w życie
+
+Gdy Rejestr Urbanistyczny nie podaje planu ogólnego, Centrum czyta usługę gminy (iGeoMap, Wrocław, Gdynia), a uchwałę i daty bierze z wykazu ułożonego z dzienników wojewódzkich i Rejestru. O tym, czy plan obowiązuje, decyduje data wejścia w życie. Plan uchwalony i projekt są zawsze opisane osobno. Nieważność części planu daje ostrzeżenie, ale nie ukrywa planu. [Pomiar i wyniki](reports/pog-pokrycie.md).

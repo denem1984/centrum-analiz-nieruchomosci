@@ -26,3 +26,5 @@ Kopia Gołdapi obejmuje 2 593 strefy całej gminy, bez geometrii działek i dany
 Ręcznie otwórz Analizę działki, rozwiń Planowanie przestrzenne i włącz status odpowiadający dacie wejścia planu w życie. Kliknij wewnątrz strefy i sprawdź jej symbol, datę oraz źródło. Automatyczny scenariusz uruchom poleceniem node scripts/browser-smoke.mjs --headed --planning-layers --offline-planning --task pog-statusy.
 
 Przy aktualizacji kopii przelicz oficjalny GML skryptem scripts/prepare-pog-snapshot.py z zainstalowanym pyproj i porównaj źródło oraz daty w planning-pog.js.
+
+Pokrycie pozostałych gmin, daty i dodatkowe źródła opisuje [późniejszy raport](pog-pokrycie.md).

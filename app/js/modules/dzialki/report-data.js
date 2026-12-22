@@ -4,6 +4,7 @@ import { parseKiegFeatureInfo, readKiegParcelId, interiorPoint, parcelContainsPo
 import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRows } from "../../location/property-verification.js";
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
+import { loadPogReport, pogReport } from "./pog-info.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { withBialystokGroup } from "./bialystok-group.js";
 import { cityOwnership } from "./city-ownership.js";
@@ -28,7 +29,7 @@ const POG_SYMBOLS = [
   ["SK", "komunikacyjna"],
 ];
 
-export async function collectReportParcel({ selection, point, addressPoint, signal, onEgib, fetchImpl = globalThis.fetch }) {
+export async function collectReportParcel({ selection, point, addressPoint, signal, onEgib, fetchImpl = globalThis.fetch, readPog = loadPogReport }) {
   const api = createSearchApi({ fetchImpl, timeoutMs: 20000, retries: 0 });
   let id = selection?.parcel?.id;
   let xml;
@@ -47,11 +48,12 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const names = resolveParcelAdministrativeNames(found ?? { id }, {});
   const center = geometry ? interiorPoint(geometry) : null;
   const position = point ?? (center ? { lat: center[1], lng: center[0] } : null);
-  const [egib, planning] = await Promise.all([
+  const [egib, planning, general] = await Promise.all([
     selection?.egib ?? (xml ? withBialystokGroup(parseKiegFeatureInfo(xml, id), id, geometry, { signal, fetchImpl })
       : api.egib(id, { signal, mapGeometry: geometry }).catch(() => null)),
     position ? loadMpzp(position, id, { signal, fetchImpl }).catch(() => ({ incomplete: true }))
       : { incomplete: true },
+    position ? readPog(position, id, { signal, fetchImpl }).then(pogReport).catch(() => null) : null,
   ]);
   signal?.throwIfAborted();
   onEgib?.(egib);
@@ -71,6 +73,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   if (planning.incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");
   else if (!plan.some(Boolean)) notices.push("Źródła nie zwróciły szczegółów planu miejscowego. Sprawdź jego rysunek na mapie.");
   else if (!(planning.plans ?? []).some(item => item?.zone) && !zones?.length) notices.push("Źródła podały plan miejscowy, ale nie przeznaczenie terenu. Sprawdź rysunek planu na mapie.");
+  notices.push(...(general?.notices ?? ["Nie udało się sprawdzić planu ogólnego."]));
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates ?? [];
   const recordedArea = egib?.area && egib.area !== "brak danych" ? egib.area : "";
   const approximateArea = recordedArea ? 0 : polygons.reduce((total, polygon) => total + polygon.reduce((area, ring, i) => {
@@ -92,6 +95,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
       ["Grupa rejestrowa", [egib?.group, egib?.groupDescription].filter(Boolean).join(" - ")],
       ["Klasoużytki", egib?.classUse?.map(item => [item.code, item.description].filter(Boolean).join(" - ")).join(", ")],
       ["Zagospodarowanie (MPZP)", plan.filter(Boolean).join("\n")],
+      ["Plan ogólny gminy (POG)", general?.text],
     ],
   };
 }

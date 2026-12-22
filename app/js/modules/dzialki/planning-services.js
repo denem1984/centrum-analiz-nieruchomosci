@@ -8,7 +8,9 @@ export const MPZP_WMS = "https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracja
 export const POG_RU_WMS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-pog/ows";
 const MPZP_RU_WMS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-mpzp/ows";
 export const POG_GUGIK_WMS = "https://mapy.geoportal.gov.pl/wss/ext/ProjektowanePlanyOgolneGmin";
+export const POG_RU_WFS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/app-pog/wfs";
 export const EMAPA_POG_BASE = "https://wms.e-mapa.net/cgi-bin/pog/";
+export const IGEOMAP_POG_BASE = "https://pog.igeomap.pl/cgi-bin/pog/";
 export const PLANNING_LAYERS = Object.freeze({
   mpzp: { label: "MPZP – plany miejscowe", url: MPZP_WMS, layers: "plany,raster,wektor-str,wektor-lzb,wektor-pow,wektor-lin,wektor-pkt,granice", version: "1.1.1", styles: "", crs: "EPSG3857", opacity: 0.6, tileSize: 1024 },
   buildingLines: { label: "Linie zabudowy w MPZP (w tym nieprzekraczalne)", url: MPZP_WMS, layers: "wektor-lzb", version: "1.3.0", styles: "default", crs: "EPSG3857", opacity: 0.95, tileSize: 256 },
@@ -57,7 +59,7 @@ export function buildRuPlanInfoUrl(kind, latlng, layerId = "pogAdopted") {
   const isPog = kind === "pog";
   const status = POG_RU_STATUSES[layerId];
   if (isPog && !Object.hasOwn(POG_RU_STATUSES, layerId)) throw new TypeError("Nieznany status planu ogólnego.");
-  const layers = isPog ? [PLANNING_LAYERS[layerId].layers, ...RU_POG_ZONES.map(code => "APP.POG." + code + "." + status)].join(",")
+  const layers = isPog ? [PLANNING_LAYERS[layerId].layers, ...[...RU_POG_ZONES, "ObszarUzupelnieniaZabudowy"].map(code => "APP.POG." + code + "." + status)].join(",")
     : "APP.MPZP." + RU_ADOPTED;
   // WMS 1.3.0 with EPSG:4326 uses latitude followed by longitude.
   const bbox = [lat - RU_PLAN_INFO_RADIUS, lng - RU_PLAN_INFO_RADIUS, lat + RU_PLAN_INFO_RADIUS, lng + RU_PLAN_INFO_RADIUS];
@@ -71,10 +73,11 @@ export function buildRuPlanInfoUrl(kind, latlng, layerId = "pogAdopted") {
 export async function loadRuPlanInfo(kind, latlng, options) {
   const data = await planningRequest(buildRuPlanInfoUrl(kind, latlng, options?.layerId), options);
   if (data?.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowa odpowiedź Rejestru Urbanistycznego.");
-  const plans = [], zones = [];
+  const plans = [], zones = [], infill = [];
   for (const { properties: fields } of data.features) {
     const href = fields?.["Link do Rejestru Urbanistycznego"];
-    if (kind === "pog" && fields?.Oznaczenie) {
+    if (kind === "pog" && /OUZ$/.test(fields?.Oznaczenie)) infill.push(fields.Oznaczenie);
+    else if (kind === "pog" && fields?.Oznaczenie) {
       zones.push({
         oznaczenie: fields.Oznaczenie, nazwa: fields.Nazwa,
         profilPodstawowy: fields["Profil podstawowy"], profilDodatkowy: fields["Profil dodatkowy"],
@@ -85,7 +88,7 @@ export async function loadRuPlanInfo(kind, latlng, options) {
       });
     } else if (fields?.["Tytuł"]) {
       const date = fields["Wersja obowiązuje od"];
-      const details = kind === "pog" ? { wersjaOd: date, wejscieWZycie: fields["Data wejścia w życie"],
+      const details = kind === "pog" ? { id: fields.Identyfikator, wersjaOd: date, wejscieWZycie: fields["Data wejścia w życie"],
         nrUchwaly: fields["Numer uchwały"] ?? fields["Nr uchwały"], dataUchwaly: fields["Data uchwały"],
         dataPublikacji: fields["Data publikacji"] } : { obowiazujeOd: date };
       plans.push({ tytul: fields["Tytuł"], status: fields.Status, ...details,
@@ -94,7 +97,7 @@ export async function loadRuPlanInfo(kind, latlng, options) {
       throw new Error("Nie rozpoznano danych aktu planowania przestrzennego.");
     }
   }
-  return { plans, plan: plans[0] ?? null, zones };
+  return { plans, plan: plans[0] ?? null, zones, infill };
 }
 
 export function buildMpzpInfoUrl(latlng, teryt = null) {

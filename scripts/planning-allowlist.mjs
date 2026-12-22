@@ -1,5 +1,6 @@
 import { PLANNING_LAYERS, EMAPA_POG_BASE, nationalInfoUrl, buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl,
   buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, POG_RU_STATUSES, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
+import { buildCityPogUrl, buildIgeomapPogUrl, CITY_POG } from "../app/js/modules/dzialki/pog-info.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
 import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registryUrl, registeredMapUrl, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 
@@ -86,6 +87,15 @@ export function isAllowedPlanningRequest(raw, method) {
       const point = { lat: (bbox[0] + bbox[2]) / 2, lng: (bbox[1] + bbox[3]) / 2 };
       return kind === "mpzp" ? url.href === buildRuPlanInfoUrl(kind, point)
         : Object.keys(POG_RU_STATUSES).some(id => url.href === buildRuPlanInfoUrl(kind, point, id));
+    }
+    if (url.origin === "https://pog.igeomap.pl" && params.get("REQUEST") === "GetFeatureInfo") {
+      const box = (params.get("BBOX") ?? "").split(",").map(Number);
+      return box.length === 4 && box.every(Number.isFinite) && url.href === buildIgeomapPogUrl(url.pathname.slice(-6), [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]);
+    }
+    const city = Object.values(CITY_POG).find(item => item.endpoint === url.origin + url.pathname);
+    if (city && params.get("REQUEST") === "GetFeatureInfo") {
+      const box = (params.get("BBOX") ?? "").split(",").map(Number);
+      return box.length === 4 && box.every(Number.isFinite) && url.href === buildCityPogUrl(city, { lat: (box[0] + box[2]) / 2, lng: (box[1] + box[3]) / 2 });
     }
     if (url.origin === "https://wms.e-mapa.net" && /^\/cgi-bin\/pog\/\d{6}$/.test(url.pathname)) {
       const teryt = url.pathname.slice(-6);

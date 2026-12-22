@@ -50,7 +50,8 @@ test("GetFeatureInfo Rejestru Urbanistycznego wybiera środek w EPSG:4326 i tylk
     + "%2CAPP.POG.SZ.PrawnieWiazacyLubRealizowany%2CAPP.POG.SU.PrawnieWiazacyLubRealizowany%2CAPP.POG.SH.PrawnieWiazacyLubRealizowany"
     + "%2CAPP.POG.SP.PrawnieWiazacyLubRealizowany%2CAPP.POG.SR.PrawnieWiazacyLubRealizowany%2CAPP.POG.SI.PrawnieWiazacyLubRealizowany"
     + "%2CAPP.POG.SN.PrawnieWiazacyLubRealizowany%2CAPP.POG.SC.PrawnieWiazacyLubRealizowany%2CAPP.POG.SG.PrawnieWiazacyLubRealizowany"
-    + "%2CAPP.POG.SO.PrawnieWiazacyLubRealizowany%2CAPP.POG.SK.PrawnieWiazacyLubRealizowany";
+    + "%2CAPP.POG.SO.PrawnieWiazacyLubRealizowany%2CAPP.POG.SK.PrawnieWiazacyLubRealizowany"
+    + "%2CAPP.POG.ObszarUzupelnieniaZabudowy.PrawnieWiazacyLubRealizowany";
   for (const [id, status] of [["pogPending", "WTrakciePrzyjmowania"], ["pogDraftRu", "WOpracowaniu"]]) {
     const expected = pogLayers.replaceAll("PrawnieWiazacyLubRealizowany", status);
     assert.equal(buildRuPlanInfoUrl("pog", event, id), RU + prefix + expected + "&QUERY_LAYERS=" + expected + suffix);

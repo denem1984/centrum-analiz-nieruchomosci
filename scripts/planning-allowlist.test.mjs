@@ -4,6 +4,7 @@ import { isAllowedPlanningRequest } from "./planning-allowlist.mjs";
 import { isAllowedBrowserRequest } from "./browser-smoke.mjs";
 import { buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl, buildEmapaCapabilitiesUrl,
   buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl } from "../app/js/modules/dzialki/planning-services.js";
+import { buildCityPogUrl, buildIgeomapPogUrl, CITY_POG } from "../app/js/modules/dzialki/pog-info.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
 import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registeredMapUrl, registryUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 
@@ -22,6 +23,7 @@ test("allowlista planowania dopuszcza wyłącznie używane URL-e GET i wymaga sc
     buildDraftZoneInfoUrl({bbox:[1,2,3,4],size:{x:1000,y:800},pixel:{x:500,y:400}}),
     buildRuPlanInfoUrl("mpzp", { lat: 53.123456789, lng: 20.987654321 }),
     ...["pogAdopted", "pogPending", "pogDraftRu"].map(id => buildRuPlanInfoUrl("pog", { lat: 53.123456789, lng: 20.987654321 }, id)),
+    buildIgeomapPogUrl("998877", [500000, 600000]), ...Object.values(CITY_POG).map(city => buildCityPogUrl(city, { lat: 54.5, lng: 18.5 })),
     ...Object.values(PLANNING_LEGEND_URLS),
     "https://wms.e-mapa.net/cgi-bin/pog/998877?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=app.StrefaPlanistyczna%2Capp.StrefaPlanistyczna-etykiety&STYLES=%2C&SRS=EPSG:2180&BBOX=345609.86,571593.31,348650.86,574627.37&WIDTH=265&HEIGHT=264&FORMAT=image/png&TRANSPARENT=TRUE",
   ];
