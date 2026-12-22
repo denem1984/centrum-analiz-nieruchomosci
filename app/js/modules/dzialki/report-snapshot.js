@@ -326,8 +326,12 @@ export async function captureReportMap(mapNode, signal) {
   else if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
   if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
   const visiblePlanningLayers = coverage.visibleLayers();
+  const ownership = {
+    city: items.find(item => item.node?.dataset.ownershipCity)?.node.dataset.ownershipCity ?? null,
+    parcels: items.some(item => item.kind === "svg" && item.planningLayer === "ownership"),
+  };
   const slopeStep = visiblePlanningLayers.includes("slope")
     ? items.find(item => item.planningLayer === "slope")?.slopeStep : null;
   return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"),
-    attributions, notices, visiblePlanningLayers, countyOwnershipOmitted, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
+    attributions, notices, visiblePlanningLayers, countyOwnershipOmitted, ownership, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
 }

@@ -226,7 +226,7 @@ export function mountPlanningLayers(container, options = {}) {
     const xml = await planningRequest(buildMapClickFeatureInfoUrl(latlng), { fetchImpl, signal, format: "text" });
     const match = xml.match(/<Attribute\b[^>]*\bName\s*=\s*["']Identyfikator działki["'][^>]*>([\s\S]*?)<\/Attribute\s*>/i);
     const id = match?.[1]?.replace(/^<!\[CDATA\[|\]\]>$/g, "").trim();
-    return /^\d{6}_\d\.\d{4}\.[0-9A-Za-z./-]{1,32}$/.test(id ?? "") ? id : null;
+    return /^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?[0-9A-Za-z./-]{1,32}$/.test(id ?? "") ? id : null;
   }
   async function hasCapabilities(teryt, signal) {
     if (capabilities.has(teryt)) return capabilities.get(teryt);

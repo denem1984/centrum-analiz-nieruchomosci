@@ -3,6 +3,7 @@ import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { planningRequest } from "./planning-services.js";
 import { mountRasterMonitor } from "./raster-monitor.js";
 import { wrosipCovers, WROSIP_OWNERSHIP, WROSIP_OWNERSHIP_CLASS, WROSIP_OWNERSHIP_LEGEND } from "./wrosip.js";
+import { belongsToCity, cityOwnershipAvailable, cityOwnershipForFeatures, createCityOwnershipLayer } from "./city-ownership.js";
 import { createParcelPanes } from "../../location/map-view.js";
 import { THEMATIC_LAYERS, THEMATIC_LEGENDS, OWNERSHIP_LEGEND, ownershipStyle, KIUT_LEGEND,
   buildOwnershipUrl, enrichOwnership, fillBialystokOwnership, buildRwdzInfoUrl, hasOwnershipGroup, parseRwdz } from "./thematic-services.js";
@@ -198,11 +199,26 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
       { ...options, sourceLabel: "WroSIP, mapa powiatu" });
   }
 
+  function showCityOwnership(entry, city, neighbours) {
+    entry.legend.hidden = !neighbours.length;
+    entry.cityLegend?.remove();
+    entry.cityLegend = element(document, "div", undefined, "dzialki-thematic-color-legend");
+    entry.cityLegend.append(element(document, "strong", "Mapa własności - " + city.name));
+    colorLegend(entry.cityLegend, city.legend);
+    if (city.legendNote) entry.cityLegend.append(element(document, "p", city.legendNote, "dzialki-help"));
+    entry.container.append(entry.cityLegend);
+    if (neighbours.length) ownershipLayer = L.geoJSON({ type: "FeatureCollection", features: neighbours },
+      { pane: "dzialki-ownership-pane", interactive: false, style: ownershipStyle }).addTo(map);
+    entry.monitor = mountRasterMonitor(map, createCityOwnershipLayer(L, city), entry.status, entry.retry,
+      { ...options, sourceLabel: "Mapa miejska: " + city.name });
+  }
+
   function clearOwnership() {
     const entry = entries.get("ownership");
     entry.monitor?.cleanup();
     entry.monitor = null;
     if (entry.countyLegend) entry.countyLegend.hidden = true;
+    entry.cityLegend?.remove(); entry.cityLegend = null;
     entry.legend.hidden = !enabled().ownership;
     if (ownershipLayer && map?.hasLayer(ownershipLayer)) map.removeLayer(ownershipLayer);
     ownershipLayer = null;
@@ -229,6 +245,16 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
         if (nationalFeatures.length && nationalFeatures.every(feature => wrosipCovers(feature.properties?.id_dzialki)
             && !hasOwnershipGroup(feature) && !cache.has(feature.properties?.id_dzialki))) {
           showCountyOwnership(entry);
+          return;
+        }
+        const cityMap = cityOwnershipForFeatures(nationalFeatures, map.getZoom());
+        if (cityMap && !nationalFeatures.some(feature => belongsToCity(cityMap, feature) && hasOwnershipGroup(feature))
+            && await cityOwnershipAvailable(cityMap, { fetchImpl, signal: controller.signal })) {
+          if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
+          const neighbours = nationalFeatures.filter(feature => !belongsToCity(cityMap, feature));
+          showCityOwnership(entry, cityMap, neighbours);
+          await enrichOwnership(neighbours, { fetchImpl, signal: controller.signal, cache });
+          if (!disposed && generation === ownershipGeneration) ownershipLayer?.setStyle?.(ownershipStyle);
           return;
         }
         const city = await fillBialystokOwnership(nationalFeatures, bounds, { fetchImpl, signal: controller.signal }).catch(() => {

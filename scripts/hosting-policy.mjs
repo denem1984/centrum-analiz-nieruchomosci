@@ -44,7 +44,7 @@ export function hostingPolicy({ municipalHttps = true } = {}) {
     "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
     ["connect-src 'self'", ...api, ...fixedMaps, "https://nominatim.openstreetmap.org",
       "https://ryzyko.ios.gov.pl", ...arbitraryMunicipalHosts].join(" "),
-    ["img-src 'self' data: blob:", ...fixedMaps].join(" "),
+    ["img-src 'self' data: blob:", BACKENDS.Dzialki.baseUrl, ...fixedMaps].join(" "),
     "font-src 'self'", "object-src 'none'", "base-uri 'none'",
     "frame-src 'self' https://serwis.wrosip.pl", "frame-ancestors 'none'", "form-action 'self'", "worker-src 'self' blob:",
   ].join("; ");

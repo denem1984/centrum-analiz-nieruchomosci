@@ -353,7 +353,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       }
       const reasons = [...new Set([...map.notices, ...notices])];
       snapshots.push({ ...map, notices: reasons, layers: reportMapLayers(state, map),
-        legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers, map.slopeStep) });
+        legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers, map.slopeStep, map.ownership) });
       return reasons.length
         ? { message: "Dodano widok mapy. " + reasons[0], state: "warning" }
         : { message: "Dodano widok mapy do raportu." };

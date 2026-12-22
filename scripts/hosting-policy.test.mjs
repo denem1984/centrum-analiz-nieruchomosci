@@ -18,6 +18,7 @@ test("CSP ogranicza skrypty, ramki i obrazy, zachowuje dynamiczny WMS jako fetch
   assert.deepEqual(rules["frame-ancestors"], ["'none'"]);
   assert.deepEqual(rules["frame-src"], ["'self'", "https://serwis.wrosip.pl"]);
   assert.ok(rules["img-src"].includes("https://serwis.wrosip.pl"));
+  assert.ok(rules["img-src"].includes(BACKENDS.Dzialki.baseUrl), "obrazy miejskich map własności");
   assert.ok(Object.values(BACKENDS).every(backend => rules["connect-src"].includes(backend.baseUrl)));
   assert.ok(rules["connect-src"].includes("https:"));
   assert.ok(!directives({ municipalHttps: false })["connect-src"].includes("https:"));
