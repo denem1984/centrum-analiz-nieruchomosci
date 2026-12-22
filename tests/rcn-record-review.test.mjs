@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { prepareRcnRecords, recordKey, reviewRcnRows } from "../app/js/modules/rcn/records.js";
+import { prepareRcnRecords, recordKey, reviewRcnRows, skipKey } from "../app/js/modules/rcn/records.js";
 import { rcnSample, qualificationFacts, selectRcnRates, wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "../app/js/modules/rcn/report-xlsx.js";
 import { omitWordTemplateNotices } from "../app/js/modules/rcn/report-word.js";
@@ -249,4 +249,16 @@ test("skoroszyt ma wspólne liczebności, medianę, oznaczenie klas i zamrożone
     const xml = new TextDecoder().decode(xlsx.CFB.find(zip, "/xl/worksheets/sheet1.xml").content);
     assert.match(xml, /state="frozen"/);
   }
+});
+
+test("pominięta transakcja ma ten sam klucz po ponownym pobraniu", () => {
+  const fetchKeys = rows => prepareRcnRecords(rows, "lokale").map(skipKey);
+  const flat = { transaction_id: "akt-1", id: "parquet:1", local_id: "a", price: 500000, area: 50 };
+  const [first, neighbour] = fetchKeys([flat, { ...flat, id: "parquet:2" }]);
+  assert.equal(fetchKeys([{ ...flat, local_id: "a, b" }])[0], first);
+  assert.notEqual(neighbour, first);
+  // Bez numerów w rejestrze nie da się rozpoznać transakcji, więc nie wolno pominąć przypadkowej.
+  const [unknown, other] = fetchKeys([{ price: 500000 }, { price: 500000 }]);
+  assert.notEqual(unknown, other);
+  assert.notEqual(fetchKeys([{ price: 500000 }])[0], unknown);
 });
