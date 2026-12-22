@@ -118,6 +118,26 @@ test("grunt zabudowany korzysta wyłącznie z potwierdzonej pełnej powierzchni 
   assert.equal(exported.building_price_m2, 4000);
 });
 
+test("cena całego aktu nie jest ceną jednego mieszkania", () => {
+  const flat = (act, id, area, more) => ({ ...sourceFlat, transaction_id: act, local_id: id, price: 800_000, area,
+    price_m2: 800_000 / area, price_source: "tran_cena_brutto", ...more });
+  const shared = { ...contract({ count: 2, area: 100, price: 800_000 }), price_m2: 8000 };
+  const without = (reason, scope) => ({ act_components_complete: true, transaction_scope_complete: true, act_premises_count: 2,
+    act_has_mixed_components: scope === "mixed", act_price_scope: scope, act_price_total_pln: 800_000, unit_price_basis: "unconfirmed",
+    act_rate_price_pln: null, act_rate_area_m2: null, act_rate_status: "excluded", act_rate_reason: reason, price_m2: null });
+  const rows = review([
+    flat("WSPÓLNA", "1", 40, shared), flat("WSPÓLNA", "2", 60, shared),
+    flat("GARAŻ", "3", 50, without("mixed_act", "mixed")),
+    flat("CZĘŚĆ", "4", 50, without("inconsistent_inventory", "unknown")),
+    { ...sourceFlat, transaction_id: "CZĘŚĆ", local_id: "5" },
+    flat("JEDEN", "6", 80),
+  ]);
+  assert.deepEqual(rows.map(row => row.comparable_rate), [8000, null, null, null, 8000, 10_000]);
+  assert.deepEqual(rows.map(row => row.rate_reason),
+    ["", "repeated_component", "mixed_act", "inconsistent_inventory", "", "transaction_price"]);
+  assert.equal(selectRcnRates(rows, true).active.count, 3);
+});
+
 test("kilka działek lub lokali w tym samym akcie liczy się raz, również po filtrze", () => {
   for (const [mode, base, price, area, expected] of [
     ["lokale", sourceFlat, 480_000, 120, 4000],

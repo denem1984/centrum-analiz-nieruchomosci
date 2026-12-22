@@ -971,8 +971,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (shared && $("layer").value === "lokale" && $("whole_place").checked) p.delete("street");
     // Filtry modułów gruntowych wysyłamy tylko w ich module.
     const landMode = $("land_record_mode")?.value || "";
+    // Grunty: jeden akt to jedna pozycja. Lokale: cena całego aktu nie udaje ceny jednego mieszkania.
+    p.set("act_mode", "true");
     if ($("layer")?.value === "dzialki") {
-      p.set("act_mode", "true"); // jeden akt to jedna pozycja
       if (landMode === "unbuilt_land" && $("land_use")?.value) p.set("land_use", $("land_use").value);
       if (landMode === "unbuilt_land" && $("plan_use")?.value) p.set("plan_use", $("plan_use").value);
       if (landMode === "built_land" && $("building_type")?.value) p.set("building_type", $("building_type").value);
@@ -1114,7 +1115,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const subjectDiffToEstimated = (subjectValue != null && referenceValue) ? subjectValue - referenceValue : null;
     const subjectDiffToEstimatedPct = (subjectDiffToEstimated != null && referenceValue) ? subjectDiffToEstimated / referenceValue * 100 : null;
 
-    const areas = records.map(r => asFiniteNumber(builtLand ? r.act_parcels_area_total_m2 ?? r.area : r.rate_area)).filter(v => v != null && v > 0);
+    const areas = records.map(r => asFiniteNumber(builtLand ? r.act_parcels_area_total_m2 ?? r.area : r.layer === "lokale" ? r.area : r.rate_area)).filter(v => v != null && v > 0);
     const areaExtrema = sample.count >= 3 ? rateExtrema(areas) : { min: null, max: null };
     const unitAreas = records.map(r => asFiniteNumber(r.rate_area)).filter(v => v > 0);
     const medianTransactionValue = sample.count >= 3 ? medianOf(prices) : null;
