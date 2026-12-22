@@ -12,6 +12,8 @@ const snapshots = [];
 let unitChoice = { key: null, checked: false };
 let draftLocation;
 
+export const parcelReportSize = () => ({ parcels: parcels.length, snapshots: snapshots.length });
+
 export function setParcelReportLocation(key) {
   if (draftLocation === key) return;
   draftLocation = key;
@@ -211,17 +213,22 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     return parcel && { ...parcel, addressContext: parcel.matchesAddress ? encodeContext(location).encoded : null };
   }
 
+  // Ponowny odczyt w czasie awarii źródła nie zastępuje danych, które już są w raporcie.
   function storeEntry(entry) {
     const existing = parcels.findIndex(item => item.id === entry.id);
-    if (existing >= 0) parcels[existing] = entry;
-    else parcels.push(entry);
+    if (existing < 0) parcels.push(entry);
+    else if (entry.missing?.some(part => !parcels[existing].missing?.includes(part))) return false;
+    else parcels[existing] = entry;
+    return true;
   }
 
   function addParcel(input) {
     return run("Pobieranie danych działki do raportu…", async () => {
       const parcel = await readEntry(input, lifetime.signal);
       if (!parcel) return { message: "Nie znaleziono działki w tym miejscu.", state: "warning" };
-      storeEntry(parcel);
+      if (!storeEntry(parcel)) {
+        return { message: "Część źródeł nie odpowiedziała. W raporcie zostały poprzednie dane działki " + parcel.id + ".", state: "warning" };
+      }
       return {
         message: "Działka " + parcel.id + " jest na liście raportu." + (parcel.notices?.length ? " " + parcel.notices[0] : ""),
         state: parcel.notices?.length ? "warning" : "success",
@@ -233,7 +240,8 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     const result = await run("Pobieranie działek z listy…", async () => {
       const batchSignal = AbortSignal.any([lifetime.signal, signal]);
       const results = [];
-      const existing = new Set(parcels.map(parcel => parcel.id));
+      const listed = new Set(parcels.map(parcel => parcel.id));
+      const existing = new Set(parcels.filter(parcel => !parcel.missing?.length).map(parcel => parcel.id));
       onProgress(0);
       // Bound the number of simultaneous parcel and enrichment requests.
       const batchSize = 3;
@@ -248,7 +256,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
               selection,
               onEgib: egib => { selection = { ...selection, egib, egibState: egib ? "ready" : "error" }; },
             }, batchSignal);
-            if (parcel?.id === entry.id) return { id: entry.id, state: "added", selection, parcel };
+            if (parcel?.id === entry.id) return { id: entry.id, state: listed.has(entry.id) ? "existing" : "added", selection, parcel };
           } catch {
             batchSignal.throwIfAborted();
           }

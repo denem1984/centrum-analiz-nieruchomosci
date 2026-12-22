@@ -42,10 +42,10 @@ export function parseIgeomapPog(html) {
   return { plan: plans[0] ?? null, zones, infill };
 }
 
-export async function igeomapPog(teryt, latlng, { signal, fetchImpl, loadProjection = loadPlanningProjection }) {
+export async function igeomapPog(teryt, latlng, { signal, fetchImpl, retryDelay, loadProjection = loadPlanningProjection }) {
   const project = await loadProjection();
   signal?.throwIfAborted();
-  const html = await planningRequest(buildIgeomapPogUrl(teryt, project([latlng.lng, latlng.lat])), { signal, fetchImpl, format: "text" })
+  const html = await planningRequest(buildIgeomapPogUrl(teryt, project([latlng.lng, latlng.lat])), { signal, fetchImpl, retryDelay, format: "text" })
     .catch(error => { if (error.status === 404) return ""; throw error; });
   const data = parseIgeomapPog(html);
   if (!data.plan && !data.zones.length) return null;
@@ -96,19 +96,19 @@ export function parseCityPog(xml, name) {
   return { plan, zones, infill };
 }
 
-async function cityPog(source, latlng, { signal, fetchImpl }) {
-  const data = parseCityPog(await planningRequest(buildCityPogUrl(source, latlng), { signal, fetchImpl, format: "text" }), source.name);
+async function cityPog(source, latlng, { signal, fetchImpl, retryDelay }) {
+  const data = parseCityPog(await planningRequest(buildCityPogUrl(source, latlng), { signal, fetchImpl, retryDelay, format: "text" }), source.name);
   if (!data.plan && !data.zones.length) return null;
   return { ...data, layerId: pogStatusLayer(data.plan?.status), source: "Usługa miasta – " + source.name, city: source };
 }
 
 const registries = new WeakMap();
 // Państwowy spis usług (EZiUDP) mówi, czy plan gminy udostępnia iGeoMap. Odpowiedź jest wspólna dla mapy, okienka i raportu.
-function igeomapListed(code, fetchImpl = globalThis.fetch) {
+function igeomapListed(code, fetchImpl = globalThis.fetch, retryDelay) {
   if (!registries.has(fetchImpl)) registries.set(fetchImpl, new Map());
   const cache = registries.get(fetchImpl);
   if (!cache.has(code)) {
-    const job = planningRequest(registryUrl(code, "POG"), { fetchImpl }).then(({ data }) => {
+    const job = planningRequest(registryUrl(code, "POG"), { fetchImpl, retryDelay }).then(({ data }) => {
       if (!Array.isArray(data)) throw new Error("Nieprawidłowa odpowiedź spisu usług.");
       return data.some(row => row.teryt?.split("_")[0] === code && /POG/.test(row.zbior ?? "")
         && row.uslugi?.przegladania?.some(address => String(address).includes(new URL(IGEOMAP_POG_BASE).host + new URL(IGEOMAP_POG_BASE).pathname + code)));
@@ -123,7 +123,7 @@ function igeomapListed(code, fetchImpl = globalThis.fetch) {
 export async function municipalPogInfo(teryt, latlng, options) {
   const code = planningCommune(teryt);
   if (Object.hasOwn(CITY_POG, code)) return cityPog(CITY_POG[code], latlng, options);
-  const listed = await igeomapListed(code, options.fetchImpl);
+  const listed = await igeomapListed(code, options.fetchImpl, options.retryDelay);
   options.signal?.throwIfAborted();
   return listed ? igeomapPog(code, latlng, options) : undefined;
 }
@@ -134,9 +134,9 @@ export function draftZoneUrlAt({ lat, lng }) {
 }
 
 // Trzy statusy są zbierane osobno, żeby projekt nigdy nie wyglądał jak plan obowiązujący.
-export async function loadPogReport(latlng, parcelId, { signal, fetchImpl = globalThis.fetch, loadProjection, DOMParser = globalThis.DOMParser, geometry } = {}) {
+export async function loadPogReport(latlng, parcelId, { signal, fetchImpl = globalThis.fetch, loadProjection, DOMParser = globalThis.DOMParser, geometry, retryDelay = 3000 } = {}) {
   signal ??= new AbortController().signal;
-  const options = { signal, fetchImpl };
+  const options = { signal, fetchImpl, retryDelay };
   let teryt = /^\d{6}_/.test(parcelId ?? "") ? planningCommune(parcelId.slice(0, 6)) : null;
   if (!teryt) {
     const codes = await communesAt({ x: latlng.lng, y: latlng.lat }, 4326, url => planningRequest(url, options)).catch(() => { signal.throwIfAborted(); return []; });
@@ -214,7 +214,7 @@ export function pogReport(data, today = polishToday()) {
     ...planLines("PROJEKT – nie obowiązuje", data.draft, true)];
   for (const zone of data.draftZones) lines.push("PROJEKT – nie obowiązuje: " + [zone.Oznaczenie || zone.Symbol, zone.Nazwa].filter(Boolean).join(" – ") + " · " + ONE_POINT + " · Źródło: GUGiK");
   const notices = [];
-  if (data.unchecked) notices.push("Nie udało się sprawdzić, czy gmina ma uchwalony plan ogólny. Usuń działkę z listy i dodaj ją ponownie za chwilę.");
+  if (data.unchecked) notices.push("Nie udało się sprawdzić, czy gmina ma uchwalony plan ogólny. Dodaj tę działkę jeszcze raz za chwilę. Reszta raportu zostanie bez zmian.");
   else if (data.incomplete) notices.push("Część informacji o planie ogólnym jest niedostępna.");
   else if (!lines.length) notices.push("Sprawdzone źródła nie podały planu ogólnego dla tej działki. Nie oznacza to, że gmina go nie ma.");
   else if (lines[0].startsWith("PROJEKT")) notices.push("Źródła podały tylko projekt planu ogólnego. Gmina mogła już uchwalić plan, ale jeszcze go nie udostępnić. Sprawdź dziennik urzędowy.");
@@ -224,5 +224,5 @@ export function pogReport(data, today = polishToday()) {
   } else if (shown.some(item => !item.wholeInfill)) {
     notices.push("Obszar uzupełnienia zabudowy odczytano tylko w jednym punkcie działki.");
   }
-  return { text: lines.join("\n"), notices };
+  return { text: lines.join("\n"), notices, incomplete: Boolean(data.incomplete) };
 }

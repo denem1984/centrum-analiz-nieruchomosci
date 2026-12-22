@@ -10,10 +10,10 @@ export function pogStatusLayer(value) {
 }
 
 // Dopisuje uchwałę, datę wejścia w życie i nieważność. Rejestr podaje w opisie punktu tylko datę wersji danych.
-export async function withAct(result, layerId, { signal, fetchImpl, today = polishToday() }) {
+export async function withAct(result, layerId, { signal, fetchImpl, retryDelay, today = polishToday() }) {
   if (!["pogAdopted", "pogPending"].includes(layerId) || !result.plan) return result;
   let failed = false;
-  const found = result.plan.id ? await ruAct(result.plan.id, { signal, fetchImpl }).catch(() => { signal?.throwIfAborted(); failed = true; return null; }) : null;
+  const found = result.plan.id ? await ruAct(result.plan.id, { signal, fetchImpl, retryDelay }).catch(() => { signal?.throwIfAborted(); failed = true; return null; }) : null;
   const plan = { ...result.plan, ...found };
   if (layerId === "pogPending" && plan.wejscieWZycie && plan.wejscieWZycie <= today) {
     plan.uwagaStatusu = "Według uchwały plan już wszedł w życie, a źródło nadal podaje status „w trakcie przyjmowania”.";
@@ -23,13 +23,13 @@ export async function withAct(result, layerId, { signal, fetchImpl, today = poli
 }
 
 // Najpierw Rejestr Urbanistyczny, a gdy nie ma w nim strefy, usługa gminy.
-export async function pogDetails(layerId, point, { signal, fetchImpl, municipal }) {
+export async function pogDetails(layerId, point, { signal, fetchImpl, municipal, retryDelay }) {
   signal.throwIfAborted();
-  const national = await loadRuPlanInfo("pog", point, { signal, fetchImpl, layerId })
+  const national = await loadRuPlanInfo("pog", point, { signal, fetchImpl, layerId, retryDelay })
     .then(data => ({ ...data, ...(data.zones.length || data.plan ? { source: "Rejestr Urbanistyczny", service: "ru" } : {}) }))
     .catch(error => { signal.throwIfAborted(); return { error }; });
   signal.throwIfAborted();
-  const read = result => withAct(result, layerId, { signal, fetchImpl });
+  const read = result => withAct(result, layerId, { signal, fetchImpl, retryDelay });
   if (national.zones?.length) return read(national);
   let municipalFailed = false;
   const local = await Promise.resolve().then(municipal).catch(() => { signal.throwIfAborted(); municipalFailed = true; return null; });

@@ -8,7 +8,7 @@ import { createFakeLeaflet, FakeTileLayer } from "./helpers/fake-leaflet.mjs";
 import { resetDzialkiState, updateDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { mountPlanningLayers } from "../app/js/modules/dzialki/planning-layers.js";
 import { buildMpzpInfoUrl, buildDzinfoUrl, buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl,
-  buildPlanningGetMapUrl, buildMpzpMapInfoLink, buildRuPlanInfoUrl, loadMpzp, safePlanningHref, parseDraftZoneInfo } from "../app/js/modules/dzialki/planning-services.js";
+  buildPlanningGetMapUrl, buildMpzpMapInfoLink, buildRuPlanInfoUrl, loadMpzp, planningRequest, safePlanningHref, parseDraftZoneInfo } from "../app/js/modules/dzialki/planning-services.js";
 import { emapaTileRequest, createEmapaLayer, PROJ4_INTEGRITY } from "../app/js/modules/dzialki/planning-projection.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "../app/js/modules/dzialki/planning-popup.js";
 
@@ -309,4 +309,37 @@ test("parser HTML usuwa zasoby przed parsowaniem i odrzuca wyjątek WMS", () => 
   assert.deepEqual(parseDraftZoneInfo('<img src="https://example.org/x"><script>bad()</script><p>bez danych</p>', Parser), []);
   assert.doesNotMatch(parsed, /img|script|https/);
   assert.throws(() => parseDraftZoneInfo("<ServiceException>error</ServiceException>", Parser));
+});
+
+test("zapytanie jest ponawiane raz, bez odmów i anulowanych, a po drugiej awarii serwer dostaje przerwę", async () => {
+  const url = "https://example.org/usluga";
+  const server = (...answers) => {
+    const fetchImpl = async () => { fetchImpl.calls += 1; const answer = answers.shift(); if (answer instanceof Error) throw answer; return answer; };
+    fetchImpl.calls = 0;
+    return fetchImpl;
+  };
+  const down = () => new Response(null, { status: 503 });
+  for (const failure of [down(), new TypeError("zerwane połączenie"), new Response("PNG")]) {
+    const fetchImpl = server(failure, Response.json({ ok: true }));
+    assert.deepEqual(await planningRequest(url, { fetchImpl, retryDelay: 0 }), { ok: true });
+    assert.equal(fetchImpl.calls, 2);
+  }
+  for (const status of [403, 404, 429]) {
+    const refused = server(new Response(null, { status }));
+    await assert.rejects(planningRequest(url, { fetchImpl: refused, retryDelay: 0 }));
+    assert.equal(refused.calls, 1, "odmowa " + status);
+  }
+  const single = server(down());
+  await assert.rejects(planningRequest(url, { fetchImpl: single }));
+  assert.equal(single.calls, 1, "bez zgody wywołującego nie ma ponowienia");
+  const broken = server(down(), down(), down(), down());
+  await assert.rejects(planningRequest(url, { fetchImpl: broken, retryDelay: 0 }));
+  await assert.rejects(planningRequest(url, { fetchImpl: broken, retryDelay: 0 }));
+  assert.equal(broken.calls, 3);
+  const controller = new AbortController();
+  const cancelled = server(down(), down());
+  const pending = planningRequest(url, { fetchImpl: cancelled, retryDelay: 20, signal: controller.signal });
+  controller.abort();
+  await assert.rejects(pending);
+  assert.equal(cancelled.calls, 1);
 });

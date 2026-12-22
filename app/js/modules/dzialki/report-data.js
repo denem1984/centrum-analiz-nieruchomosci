@@ -84,6 +84,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   return {
     id,
     notices,
+    missing: [!egib && "egib", planning.incomplete && "mpzp", (!general || general.incomplete) && "pog"].filter(Boolean),
     matchesAddress: Boolean(addressPoint && parcelContainsPoint(geometry, addressPoint)),
     fields: [
       ["Województwo", selection?.voivodeshipName || names.voivodeshipName],

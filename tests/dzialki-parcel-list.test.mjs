@@ -92,3 +92,40 @@ test("PDF obsługuje pełny identyfikator z arkuszem i nie pobiera ponownie zapi
   assert.equal(buildEgibGeometryUrl(sheet),
     "https://uldk.gugik.gov.pl/?request=GetParcelById&id=998878_5.0002.AR_2.34%2F5&result=id%2Cgeom_wkt&srid=2180");
 });
+
+test("ponowne dodanie działki uzupełnia braki, ale nie zastępuje dobrych danych i nie rusza reszty raportu", async () => {
+  const { document } = createFakeDom();
+  const reads = [], exports = [];
+  let version = 0, gaps = ["pog"];
+  const pdf = mountParcelPdf(document.body, {
+    getMapNode: () => null,
+    async readParcel({ id, selection }) {
+      id ??= selection.parcel.id;
+      reads.push(id);
+      return { id, notices: [], missing: gaps, fields: [["Odczyt", ++version]] };
+    },
+    async download(parcels) { exports.push(parcels.map(parcel => [parcel.id, parcel.fields[0][1]])); },
+  });
+  const saved = async () => {
+    document.getElementById("dzialki-pdf-save").click();
+    await new Promise(resolve => setImmediate(resolve));
+    return exports.at(-1);
+  };
+  const options = { signal: new AbortController().signal, resolve: async ({ id }) => ({ parcel: { id }, geometry: smallParcel }), select: () => true, onProgress() {} };
+  try {
+    await pdf.addParcel({ id: first });
+    gaps = [];
+    await pdf.addParcel({ id: sheet });
+    assert.deepEqual((await pdf.addParcelList(parseParcelList(first + " " + sheet).valid, options)).map(item => item.state), ["existing", "existing"]);
+    assert.deepEqual(reads, [first, sheet, first], "z listy odczytywana jest tylko działka z brakami");
+    assert.deepEqual(await saved(), [[first, 3], [sheet, 2]]);
+    gaps = ["mpzp"];
+    const outcome = await pdf.addParcel({ id: first });
+    assert.equal(outcome.state, "warning");
+    assert.match(outcome.message, /zostały poprzednie dane/);
+    assert.deepEqual(await saved(), [[first, 3], [sheet, 2]]);
+  } finally {
+    document.getElementById("dzialki-pdf-clear").click();
+    pdf.cleanup();
+  }
+});
