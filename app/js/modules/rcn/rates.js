@@ -40,6 +40,12 @@ export function selectRcnRates(rows, includeTentative = false) {
     active: includeTentative ? withTentative : main };
 }
 
+// Tyle transakcji trafia do statystyk: przy samych cenach liczy się cena, przy jednostce stawka.
+export function statisticsCount(rows, unit, includeTentative = false) {
+  return unit === "none" ? rows.filter(row => row.rate_class !== "excluded" && asFiniteNumber(row.price) > 0).length
+    : selectRcnRates(rows, includeTentative).records.length;
+}
+
 export function qualificationFacts(analysis) {
   const { counts, main, withTentative, active } = analysis;
   const rows = Object.entries(counts).map(([key, count]) => [RATE_CLASSES[key], count]);
