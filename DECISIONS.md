@@ -575,3 +575,7 @@ Gdy w Start wybrano działkę lub adres, Centrum wysyła do raportu Word odległ
 ## D106 — „Pomiń” zostaje po ponownym wyszukaniu
 
 Transakcje ręcznie pominięte w Analizie RCN zostają pominięte po ponownym wyszukaniu, zmianie rodzaju nieruchomości i powrocie z innej zakładki. Przywraca je odznaczenie, „Wyczyść” albo odświeżenie strony. Transakcję rozpoznaje numer transakcji razem z numerem wpisu. Nietypowe powierzchnie działek właściciel wyklucza ręcznie, więc aplikacja ich nie odrzuca. Przycisk „Pominięte” przy tabeli pokazuje same pominięte pozycje. Podgląd zmienia tylko tabelę na ekranie, bez wpływu na statystyki i raporty.
+
+## D107 — Tabela domów bez jednostki porównawczej
+
+Dopóki nie wybrano jednostki porównawczej, tabela gruntów zabudowanych nie pokazuje kolumn „Cena/m²”, „Pow. porównawcza m²” i „Kondygnacje”. Po wyborze jednostki kolumny wracają.
