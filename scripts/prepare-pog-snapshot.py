@@ -1,4 +1,7 @@
-"""Convert official GML plan zones into a gzipped GeoJSON fallback (requires pyproj)."""
+"""Convert official GML plan zones into the compact gzipped copy read by planning-pog.js (requires pyproj).
+
+Format: {"v": 1, "q": units per degree, "p": [zone profiles], "f": [[properties, polygons]], "i": [[infill name, polygons]]}.
+Rings are flat lists of integer steps; the first pair is the absolute position."""
 import argparse
 import gzip
 import json
@@ -88,6 +91,46 @@ def build(source, teryt):
     return {"type": "FeatureCollection", "features": features, "infill": infill}
 
 
+def compact(data, scale=1_000_000):
+    profiles = {}
+
+    def steps(ring):
+        flat, last = [], (0, 0)
+        for index, (lng, lat) in enumerate(ring):
+            point = (round(lng * scale), round(lat * scale))
+            if index and point == last:
+                continue
+            flat += [point[0] - last[0], point[1] - last[1]]
+            last = point
+        return flat
+
+    def shape(item):
+        polygons = [[steps(ring) for ring in polygon] for polygon in item["geometry"]["coordinates"]]
+        # A ring needs four points; slivers below the coordinate precision disappear.
+        polygons = [[ring for ring in polygon if len(ring) >= 8] for polygon in polygons if len(polygon[0]) >= 8]
+        return polygons
+
+    def properties(item):
+        result = dict(item["properties"])
+        for key in ("profilPodstawowy", "profilDodatkowy"):
+            if key in result:
+                result[key] = profiles.setdefault(result[key], len(profiles))
+        return result
+
+    zones = [[properties(item), shape(item)] for item in data["features"]]
+    result = {"v": 1, "q": scale, "p": list(profiles), "f": [zone for zone in zones if zone[1]]}
+    if "infill" in data:
+        result["i"] = [[item["oznaczenie"], shape(item)] for item in data["infill"]]
+    return result
+
+
+def write(data, output):
+    raw = json.dumps(compact(data), ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
+    return output.stat().st_size
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("gml", type=Path)
@@ -97,10 +140,8 @@ def main():
     if not re.fullmatch(r"\d{6}", args.teryt):
         parser.error("Expected the six-digit municipality code")
     data = build(args.gml, args.teryt)
-    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_bytes(gzip.compress(raw, mtime=0))
-    print(f"{len(data['features'])} zones, {len(data['infill'])} infill areas, {len(raw)} bytes uncompressed")
+    size = write(data, args.output)
+    print(f"{len(data['features'])} zones, {len(data['infill'])} infill areas, {size} bytes")
 
 
 if __name__ == "__main__":

@@ -99,11 +99,13 @@ async function cityPog(source, latlng, { signal, fetchImpl }) {
   return { ...data, layerId: pogStatusLayer(data.plan?.status), source: "Usługa miasta – " + source.name, city: source };
 }
 
-// Usługa gminy znana z rejestru usług. undefined oznacza, że gmina takiej usługi nie ma.
+// Usługa gminy znana z rejestru usług. undefined oznacza, że trzeba jeszcze zapytać e-mapę,
+// a null, że usługa nie ma planu albo jego strefy są już w kopii GML.
 export async function municipalPogInfo(teryt, latlng, options) {
   const code = planningCommune(teryt);
   if (Object.hasOwn(CITY_POG, code)) return cityPog(CITY_POG[code], latlng, options);
-  const { igeomap } = await pogActs(code, options).catch(() => { options.signal?.throwIfAborted(); return { igeomap: false }; });
+  const { igeomap, zones } = await pogActs(code, options).catch(() => { options.signal?.throwIfAborted(); return {}; });
+  if (zones) return null;
   return igeomap ? igeomapPog(code, latlng, options) : undefined;
 }
 

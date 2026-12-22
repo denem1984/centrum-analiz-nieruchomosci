@@ -515,3 +515,7 @@ Gdy usługa krajowa nie podaje planu, Centrum czyta źródła miast i platform g
 ## D91 — Plany ogólne spoza Rejestru i daty wejścia w życie
 
 Gdy Rejestr Urbanistyczny nie podaje planu ogólnego, Centrum czyta usługę gminy (iGeoMap, Wrocław, Gdynia), a uchwałę i daty bierze z wykazu ułożonego z dzienników wojewódzkich i Rejestru. O tym, czy plan obowiązuje, decyduje data wejścia w życie. Plan uchwalony i projekt są zawsze opisane osobno. Nieważność części planu daje ostrzeżenie, ale nie ukrywa planu. [Pomiar i wyniki](reports/pog-pokrycie.md).
+
+## D92 — Kopie stref planu ogólnego z dzienników urzędowych
+
+Gdy Rejestr Urbanistyczny i usługa gminy nie podają stref uchwalonego planu, Centrum używa kopii przeliczonej z GML ogłoszonego z uchwałą. Kopie są w repozytorium w zwartym zapisie, bo dzienniki nie udostępniają stref punktowo, a pełne pliki mają po kilka megabajtów. Stref z uchwał unieważnionych w całości lub w nieustalonym zakresie nie pokazujemy. [Zakres i kontrola](reports/pog-pokrycie.md).

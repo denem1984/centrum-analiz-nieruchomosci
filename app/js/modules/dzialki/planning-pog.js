@@ -1,12 +1,7 @@
 import { parcelContainsPoint } from "./egib.js";
 import { loadRuPlanInfo } from "./planning-services.js";
-import { actLayer, isCancelled, polishToday, ruAct } from "./pog-acts.js";
-
-// Miasta, których plan jest tylko w GML ogłoszonym razem z uchwałą.
-const published = (tytul, nrUchwaly, dataUchwaly, dataPublikacji, wejscieWZycie, legalUrl) => Object.freeze({
-  tytul, nrUchwaly, dataUchwaly, dataPublikacji, wejscieWZycie, legalUrl,
-  source: "Oficjalny GML z Dziennika Urzędowego (załącznik do uchwały)", attribution: "Dane POG: Dziennik Urzędowy",
-});
+import { planningCommune } from "./mpzp-local-sources.js";
+import { actLayer, isCancelled, pogActs, polishToday, ruAct } from "./pog-acts.js";
 
 // Published municipal datasets used when live services do not cover a status.
 const MUNICIPAL_SNAPSHOTS = Object.freeze({
@@ -16,16 +11,7 @@ const MUNICIPAL_SNAPSHOTS = Object.freeze({
     legalUrl: "https://edzienniki.olsztyn.uw.gov.pl/legalact/2026/4728",
     sourceUrl: "https://bip.goldap.pl/etap-8-uchwalony-plan-ogolny.html",
   },
-  "226401": published("Plan ogólny miasta Sopotu", "XXIV/300/2026", "2026-07-23", "2026-08-04", "2026-08-19", "https://edziennik.gdansk.uw.gov.pl/legalact/2026/3219"),
-  "246201": published("Plan ogólny gminy Bytom", "XXXV/319/26", "2026-07-27", "2026-08-05", "2026-09-05", "https://dzienniki.slask.eu/legalact/2026/4833"),
-  "306101": published("Plan ogólny miasta Kalisza", "XXVIII/381/2026", "2026-04-30", "2026-05-07", "2026-05-22", "https://edziennik.poznan.uw.gov.pl/legalact/2026/3790"),
-  "306201": published("Plan ogólny miasta Konina", "438", "2026-08-18", "2026-08-21", "2027-02-01", "https://edziennik.poznan.uw.gov.pl/legalact/2026/6136"),
 });
-
-// Te miasta nie mają usługi planu ogólnego, więc nie ma kogo o nią pytać.
-export function onlyPublishedPog(teryt) {
-  return Object.hasOwn(MUNICIPAL_SNAPSHOTS, teryt ?? "") && Boolean(MUNICIPAL_SNAPSHOTS[teryt].attribution);
-}
 
 const ZONES = {
   SW: ["wielofunkcyjna z zabudową mieszkaniową wielorodzinną", "#853d64"],
@@ -44,6 +30,8 @@ const ZONES = {
 };
 
 const SOURCE = "Oficjalny GML gminy (kopia opublikowanej uchwały)";
+const PUBLISHED = Object.freeze({ source: "Oficjalny GML z Dziennika Urzędowego (załącznik do uchwały)", attribution: "Dane POG: Dziennik Urzędowy" });
+const OPEN_DATE = { pogPending: "Uchwalony – oczekuje na wejście w życie", pogAdopted: "Po dacie wejścia w życie wskazanej w uchwale" };
 const POG_MUNICIPAL_LAYER = new URL("../../../data/pog/", import.meta.url);
 
 export function pogStatusLayer(value) {
@@ -54,30 +42,57 @@ export function pogStatusLayer(value) {
   return null;
 }
 
-export function createMunicipalPogSnapshots({ fetchImpl = globalThis.fetch, signal, today = polishToday, sources = MUNICIPAL_SNAPSHOTS } = {}) {
+// Zapis kopii: współrzędne to przyrosty liczb całkowitych, a powtarzające się profile stref są w jednej liście.
+export function readPogZones(data) {
+  if (data?.v !== 1 || !(data.q > 0) || !Array.isArray(data.p) || !Array.isArray(data.f)) throw new Error("Nieprawidłowe dane stref POG.");
+  const shape = polygons => {
+    const bbox = [Infinity, Infinity, -Infinity, -Infinity];
+    const coordinates = polygons.map(rings => rings.map(steps => {
+      const ring = [];
+      for (let i = 0, x = 0, y = 0; i < steps.length; i += 2) {
+        x += steps[i]; y += steps[i + 1];
+        const point = [x / data.q, y / data.q];
+        ring.push(point);
+        bbox[0] = Math.min(bbox[0], point[0]); bbox[1] = Math.min(bbox[1], point[1]);
+        bbox[2] = Math.max(bbox[2], point[0]); bbox[3] = Math.max(bbox[3], point[1]);
+      }
+      return ring;
+    }));
+    return { bbox, geometry: { type: "MultiPolygon", coordinates } };
+  };
+  return {
+    features: data.f.map(([{ profilPodstawowy, profilDodatkowy, ...properties }, polygons]) => ({ type: "Feature",
+      properties: { ...properties, profilPodstawowy: data.p[profilPodstawowy], profilDodatkowy: data.p[profilDodatkowy] }, ...shape(polygons) })),
+    infill: data.i?.map(([oznaczenie, polygons]) => ({ oznaczenie, ...shape(polygons) })),
+  };
+}
+
+export function createMunicipalPogSnapshots({ fetchImpl = globalThis.fetch, signal, today = polishToday, sources = MUNICIPAL_SNAPSHOTS,
+  acts = teryt => pogActs(teryt, { fetchImpl }) } = {}) {
   const cache = new Map();
+  async function published(teryt) {
+    const { act, zones } = await acts(teryt);
+    return act && zones && !isCancelled(act) ? { ...act, ...PUBLISHED } : null;
+  }
   return async function read(teryt, layerId) {
-    const source = Object.hasOwn(sources, teryt) ? sources[teryt] : null;
-    if (!source || layerId === "pogDraftRu") return null;
-    const pending = today() < source.wejscieWZycie;
-    if (layerId !== (pending ? "pogPending" : "pogAdopted")) return null;
-    if (!cache.has(teryt)) {
+    if (layerId === "pogDraftRu" || !teryt) return null;
+    const code = planningCommune(teryt), day = today();
+    const source = Object.hasOwn(sources, code) ? sources[code] : await published(code);
+    if (!source || layerId !== actLayer(source, day)) return null;
+    if (!cache.has(code)) {
       const job = (async () => {
-        const url = new URL(teryt + ".geojson.gz", POG_MUNICIPAL_LAYER);
+        const url = new URL(code + ".json.gz", POG_MUNICIPAL_LAYER);
         const response = await fetchImpl(url.href, { method: "GET", signal, redirect: "error" });
         if (!response.ok || !response.body) throw new Error("Nie udało się odczytać kopii GML gminy.");
-        const data = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
-        if (data.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowe dane stref POG.");
-        return { features: data.features, infill: data.infill };
+        return readPogZones(await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json());
       })().catch(error => {
-        cache.delete(teryt);
+        cache.delete(code);
         throw error;
       });
-      cache.set(teryt, job);
+      cache.set(code, job);
     }
     const { source: name = SOURCE, attribution, ...details } = source;
-    const plan = { ...details, status: pending ? "Uchwalony – oczekuje na wejście w życie" : "Po dacie wejścia w życie wskazanej w uchwale" };
-    return { ...await cache.get(teryt), plan, source: name, attribution };
+    return { ...await cache.get(code), plan: { ...details, status: OPEN_DATE[layerId] }, source: name, attribution };
   };
 }
 
@@ -106,8 +121,6 @@ export function municipalPogStyle(feature, layerId) {
   const color = ZONES[feature.properties.symbol]?.[1] ?? "#526c78";
   return { color, weight: 1.5, fillColor: color, fillOpacity: 0.3, dashArray: layerId === "pogPending" ? "5 3" : null };
 }
-
-const OPEN_DATE = { pogPending: "Uchwalony – oczekuje na wejście w życie", pogAdopted: "Po dacie wejścia w życie wskazanej w uchwale" };
 
 // Dopisuje do planu uchwałę i datę wejścia w życie. Rejestr podaje w opisie punktu tylko datę wersji danych.
 export async function withAct(result, layerId, { act, signal, fetchImpl, today = polishToday() }) {

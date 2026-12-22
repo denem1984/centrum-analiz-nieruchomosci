@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { gzipSync } from "node:zlib";
-import { createMunicipalPogSnapshots, municipalPogAt, onlyPublishedPog, pogDetails, pogStatusLayer, zonesInPogBounds } from "../app/js/modules/dzialki/planning-pog.js";
+import { readdir, readFile } from "node:fs/promises";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { createMunicipalPogSnapshots, municipalPogAt, pogDetails, pogStatusLayer, readPogZones, zonesInPogBounds } from "../app/js/modules/dzialki/planning-pog.js";
 
 const point = { lat: 53.1, lng: 17.1 };
 const plan = { tytul: "Plan testowej gminy", nrUchwaly: "XI/42/2026", dataUchwaly: "2026-11-24", wejscieWZycie: "2026-12-17" };
@@ -12,6 +12,20 @@ const feature = {
   geometry: { type: "Polygon", coordinates: [[[17, 53], [17.2, 53], [17.2, 53.2], [17, 53.2], [17, 53]]] },
 };
 const snapshot = { plan, features: [feature], source: "GML gminy" };
+
+// Ta sama strefa w zapisie kopii: pierwszy punkt bezwzględny, dalej przyrosty.
+const copy = { v: 1, q: 10, p: ["teren usług"], f: [[{ oznaczenie: "12SU", symbol: "SU", maksWysokoscZabudowy: "12", profilPodstawowy: 0 },
+  [[[170, 530, 2, 0, 0, 2, -2, 0, 0, -2]]]]], i: [["3OUZ", [[[170, 530, 1, 0, 0, 1, -1, 0, 0, -1]]]]] };
+
+test("zapis kopii odtwarza strefy, profile i obszary uzupełnienia", () => {
+  const { features, infill } = readPogZones(copy);
+  assert.deepEqual(features[0].geometry.coordinates, [feature.geometry.coordinates]);
+  assert.deepEqual(features[0].bbox, feature.bbox);
+  assert.equal(features[0].properties.profilPodstawowy, "teren usług");
+  assert.equal(infill[0].oznaczenie, "3OUZ");
+  assert.equal(readPogZones({ ...copy, i: undefined }).infill, undefined);
+  assert.throws(() => readPogZones({ type: "FeatureCollection", features: [] }), /Nieprawidłowe/);
+});
 
 test("urzędowe statusy POG są rozłączne, a nieznany status nie otrzymuje kategorii", () => {
   assert.equal(pogStatusLayer("https://example.org/codelist/adoption"), "pogPending");
@@ -27,16 +41,16 @@ test("kopia POG otwiera się tylko w odpowiednim statusie, cache współdzieli p
     today: () => today, sources: { "998877": plan },
     fetchImpl: async (url, options) => {
       reads += 1;
-      assert.equal(url, new URL("../app/data/pog/998877.geojson.gz", import.meta.url).href);
+      assert.equal(url, new URL("../app/data/pog/998877.json.gz", import.meta.url).href);
       assert.equal(options.method, "GET");
-      return new Response(gzipSync(JSON.stringify({ type: "FeatureCollection", features: [feature] })));
+      return new Response(gzipSync(JSON.stringify(copy)));
     },
   });
   assert.equal(await read("998877", "pogAdopted"), null);
   assert.equal(await read("998877", "pogDraftRu"), null);
   const pending = await read("998877", "pogPending");
   assert.match(pending.plan.status, /oczekuje/);
-  assert.deepEqual(zonesInPogBounds(pending, [17.01, 53.01, 17.02, 53.02]), [feature]);
+  assert.equal(zonesInPogBounds(pending, [17.01, 53.01, 17.02, 53.02]).length, 1);
   assert.equal(municipalPogAt(pending, point).zones[0].oznaczenie, "12SU");
   assert.equal(municipalPogAt(pending, { lat: 54, lng: 17 }), null);
   today = "2026-12-17";
@@ -52,27 +66,44 @@ test("obszar uzupełnienia zabudowy z GML trafia do wyniku, a kopia bez tych dan
   assert.equal("infill" in municipalPogAt(snapshot, point), false);
 });
 
-test("strefy Kalisza, Bytomia, Sopotu i Konina otwierają się we właściwym statusie i zgadzają się z wykazem uchwał", async () => {
-  const read = createMunicipalPogSnapshots({ today: () => "2026-12-22", fetchImpl: async url => new Response(await readFile(new URL(url))) });
-  for (const [code, layerId, lat, lng, zones] of [["306101", "pogAdopted", 51.7628, 18.0853, 1093], ["246201", "pogAdopted", 50.348, 18.915, 898],
-    ["226401", "pogAdopted", 54.4418, 18.5601, 765], ["306201", "pogPending", 52.223, 18.251, 780]]) {
-    assert.equal(await read(code, layerId === "pogAdopted" ? "pogPending" : "pogAdopted"), null, code);
-    const data = await read(code, layerId);
-    assert.equal(data.features.length, zones, code);
-    const found = municipalPogAt(data, { lat, lng });
-    assert.equal(found.zones.length, 1, code);
-    assert.match(found.source, /Dziennika Urzędowego/);
-    assert.equal(found.plan.source, undefined);
-    const act = JSON.parse(await readFile(new URL(`../app/data/pog/uchwaly-${code.slice(0, 2)}.json`, import.meta.url))).gminy[code];
-    assert.deepEqual([found.plan.nrUchwaly, found.plan.dataUchwaly, found.plan.dataPublikacji, found.plan.wejscieWZycie, found.plan.legalUrl], [act.nr, act.d, act.p, act.w, act.l], code);
+test("kopia z wykazu uchwał otwiera się według daty, a nieważna uchwała jej nie pokazuje", async () => {
+  let act = plan;
+  const read = createMunicipalPogSnapshots({ today: () => "2026-12-20", sources: {}, acts: async () => ({ act, zones: true }),
+    fetchImpl: async () => new Response(gzipSync(JSON.stringify(copy))) });
+  const found = municipalPogAt(await read("998877", "pogAdopted"), { lat: 53.05, lng: 17.05 });
+  assert.deepEqual([found.zones[0].oznaczenie, found.infill, found.plan.nrUchwaly], ["12SU", ["3OUZ"], "XI/42/2026"]);
+  assert.match(found.source, /Dziennika Urzędowego/);
+  assert.equal(await read("998877", "pogPending"), null);
+  act = { ...plan, uniewaznienie: { tytul: "Rozstrzygnięcie" } };
+  assert.equal(await read("998877", "pogAdopted"), null);
+  assert.equal(await createMunicipalPogSnapshots({ sources: {}, acts: async () => ({ act: plan, zones: false }) })("998877", "pogAdopted"), null);
+});
+
+test("każda kopia stref ma wpis w wykazie i odwrotnie, a strefy miast leżą na swoim miejscu", async () => {
+  const folder = new URL("../app/data/pog/", import.meta.url), names = await readdir(folder);
+  const copies = names.filter(name => name.endsWith(".json.gz")).map(name => name.slice(0, 6));
+  const listed = [];
+  for (const name of names.filter(item => item.startsWith("uchwaly-"))) {
+    for (const [code, row] of Object.entries(JSON.parse(await readFile(new URL(name, folder))).gminy)) if (row.s) listed.push(code);
   }
+  assert.deepEqual(copies.filter(code => code !== "281803").sort(), listed.sort());
+  const read = createMunicipalPogSnapshots({ today: () => "2026-12-22", fetchImpl: async url => new Response(await readFile(new URL(url))),
+    acts: async code => {
+      const row = JSON.parse(await readFile(new URL("uchwaly-" + code.slice(0, 2) + ".json", folder))).gminy[code];
+      return { act: { nrUchwaly: row.nr, wejscieWZycie: row.w }, zones: Boolean(row.s) };
+    } });
+  for (const [code, layerId, lat, lng, zone] of [["306101", "pogAdopted", 51.7628, 18.0853, "101SW"], ["246201", "pogAdopted", 50.348, 18.915, "96SU"],
+    ["226401", "pogAdopted", 54.4418, 18.5601, "7SK"], ["306201", "pogPending", 52.223, 18.251, "24SK"]]) {
+    assert.equal(await read(code, layerId === "pogAdopted" ? "pogPending" : "pogAdopted"), null, code);
+    assert.deepEqual(municipalPogAt(await read(code, layerId), { lat, lng }).zones.map(item => item.oznaczenie), [zone], code);
+  }
+  assert.equal(readPogZones(JSON.parse(gunzipSync(await readFile(new URL("281803.json.gz", folder))))).features.length, 2593);
 });
 
 test("nieodczytana kopia stref oznacza wynik niepełny, a nie brak strefy", async () => {
   const options = { signal: new AbortController().signal, fetchImpl: async () => Response.json({ type: "FeatureCollection", features: [] }), municipal: () => null };
   assert.equal((await pogDetails("pogAdopted", point, { ...options, snapshot: async () => { throw new Error("offline"); } })).incomplete, true);
   assert.equal((await pogDetails("pogAdopted", point, { ...options, snapshot: () => null })).incomplete, false);
-  assert.deepEqual(["306101", "281803", "998877", null].map(onlyPublishedPog), [true, false, false, false]);
 });
 
 test("popup ma dane gminne przy awarii RU, a awarię dwóch źródeł odróżnia od poprawnego pustego wyniku", async () => {
