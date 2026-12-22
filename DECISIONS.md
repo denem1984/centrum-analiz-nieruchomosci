@@ -535,3 +535,7 @@ Raport PDF wymienia wszystkie strefy planu ogólnego na działce z przybliżonym
 ## D96 — Ochrona listy raportu
 
 Aplikacja pyta o potwierdzenie, zanim zmiana lokalizacji usunie działki i widoki mapy z raportu Analizy działki. Dotyczy to też przycisku Wstecz. Przy odświeżaniu i zamykaniu strony ostrzega przeglądarka własnym komunikatem. Lista nadal nie jest zapisywana na dysku ani w przeglądarce.
+
+## D97 — Grunty po aktach i nowy wykres cen RCN
+
+W gruntach RCN jeden akt to jedna pozycja: cena całego aktu podzielona przez sumę powierzchni jego działek, z udziałami liczonymi proporcjonalnie. Grunt niezabudowany sprzedany z budynkiem albo lokalem nie jest pozycją tego modułu. Próg skrajnych cen liczy się osobno dla roku, jeśli rok ma co najmniej 30 transakcji. Wykres cen rozdziela rynek pierwotny i wtórny lokali, sam dobiera miesiąc, kwartał lub rok do liczby transakcji i przerywaną linią oznacza niepełne okresy. Bez wybranego rodzaju budynku wykres gruntów zabudowanych obejmuje budynki mieszkalne. Właściciel zgodził się 22 grudnia 2026 na potrzebną do tego zmianę w cn-web-app i jej wdrożenie. Dotychczasowy RCN Analizator działa bez zmian.

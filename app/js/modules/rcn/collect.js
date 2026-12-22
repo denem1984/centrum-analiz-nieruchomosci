@@ -1,4 +1,4 @@
-import { asFiniteNumber } from "./records.js";
+import { asFiniteNumber, yearGroups } from "./records.js";
 
 const DAY = 86_400_000;
 const FIRST_DAY = "2000-01-01";
@@ -154,16 +154,20 @@ export async function collectAreas(request, queries, onPage = () => {}) {
   return state;
 }
 
-// Ta sama reguła, co w usłudze RCN, ale liczona raz dla wszystkich porcji.
+// Ta sama reguła, co w usłudze RCN, ale liczona dla wszystkich porcji razem i osobno dla każdego roku.
 export function withoutOutliers(records) {
-  const rates = records.map(({ price_m2 }) => asFiniteNumber(price_m2)).filter(rate => rate != null).sort((a, b) => a - b);
-  if (rates.length < 8) return records;
-  const low = rates[Math.floor(rates.length / 4)], high = rates[Math.floor(rates.length * 3 / 4)];
-  const margin = 1.5 * (high - low);
-  return records.filter(({ price_m2 }) => {
-    const rate = asFiniteNumber(price_m2);
-    return rate == null || (rate >= low - margin && rate <= high + margin);
-  });
+  const measured = records.filter(({ price_m2 }) => asFiniteNumber(price_m2) != null), extreme = new Set();
+  for (const { members, base } of yearGroups(measured)) {
+    const rates = base.map(({ price_m2 }) => asFiniteNumber(price_m2)).sort((a, b) => a - b);
+    if (rates.length < 8) continue;
+    const low = rates[Math.floor(rates.length / 4)], high = rates[Math.floor(rates.length * 3 / 4)];
+    const margin = 1.5 * (high - low);
+    for (const record of members) {
+      const rate = asFiniteNumber(record.price_m2);
+      if (rate < low - margin || rate > high + margin) extreme.add(record);
+    }
+  }
+  return records.filter(record => !extreme.has(record));
 }
 
 // Zapytanie do usługi: skrajne ceny odrzuca aplikacja, a podobną powierzchnię usługa filtruje już w bazie.

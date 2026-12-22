@@ -1,4 +1,4 @@
-import { asFiniteNumber, classify } from "./records.js";
+import { asFiniteNumber, classify, yearGroups } from "./records.js";
 
 // Wspólna jednostka porównawcza dla gruntu zabudowanego.
 export const WALL_FACTOR = 0.8;
@@ -68,14 +68,18 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), defaultFloors =
 export function excludeExtremes(rows, value) {
   const measured = rows.filter(row => row.rate_class !== "excluded" && value(row) > 0);
   if (measured.length < 10) return rows;
-  const logs = measured.map(row => Math.log(value(row))).sort((a, b) => a - b);
-  const quantile = q => logs[Math.round((logs.length - 1) * q)];
-  const low = quantile(0.25), high = quantile(0.75), margin = 1.5 * (high - low);
-  for (const row of measured) {
-    const log = Math.log(value(row));
-    if (log < low - margin - 1e-9 || log > high + margin + 1e-9) {
+  const limits = yearGroups(measured).map(({ members, base }) => {
+    const logs = base.map(row => Math.log(value(row))).sort((a, b) => a - b);
+    const quantile = q => logs[Math.round((logs.length - 1) * q)];
+    const low = quantile(0.25), high = quantile(0.75), margin = 1.5 * (high - low);
+    return { members, from: low - margin - 1e-9, to: high + margin + 1e-9 };
+  });
+  for (const { members, from, to } of limits) {
+    for (const row of members) {
+      const log = Math.log(value(row));
+      if (log >= from && log <= to) continue;
       classify(row, "excluded", "extreme_price");
-      row.price_m2 = row.building_price_m2 = null;
+      row.price_m2 = row.building_price_m2 = row.land_price_m2_aux = null;
       row.analysis_included = false;
     }
   }

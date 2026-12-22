@@ -206,7 +206,7 @@ button.rcn-popup-record:hover:enabled { background: var(--field); }
   /* Prawa kolumna dopasowuje się do mapy, a tabela przewija się w środku. */
   .rcn-side { height: 0; min-height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
   .rcn-side .table-wrap { flex: 1 1 0; max-height: none; }
-  #priceChart { height: 210px !important; }
+  #priceChart { height: 260px !important; }
 }
 @media (max-width: 1050px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1050px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }

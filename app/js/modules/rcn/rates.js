@@ -1,4 +1,4 @@
-import { RATE_CLASSES, rateExtrema, rateLabel, rateReason, RATE_REASONS } from "./records.js";
+import { planLabel, RATE_CLASSES, rateExtrema, rateLabel, rateReason, RATE_REASONS } from "./records.js";
 
 const number = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 });
 const rate = (value) => value == null ? "—" : number.format(value) + " zł/m²";
@@ -68,7 +68,7 @@ export function rcnTransactionRows(analysis, activeOnly = false) {
     row.local_id ?? "", row.transaction_id ?? "", row.price_source ?? "",
     row.building_count ?? null, row.parcel_count ?? null,
     row.lat, row.lon, row.similarity_score ?? null, row.right ?? "", row.building_area ?? null,
-    row.building_footprint_area ?? null, row.building_floors ?? null,
+    row.building_footprint_area ?? null, row.building_floors ?? null, planLabel(row.plan_use),
   ]);
 }
 
@@ -77,7 +77,7 @@ export const RCN_TRANSACTION_HEADERS = [
   "Cena w podstawie stawki (zł)", "Pow. w podstawie stawki (m²)", "Stawka w analizie (zł/m²)", "Klasa", "Powód",
   "Rynek", "Funkcja", "Kondygnacja", "Nr lokalu", "ID obiektu", "ID transakcji", "Źródło ceny",
   "Budynki", "Działki", "Szerokość geogr.", "Długość geogr.", "Podobieństwo", "Prawo", "Pow. użytk. budynków",
-  "Pow. zabudowy", "Kondygnacje nadziemne",
+  "Pow. zabudowy", "Kondygnacje nadziemne", "Przeznaczenie w planie",
 ];
 
 export function wordExportRecords(analysis, built) {
