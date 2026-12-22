@@ -4,7 +4,6 @@ import { parseKiegFeatureInfo, readKiegParcelId, interiorPoint, parcelContainsPo
 import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRows } from "../../location/property-verification.js";
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
-import { CANCELLED_LAYER, CANCELLED_LEGEND } from "./pog-cancelled.js";
 import { loadPogReport, pogReport } from "./pog-info.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { withBialystokGroup } from "./bialystok-group.js";
@@ -54,7 +53,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
       : api.egib(id, { signal, mapGeometry: geometry }).catch(() => null)),
     position ? loadMpzp(position, id, { signal, fetchImpl }).catch(() => ({ incomplete: true }))
       : { incomplete: true },
-    position ? readPog(position, id, { signal, fetchImpl, geometry }).then(pogReport).catch(() => null) : null,
+    position ? readPog(position, id, { signal, fetchImpl }).then(pogReport).catch(() => null) : null,
   ]);
   signal?.throwIfAborted();
   onEgib?.(egib);
@@ -170,7 +169,6 @@ export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []
     legends.push({
       label: "Oznaczenia stref planu ogólnego (POG)",
       rows: [[null, "Włączone warstwy POG: " + pog.join(", ")],
-        ...(visiblePlanningLayers.includes(CANCELLED_LAYER) ? [[null, CANCELLED_LEGEND]] : []),
         ...POG_SYMBOLS.map(([code, description]) => [null, code + " - strefa " + description])],
     });
   }

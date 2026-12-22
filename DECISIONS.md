@@ -523,3 +523,7 @@ Gdy Rejestr Urbanistyczny i usługa gminy nie podają stref uchwalonego planu, C
 ## D93 — Unieważnione części planów ogólnych
 
 Gdy rozstrzygnięcie nadzorcze unieważnia tylko część planu ogólnego, Centrum pokazuje tę część na mapie i sprawdza ją dla działki w jedynym raporcie PDF. Granice są przygotowane z dokumentów i zapisane w repozytorium, bo źródła planów nadal pokazują unieważnione strefy jak ważne. Rozstrzygnięcie przypisujemy po województwie, numerze i dacie uchwały, bo sam numer powtarza się między gminami. [Sposób i ograniczenia](reports/pog-pokrycie.md).
+
+## D94 — Plany ogólne tylko ze źródeł na żywo
+
+Aplikacja nie przechowuje danych o planach ogólnych, które wymagają odświeżania. Strefy, daty, uchwały i nieważność czyta na bieżąco z Rejestru Urbanistycznego, usług gmin i państwowego spisu usług. Decyzja zastępuje wykaz uchwał z D91 oraz D92, D93 i kopię Gołdapi. Skutkiem są braki tam, gdzie gmina nie opublikowała danych. [Zakres i skutki](reports/pog-pokrycie.md).
