@@ -8,7 +8,7 @@ Próba objęła 66 miast na prawach powiatu i 70 wylosowanych gmin, po jednym pu
 | --- | --- | --- | --- | --- |
 | Plan uchwalony i ogłoszony jako obowiązujący | 33/66 | 41/66 | 19/70 | 22/70 |
 | Strefa planu uchwalonego | 32/66 | 33/66 | 18/70 | 19/70 |
-| Data wejścia w życie planu uchwalonego | nie mierzono | 40/66 | nie mierzono | 20/70 |
+| Data wejścia w życie planu uchwalonego | nie mierzono | 40/66 | nie mierzono | 21/70 |
 | Brak jakiejkolwiek informacji | 17/66 | 8/66 | 42/70 | 24/70 |
 
 Cztery miasta mają ponadto uchwałę, która jeszcze nie obowiązuje albo której status źródło podaje jako „w trakcie przyjmowania”. „Brak informacji” nie oznacza braku planu. Próba jest mała i nie dowodzi kompletności w całej Polsce. Jeden punkt w Gdyni wypadł na morzu, dlatego zaniża wynik strefy; na lądzie strefa jest dostępna.
@@ -35,7 +35,7 @@ W mapie i jedynym raporcie PDF rozdzielono: „UCHWALONY”, „UCHWALONY – je
 
 ## Wykaz uchwał
 
-Stan na 22.12.2026: @N@ gmin z uchwałą, w tym @F@ z datą przyszłą; @B@ bez daty.
+Stan na 22.12.2026: 1167 gmin z uchwałą, w tym 41 z datą przyszłą; 3 bez daty.
 
 1. Publiczne API dzienników wojewódzkich podaje akty ze słowem kluczowym „plany ogólne”. Bierzemy uchwały o planie ogólnym, bez zmian, sprostowań i planów miejscowych.
 2. Kod gminy pochodzi z identyfikatora planu w załączonym GML, a gdy go nie ma, z tytułu uchwały. Trzy błędne lub brakujące kody poprawiono ręcznie.
