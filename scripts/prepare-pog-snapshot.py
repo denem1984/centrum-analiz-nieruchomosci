@@ -49,18 +49,28 @@ def feature_for(zone, ns):
     for key in ("profilPodstawowy", "profilDodatkowy"):
         profiles = [node.get(XLINK + "title", "") for node in zone.findall(ns + key)]
         values[key] = ", ".join(filter(None, profiles))
+    polygons, bbox = shape_of(zone, ns, values["oznaczenie"])
+    return dict(type="Feature", properties={key: item for key, item in values.items() if item not in (None, "")},
+                bbox=bbox, geometry={"type": "MultiPolygon", "coordinates": polygons})
+
+
+def shape_of(zone, ns, name):
     geometry = zone.find(ns + "geometria")
     if geometry is None:
-        raise ValueError(f"Zone {values['oznaczenie']} is missing geometry")
+        raise ValueError(f"Zone {name} is missing geometry")
     container = next(iter(geometry))
     polygons = [polygon_geometry(p, container.get("srsName", "")) for p in container.iter(GML + "Polygon")]
-    if not values["oznaczenie"] or not polygons:
+    if not name or not polygons:
         raise ValueError(f"Unrecognized zone: {zone.get(GML + 'id')}")
     points = [point for polygon in polygons for ring in polygon for point in ring]
     x, y = zip(*points)
-    bbox = [min(x), min(y), max(x), max(y)]
-    return dict(type="Feature", properties={key: item for key, item in values.items() if item not in (None, "")},
-                bbox=bbox, geometry={"type": "MultiPolygon", "coordinates": polygons})
+    return polygons, [min(x), min(y), max(x), max(y)]
+
+
+def infill_for(area, ns):
+    name = area.findtext(ns + "oznaczenie")
+    polygons, bbox = shape_of(area, ns, name)
+    return dict(oznaczenie=name, bbox=bbox, geometry={"type": "MultiPolygon", "coordinates": polygons})
 
 
 def build(source, teryt):
@@ -73,7 +83,9 @@ def build(source, teryt):
                 if zone.find(ns + "koniecWersjiObiektu") is None]
     if not features:
         raise ValueError("No current planning zones in official GML")
-    return {"type": "FeatureCollection", "features": features}
+    infill = [infill_for(area, ns) for area in root.iter(ns + "ObszarUzupelnieniaZabudowy")
+              if area.find(ns + "koniecWersjiObiektu") is None]
+    return {"type": "FeatureCollection", "features": features, "infill": infill}
 
 
 def main():
@@ -88,7 +100,7 @@ def main():
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(gzip.compress(raw, mtime=0))
-    print(f"{len(data['features'])} zones, {len(raw)} bytes uncompressed")
+    print(f"{len(data['features'])} zones, {len(data['infill'])} infill areas, {len(raw)} bytes uncompressed")
 
 
 if __name__ == "__main__":

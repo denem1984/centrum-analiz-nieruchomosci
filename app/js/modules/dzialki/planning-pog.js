@@ -2,6 +2,12 @@ import { parcelContainsPoint } from "./egib.js";
 import { loadRuPlanInfo } from "./planning-services.js";
 import { actLayer, isCancelled, polishToday, ruAct } from "./pog-acts.js";
 
+// Miasta, których plan jest tylko w GML ogłoszonym razem z uchwałą.
+const published = (tytul, nrUchwaly, dataUchwaly, dataPublikacji, wejscieWZycie, legalUrl) => Object.freeze({
+  tytul, nrUchwaly, dataUchwaly, dataPublikacji, wejscieWZycie, legalUrl,
+  source: "Oficjalny GML z Dziennika Urzędowego (załącznik do uchwały)", attribution: "Dane POG: Dziennik Urzędowy",
+});
+
 // Published municipal datasets used when live services do not cover a status.
 const MUNICIPAL_SNAPSHOTS = Object.freeze({
   "281803": {
@@ -10,7 +16,16 @@ const MUNICIPAL_SNAPSHOTS = Object.freeze({
     legalUrl: "https://edzienniki.olsztyn.uw.gov.pl/legalact/2026/4728",
     sourceUrl: "https://bip.goldap.pl/etap-8-uchwalony-plan-ogolny.html",
   },
+  "226401": published("Plan ogólny miasta Sopotu", "XXIV/300/2026", "2026-07-23", "2026-08-04", "2026-08-19", "https://edziennik.gdansk.uw.gov.pl/legalact/2026/3219"),
+  "246201": published("Plan ogólny gminy Bytom", "XXXV/319/26", "2026-07-27", "2026-08-05", "2026-09-05", "https://dzienniki.slask.eu/legalact/2026/4833"),
+  "306101": published("Plan ogólny miasta Kalisza", "XXVIII/381/2026", "2026-04-30", "2026-05-07", "2026-05-22", "https://edziennik.poznan.uw.gov.pl/legalact/2026/3790"),
+  "306201": published("Plan ogólny miasta Konina", "438", "2026-08-18", "2026-08-21", "2027-02-01", "https://edziennik.poznan.uw.gov.pl/legalact/2026/6136"),
 });
+
+// Te miasta nie mają usługi planu ogólnego, więc nie ma kogo o nią pytać.
+export function onlyPublishedPog(teryt) {
+  return Object.hasOwn(MUNICIPAL_SNAPSHOTS, teryt ?? "") && Boolean(MUNICIPAL_SNAPSHOTS[teryt].attribution);
+}
 
 const ZONES = {
   SW: ["wielofunkcyjna z zabudową mieszkaniową wielorodzinną", "#853d64"],
@@ -53,15 +68,16 @@ export function createMunicipalPogSnapshots({ fetchImpl = globalThis.fetch, sign
         if (!response.ok || !response.body) throw new Error("Nie udało się odczytać kopii GML gminy.");
         const data = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
         if (data.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowe dane stref POG.");
-        return data.features;
+        return { features: data.features, infill: data.infill };
       })().catch(error => {
         cache.delete(teryt);
         throw error;
       });
       cache.set(teryt, job);
     }
-    const plan = { ...source, status: pending ? "Uchwalony – oczekuje na wejście w życie" : "Po dacie wejścia w życie wskazanej w uchwale" };
-    return { features: await cache.get(teryt), plan, source: SOURCE };
+    const { source: name = SOURCE, attribution, ...details } = source;
+    const plan = { ...details, status: pending ? "Uchwalony – oczekuje na wejście w życie" : "Po dacie wejścia w życie wskazanej w uchwale" };
+    return { ...await cache.get(teryt), plan, source: name, attribution };
   };
 }
 
@@ -71,14 +87,15 @@ export function zonesInPogBounds(snapshot, [west, south, east, north]) {
 
 export function municipalPogAt(snapshot, { lat, lng }) {
   if (!snapshot) return null;
-  const features = zonesInPogBounds(snapshot, [lng, lat, lng, lat]);
-  const zones = features.filter(feature => parcelContainsPoint(feature.geometry, { lat, lng })).map(({ properties }) => ({
+  const at = features => zonesInPogBounds({ features }, [lng, lat, lng, lat]).filter(feature => parcelContainsPoint(feature.geometry, { lat, lng }));
+  const zones = at(snapshot.features).map(({ properties }) => ({
     ...properties, nazwa: ZONES[properties.symbol] ? "Strefa " + ZONES[properties.symbol][0] : undefined,
     maksUdzialPowierzchniZabudowy: percent(properties.maksUdzialPowierzchniZabudowy),
     maksWysokoscZabudowy: properties.maksWysokoscZabudowy ? properties.maksWysokoscZabudowy + " m" : undefined,
     minUdzialPowierzchniBiologicznieCzynnej: percent(properties.minUdzialPowierzchniBiologicznieCzynnej),
   }));
-  return zones.length ? { plan: snapshot.plan, zones, source: snapshot.source } : null;
+  return zones.length ? { plan: snapshot.plan, zones, source: snapshot.source,
+    ...(snapshot.infill ? { infill: at(snapshot.infill).map(area => area.oznaczenie) } : {}) } : null;
 }
 
 function percent(value) {
@@ -129,11 +146,12 @@ export async function pogDetails(layerId, point, { acts = () => null, ...options
 
 async function pogZones(layerId, point, { signal, fetchImpl, municipal, snapshot }) {
   signal.throwIfAborted();
+  let municipalFailed = false;
   const [national, local] = await Promise.all([
     loadRuPlanInfo("pog", point, { signal, fetchImpl, layerId, timeout: 8500 })
       .then(data => ({ ...data, source: data.zones.length || data.plan ? "Rejestr Urbanistyczny" : undefined }))
       .catch(error => { signal.throwIfAborted(); return { error }; }),
-    Promise.resolve().then(snapshot).catch(() => null),
+    Promise.resolve().then(snapshot).catch(() => { municipalFailed = true; return null; }),
   ]);
   signal.throwIfAborted();
   if (national.zones?.length) {
@@ -150,9 +168,8 @@ async function pogZones(layerId, point, { signal, fetchImpl, municipal, snapshot
     return national;
   }
   if (local?.zones.length) return local;
-  let municipalFailed = false;
   const fallback = await Promise.resolve().then(municipal).catch(() => { signal.throwIfAborted(); municipalFailed = true; return null; });
-  if (fallback) return fallback;
+  if (fallback) return fallback; // Gotowy wynik z usługi gminy zastępuje nieodczytaną kopię.
   if (national.plan) return { ...national, incomplete: municipalFailed };
   if (national.error) throw national.error;
   return { zones: [], plan: null, incomplete: municipalFailed };
