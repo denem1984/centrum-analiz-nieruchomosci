@@ -189,5 +189,6 @@ export function pogReport(data, today = polishToday()) {
   if (data.unchecked) notices.push("Nie udało się sprawdzić, czy gmina ma uchwalony plan ogólny. Usuń działkę z listy i dodaj ją ponownie za chwilę.");
   else if (data.incomplete) notices.push("Część informacji o planie ogólnym jest niedostępna.");
   else if (!lines.length) notices.push("Sprawdzone źródła nie podały planu ogólnego dla tej działki. Nie oznacza to, że gmina go nie ma.");
+  else if (lines[0].startsWith("PROJEKT")) notices.push("Źródła podały tylko projekt planu ogólnego. Gmina mogła już uchwalić plan, ale jeszcze go nie udostępnić. Sprawdź dziennik urzędowy.");
   return { text: lines.join("\n"), notices };
 }

@@ -137,6 +137,9 @@ test("gdy Rejestr nie odpowiada, raport korzysta z usługi gminy ze spisu państ
   const none = pogReport(await load({}));
   assert.equal(none.text, "");
   assert.match(none.notices.join(), /Nie oznacza to, że gmina go nie ma/);
+  const onlyDraft = pogReport(await load({ ru: [{ layer: "WOpracowaniu", properties: { Oznaczenie: "2SU", Nazwa: "STREFA TESTOWA" } }] }));
+  assert.match(onlyDraft.text, /^PROJEKT/);
+  assert.match(onlyDraft.notices.join(), /Gmina mogła już uchwalić plan/);
   let drafts = 0;
   const down = network({ ru: null });
   const unchecked = pogReport(await loadPogReport({ lat: 52, lng: 19 }, "998877_1.0001.1", { signal, DOMParser: class {}, loadProjection: async () => () => [500000, 500000],

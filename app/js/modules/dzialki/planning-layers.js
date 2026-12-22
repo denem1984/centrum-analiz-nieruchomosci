@@ -268,7 +268,7 @@ export function mountPlanningLayers(container, options = {}) {
   async function drawnNationally(teryt, layerId, latlng, signal) {
     const key = teryt + layerId;
     if (!nationalPog.has(key)) {
-      const found = await loadRuPlanInfo("pog", latlng, { signal, fetchImpl, layerId })
+      const found = await loadRuPlanInfo("pog", latlng, { signal, fetchImpl, layerId, timeout: 8500 })
         .then(data => Boolean(data.plan || data.zones.length)).catch(() => { signal.throwIfAborted(); return null; });
       if (found === null) return false;
       nationalPog.set(key, found);
