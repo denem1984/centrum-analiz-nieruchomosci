@@ -66,3 +66,22 @@ test("grunt zabudowany nazywa wybraną jednostkę, a bez niej nie wspomina o cen
   assert.equal(none(weights), weights);
   assert.equal(reportTextEditor({ kind: "built", unit: "none", trend: "", count: 598, similarity: false })(weights), "");
 });
+
+test("opis lokalizacji w Wordzie nie powtarza udogodnień", () => {
+  const edit = reportTextEditor({ kind: "flats", unit: "", trend: "", count: 1 });
+  const everything = "placówki edukacyjne i opiekuńcze, handel i usługi codzienne, komunikację publiczną, podstawowe usługi zdrowotne lub apteki "
+    + "oraz tereny zielone, rekreacyjne lub zbiorniki wodne";
+  const near = "W bezpośrednim otoczeniu, do około 500 m, ", far = " W dalszym otoczeniu, w przybliżeniu od 500 do 1200 m, dostępne są dodatkowo ";
+  const none = " W dalszym otoczeniu, do około 1200 m, nie rozpoznano istotnego uzupełnienia infrastruktury w danych OSM.";
+  const score = " Łączny wskaźnik atrakcyjności lokalizacji wynosi 100/100 pkt.";
+  assert.equal(edit("W promieniu około 500 m od środka skupienia transakcji w miejscowości Nowa Wieś, rozpoznano " + everything
+    + ". Dalej, w odległości od 500 do 1200 m od tego punktu, dostępne są dodatkowo " + everything + "." + score),
+  "Udogodnienia w promieniu 500 m od środka skupienia transakcji w miejscowości Nowa Wieś: placówki edukacyjne i opiekuńcze, sklepy i usługi, "
+    + "komunikacja publiczna, apteki lub placówki zdrowia oraz tereny zielone lub woda." + score);
+  assert.equal(edit(near + "rozpoznano komunikację publiczną." + far + "handel i usługi codzienne oraz komunikację publiczną." + score),
+    "Udogodnienia w promieniu 500 m od środka obszaru transakcji: komunikacja publiczna. Dodatkowo w promieniu 1200 m: sklepy i usługi." + score);
+  assert.equal(edit(near + "nie rozpoznano istotnych elementów infrastruktury codziennej w danych OSM." + far + everything + "." + score),
+    "Udogodnienia w promieniu 1200 m od środka obszaru transakcji: placówki edukacyjne i opiekuńcze, sklepy i usługi, komunikacja publiczna, "
+    + "apteki lub placówki zdrowia oraz tereny zielone lub woda." + score);
+  assert.equal(edit(near + "rozpoznano handel i usługi codzienne." + none), "Udogodnienia w promieniu 500 m od środka obszaru transakcji: sklepy i usługi.");
+});
