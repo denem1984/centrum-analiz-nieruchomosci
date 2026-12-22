@@ -23,19 +23,6 @@ function dateRange(records) {
   return { oldest, newest };
 }
 
-// Usługa liczy świeżość względem najnowszej daty w swojej odpowiedzi. Tu jest wspólna dla całości.
-function recency(newest, date) {
-  const years = Math.max(0, Number(newest.slice(0, 4)) - Number(date.slice(0, 4))
-    + (Number(newest.slice(5, 7)) - Number(date.slice(5, 7))) / 12);
-  return 20 * (1 - Math.min(years, 5) / 5);
-}
-
-function alignScores(records, pageNewest, newest) {
-  if (!pageNewest || pageNewest === newest) return records;
-  return records.map(record => record.similarity_score == null || !record.date ? record : { ...record,
-    similarity_score: Math.round((record.similarity_score + recency(newest, record.date) - recency(pageNewest, record.date)) * 10) / 10 });
-}
-
 export function mergeStages(all) {
   const stages = new Map();
   for (const { stage, before, after, removed, note } of all.flat()) {
@@ -60,7 +47,6 @@ export async function collectRcn(request, query, onPage = () => {}) {
   let from = floor, to = query.get("date_to") ?? "";
   const stages = [];
   const state = { first: null, total: 0, loaded: 0, progress: "", coveredFrom: floor, complete: false, gap: false, error: null, stages: [] };
-  let newest = "";
   for (let done = false; !done;) {
     const params = new URLSearchParams(query);
     for (const [key, value] of [["date_from", from], ["date_to", to]]) {
@@ -87,8 +73,6 @@ export async function collectRcn(request, query, onPage = () => {}) {
       limited = false;
     }
     const range = dateRange(records);
-    newest ||= range.newest;
-    records = alignScores(records, range.newest, newest);
     if (limited && range.oldest < range.newest) {
       records = records.filter(({ date }) => date > range.oldest);
       to = range.oldest;

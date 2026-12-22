@@ -89,6 +89,11 @@ function pricedRecords(rows) {
   }));
 }
 
+// Grunt zabudowany porównuje się w raporcie powierzchnią działek, a pozostałe transakcje powierzchnią ze stawki.
+export function reportArea(row, built) {
+  return built ? row.act_parcels_area_total_m2 ?? row.area : row.rate_area ?? row.area;
+}
+
 export function wordExportRecords(analysis, built, onlyPrices = false) {
   if (onlyPrices) return pricedRecords(analysis.rows);
   return analysis.records.map(row => {
