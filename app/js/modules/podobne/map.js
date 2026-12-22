@@ -169,10 +169,22 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
   });
   const redraw = () => render(lastProperties, lastOptions);
   map.on("moveend", redraw);
+  let fitWhenShown = false;
   const resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
-    if (element.isConnected) map.invalidateSize({ pan: false });
+    if (!element.isConnected) return;
+    map.invalidateSize({ pan: false });
+    if (fitWhenShown && element.clientWidth) fit();
   }) : null;
   resize?.observe(element);
+
+  function fit() {
+    // Nieruchomości mogą przyjść z innej zakładki, gdy tej mapy nie widać.
+    fitWhenShown = resize != null && !element.isConnected;
+    if (fitWhenShown) return;
+    const points = lastProperties.map(({ location }) => location?.point).filter(Boolean);
+    if (points.length === 1) map.setView(points[0], 15, { animate: false });
+    if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [50, 55], maxZoom: 15, animate: false });
+  }
 
   return {
     render,
@@ -182,11 +194,7 @@ export function createSimilarMap(L, element, { demo, initialView, onPick, onTile
       positions.delete(id + "/info");
       positions.delete(id + "/distance");
     },
-    fit() {
-      const points = lastProperties.map(({ location }) => location?.point).filter(Boolean);
-      if (points.length === 1) map.setView(points[0], 15, { animate: false });
-      if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [50, 55], maxZoom: 15, animate: false });
-    },
+    fit,
     destroy() {
       resize?.disconnect();
       stopTileStatus?.();

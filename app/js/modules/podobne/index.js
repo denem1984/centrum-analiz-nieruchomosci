@@ -7,6 +7,7 @@ import { createSimilarClient } from "./client.js";
 import { demoFields, demoSimilarFetch } from "./demo.js";
 import { createSimilarMap, distanceLabel } from "./map.js";
 import { propertyView, similarView } from "./view.js";
+import { similarQueue } from "../../location/similar-queue.js";
 
 const overlays = ["lines", "labels", "price", "date"];
 const unitPrompt = { county: "Wybierz powiat", commune: "Wybierz gminę", region: "Wybierz obręb" };
@@ -271,6 +272,7 @@ function mountSimilar(container, context) {
       field("remove").addEventListener("click", () => {
         resetLocation(editor);
         editor.units = null;
+        if (editor.queueKey) similarQueue.release(editor.queueKey);
         editors.splice(editors.indexOf(editor), 1);
         card.remove();
         draw();
@@ -278,6 +280,22 @@ function mountSimilar(container, context) {
       });
     }
     return editor;
+  }
+
+  const isBlank = ({ location, request, field }) => !location && !request
+    && !["address", "number", "price", "date"].some(name => field(name).value.trim());
+
+  function receive() {
+    const items = similarQueue.take();
+    for (const { key, point, title, detail, price, date } of items) {
+      const editor = editors.slice(1).find(isBlank) ?? makeEditor(false);
+      editor.queueKey = key;
+      editor.field("address").value = title;
+      editor.field("price").value = price;
+      editor.field("date").value = date;
+      chooseLocation(editor, { point, title, detail }, false);
+    }
+    if (items.length) fit();
   }
 
   const subjectEditor = makeEditor(true);
@@ -292,6 +310,8 @@ function mountSimilar(container, context) {
   }
   for (let index = 0; index < 3; index += 1) makeEditor(false);
   draw();
+  const stopReceiving = similarQueue.subscribe(receive);
+  receive();
   part("add").addEventListener("click", () => {
     const editor = makeEditor(false);
     draw();
@@ -369,6 +389,7 @@ function mountSimilar(container, context) {
   }).catch((error) => { if (!lifetime.signal.aborted) mapStatus(error.message); });
 
   return () => {
+    stopReceiving();
     lifetime.abort();
     map?.destroy();
     root.remove();

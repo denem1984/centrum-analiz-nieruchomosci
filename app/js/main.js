@@ -4,6 +4,7 @@ import { decodeContext, encodeContext, contextStore } from "./context.js";
 import { combinedReport } from "./location/combined-report.js";
 import { parcelReportSize, setParcelReportLocation } from "./modules/dzialki/report-ui.js";
 import { propertyVerification, verificationReport } from "./location/property-verification.js";
+import { similarQueue } from "./location/similar-queue.js";
 import { saveOffersReport } from "./location/market-report.js";
 import { MODULES, MODULE_BY_ID } from "./modules/registry.js";
 import { addDashboardIcon } from "./dashboard-icons.js";
@@ -321,6 +322,7 @@ function init() {
       retainedViews.clear();
       saveOffersReport(undefined);
       setParcelReportLocation(key);
+      similarQueue.clear();
     }
     combinedReport.useLocation(context);
     propertyVerification.useLocation(context, isModuleDemo("start"));

@@ -183,7 +183,7 @@ textarea {
 #resultsTable th.sorted { background: #0b2f63; }
 #resultsTable tbody tr:nth-child(even) td { background: #f0f5fb; }
 #resultsTable tbody tr:hover td { background: #e4effb; }
-#resultsTable tbody tr.selected td { background: #dbeafe; }
+#resultsTable tbody tr.selected td { background: #fde68a; }
 #resultsTable td:first-child, #resultsTable th:first-child {
   text-align: center;
   min-width: 0;
@@ -361,6 +361,16 @@ textarea {
   word-break: break-word;
 }
 
+
+/* Kilka transakcji w jednym punkcie: kolory wycinków odpowiadają cenom. */
+.rcn-multi-point span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 0 0 1px #334155, 0 2px 5px rgba(0,0,0,.35); }
+.rcn-multi-point b { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #fff; color: #10233f; font: 700 10px/1 system-ui, sans-serif; }
+.rcn-popup-record { display: block; width: 100%; margin: .45rem 0 0; padding: .45rem 0 0; border: 0; border-top: 1px solid #d9e2ef; border-radius: 0; background: transparent; color: inherit; font: inherit; line-height: 1.45; text-align: left; }
+button.rcn-popup-record:hover:enabled, .rcn-popup-record.selected { background: #fff3c4; }
+.rcn-point-menu { position: fixed; z-index: 99999; width: min(300px, calc(100vw - 12px)); max-height: min(420px, calc(100dvh - 12px)); overflow-y: auto; padding: .35rem; background: #fff; border: 1px solid #c9d4e4; border-radius: .5rem; box-shadow: 0 6px 24px rgba(16,35,63,.22); }
+.rcn-point-menu[hidden] { display: none; }
+.rcn-point-menu :is(button, a) { display: block; width: 100%; margin: 0; padding: .6rem .65rem; border: 0; border-radius: .3rem; background: transparent; color: #10233f; font: inherit; font-size: .88rem; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
+.rcn-point-menu :is(button, a):hover { background: #e5eff2; }
 
 /* 4.4.6 — tryb dowolnego obszaru na mapie */
 .hidden-control { display: none !important; }
