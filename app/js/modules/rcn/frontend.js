@@ -2,6 +2,7 @@ import { asFiniteNumber, codeLabel, haversine, marketKind, planLabel, prepareRcn
 import { rcnSample, selectRcnRates, statisticsCount, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
+import { createFloorsQueue, transactionFloors } from "./building-floors.js";
 import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { rankSimilar } from "./similarity.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
@@ -166,6 +167,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("rcn-scope-warning").hidden = true;
     renderRows([]);
     renderUnitCounts([]);
+    loadFloors([]);
     renderMap([]);
     renderStreets([]);
     renderCharts([]);
@@ -259,7 +261,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function withBuiltUnit(records, unit) {
-    return unit ? applyBuiltUnit(records, unit, { floors: manualFloors, defaultFloors: $("default_floors")?.value }) : records;
+    return unit ? applyBuiltUnit(records, unit, { floors: manualFloors, foundFloors: floorsQueue.found, defaultFloors: $("default_floors")?.value }) : records;
   }
 
   function renderBuiltUnit() {
@@ -278,9 +280,18 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       input.required = visible;
       input.classList.toggle("missing-value", visible && subject.missing.includes(names[id]));
     }
-    $("builtUnitStatus").textContent = subject.multiStorey ? "Przy kilku kondygnacjach wybierz przelicznik × 0,8."
-      : subject.area ? "Powierzchnia porównawcza: " + fmtNum(subject.area) + " m²" : "";
+    renderUnitStatus(subject);
     $("rateDetails").classList.toggle("hidden", priceOnly());
+  }
+
+  function renderUnitStatus(subject = builtSubject()) {
+    const done = floorRows.filter(row => floorsQueue.known(transactionKey(row))).length;
+    $("builtUnitStatus").textContent = [
+      subject.multiStorey ? "Przy kilku kondygnacjach wybierz przelicznik × 0,8."
+        : subject.area ? "Powierzchnia porównawcza: " + fmtNum(subject.area) + " m²." : "",
+      !floorRows.length ? "" : floorsQueue.stopped ? "Nie udało się pobrać kondygnacji."
+        : floorsQueue.running ? "Uzupełniam kondygnacje: " + done + " z " + floorRows.length + "." : "",
+    ].filter(Boolean).join(" ");
   }
 
   function unitPriceValue(record) {
@@ -365,6 +376,24 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let selectedKeys = new Set();
   let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false;
   const manualFloors = new Map();
+  let floorRows = [];
+  const floorsQueue = createFloorsQueue({ keyOf: transactionKey, load: row => transactionFloors(row, { signal }), signal,
+    onProgress: () => renderUnitStatus(), onDone: showFoundFloors });
+
+  // Wpisywanej właśnie liczby nie przerywamy odświeżeniem tabeli.
+  function showFoundFloors() {
+    if (signal.aborted || !baseRecords.length || !floorRows.length) return;
+    if (root.activeElement?.classList?.contains("rcn-floors")) setTimeout(showFoundFloors, 1000);
+    else refreshFromBaseRecords({ keepView: true });
+  }
+
+  const missingFloors = rows => demo ? [] : rows.filter(row => footprintArea(row) && !manualFloors.has(transactionKey(row))
+    && row.building_estimated_area_complete !== true);
+
+  function loadFloors(rows) {
+    floorRows = ["footprint", "converted"].includes(builtUnit()) ? missingFloors(rows) : [];
+    floorsQueue.set(floorRows);
+  }
   let pointMenu;
   const dayList = [];
 
@@ -1246,13 +1275,14 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   const unitOptions = [...$("built_unit").options].map(option => ({ option, label: option.textContent }));
 
   // Przy każdej jednostce widać, ile transakcji zostanie w statystykach po jej wyborze.
-  // Przelicznik czeka na domyślne kondygnacje: bez nich zero wyglądałoby jak brak danych.
+  // Jednostki zależne od kondygnacji dostają liczbę dopiero po ich uzupełnieniu, bo wcześniej byłaby myląca.
   function renderUnitCounts(records = baseRecords) {
     const counted = isBuiltLandModule() && records.length > 0;
     for (const { option, label } of unitOptions) {
-      const ready = option.value !== "converted" || Number($("default_floors").value) > 0;
-      option.textContent = label + (!counted || !ready ? "" : " ("
-        + fmtNum(statisticsCount(withoutSkipped(reviewedRecords(option.value)), option.value, $("includeTentative").checked), 0) + ")");
+      const unit = option.value, rows = counted ? withoutSkipped(reviewedRecords(unit)) : [];
+      const ready = counted && (["none", "usable"].includes(unit) || (unit === "converted" && Number($("default_floors").value) > 0)
+        || missingFloors(rows).every(row => floorsQueue.known(transactionKey(row))));
+      option.textContent = label + (ready ? " (" + fmtNum(statisticsCount(rows, unit, $("includeTentative").checked), 0) + ")" : "");
     }
   }
 
@@ -1265,6 +1295,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const onlyPrices = priceOnly();
     lastRecords = onlyPrices ? lastAnalysis.rows : lastAnalysis.records;
     const stats = onlyPrices ? transactionPriceStats(lastRecords) : calcClientStats(lastRecords, lastAnalysis.active);
+    loadFloors(visibleRecords);
     renderBuiltUnit();
     renderUnitCounts();
     renderStats(stats);
@@ -2183,6 +2214,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("rcn-scope-warning").hidden = true;
       renderRows([]);
       renderUnitCounts([]);
+      loadFloors([]);
+      floorsQueue.retry();
       renderMap([]);
       renderStats({ count: 0, price_m2_count: 0, price_m2_quality_counts: {}, market_distribution: {} });
       const requestedParams = params();

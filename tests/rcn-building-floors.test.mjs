@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createFloorsQueue, parseTopoFloors, transactionFloors } from "../app/js/modules/rcn/building-floors.js";
+import { applyBuiltUnit } from "../app/js/modules/rcn/built-unit.js";
+
+const parcel = "0\n286201_1.0001.12/3|SRID=2180;POLYGON((1000 2000,1050 2000,1050 2050,1000 2050,1000 2000))";
+// Prostokąt o wschodnim początku x, północnym y i bokach w metrach; odpowiedź podaje północ przed wschodem.
+const building = (type, x, y, width, height, floors = "") => `<ms:budynki gml:id="b"><ms:geom><gml:Polygon gml:id="p"><gml:exterior><gml:LinearRing>
+  <gml:posList srsDimension="2">${[[x, y], [x + width, y], [x + width, y + height], [x, y + height], [x, y]].map(([e, n]) => n + " " + e).join(" ")}</gml:posList>
+  </gml:LinearRing></gml:exterior></gml:Polygon></ms:geom><ms:RODZAJ>${type}</ms:RODZAJ><ms:KONDYGNACJE_NADZIEMNE>${floors}</ms:KONDYGNACJE_NADZIEMNE></ms:budynki>`;
+const topo = floors => `<tr><td>liczbaKondygnacji</td><td>${floors}</td></tr><tr><td>PowodbrakuwartosciwpoluliczbaKondygnacji</td><td>Null</td></tr>`;
+const row = (area, count = 1) => ({ transaction_id: "T", local_id: "286201_1.0001.12/3", building_count: count, building_footprint_count: count, building_footprint_area: area });
+const run = async (record, buildings, floors) => {
+  const urls = [];
+  const fetchImpl = async url => {
+    urls.push(new URL(url));
+    return new Response(url.includes("uldk") ? parcel : url.includes("EGIB") ? "<wfs:FeatureCollection>" + buildings.join("") + "</wfs:FeatureCollection>" : topo(floors));
+  };
+  return { floors: await transactionFloors(record, { fetchImpl }), urls };
+};
+
+test("kondygnacje domu pochodzą z BDOT10k, gdy ewidencja ich nie podaje", async () => {
+  const neighbour = building("m", 1060, 2010, 10, 10);
+  const { floors, urls } = await run(row(100), [building("m", 1010, 2010, 10, 10), neighbour], 2);
+  assert.equal(floors, 2);
+  assert.equal(urls.length, 3);
+  assert.equal(urls[1].searchParams.get("BBOX"), "2000.0,1000.0,2050.0,1050.0,urn:ogc:def:crs:EPSG::2180");
+  assert.equal(urls[2].searchParams.get("BBOX"), "2010.00,1010.00,2020.00,1020.00");
+});
+
+test("ewidencja ma pierwszeństwo, a mały garaż liczy się jako jedna kondygnacja", async () => {
+  const { floors, urls } = await run(row(125, 2), [building("m", 1010, 2010, 10, 10, "3"), building("t", 1030, 2010, 5, 5)], 9);
+  assert.equal(floors, 2.6);
+  assert.equal(urls.length, 2);
+});
+
+test("niezgodna powierzchnia lub brak liczby zostawia puste pole", async () => {
+  assert.equal((await run(row(140), [building("m", 1010, 2010, 10, 10)], 2)).floors, null);
+  assert.equal((await run(row(100), [building("m", 1010, 2010, 10, 10)], "Null")).floors, null);
+  assert.equal((await run(row(100), [], 2)).floors, null);
+  assert.equal(parseTopoFloors("<td>PowodbrakuwartosciwpoluliczbaKondygnacji</td><td>4</td>"), null);
+});
+
+test("błąd usługi jest zgłaszany po jednej ponownej próbie", async () => {
+  let calls = 0;
+  await assert.rejects(transactionFloors(row(100), { fetchImpl: async () => { calls++; return new Response("", { status: 503 }); } }));
+  assert.equal(calls, 2);
+});
+
+test("ręczny wpis ma pierwszeństwo przed pobraną liczbą, a pobrana przed domyślną", () => {
+  const source = { ...row(100), price: 500_000 };
+  const floors = options => applyBuiltUnit([source], "converted", { defaultFloors: "1", ...options })[0].building_floors;
+  const foundFloors = new Map([["T", 2]]);
+  assert.equal(floors({ foundFloors, floors: new Map([["T", 3]]) }), 3);
+  assert.equal(floors({ foundFloors }), 2);
+  assert.equal(floors({ foundFloors: new Map([["T", null]]) }), 1);
+  assert.equal(applyBuiltUnit([source], "footprint", { foundFloors })[0].rate_reason, "multi_storey");
+});
+
+const queue = (load, options = {}) => new Promise(resolve => {
+  const created = createFloorsQueue({ keyOf: ({ id }) => id, load, onDone: () => resolve(created), ...options });
+  options.start?.(created);
+});
+const items = Array.from({ length: 12 }, (_, id) => ({ id }));
+
+test("kolejka sprawdza najwyżej cztery transakcje naraz i każdą tylko raz", async () => {
+  let active = 0, most = 0, calls = 0;
+  const load = async ({ id }) => {
+    calls++;
+    most = Math.max(most, ++active);
+    await new Promise(resolve => setTimeout(resolve, 2));
+    active--;
+    return id % 2 ? 2 : null;
+  };
+  const done = await queue(load, { start: created => { created.set(items); created.set([...items, items[0]]); } });
+  assert.deepEqual([most, calls, done.found.size, done.running], [4, 12, 12, false]);
+  assert.ok(items.every(({ id }) => done.known(id)));
+});
+
+test("kolejka zatrzymuje się po serii błędów i rusza po nowym wyszukiwaniu", async () => {
+  let calls = 0;
+  const done = await queue(async () => { calls++; throw new Error("503"); }, { parallel: 1, maxErrors: 3, start: created => created.set(items) });
+  assert.deepEqual([calls, done.stopped], [3, true]);
+  done.set(items);
+  assert.equal(done.running, false);
+  done.retry();
+  assert.equal(done.stopped, false);
+  assert.equal(done.known(0), false);
+});
