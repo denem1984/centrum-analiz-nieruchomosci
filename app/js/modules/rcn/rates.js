@@ -54,14 +54,8 @@ export function qualificationFacts(analysis) {
   return rows;
 }
 
-export function qualificationNotices({ active, withTentative, oldSource }) {
-  const notices = [];
-  if (active.notice) notices.push(active.notice);
-  if (withTentative.count !== active.count && withTentative.notice) {
-    notices.push("Próba porównawcza · " + withTentative.notice);
-  }
-  if (oldSource) notices.push(RATE_REASONS.source_not_provided);
-  return notices;
+export function qualificationNotices({ active }) {
+  return active.notice ? [active.notice] : [];
 }
 
 export function rcnTransactionRows(analysis, activeOnly = false) {

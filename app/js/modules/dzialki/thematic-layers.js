@@ -84,8 +84,6 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     if (id === "kiut" || id === "ownership") {
       entry.legend = element(document,"div",undefined,"dzialki-thematic-color-legend"); entry.legend.hidden = !input.checked;
       colorLegend(entry.legend, id === "kiut" ? KIUT_LEGEND : OWNERSHIP_LEGEND);
-      entry.legend.append(element(document, "p", id === "kiut" ? "Rysunek KIUT zależy od skali i danych publikowanych przez powiat. Brak symbolu nie oznacza braku przyłącza."
-        : "Kolory oznaczają grupy rejestrowe. Wyłącz mapę własności, aby odsłonić rysunek planu pod działkami.", "dzialki-help"));
       if (id === "ownership") container.append(entry.legend);
     }
     const status = element(document,"p","Warstwa wyłączona.","dzialki-planning-status"); status.dataset.thematicStatus = id;
@@ -104,7 +102,6 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
       else if (id === "ownership") scheduleOwnership(true);
     });
   }
-  investmentContainer.append(element(document,"p","Wczytane kafelki nie potwierdzają pełnej publikacji danych. Brak symbolu nie dowodzi braku zagrożenia lub postępowania.","dzialki-help"));
 
   function mountFloodDialog(entry) {
     const backdrop = element(document,"div",undefined,"dzialki-flood-backdrop"); backdrop.hidden = true;

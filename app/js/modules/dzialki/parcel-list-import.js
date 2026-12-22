@@ -42,7 +42,7 @@ export function mountParcelListImport(container, { addList, lookupSelection, sel
   input.setAttribute("autocomplete", "off");
   input.setAttribute("aria-describedby", "dzialki-parcel-list-help");
   label.htmlFor = input.id;
-  const hint = element("p", "Wklej pełne identyfikatory, po jednym w wierszu. Możesz też użyć przecinka lub średnika.");
+  const hint = element("p", "Jeden identyfikator w wierszu.");
   hint.id = "dzialki-parcel-list-help";
   const submit = element("button", "Zaznacz i dodaj do PDF");
   submit.id = "dzialki-parcel-list-submit";

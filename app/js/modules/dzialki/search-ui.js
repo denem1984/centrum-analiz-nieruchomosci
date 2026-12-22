@@ -120,12 +120,6 @@ export function mountParcelSearch(container, options = {}) {
   addDashboardIcon(heading, "search");
   heading.id = "dzialki-search-heading";
   root.append(heading);
-  root.append(makeElement(
-    document,
-    "p",
-    "Dane administracyjne: GUGiK PRG. Działka: ULDK GUGiK. Powierzchnia i klasoużytki: EGiB/KIEG.",
-    "dzialki-search-source",
-  ));
 
   const saved = getDzialkiState().search;
   const countyLabel = makeElement(document, "label", "Powiat");

@@ -29,7 +29,7 @@ export const offersView = `
               <input data-part="location" id="oferty-location" autocomplete="off" placeholder="np. Olsztyn"
                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="oferty-suggestions">
               <ul data-part="suggestions" id="oferty-suggestions" class="oferty-suggestions" role="listbox" aria-label="Miejscowości" hidden></ul>
-              <p data-part="locationStatus" class="oferty-help" role="status">Wpisz nazwę i wybierz podpowiedź lub naciśnij „Szukaj ofert”.</p>
+              <p data-part="locationStatus" class="oferty-help" role="status"></p>
             </div>
             <div class="oferty-field">
               <label for="oferty-type">Rodzaj nieruchomości</label>
