@@ -2601,7 +2601,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         if (!res.ok) throw new Error(await res.text() || "Błąd raportu Word");
         blob = await res.blob();
       }
-      blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records, priceOnly() ? null : analysis);
+      blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records);
       signal.throwIfAborted();
       const filename = !includeOffers ? "raport_rcn.docx"
         : offers.scope === "selected" ? "raport_rcn_z_zaznaczonymi_ofertami.docx" : "raport_rcn_z_ofertami.docx";

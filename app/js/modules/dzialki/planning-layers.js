@@ -111,9 +111,6 @@ export function mountPlanningLayers(container, options = {}) {
       if (MUNICIPAL_POG_LAYERS.includes(id)) scheduleCoverage();
     });
   }
-  container.append(node(document, "p", options.displayOnly
-    ? "Szczegóły planów dla wskazanego punktu sprawdzisz w module Działki."
-    : "Wczytanie kafelków potwierdza otrzymanie obrazu usługi, nie kompletność publikacji gminy. Pusty obszar może oznaczać brak opublikowanych danych.", "dzialki-help"));
 
   function stopMonitor(entry) {
     if (entry.timer !== null) clearTimer(entry.timer);

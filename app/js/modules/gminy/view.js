@@ -5,7 +5,6 @@ export const gminyView = `
   <header class="dashboard-heading">
     <div>
       <h2>Podobieństwo gmin</h2>
-      <p>Znajdź gminy o zbliżonych wskaźnikach demograficznych i gospodarczych.</p>
     </div>
     <a data-part="previewLink" hidden></a>
   </header>
@@ -65,7 +64,6 @@ export const gminyView = `
             <button type="button" class="dashboard-action" data-part="export" disabled>${iconMarkup("download")} Pobierz PDF</button></div>
           </div>
         </div>
-        <p class="gminy-caption">Wynik 0–100% opisuje podobieństwo wskaźników GUS. Demografia stanowi 50% wyniku. Ranking obejmuje gminy z kompletem siedmiu wskaźników.</p>
       </section>
       <section class="dashboard-card" aria-labelledby="gminy-detail-title" data-part="comparison" hidden>
         <h3 id="gminy-detail-title" class="dashboard-section-title">${iconMarkup("compare")} Porównanie wybranych gmin</h3>
@@ -74,8 +72,8 @@ export const gminyView = `
       </section>
       <section class="dashboard-card" aria-labelledby="gminy-indicators-title">
         <h3 id="gminy-indicators-title" class="dashboard-section-title">Jak rozumieć wskaźniki?</h3>
-        <div class="gminy-guide">${INDICATORS.map(({ id, title, description, market }) => `
-          <details><summary>${title}</summary><p>${description}</p><p><strong>Znaczenie dla nieruchomości.</strong> ${market}</p>
+        <div class="gminy-guide">${INDICATORS.map(({ id, title, description }) => `
+          <details><summary>${title}</summary><p>${description}</p>
             <a href="https://bdl.stat.gov.pl/api/v1/variables/${id}?format=json" target="_blank" rel="noopener noreferrer">Metadane GUS BDL</a></details>`).join("")}</div>
       </section>
     </div>

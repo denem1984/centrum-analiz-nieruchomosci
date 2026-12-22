@@ -21,11 +21,6 @@ function mountStart(container, ctx) {
   const title = document.createElement("div");
   section.append(title);
   appendText(title, "h2", "Start").id = "module-title";
-  appendText(
-    title,
-    "p",
-    "Ustal lokalizację, z której skorzystają wszystkie moduły.",
-  );
   container.append(section);
   return mountSharedStart(container, ctx);
 }

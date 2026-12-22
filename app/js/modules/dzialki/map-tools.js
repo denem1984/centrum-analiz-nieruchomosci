@@ -46,9 +46,6 @@ export function mountMapTools(container, options = {}) {
   root.setAttribute("aria-label", "Pomiary i opcje miejsca na mapie");
   const toolbar = document.createElement("div");
   toolbar.className = "dzialki-measure-buttons";
-  const help = document.createElement("p");
-  help.className = "dzialki-help";
-  help.textContent = "Wybierz pomiar i klikaj punkty mapy. Menu miejsca: prawy przycisk myszy lub przytrzymanie mapy.";
   function button(parent, id, label, icon, handler) {
     const node = document.createElement("button");
     node.type = "button"; node.id = id; node.textContent = label;
@@ -79,10 +76,7 @@ export function mountMapTools(container, options = {}) {
     item.append(label);
     return label;
   });
-  const accuracy = document.createElement("p"); accuracy.className = "dzialki-help";
-  accuracy.textContent = "Pomiar orientacyjny po powierzchni Ziemi; nie jest powierzchnią ewidencyjną ani pomiarem geodezyjnym.";
-  panel.append(accuracy);
-  root.append(toolbar, help); container.append(root);
+  root.append(toolbar); container.append(root);
   (options.resultContainer ?? root).append(panel);
   const menu = document.createElement("div");
   menu.id = "dzialki-map-menu"; menu.className = "dzialki-map-menu";
@@ -166,7 +160,6 @@ export function mountMapTools(container, options = {}) {
     panel.hidden = false; finishButton.hidden = !measurement.active;
     labels[0].textContent = profile ? "Zakończ linię" : "Zakończ pomiar";
     labels[1].textContent = profile ? "Usuń linię" : "Usuń pomiar";
-    accuracy.hidden = profile;
     hint.hidden = profile && !measurement.active;
     hint.textContent = measurement.active
       ? "Klikaj kolejne punkty. Zakończ przyciskiem, podwójnym kliknięciem lub prawym przyciskiem myszy. Esc usuwa rysunek."

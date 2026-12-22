@@ -437,7 +437,7 @@ export function mountSharedStart(container, ctx) {
       const result = ctx.setContext(checked.context);
       if (!result.context) throw new Error(result.reason);
       showMap({ geometry, point: location.point, description: location.point ? precision[location.point.role] : warning }, true);
-      report(warning ?? "Lokalizacja jest gotowa do użycia w pozostałych modułach.");
+      report(warning ?? "");
     });
   });
 

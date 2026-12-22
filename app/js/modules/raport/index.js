@@ -45,7 +45,6 @@ function mountCombinedReport(container, ctx) {
   add(sidebar, "p", reportLocationDetails(snapshot.location), "combined-detail");
   link(sidebar, "start", "Zmień lokalizację");
   const actions = add(sidebar, "div", "", "combined-actions");
-  add(actions, "p", "Raport korzysta z analiz wykonanych w tej karcie dla bieżącej lokalizacji.", "combined-detail");
   const download = add(actions, "button", "Pobierz PDF", "combined-download dashboard-action");
   addDashboardIcon(download, "download");
   download.type = "button";
