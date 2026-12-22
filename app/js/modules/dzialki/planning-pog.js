@@ -1,6 +1,7 @@
 import { parcelContainsPoint } from "./egib.js";
 import { loadRuPlanInfo } from "./planning-services.js";
 import { planningCommune } from "./mpzp-local-sources.js";
+import { cancelledAtPoint, cancelledInParcel, cancelledParts } from "./pog-cancelled.js";
 import { actLayer, isCancelled, pogActs, polishToday, ruAct } from "./pog-acts.js";
 
 // Published municipal datasets used when live services do not cover a status.
@@ -144,7 +145,25 @@ export async function withAct(result, layerId, { act, signal, fetchImpl, today =
   return found ? { ...result, plan: { ...plan, ...found } } : result;
 }
 
-export async function pogDetails(layerId, point, { acts = () => null, ...options }) {
+// Gdy unieważniono część planu, sprawdza, czy obejmuje ona wskazane miejsce albo działkę.
+async function withCancelledPart(result, point, parcel, options) {
+  const cancelled = result.plan?.uniewaznienie;
+  if (cancelled?.zakres !== "część" || !cancelled.teryt) return result;
+  const parts = await cancelledParts(cancelled.teryt, readPogZones, options).catch(() => null);
+  options.signal?.throwIfAborted();
+  if (!parts) return result; // Zostaje opis całej unieważnionej części i odnośnik do dokumentu.
+  const here = cancelledAtPoint(parts, point);
+  const mark = name => here.names.includes(name);
+  return { ...result, zones: result.zones.map(zone => mark(zone.oznaczenie) ? { ...zone, uniewazniona: true } : zone),
+    ...(result.infill ? { infill: result.infill.map(name => mark(name) ? name + " (unieważniony)" : name) } : {}),
+    plan: { ...result.plan, uniewaznienie: { ...cancelled, tutaj: parcel ? cancelledInParcel(parts, parcel) : here, miejsce: parcel ? "parcel" : "point" } } };
+}
+
+export async function pogDetails(layerId, point, { parcel, ...options }) {
+  return withCancelledPart(await pogDetailsWithAct(layerId, point, options), point, parcel, options);
+}
+
+async function pogDetailsWithAct(layerId, point, { acts = () => null, ...options }) {
   const { signal } = options;
   const [found, act] = await Promise.all([
     pogZones(layerId, point, options).catch(error => { signal.throwIfAborted(); return { error }; }),

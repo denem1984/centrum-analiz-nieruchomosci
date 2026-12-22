@@ -13,8 +13,8 @@ export function polishToday() {
   return [get("year"), get("month"), get("day")].join("-");
 }
 
-export const cancelledText = ({ tytul, zakres }) => "stwierdzono nieważność uchwały o planie ogólnym "
-  + (zakres === "całość" ? "w całości" : zakres === "część" ? "w części – zakres sprawdź w dokumencie" : "– zakres sprawdź w dokumencie") + ": " + tytul;
+export const cancelledText = ({ tytul, zakres, opis }) => "stwierdzono nieważność uchwały o planie ogólnym "
+  + (zakres === "całość" ? "w całości" : zakres === "część" ? opis ? "w części (" + opis + ")" : "w części – zakres sprawdź w dokumencie" : "– zakres sprawdź w dokumencie") + ": " + tytul;
 
 const files = new Map();
 function actsFile(region, fetchImpl) {
@@ -37,7 +37,8 @@ export async function pogActs(teryt, { signal, fetchImpl = globalThis.fetch } = 
   const row = data?.gminy?.[teryt];
   const act = row?.nr ? {
     tytul: row.t, nrUchwaly: row.nr, dataUchwaly: row.d, dataPublikacji: row.p, wejscieWZycie: row.w,
-    uwagaDaty: row.uw, legalUrl: row.l, uniewaznienie: row.un ? { tytul: row.un.t, data: row.un.d, legalUrl: row.un.l, zakres: row.un.z } : undefined,
+    uwagaDaty: row.uw, legalUrl: row.l, uniewaznienie: row.un ? { tytul: row.un.t, data: row.un.d, legalUrl: row.un.l, zakres: row.un.z,
+      ...(row.un.o ? { opis: row.un.o, teryt } : {}) } : undefined,
   } : null;
   return { act, igeomap: Boolean(row?.g), zones: Boolean(row?.s) };
 }

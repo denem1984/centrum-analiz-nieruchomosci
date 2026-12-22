@@ -519,3 +519,7 @@ Gdy Rejestr Urbanistyczny nie podaje planu ogólnego, Centrum czyta usługę gmi
 ## D92 — Kopie stref planu ogólnego z dzienników urzędowych
 
 Gdy Rejestr Urbanistyczny i usługa gminy nie podają stref uchwalonego planu, Centrum używa kopii przeliczonej z GML ogłoszonego z uchwałą. Kopie są w repozytorium w zwartym zapisie, bo dzienniki nie udostępniają stref punktowo, a pełne pliki mają po kilka megabajtów. Stref z uchwał unieważnionych w całości nie dodajemy z dzienników. [Zakres i kontrola](reports/pog-pokrycie.md).
+
+## D93 — Unieważnione części planów ogólnych
+
+Gdy rozstrzygnięcie nadzorcze unieważnia tylko część planu ogólnego, Centrum pokazuje tę część na mapie i sprawdza ją dla działki w jedynym raporcie PDF. Granice są przygotowane z dokumentów i zapisane w repozytorium, bo źródła planów nadal pokazują unieważnione strefy jak ważne. Rozstrzygnięcie przypisujemy po województwie, numerze i dacie uchwały, bo sam numer powtarza się między gminami. [Sposób i ograniczenia](reports/pog-pokrycie.md).

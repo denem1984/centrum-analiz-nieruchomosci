@@ -5,6 +5,7 @@ import { planningCommune } from "./mpzp-local-sources.js";
 import { buildDraftZoneInfoUrl, IGEOMAP_POG_BASE, parseDraftZoneInfo, planningRequest } from "./planning-services.js";
 import { createMunicipalPogSnapshots, municipalPogAt, pogDetails, pogStatusLayer } from "./planning-pog.js";
 import { cancelledText, isCancelled, noZoneText, pogActs, polishToday } from "./pog-acts.js";
+import { cancelledHereText } from "./pog-cancelled.js";
 import { loadPlanningProjection } from "./planning-projection.js";
 
 const LAYERS = "app.StrefaPlanistyczna,app.AktPlanowaniaPrzestrzennego.POG,app.ObszarUzupelnieniaZabudowy";
@@ -116,7 +117,7 @@ export function draftZoneUrlAt({ lat, lng }) {
 
 let sharedSnapshots;
 // Trzy statusy są zbierane osobno, żeby projekt nigdy nie wyglądał jak plan obowiązujący.
-export async function loadPogReport(latlng, parcelId, { signal, fetchImpl = globalThis.fetch, loadProjection, DOMParser = globalThis.DOMParser, readSnapshot } = {}) {
+export async function loadPogReport(latlng, parcelId, { signal, fetchImpl = globalThis.fetch, loadProjection, DOMParser = globalThis.DOMParser, readSnapshot, geometry } = {}) {
   signal ??= new AbortController().signal;
   const options = { signal, fetchImpl };
   let teryt = /^\d{6}_/.test(parcelId ?? "") ? planningCommune(parcelId.slice(0, 6)) : null;
@@ -128,7 +129,7 @@ export async function loadPogReport(latlng, parcelId, { signal, fetchImpl = glob
   const acts = () => actsTask ??= pogActs(teryt, options);
   const local = () => localTask ??= teryt ? municipalPogInfo(teryt, latlng, { ...options, loadProjection }) : null;
   const snapshots = readSnapshot ?? (sharedSnapshots ??= createMunicipalPogSnapshots());
-  const read = layerId => pogDetails(layerId, latlng, { ...options,
+  const read = layerId => pogDetails(layerId, latlng, { ...options, parcel: geometry,
     acts: async () => (await acts()).act,
     snapshot: async () => municipalPogAt(await snapshots(teryt, layerId), latlng),
     municipal: async () => { const data = await local(); return data?.layerId === layerId ? data : null; },
@@ -151,12 +152,13 @@ function planLines(label, { plan, zones, infill, actOnly, source }, draft = fals
   if (!plan && !zones.length) return [];
   const cancelled = plan?.uniewaznienie;
   const lines = [(isCancelled(plan) ? "UCHWAŁA Z ROZSTRZYGNIĘCIEM O NIEWAŻNOŚCI" : label) + ": " + joined(plan?.tytul || "plan ogólny gminy", plan?.nrUchwaly && "uchwała " + plan.nrUchwaly, plan?.dataUchwaly && "z dnia " + plan.dataUchwaly)];
+  if (cancelled?.tutaj) lines.push(cancelledHereText(cancelled.tutaj, cancelled.miejsce));
   if (cancelled) lines.push("UWAGA: " + cancelledText(cancelled));
   if (plan?.wejscieWZycie) lines.push((isCancelled(plan) ? "Wejście w życie wg uchwały: " : "Wejście w życie: ") + joined(plan.wejscieWZycie, plan.dataPublikacji && "ogłoszenie " + plan.dataPublikacji));
   else if (plan && !draft) lines.push("Data wejścia w życie: źródła jej nie podały" + (plan.wersjaOd ? " (wersja danych od " + plan.wersjaOd + ")" : ""));
   if (plan?.uwagaDaty) lines.push(plan.uwagaDaty);
   if (plan?.uwagaStatusu) lines.push(plan.uwagaStatusu);
-  for (const zone of zones) lines.push("Strefa " + joined([zone.oznaczenie, zone.nazwa?.toLocaleLowerCase("pl")].filter(Boolean).join(" – "),
+  for (const zone of zones) lines.push((zone.uniewazniona ? "UNIEWAŻNIONA strefa " : "Strefa ") + joined([zone.oznaczenie, zone.nazwa?.toLocaleLowerCase("pl")].filter(Boolean).join(" – "),
     ...LIMITS.map(([key, name]) => /\d/.test(zone[key] ?? "") && name + " " + String(zone[key]).trim())));
   if (infill?.length) lines.push("Obszar uzupełnienia zabudowy: " + infill.join(", "));
   else if (infill && zones.length) lines.push("Obszar uzupełnienia zabudowy: źródło nie wskazało go w tym punkcie");

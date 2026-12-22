@@ -105,3 +105,31 @@ test("obraz PDF przycina oba gotowe podkłady i zapisuje je przed animacją Leaf
   assert.deepEqual(lines.slice(-2), [["#17364b", 61.5, 0, 3, 80], ["#fff", 62.5, 0, 1, 80]]);
   assert.deepEqual(snapshot.notices, []);
 });
+
+test("przekroczony czas serwerów map nie usuwa z PDF rysunku przygotowanego w przeglądarce", async t => {
+  t.mock.method(AbortSignal, "timeout", () => AbortSignal.abort(new Error("Za wolno.")));
+  const previous = globalThis.XMLSerializer;
+  globalThis.XMLSerializer = class { serializeToString() { return "<svg/>"; } };
+  t.after(() => { globalThis.XMLSerializer = previous; });
+  const drawn = [];
+  const context = {
+    scale() {}, save() {}, restore() {}, fillRect() {}, drawImage(image) { drawn.push(image.src); },
+    getImageData: () => ({ data: [0, 0, 0, 255] }), canvas: { width: 1, height: 1 },
+  };
+  const shared = { getBoundingClientRect: () => rect, classList: { contains: name => name === "leaflet-tile-loaded" }, querySelectorAll: () => [], style: { opacity: "1", zIndex: "1" } };
+  const tile = { ...shared, localName: "img", dataset: {}, matches: selector => selector.includes("img"), src: "https://mapy.example/kafelek.png" };
+  const svg = { ...shared, localName: "svg", dataset: { reportPlanningLayer: "pogCancelled" }, querySelector: () => null,
+    matches: selector => selector.includes("svg"), cloneNode: () => ({ removeAttribute() {}, setAttribute() {} }) };
+  const pane = { children: [tile, svg], dataset: {}, style: { zIndex: "200" }, classList: { contains: () => false } };
+  const document = {
+    defaultView: { getComputedStyle: node => node.style }, location: { origin: "https://aplikacja.example" },
+    createElement: name => name === "canvas" ? { getContext: () => context, toDataURL: () => "" }
+      : { removeAttribute() {}, set src(url) { this.url = url; queueMicrotask(() => this.onload?.()); }, get src() { return this.url; } },
+  };
+  const map = { ownerDocument: document, dataset: {}, style: {}, querySelector: () => null, querySelectorAll: () => [pane], getBoundingClientRect: () => rect };
+
+  const snapshot = await captureReportMap(map, new AbortController().signal);
+  assert.ok(drawn.length && drawn.every(url => url.startsWith("data:image/svg+xml,")));
+  assert.deepEqual(snapshot.visiblePlanningLayers, ["pogCancelled"]);
+  assert.ok(snapshot.notices.some(text => text.includes("pominięte elementy mapy: 1")));
+});
