@@ -1,6 +1,8 @@
 import { THEMATIC_LAYERS,THEMATIC_LEGENDS,buildThematicGetMapUrl,buildOwnershipUrl,buildRwdzInfoUrl,KIUT_WMS,
   BIALYSTOK_OWNERSHIP,buildBialystokOwnershipUrl } from "../app/js/modules/dzialki/thematic-services.js";
 
+import { CITY_OWNERSHIP_MAP,CITY_OWNERSHIP_SOURCES,buildCityOwnershipUrl,cityOwnership } from "../app/js/modules/dzialki/city-ownership.js";
+
 export function isAllowedThematicRequest(raw,method,options = {}) {
   let url;
   try {url = new URL(raw);} catch {return false;}
@@ -12,6 +14,12 @@ export function isAllowedThematicRequest(raw,method,options = {}) {
       const box = (params.get("geometry") ?? "").split(",").map(Number);
       return box.length === 4 && url.href === buildBialystokOwnershipUrl({ getWest: () => box[0], getSouth: () => box[1],
         getEast: () => box[2], getNorth: () => box[3] });
+    }
+    if (url.href === CITY_OWNERSHIP_SOURCES) return true;
+    if (url.origin + url.pathname === CITY_OWNERSHIP_MAP) {
+      const box = (params.get("bbox") ?? "").split(",").map(Number), pixels = Number(params.get("width"));
+      return Boolean(cityOwnership(params.get("source"))) && box.length === 4 && box.every(Number.isFinite)
+        && Number.isInteger(pixels) && pixels > 0 && pixels <= 512 && url.href === buildCityOwnershipUrl(params.get("source"),box,pixels);
     }
     if (url.origin === "https://analizator-nieruchomosci.onrender.com") {
       if (url.pathname === "/api/ownership-national") {

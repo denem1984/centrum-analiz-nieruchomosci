@@ -5,6 +5,8 @@ import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRow
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
+import { withBialystokGroup } from "./bialystok-group.js";
+import { cityOwnership } from "./city-ownership.js";
 import { KIUT_LEGEND, OWNERSHIP_LEGEND, THEMATIC_LAYERS } from "./thematic-services.js";
 import { measureGeometry } from "./map-tools.js";
 import { SLOPE_CLASSES, SLOPE_LABEL } from "./terrain-data.js";
@@ -46,8 +48,8 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const center = geometry ? interiorPoint(geometry) : null;
   const position = point ?? (center ? { lat: center[1], lng: center[0] } : null);
   const [egib, planning] = await Promise.all([
-    selection?.egib ?? (xml ? parseKiegFeatureInfo(xml, id)
-      : api.egib(id, { signal }).catch(() => null)),
+    selection?.egib ?? (xml ? withBialystokGroup(parseKiegFeatureInfo(xml, id), id, geometry, { signal, fetchImpl })
+      : api.egib(id, { signal, mapGeometry: geometry }).catch(() => null)),
     position ? loadMpzp(position, id, { signal, fetchImpl }).catch(() => ({ incomplete: true }))
       : { incomplete: true },
   ]);
@@ -134,7 +136,7 @@ export function reportMapLayers(state, { visiblePlanningLayers = [] } = {}) {
   ];
 }
 
-export function reportMapLegends(state, planningHelp, visiblePlanningLayers = [], slopeStep = null) {
+export function reportMapLegends(state, planningHelp, visiblePlanningLayers = [], slopeStep = null, ownership = null) {
   const legends = [];
   if (state.terrainSlope && visiblePlanningLayers.includes("slope")) {
     legends.push({
@@ -144,7 +146,10 @@ export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []
       notes: Number.isFinite(slopeStep) && slopeStep > 0 ? ["Odstęp punktów siatki wynosi " + slopeStep + " m."] : [],
     });
   }
-  if (state.thematicLayers.ownership && visiblePlanningLayers.includes("ownership")) legends.push({
+  const ownershipVisible = state.thematicLayers.ownership && visiblePlanningLayers.includes("ownership");
+  const city = ownershipVisible ? cityOwnership(ownership?.city) : null;
+  if (city) legends.push({ label: "Mapa własności - " + city.name, rows: city.legend, columns: 2, notes: city.legendNote ? [city.legendNote] : [] });
+  if (ownershipVisible && (!city || ownership.parcels)) legends.push({
     label: "Mapa własności - grupy rejestrowe",
     rows: OWNERSHIP_LEGEND,
     columns: 2,

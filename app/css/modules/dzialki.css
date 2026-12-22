@@ -669,8 +669,6 @@
 .dzialki-report-notice[data-state="warning"] { border-inline-start-color: #8a4b08; }
 .dzialki-report-notice[data-state="error"] { border-inline-start-color: #9d2e2e; }
 .dzialki-report-notice button { flex: 0 0 auto; white-space: nowrap; pointer-events: auto; }
-.dzialki-report-notice:has(#dzialki-report-ownership-files:not([hidden])) { flex-wrap: wrap; }
-.dzialki-report-notice:has(#dzialki-report-ownership-files:not([hidden])) span { flex-basis: 100%; }
 
 .dzialki-report-notice[data-state="progress"] span::before {
   content: "";

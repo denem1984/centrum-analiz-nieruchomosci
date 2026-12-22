@@ -503,3 +503,7 @@ Rozpoznawanie gminnego WMS dla MPZP przyjmuje adres HTTPS w czystej postaci oraz
 ## D88 — Grupy rejestrowe z GIS Białegostoku
 
 Dla widoku Białegostoku miejskie dane mogą uzupełnić brakujące grupy, dopasowując pełne identyfikatory działek. Przy pustej odpowiedzi krajowej i środku widoku w zasięgu miasta można wyświetlić geometrię z GIS miasta. Mapa i PDF używają palety Centrum i podają źródło zastosowanych danych. [Wyniki odbioru](reports/mapa-wlasnosci-bialystok.md).
+
+## D89 — Miejskie mapy własności przez usługę Działki
+
+Dla Krakowa, Żor, Tychów, Piekar Śląskich i Sosnowca Centrum pokazuje mapę własności publikowaną przez miasto, gdy działki nie mają krajowych grup rejestrowych. Obrazy przekazuje usługa Działki z zamkniętą listą miast, ponieważ ich serwery nie pozwalają na zapis w PDF. Legenda w aplikacji i PDF jest legendą danego miasta. Tą samą drogą działa powiat wrocławski (WroSIP), co zastępuje opis rastra z D83 i dodawanie własnych obrazów z D85. Mapa własności z legendą trafia zawsze do jednego raportu PDF, bez osobnego wydruku. Grupę rejestrową działki z Białegostoku w karcie i raporcie uzupełnia GIS miasta. [Wyniki odbioru](reports/mapy-wlasnosci-miast.md).

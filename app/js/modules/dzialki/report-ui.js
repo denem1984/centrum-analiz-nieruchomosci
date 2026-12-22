@@ -19,22 +19,9 @@ export function setParcelReportLocation(key) {
   unitChoice = { key: null, checked: false };
 }
 
-async function readReportImage(file, document, signal) {
-  const bitmap = await createImageBitmap(file);
-  try {
-    signal.throwIfAborted();
-    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return { image: canvas.toDataURL("image/png"), width: canvas.width, height: canvas.height };
-  } finally { bitmap.close(); }
-}
-
 export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey, getLayerStates, planningHelp,
   readParcel = collectReportParcel, capture = captureReportMap, download = downloadParcelPdf,
-  verification = propertyVerification, readImage = readReportImage, onDraft = () => {} }) {
+  verification = propertyVerification, onDraft = () => {} }) {
   const { ownerDocument: document } = container;
   const lifetime = new AbortController();
   let busy = false;
@@ -63,42 +50,6 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     if (selection) addParcel({ selection });
   });
   const addMap = button(root, "dzialki-pdf-add-map", "Dodaj widok mapy", () => addSnapshot());
-  const ownershipFiles = node("fieldset");
-  ownershipFiles.hidden = true;
-  ownershipFiles.append(node("legend", "Mapa własności WroSIP z plików"),
-    node("p", "Wybierz zapisany obraz mapy oraz odpowiadający mu obraz legendy. Pliki są przetwarzane na tym urządzeniu."));
-  function imageInput(id, text) {
-    const label = node("label", text);
-    const input = node("input");
-    input.id = id;
-    input.type = "file";
-    input.accept = "image/png,image/jpeg";
-    label.htmlFor = id;
-    input.addEventListener("change", render);
-    ownershipFiles.append(label, input);
-    return input;
-  }
-  const mapFile = imageInput("dzialki-pdf-ownership-map", "Obraz mapy");
-  const legendFile = imageInput("dzialki-pdf-ownership-legend", "Obraz legendy");
-  const addOwnershipFiles = button(ownershipFiles, "dzialki-pdf-ownership-add", "Dodaj mapę z legendą", () => {
-    const map = mapFile.files?.[0], legend = legendFile.files?.[0];
-    if (!map || !legend) return;
-    void run("Wczytywanie obrazów mapy i legendy…", async () => {
-      for (const file of [map, legend]) {
-        if (!["image/png", "image/jpeg"].includes(file.type) || file.size > 15 * 1024 * 1024) {
-          return { message: "Wybierz pliki PNG lub JPG o rozmiarze do 15 MB każdy.", state: "warning" };
-        }
-      }
-      const [image, ownershipLegend] = await Promise.all([map, legend].map(file => readImage(file, document, lifetime.signal)));
-      lifetime.signal.throwIfAborted();
-      snapshots.push({ ...image, ownershipLegend, layers: ["Mapa własności WroSIP"],
-        attributions: "Źródło warstwy własności: Powiat Wrocławski · www.wrosip.pl", legends: [] });
-      mapFile.value = legendFile.value = "";
-      ownershipFiles.hidden = true;
-      return { message: "Dodano mapę własności z legendą do raportu." };
-    }, "Nie udało się odczytać obrazu mapy lub legendy.", true);
-  });
-  root.append(ownershipFiles);
   const parcelList = node("ul"), snapshotList = node("ul");
   parcelList.id = "dzialki-pdf-parcels";
   snapshotList.id = "dzialki-pdf-snapshots";
@@ -146,11 +97,6 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   const noticeText = node("span");
   noticeText.setAttribute("aria-hidden", "true"); // Announced by the report's status region.
   notice.append(noticeText);
-  const chooseImages = button(notice, "dzialki-report-ownership-files", "Wybierz obrazy", () => {
-    hideMapNotice();
-    mapFile.focus();
-  });
-  chooseImages.hidden = true;
   const dismiss = button(notice, "dzialki-report-dismiss", "Zamknij", () => {
     hideMapNotice();
     getMapNode()?.focus({ preventScroll: true });
@@ -221,7 +167,6 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   function render() {
     add.disabled = busy || !getDzialkiState().selectedParcel;
     addMap.disabled = busy || !getMapNode();
-    addOwnershipFiles.disabled = busy || !mapFile.files?.length || !legendFile.files?.length;
     save.disabled = clear.disabled = busy || (!parcels.length && !snapshots.length);
     renderList(parcelList, parcels, "parcel", parcel => parcel.id);
     renderList(snapshotList, snapshots, "map", (map, i) => "Widok " + (i + 1) + " · " + map.layers[0]);
@@ -239,7 +184,6 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       notice.dataset.state = state;
       noticeText.textContent = message;
       dismiss.hidden = state === "progress" || state === "success";
-      chooseImages.hidden = true;
       notice.hidden = false;
       if (state === "success") noticeTimer = setTimeout(hideMapNotice, 4000);
     }
@@ -345,22 +289,16 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       const map = await capture(mapNode, lifetime.signal);
       lifetime.signal.throwIfAborted();
       if (state.thematicLayers.ownership && !map.visiblePlanningLayers.includes("ownership")) {
-        if (map.countyOwnershipOmitted) ownershipFiles.hidden = false;
-        return { message: map.countyOwnershipOmitted
-          ? "Serwis WroSIP nie udostępnia obrazu do automatycznego zapisu. Użyj obrazów mapy i legendy."
-          : "Mapa własności nie jest widoczna na zapisanym obrazie. Poczekaj na dane lub zmień przybliżenie i spróbuj ponownie.",
-        state: "warning", offerOwnershipFiles: map.countyOwnershipOmitted };
+        return { message: "Mapa własności nie jest widoczna na zapisanym obrazie. Poczekaj na dane lub zmień przybliżenie i spróbuj ponownie.",
+          state: "warning" };
       }
       const reasons = [...new Set([...map.notices, ...notices])];
       snapshots.push({ ...map, notices: reasons, layers: reportMapLayers(state, map),
-        legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers, map.slopeStep) });
+        legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers, map.slopeStep, map.ownership) });
       return reasons.length
         ? { message: "Dodano widok mapy. " + reasons[0], state: "warning" }
         : { message: "Dodano widok mapy do raportu." };
-    }, "Nie udało się zapisać widoku mapy. Spróbuj ponownie po wczytaniu warstw.", true).then(result => {
-      if (result?.offerOwnershipFiles && !lifetime.signal.aborted) chooseImages.hidden = false;
-      return result;
-    });
+    }, "Nie udało się zapisać widoku mapy. Spróbuj ponownie po wczytaniu warstw.", true);
   }
   const unsubscribe = verification.subscribe(() => { renderUnit(); if (hasDraft()) publishDraft(); });
   render();

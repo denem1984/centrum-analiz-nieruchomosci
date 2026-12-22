@@ -1,5 +1,4 @@
 import { HD_ORTHO_LAYER_CLASS } from "../../location/imagery.js";
-import { WROSIP_OWNERSHIP_CLASS } from "./wrosip.js";
 
 const TILE_SELECTOR = "img.leaflet-tile, canvas.leaflet-tile, img.dzialki-slope-image";
 const LABEL_SELECTOR = ".dzialki-egib-label-icon span, .leaflet-tooltip, .leaflet-control-scale-line";
@@ -139,7 +138,6 @@ function collectMapElements(mapNode, frame, split) {
       : { x: split, width: frame.width - split };
     const layers = [...pane.children].sort((a, b) => z(a) - z(b));
     for (const layer of layers) {
-      if (layer.classList.contains(WROSIP_OWNERSHIP_CLASS)) continue;
       const groupOpacity = Number(defaultView.getComputedStyle(layer).opacity);
       const highOrtho = base && layer.classList.contains(HD_ORTHO_LAYER_CLASS);
       if (!groupOpacity) continue;
@@ -249,7 +247,6 @@ export async function captureReportMap(mapNode, signal) {
   const popup = collectPopup(mapNode, frame);
   const coverage = planningCoverage(document, frame);
   const attributions = mapNode.querySelector(".leaflet-control-attribution")?.textContent.trim() ?? "";
-  const countyOwnershipOmitted = Boolean(mapNode.querySelector("." + WROSIP_OWNERSHIP_CLASS));
   const notices = [];
   const canvas = document.createElement("canvas");
   const ratio = Math.min(2, 2000 / Math.max(frame.width, frame.height));
@@ -326,8 +323,12 @@ export async function captureReportMap(mapNode, signal) {
   else if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
   if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
   const visiblePlanningLayers = coverage.visibleLayers();
+  const ownership = {
+    city: items.find(item => item.node?.dataset.ownershipCity)?.node.dataset.ownershipCity ?? null,
+    parcels: items.some(item => item.kind === "svg" && item.planningLayer === "ownership"),
+  };
   const slopeStep = visiblePlanningLayers.includes("slope")
     ? items.find(item => item.planningLayer === "slope")?.slopeStep : null;
   return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"),
-    attributions, notices, visiblePlanningLayers, countyOwnershipOmitted, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
+    attributions, notices, visiblePlanningLayers, ownership, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
 }
