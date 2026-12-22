@@ -76,7 +76,7 @@ export function installMpzpTileFallback(layer, { document, fetchImpl }) {
       const sources = await Promise.allSettled(codes.map(async code => {
         const service = await catalog(code);
         signal.throwIfAborted();
-        if (!service) return false;
+        if (!service?.layers.length) return false;
         const geographic = service.crs === "EPSG:4326";
         await draw(registeredMapUrl(service, nationalUrl, geographic ? geoBox : box), signal, geographic);
         return true;

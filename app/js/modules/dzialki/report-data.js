@@ -70,6 +70,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   if (!egib) notices.push("Nie udało się odczytać danych ewidencyjnych działki.");
   if (planning.incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");
   else if (!plan.some(Boolean)) notices.push("Źródła nie zwróciły szczegółów planu miejscowego. Sprawdź jego rysunek na mapie.");
+  else if (!(planning.plans ?? []).some(item => item?.zone) && !zones?.length) notices.push("Źródła podały plan miejscowy, ale nie przeznaczenie terenu. Sprawdź rysunek planu na mapie.");
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates ?? [];
   const recordedArea = egib?.area && egib.area !== "brak danych" ? egib.area : "";
   const approximateArea = recordedArea ? 0 : polygons.reduce((total, polygon) => total + polygon.reduce((area, ring, i) => {

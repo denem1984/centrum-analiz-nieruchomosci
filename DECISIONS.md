@@ -507,3 +507,7 @@ Dla widoku Białegostoku miejskie dane mogą uzupełnić brakujące grupy, dopas
 ## D89 — Miejskie mapy własności przez usługę Działki
 
 Dla Krakowa, Żor, Tychów, Piekar Śląskich i Sosnowca Centrum pokazuje mapę własności publikowaną przez miasto, gdy działki nie mają krajowych grup rejestrowych. Obrazy przekazuje usługa Działki z zamkniętą listą miast, ponieważ ich serwery nie pozwalają na zapis w PDF. Legenda w aplikacji i PDF jest legendą danego miasta. Tą samą drogą działa powiat wrocławski (WroSIP), co zastępuje opis rastra z D83 i dodawanie własnych obrazów z D85. Mapa własności z legendą trafia zawsze do jednego raportu PDF, bez osobnego wydruku. Grupę rejestrową działki z Białegostoku w karcie i raporcie uzupełnia GIS miasta. [Wyniki odbioru](reports/mapy-wlasnosci-miast.md).
+
+## D90 — Dodatkowe źródła planów miejscowych
+
+Gdy usługa krajowa nie podaje planu, Centrum czyta źródła miast i platform gminnych. Dane z serwerów bez CORS przekazuje usługa Działki z zamkniętą listą sześciu miast i 328 gmin. Odmów dostępu nie omijamy. Źródeł, które nie wskazują aktualnego planu, nie podłączamy. [Pomiar i wyniki](reports/mpzp-pokrycie.md).

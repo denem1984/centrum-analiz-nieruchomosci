@@ -1,0 +1,152 @@
+// Odczyt odpowiedzi GetFeatureInfo o planie miejscowym. Usługi zwracają te same treści w różnych układach i pod różnymi nazwami pól.
+// Wyłącznie tekst i adresy https; obcy HTML nigdy nie trafia na stronę.
+export const GENERIC_TITLE = "Miejscowy plan zagospodarowania przestrzennego";
+
+const TITLE = ["nazwampzp", "nazwaplanu", "nazwapelnaplan", "nazwaoficjalna", "tytul", "nazwaplan", "tytulakt"];
+const ACT = ["uchwalenie", "nruchwaly", "numeruchwaly", "uchwala", "nruchwala", "nruchwuc", "nruchuch", "nruchw", "uchwnr"];
+const SYMBOL = ["oznaczenie", "identyfikatorterenu", "symbol", "symbolwplanie", "symprzeznr", "nrterel", "symbolter", "sygnplan", "oznaczenieterenu", "oznaczeniewplanie", "funsymb"];
+const USE = ["opisoznac", "przeznaczenie", "nazwaterenu", "opisterenu", "symbolterenu", "funkcjaop", "przeznacz", "opisprzez", "opisprzezn", "ternazwa", "funnazwa", "przezn", "podstawoweprzeznaczenie"];
+const STATUS = ["statusplanu", "status", "state", "statusterenu", "etapszcz", "statustitle", "statusnazwa", "statusakt"];
+const LINKS = [["Dokument planu", "www", "link", "linkdotekstu", "linkdouchwaly", "uchwalaodn", "bip", "linkdobi", "laczedodokumentu1"],
+  ["Ustalenia dla terenu", "linkdokartyterenu", "txtustsz"], ["Rysunek planu", "rysuneklink", "laczedorysunku"], ["GML", "laczegml", "gml", "laczedoplikugml"]];
+
+export function plainText(raw) {
+  const entities = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " " };
+  return raw.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]*>/g, "").replace(/&(amp|quot|apos|lt|gt|nbsp|#\d+|#x[0-9a-f]+);/gi, (original, entity) => {
+    if (entity[0] !== "#") return entities[entity.toLowerCase()];
+    const code = Number(entity.slice(1).replace(/^x/i, "0x"));
+    return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : original;
+  }).trim();
+}
+
+const fieldName = raw => plainText(raw).toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[^a-z0-9]/g, "");
+function fieldValue(raw) {
+  const value = plainText(raw).replace(/\s+/g, " ");
+  return /^(?:null|n;)$/i.test(value) ? "" : value;
+}
+
+function tableRecords(html) {
+  const records = [];
+  let layer = "";
+  for (const [table] of html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/gi)) {
+    const rows = [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(row =>
+      [...row[1].matchAll(/<(t[dh])\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(cell => ({ head: /^th$/i.test(cell[1]), text: cell[2] })));
+    // Układ pionowy: w każdym wierszu nazwa pola i jego wartość.
+    if (rows.length && rows.every(cells => cells.length === 2 && cells[0].head && !cells[1].head)) {
+      const record = new Map(rows.map(([name, value]) => [fieldName(name.text), fieldValue(value.text)]));
+      if (record.has("layer")) { layer = record.get("layer"); record.delete("layer"); }
+      if (record.size) records.push(record.set("layer", layer));
+      continue;
+    }
+    const names = rows.shift()?.map(cell => fieldName(cell.text)) ?? [];
+    for (const cells of rows) {
+      const record = new Map();
+      cells.forEach((cell, i) => { if (names[i] && !record.get(names[i])) record.set(names[i], fieldValue(cell.text)); });
+      records.push(record);
+    }
+  }
+  return records;
+}
+
+// Świętokrzyskie: <Attribute Name="Tytuł">…</Attribute>; „Oznaczenie” jest tu numerem planu, a nie terenu.
+function gmlRecords(xml) {
+  return [...xml.matchAll(/<gml:featureMember\b[^>]*>([\s\S]*?)<\/gml:featureMember>/gi)].map(([, member]) => {
+    const record = new Map([...member.matchAll(/<Attribute\s+Name="([^"]*)"([^>]*?)(?:\/>|>([\s\S]*?)<\/Attribute>)/gi)].map(([, name, rest, value = ""]) =>
+      [fieldName(name), fieldValue(rest.match(/xlink:href="(https:[^"]*)"/i)?.[1] ?? value)]));
+    record.delete("oznaczenie");
+    return record;
+  });
+}
+
+// Warszawa: <ROW><FUN_NAZWA>…</FUN_NAZWA>…</ROW>
+const rowRecords = xml => [...xml.matchAll(/<ROW\b[^>]*>([\s\S]*?)<\/ROW>/g)].map(([, row]) =>
+  new Map([...row.matchAll(/<([A-Z_0-9]+)>([\s\S]*?)<\/\1>/g)].map(([, name, value]) => [fieldName(name), fieldValue(value)])));
+
+function dateValue(value = "") {
+  const iso = value.match(/^(\d{4})[-/.](\d\d)[-/.](\d\d)/);
+  const polish = value.match(/^(\d\d)[./-](\d\d)[./-](\d{4})/);
+  return iso ? iso.slice(1).join("-") : polish ? polish.slice(1).reverse().join("-") : "";
+}
+
+const withoutTime = value => value?.replace(/[T,\s]+\d\d:\d\d\S*$/, "") || undefined;
+// „1 MN” + „1 MN - teren zabudowy” → „1 MN – teren zabudowy”
+function zoneText(symbol, use) {
+  if (!symbol || !use || symbol === use) return symbol || use || "";
+  return symbol + " – " + (use.startsWith(symbol + " - ") ? use.slice(symbol.length + 3) : use);
+}
+
+function knownEmpty(text) {
+  return !text.trim() || (!/<table\b/i.test(text) && /brak wyniku dla wskazanego obszaru/i.test(text))
+    || (/xmlns:esri_wms=["']http:\/\/www\.esri\.com\/wms["']/i.test(text) && /<body>\s*<\/body>/i.test(text))
+    || (/<title>\s*Geoserver GetFeatureInfo output\s*<\/title>/i.test(text) && /<body>\s*<\/body>/i.test(text))
+    || (/<title>\s*GetFeatureInfo results\s*<\/title>/i.test(text) && /<th\b[^>]*>Layer<\/th>/i.test(text))
+    || /<FeatureCollection\b[^>]*(?:\/>|>\s*<\/FeatureCollection>)/i.test(text)
+    || /<GetFeatureInfo_Result\b/.test(text);
+}
+
+export function nationalPointPlans(text) {
+  if (/<(?:\w+:)?(?:ServiceException|ExceptionReport)/i.test(text)) throw new Error("Usługa planu zwróciła błąd.");
+  const records = /<GetFeatureInfo_Result\b/.test(text) ? rowRecords(text) : /<gml:featureMember\b/i.test(text) ? gmlRecords(text) : tableRecords(text);
+  if (!records.length) {
+    if (knownEmpty(text)) return [];
+    throw new Error("Nierozpoznana informacja punktowa KIMPZP.");
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const plans = new Map(), zonesByAct = new Map();
+  let ignored = 0;
+  for (const record of records) {
+    const get = names => names.map(name => record.get(name)).find(Boolean);
+    const status = /\p{L}{3}/u.test(get(STATUS) ?? "") ? get(STATUS).replace(/^obowiazujacy$/i, "obowiązujący") : undefined;
+    const end = dateValue(get(["obowiazujedo", "waznedo", "datawygasniecia"]));
+    // „dod_info” to dodatkowe strefy (np. ochrona wód), a nie przeznaczenie terenu.
+    if (/^dod_info/.test(record.get("layer") ?? "") || (end && end < today) || /nieobowi|uchylon|archiw|nieaktual|projekt|opracow/i.test(status ?? "")) { ignored++; continue; }
+    const uchwala = ACT.map(name => record.get(name)).find(value => /\d/.test(value ?? "") && !/\.\w{3,4}$|^https?:/i.test(value))
+      || get(["dokumentuchwalajacy"])?.match(/\bnr\s+([A-Z\d][A-Z\d/.-]+)/i)?.[1]
+      || (/^[IVXLCDM]+\/\d+/.test(record.get("numer") ?? "") ? record.get("numer") : undefined);
+    const name = uchwala && record.get("nazwa");
+    const tytul = get(TITLE) || (name && !/plan|m\.?p\.?z\.?p/i.test(name) ? "Miejscowy plan – " + name : name) || undefined;
+    const use = get(USE) || (record.get("layer") === "mpzp" ? record.get("opis") : "");
+    const zone = zoneText(get(SYMBOL), use);
+    const act = JSON.stringify([uchwala, record.get("numerplanu")]);
+    const plan = { act, tytul, uchwala, zone, status,
+      data: withoutTime(get(["datauchwalenia", "datauchwalenie", "uchwaladata", "datauchu", "uchwd"])),
+      obowiazujeOd: get(["dataobowiazywania", "datawejsciawzycie"])
+        || dateValue(get(["obowiazujeod", "obowiazuje", "dataobow", "dataob", "wazneod", "obowd", "datawejscia", "datawejscie"])) || undefined,
+      links: LINKS.map(([label, ...names]) => ({ label, href: names.map(name => record.get(name)).find(href => href?.startsWith("https://")) })).filter(link => link.href) };
+    if (tytul) plans.set(JSON.stringify([tytul, uchwala || "", zone]), plan);
+    else if (zone) zonesByAct.set(act, [...(zonesByAct.get(act) ?? []), plan]);
+  }
+  const titled = new Set([...plans.values()].map(plan => plan.act));
+  // Teren bez numeru uchwały należy do planu tylko wtedy, gdy w tym punkcie jest jeden plan.
+  if (titled.size === 1) for (const [act, zones] of [...zonesByAct]) if (!titled.has(act) && !zones[0].uchwala) {
+    const [only] = titled;
+    zonesByAct.set(only, [...(zonesByAct.get(only) ?? []), ...zones]);
+    zonesByAct.delete(act);
+  }
+  // Usługa może podać samo przeznaczenie terenu, bez nazwy planu.
+  for (const [act, zones] of zonesByAct) if (!titled.has(act)) plans.set(act, { ...zones[0], tytul: GENERIC_TITLE, zone: "" });
+  if (!plans.size) {
+    if (ignored === records.length) return [];
+    throw new Error("Nierozpoznana informacja punktowa KIMPZP.");
+  }
+  return [...plans.values()].map(({ act, ...plan }) => ({ ...plan, zone: plan.zone || [...new Set((zonesByAct.get(act) ?? []).map(item => item.zone))].join(", ") }));
+}
+
+// rastry.gison.pl: krótka lista pól, akty rozdzielone linią kropek.
+export function gisonPlans(html) {
+  if (/ServiceException|MapServer Message/i.test(html)) throw new Error("Błąd gminnego WMS.");
+  const body = html.match(/<body\b[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html;
+  if (!body.trim()) return [];
+  const plans = [];
+  for (const block of body.split(/\.{10,}/)) {
+    const get = label => block.match(new RegExp("<b>\\s*" + label + "\\s*:?\\s*</b>\\s*:?([\\s\\S]*?)</?br", "i"))?.[1] ?? "";
+    const tytul = plainText(get("NAZWA"));
+    if (!tytul || !/^MPZP$/i.test(plainText(get("Typ")))) continue;
+    const href = get("Uchwała").match(/href="(https:\/\/[^"]+)"/i)?.[1];
+    plans.push({ tytul, uchwala: plainText(get("Numer uchwały")) || undefined, zone: "", data: dateValue(plainText(get("Data uchwalenia"))) || undefined,
+      links: href ? [{ label: "Uchwała", href: plainText(href) }] : [] });
+  }
+  // Studium (SUIKZP) i plan ogólny (POG) to inne akty: rozpoznane, ale nie są planem miejscowym.
+  if (!plans.length && /<b>/i.test(body) && !/<b>\s*Typ:?\s*<\/b>\s*:?\s*(?:SUIKZP|POG)\b/i.test(body)) throw new Error("Nierozpoznana odpowiedź gminnego WMS.");
+  return plans;
+}
