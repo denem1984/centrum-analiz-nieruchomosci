@@ -100,3 +100,12 @@ test("kod jednostki ewidencyjnej wielkiego miasta prowadzi do planów całego mi
   assert.equal(result.drawingSource.endpoint, "https://wms.um.warszawa.pl/serwis");
   assert.ok(calls[0].includes("teryt=146501"));
 });
+
+test("ten sam plan podany przy terenie i przy granicy jest wypisany raz", () => {
+  const zone = table(["Symbol", "Przeznaczenie", "Uchwala", "Nazwa"], ["KD.L", "droga", "X/1/20", "OSIEDLE A"]);
+  const edge = table(["nazwa_planu", "Uchwala", "Data uchwalenia"], ["OSIEDLE A", "X/1/20", "2020-01-02"]);
+  const other = table(["nazwa_planu", "Uchwala"], ["OSIEDLE B", "X/2/20"]);
+  const plans = nationalPointPlans(zone + edge + other);
+  assert.deepEqual(short(plans), [["Miejscowy plan – OSIEDLE A", "X/1/20", "KD.L – droga"], ["OSIEDLE B", "X/2/20", ""]]);
+  assert.equal(plans[0].data, "2020-01-02");
+});

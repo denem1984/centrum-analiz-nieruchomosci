@@ -116,6 +116,16 @@ export function nationalPointPlans(text) {
     if (tytul) plans.set(JSON.stringify([tytul, uchwala || "", zone]), plan);
     else if (zone) zonesByAct.set(act, [...(zonesByAct.get(act) ?? []), plan]);
   }
+  // Usługa może podać ten sam plan dwa razy: przy terenie i przy granicy planu.
+  const bare = title => title.replace(/^Miejscowy plan – /, "");
+  for (const [key, plan] of [...plans]) {
+    const full = !plan.zone && plan.uchwala && [...plans.values()].find(other => other.zone && other.uchwala === plan.uchwala && bare(other.tytul) === bare(plan.tytul));
+    if (!full) continue;
+    full.data ||= plan.data;
+    full.obowiazujeOd ||= plan.obowiazujeOd;
+    full.links.push(...plan.links.filter(link => !full.links.some(item => item.href === link.href)));
+    plans.delete(key);
+  }
   const titled = new Set([...plans.values()].map(plan => plan.act));
   // Teren bez numeru uchwały należy do planu tylko wtedy, gdy w tym punkcie jest jeden plan.
   if (titled.size === 1) for (const [act, zones] of [...zonesByAct]) if (!titled.has(act) && !zones[0].uchwala) {

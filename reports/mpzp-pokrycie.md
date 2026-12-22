@@ -55,6 +55,10 @@ Brak danych nie oznacza braku planu; aplikacja tego nie sugeruje.
 - KIMPZP przy obciążeniu zwraca czasem pusty obraz. W pięciu punktach rysunek, obecny przed zmianą, za drugim razem był pusty; w powtórzonej próbie wrócił we wszystkich pięciu, choć nie w każdym rozmiarze obrazu.
 - Zapisany w spisie adres może przestać działać lub zmienić układ odpowiedzi.
 
+## Odbiór
+
+22.12.2026 sprawdzono wdrożoną usługę i kod aplikacji: jeden PDF z działkami ze Szczecina, Warszawy, Piekar Śląskich, Białegostoku i Sierpca zawiera nazwę planu każdej działki, przeznaczenie w czterech z nich oraz rysunek planu Szczecina. Publiczna strona utworzyła PDF z tymi samymi pięcioma działkami; treść odczytano z pliku utworzonego lokalnie na tym samym kodzie.
+
 ## Powtórka
 
 `node --test tests/dzialki-mpzp-coverage.test.mjs`; w usłudze `node --test` w folderze `api-dzialki`.
