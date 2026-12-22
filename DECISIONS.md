@@ -563,3 +563,7 @@ Na mapie transakcji w raporcie Word czarny romb pokazuje nieruchomość wybraną
 ## D103 — Odległość w ocenie podobieństwa
 
 Gdy w Start wybrano działkę lub adres, Centrum wysyła do raportu Word odległość każdej transakcji od tego punktu. Usługa używa jej w ocenie podobieństwa z dotychczasową wagą lokalizacji i nie przyznaje za nią punktów od 1,5 km. Transakcja bez położenia jest traktowana jak odległa. Przy wyszukiwaniu po ulicy zostaje porównanie nazw ulic, a przy samej ulicy ze Startu dotychczasowa ocena.
+
+## D104 — Jedna ocena podobieństwa na ekranie i w raporcie Word
+
+„Znajdź podobne” liczy podobieństwo w Centrum tym samym wzorem, którego usługa używa w raporcie Word: powierzchnia, odległość od działki lub adresu ze Startu (D103) i rynek, z wagami ustawionymi w filtrach. Data transakcji nie wpływa już na ocenę. Zmiana wag od razu przelicza wynik. Kolumna „Podobieństwo” jest w tabelach wszystkich rodzajów nieruchomości, ale tylko w tym trybie. Zmiana wzoru w `rcn-web-app` wymaga zmiany `similarity.js`.

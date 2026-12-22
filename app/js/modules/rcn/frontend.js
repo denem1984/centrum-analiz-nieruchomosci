@@ -3,6 +3,7 @@ import { rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
+import { rankSimilar } from "./similarity.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
@@ -1235,15 +1236,16 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function refreshFromBaseRecords({ keepView = false } = {}) {
     const candidates = activeCandidateRecords();
     const mode = activeModuleFromInputs();
-    const visibleRecords = reviewRcnRows(candidates, mode);
+    let visibleRecords = reviewRcnRows(candidates, mode);
     if ($("layer").value === "dzialki" && $("exclude_outliers").checked) {
       excludeExtremes(visibleRecords, priceOnly() ? row => asFiniteNumber(row.price) : row => row.comparable_rate);
     }
+    renderedQuery = parametersForDisplayedResults();
+    if (similarMode) visibleRecords = rankSimilar(visibleRecords, displayedReportParams(), location, isBuiltLandModule());
     lastAnalysis = selectRcnRates(visibleRecords.filter(row => !excludedTransactionKeys.has(recordKey(row))),
       $("includeTentative").checked);
     const onlyPrices = priceOnly();
     lastRecords = onlyPrices ? lastAnalysis.rows : lastAnalysis.records;
-    renderedQuery = parametersForDisplayedResults();
     const stats = onlyPrices ? transactionPriceStats(lastRecords) : calcClientStats(lastRecords, lastAnalysis.active);
     renderBuiltUnit();
     renderStats(stats);
@@ -1377,7 +1379,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     { key: "function", type: "text", label: "Funkcja" },
     { key: "rooms", type: "number", label: "Liczba izb" },
     { key: "floor", type: "number", label: "Kondygnacja" },
-    { key: "similarity_score", type: "number", label: "Podobieństwo" },
   ];
 
   const dzialkiTableColumns = [
@@ -1419,8 +1420,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   ];
 
   function currentTableColumns() {
-    if ($("layer")?.value !== "dzialki") return lokalTableColumns;
-    return ($("land_record_mode")?.value === "built_land") ? dzialkiBuiltTableColumns : dzialkiTableColumns;
+    const columns = $("layer")?.value !== "dzialki" ? lokalTableColumns
+      : isBuiltLandModule() ? dzialkiBuiltTableColumns : dzialkiTableColumns;
+    return similarMode ? columns.toSpliced(2, 0, { key: "similarity_score", type: "number", label: "Podobieństwo" }) : columns;
   }
 
   function renderTableHeader() {
@@ -1455,7 +1457,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (key === "building_types") return escapeHtml(r.building_types || "—");
     if (key === "plan_use") return escapeHtml(planLabel(r.plan_use) || "—");
     if (key === "price") return fmtMoney(r[key]);
-    if (key === "similarity_score") return r[key] != null ? fmtNum(r[key], 1) + "%" : "—";
+    if (key === "similarity_score") return r[key] != null ? r[key].toFixed(1).replace(".", ",") + "%" : "—";
     if (key === "address" && isValidPolandPoint(r.lat, r.lon)) {
       const address = escapeHtml(r.address || r.local_id || "Pokaż na mapie");
       return `<button type="button" class="rcn-show-on-map" data-rcn-show-on-map aria-label="Pokaż na mapie: ${address}">${address}</button>`;
@@ -2174,7 +2176,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         const before = collected.length;
         const after = original.get("exclude_outliers") === "true" ? withoutOutliers(collected).length : before;
         baseRecords = collected;
-        if (similarMode) baseRecords = [...baseRecords].sort((a, b) => (b.similarity_score ?? 0) - (a.similarity_score ?? 0));
         resultQuery = requestedParams;
         lastDiagnostics = {
           ...state.first.diagnostics,
@@ -2712,7 +2713,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   // Zwykłe filtry i zakres czasu nie odświeżają już automatycznie pełnego wyniku.
   // Automatyczne odświeżanie zostaje wyłącznie dla zmian obszaru na mapie.
-  ["street", "market", "right", "function", "land_use", "plan_use", "building_type", "land_record_mode", "exclude_outliers", "subject_area", "subject_value", "price_m2_min", "price_m2_max", "area_tolerance", "w_area", "w_location", "w_market"].forEach(id => {
+  ["street", "market", "right", "function", "land_use", "plan_use", "building_type", "land_record_mode", "exclude_outliers", "subject_area", "subject_value", "price_m2_min", "price_m2_max", "area_tolerance"].forEach(id => {
     const el = $(id);
     if (!el) return;
     const markChanged = () => {
@@ -2729,7 +2730,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     el.addEventListener("input", refreshSubjectAreaFilter);
   });
 
-  ["subject_value", "built_unit", "default_floors", "subject_building_area", "subject_footprint_area", "subject_floors"].forEach(id => {
+  ["w_area", "w_location", "w_market", "subject_value", "built_unit", "default_floors", "subject_building_area", "subject_footprint_area", "subject_floors"].forEach(id => {
     const el = $(id);
     if (!el) return;
     const recalc = () => {

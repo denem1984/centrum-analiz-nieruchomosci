@@ -98,25 +98,6 @@ test("starszy okres poszerzony przez usługę do gminy nie miesza się z miejsco
   assert.equal(state.complete, true);
 });
 
-test("ocena podobieństwa ma wspólny punkt odniesienia świeżości", async () => {
-  const pages = [
-    [{ id: 1, date: "2021-06-02", similarity_score: 80 }, { id: 2, date: "2021-06-01", similarity_score: 80 }],
-    [{ id: 2, date: "2021-06-01", similarity_score: 80 }, { id: 3, date: "2020-06-01", similarity_score: 76 }],
-  ];
-  let call = 0;
-  const { records } = await collect(async () => ({ records: pages[call],
-    diagnostics: { wynik_ograniczony_limitem: call++ === 0, kandydaci_przed_limitem: 3, limit_lokalnej_bazy: 2 } }),
-  query({ date_from: "2020-01-01" }));
-  assert.deepEqual(records.map(({ similarity_score }) => similarity_score), [80, 80, 76]);
-
-  call = 0;
-  pages[0].forEach(row => { row.date = row.date.replace("2021", "2022"); });
-  const older = await collect(async () => ({ records: pages[call],
-    diagnostics: { wynik_ograniczony_limitem: call++ === 0, kandydaci_przed_limitem: 3, limit_lokalnej_bazy: 2 } }),
-  query({ date_from: "2020-01-01", date_to: "2022-12-31" }));
-  assert.deepEqual(older.records.map(({ similarity_score }) => similarity_score), [80, 76, 72]);
-});
-
 test("skrajne ceny odpadają według jednej reguły dla całego zbioru", () => {
   const rows = [100, 101, 102, 103, 104, 105, 106, 107, 1000, null].map(price_m2 => ({ price_m2 }));
   assert.deepEqual(withoutOutliers(rows).map(({ price_m2 }) => price_m2), [100, 101, 102, 103, 104, 105, 106, 107, null]);
