@@ -559,3 +559,7 @@ Gdy w Start wybrano działkę lub adres, raport Word podaje ocenę lokalizacji l
 ## D102 — Wybrana nieruchomość na mapie w raporcie Word
 
 Na mapie transakcji w raporcie Word czarny romb pokazuje nieruchomość wybraną w Start, a przy samej ulicy jej punkt orientacyjny. Legenda pod mapą go objaśnia. Centrum dorysowuje go na gotowym obrazie, bo kadr mapy wynika wprost z położenia wysłanych transakcji. Zmiana sposobu kadrowania mapy w `rcn-web-app` wymaga zmiany `report-word-map-marker.js`. Gdy punkt wypada poza kadrem, mapa zostaje bez znacznika.
+
+## D103 — Odległość w ocenie podobieństwa
+
+Gdy w Start wybrano działkę lub adres, Centrum wysyła do raportu Word odległość każdej transakcji od tego punktu. Usługa używa jej w ocenie podobieństwa z dotychczasową wagą lokalizacji i nie przyznaje za nią punktów od 1,5 km. Transakcja bez położenia jest traktowana jak odległa. Przy wyszukiwaniu po ulicy zostaje porównanie nazw ulic, a przy samej ulicy ze Startu dotychczasowa ocena.

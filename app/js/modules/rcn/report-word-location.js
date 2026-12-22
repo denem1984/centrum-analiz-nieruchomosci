@@ -1,4 +1,5 @@
 import { sharedSubject } from "../../location/shared.js";
+import { haversine } from "./records.js";
 import { relationships, word } from "./report-word-footer.js";
 import { addPng, readImage, removeWithImages } from "./report-word-images.js";
 
@@ -8,13 +9,15 @@ const surroundingsStart = /^(Wyposażenie największych miejscowości$|Wybrany o
 
 // Usługa ocenia otoczenie wskazanego punktu tylko razem z raportem, dlatego dostaje sam punkt
 // i trzy fikcyjne transakcje bez położenia. Z odpowiedzi bierzemy wyłącznie ocenę lokalizacji.
-export function subjectLocationRequest(location, { layer, land_record_mode }) {
+export function subjectLocationRequest(location, { layer, land_record_mode, street: searchedStreet }) {
   const subject = sharedSubject(location);
   if (!subject) return null;
   const [lat, lon] = subject.point;
   const street = location.point.role === "street";
   return {
     point: subject.point,
+    // Przy wyszukiwaniu po ulicy usługa porównuje nazwy ulic, a nie odległość.
+    nearby: !street && !searchedStreet,
     centre: street ? "punktu orientacyjnego wybranej ulicy" : "nieruchomości analizowanej",
     label: street ? "punkt orientacyjny wybranej ulicy" : "nieruchomość analizowana",
     body: {
@@ -22,6 +25,14 @@ export function subjectLocationRequest(location, { layer, land_record_mode }) {
       params: { layer, land_record_mode, area_mode: "radius", use_radius: "true", radius_m: "1200", center_lat: String(lat), center_lon: String(lon) },
     },
   };
+}
+
+// Usługa przestaje przyznawać punkty za lokalizację od 1,5 km. Nieznane położenie nie może wygrywać z bliskim.
+export function withSubjectDistance(records, [lat, lon]) {
+  return records.map(record => {
+    const at = [record.lat, record.lon].map(value => value == null || value === "" ? NaN : Number(value));
+    return { ...record, distance_m: at.every(Number.isFinite) ? Math.round(haversine(lat, lon, ...at)) : 1500 };
+  });
 }
 
 const text = (node) => node?.localName === "p" ? node.textContent.trim() : "";

@@ -163,7 +163,7 @@ export async function prepareRcnWord(base, offers, rcn, cfb, window, records, { 
   if (details) {
     const location = subject && await subjectLocation(subject, body, archive, cfb, window);
     placePriceChart(body, details.chart, cfb, archive, window);
-    updateReportText(body, { ...details, location });
+    updateReportText(body, { ...details, location, nearby: subject?.nearby });
   }
   const marked = details && subject && await markSubjectOnMap(body, records, rcn.polygon, subject.point, cfb, archive, window).catch(() => false);
   const legendAdded = appendRcnMapLegend(body, records, cfb, archive, window,
