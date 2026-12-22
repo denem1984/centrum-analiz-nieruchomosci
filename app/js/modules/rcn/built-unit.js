@@ -55,7 +55,7 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), foundFloors = n
     if (row.rate_class === "excluded") continue;
     const price = positive(row.act_price_total_pln) ?? positive(row.price);
     if (unit === "footprint" && row.building_floors > 1) classify(row, "excluded", "multi_storey");
-    else if (unit === "converted" && !row.building_floors) classify(row, "unconfirmed", "floors_unknown");
+    else if (unit !== "usable" && !row.building_floors) classify(row, "unconfirmed", "floors_unknown");
     else if (!price) classify(row, "excluded", "invalid_price");
     else {
       const area = unit === "converted" ? base * row.building_floors * WALL_FACTOR : base;
