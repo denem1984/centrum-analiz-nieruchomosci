@@ -1,5 +1,5 @@
 import { rcnSample } from "./rates.js";
-import { marketKind } from "./records.js";
+import { marketKind, rateExtrema } from "./records.js";
 
 // Wykres cen w czasie: linie cen u góry, liczba transakcji w osobnym pasku pod nimi.
 const BLUE = "#1557ff", ORANGE = "#f58220", COUNT = "#b8c4d6";
@@ -50,16 +50,19 @@ export function priceSeries(records, { value, land = false, dateFrom = "", dateT
     .filter(point => typeof point.date === "string" && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(point.date) && point.value > 0)
     .map(point => ({ ...point, month: monthOf(point.date) }))
     .sort((a, b) => a.month - b.month);
-  if (!points.length) return { unit: "month", labels: [], counts: [], lines: [], partial: [] };
+  if (!points.length) return { unit: "month", labels: [], counts: [], lines: [], partial: [], trend: [] };
   const { unit, periods } = choosePeriods(points, land ? ["quarter", "year"] : ["month", "quarter", "year"]);
   const samples = (test) => periods.map(period => rcnSample(period.points.filter(test).map(point => point.value)));
   const line = (label, color, list, key) => ({ label, color, values: list.map(sample => sample[key]), samples: list });
-  let lines = [];
+  let lines = [], groups = [["", () => true]];
   if (!land) {
-    const markets = [["Rynek wtórny", BLUE, "wtorny"], ["Rynek pierwotny", ORANGE, "pierwotny"]]
-      .map(([label, color, kind]) => line(label, color, samples(point => point.market === kind), "median"));
+    const tests = [["Rynek wtórny", point => point.market === "wtorny"], ["Rynek pierwotny", point => point.market === "pierwotny"]];
+    const markets = tests.map(([label, test], i) => line(label, [BLUE, ORANGE][i], samples(test), "median"));
     const known = ({ values }) => values.filter(number => number != null).length;
-    if (markets.every(market => known(market) >= 2 && known(market) >= periods.length / 2)) lines = markets;
+    if (markets.every(market => known(market) >= 2 && known(market) >= periods.length / 2)) {
+      lines = markets;
+      groups = tests;
+    }
   }
   if (!lines.length) {
     const all = samples(() => true);
@@ -71,7 +74,12 @@ export function priceSeries(records, { value, land = false, dateFrom = "", dateT
   const closed = Boolean(next) && next.endsWith("-01") && monthOf(next) === periods.at(-1).end;
   const cut = Boolean(dateFrom) && (monthOf(dateFrom) > periods[0].start || monthOf(dateFrom) === periods[0].start && !dateFrom.endsWith("-01"));
   const partial = periods.map((_, i) => cut && i === 0 || !closed && i === periods.length - 1);
-  return { unit, labels: periods.map(period => period.label), counts: periods.map(period => period.points.length), lines, partial };
+  // Zmiana ceny: mediana z pierwszej i drugiej połowy okresu objętego danymi.
+  const days = points.map(({ date }) => Date.parse(date));
+  const middle = (rateExtrema(days).min + rateExtrema(days).max) / 2;
+  const half = (test, early) => rcnSample(points.filter((point, i) => test(point) && days[i] <= middle === early).map(point => point.value)).median;
+  const trend = groups.map(([label, test]) => ({ label, first: half(test, true), second: half(test, false) }));
+  return { unit, labels: periods.map(period => period.label), counts: periods.map(period => period.points.length), lines, partial, trend };
 }
 
 export function priceChartConfig(series, { money, number, unit, average = true }) {

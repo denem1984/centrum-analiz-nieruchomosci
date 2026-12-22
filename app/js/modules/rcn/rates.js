@@ -1,4 +1,4 @@
-import { planLabel, RATE_CLASSES, rateExtrema, rateLabel, rateReason, RATE_REASONS } from "./records.js";
+import { asFiniteNumber, planLabel, RATE_CLASSES, rateExtrema, rateLabel, rateReason, RATE_REASONS } from "./records.js";
 
 const number = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 });
 const rate = (value) => value == null ? "—" : number.format(value) + " zł/m²";
@@ -80,12 +80,22 @@ export const RCN_TRANSACTION_HEADERS = [
   "Pow. zabudowy", "Kondygnacje nadziemne", "Przeznaczenie w planie",
 ];
 
-export function wordExportRecords(analysis, built) {
+// Bez jednostki porównawczej raport opisuje ceny całych nieruchomości.
+function pricedRecords(rows) {
+  return rows.filter(row => row.rate_class !== "excluded" && asFiniteNumber(row.price) > 0).map(row => ({
+    ...row, price: asFiniteNumber(row.price), price_m2: null, analysis_included: true, price_source: "tran_cena_brutto", ownership_share: "1/1",
+    building_count: row.act_buildings_count || row.building_count, area: row.act_parcels_area_total_m2 ?? row.area,
+    building_area: null, building_area_basis: null,
+  }));
+}
+
+export function wordExportRecords(analysis, built, onlyPrices = false) {
+  if (onlyPrices) return pricedRecords(analysis.rows);
   return analysis.records.map(row => {
     const { rate_price: price, rate_area: rateArea, comparable_rate: priceM2 } = row;
     const record = { ...row, price, price_m2: priceM2, analysis_included: true, price_m2_quality: rateLabel(row) };
     if (!built) return { ...record, area: rateArea };
-    const count = row.act_buildings_count ?? row.building_count;
+    const count = row.act_buildings_count || row.building_count;
     const estimated = ["footprint", "converted"].includes(row.built_unit);
     return {
       ...record, price_source: "tran_cena_brutto", building_price_m2: priceM2, ownership_share: "1/1",

@@ -2,6 +2,8 @@ import { formatOfferNumber as format } from "../oferty/results.js";
 import { appendOfferAnalysis } from "./report-word-offers.js";
 import { addOffersSection } from "./report-word-footer.js";
 import { appendRcnMapLegend } from "./report-word-map-legend.js";
+import { placePriceChart } from "./report-word-chart.js";
+import { updateReportText } from "./report-word-text.js";
 import { qualificationFacts } from "./rates.js";
 import { rateLabel } from "./records.js";
 
@@ -138,19 +140,23 @@ function appendQualification(xml, body, analysis) {
   else body.prepend(header, table);
 }
 
-export async function prepareRcnWord(base, offers, rcn, cfb, window, records, analysis) {
+export async function prepareRcnWord(base, offers, rcn, cfb, window, records, { analysis, details } = {}) {
   const archive = cfb.read(new Uint8Array(await base.arrayBuffer()), { type: "array" });
   const part = cfb.find(archive, "/" + documentPath);
   if (!part?.content) throw new Error("Raport RCN nie zawiera dokumentu Word.");
   const { xml, body } = readDocument(new TextDecoder("utf-8", { fatal: true }).decode(part.content), window);
   const updated = updateLevelLabels(body);
   const noticesRemoved = omitWordTemplateNotices(body);
-  const legendAdded = appendRcnMapLegend(body, records, cfb, archive, window);
+  if (details) {
+    placePriceChart(body, details.chart, cfb, archive, window);
+    updateReportText(body, details);
+  }
+  const legendAdded = details?.unit !== "none" && appendRcnMapLegend(body, records, cfb, archive, window);
   if (analysis) appendQualification(xml, body, analysis);
   if (offers) {
     const section = addOffersSection(body, cfb, archive, window);
     appendOfferAnalysis(body, section, offers, rcn);
-  } else if (!updated && !noticesRemoved && !legendAdded && !analysis) return base;
+  } else if (!updated && !noticesRemoved && !legendAdded && !analysis && !details) return base;
   const bytes = utf8.encode(new window.XMLSerializer().serializeToString(xml));
   part.content = bytes;
   part.size = bytes.length;

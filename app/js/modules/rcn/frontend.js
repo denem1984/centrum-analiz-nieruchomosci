@@ -14,6 +14,8 @@ import { fitOpenMapPopup, mapPopupOptions } from "../../location/map-popup.js";
 import { loadXlsx } from "../oferty/export.js";
 import { offerCount } from "../oferty/results.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
+import { chartImage } from "./report-word-chart.js";
+import { priceChartText } from "./report-word-text.js";
 import { groupByPoint, mountPointMenu, pointColors, recordPlace, similarItem } from "./map-points.js";
 import { similarQueue } from "../../location/similar-queue.js";
 
@@ -1283,7 +1285,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const manualCount = visibleRecords.length - lastAnalysis.rows.length;
     $("status").textContent = [
       "Transakcje: " + visibleRecords.length,
-      !onlyPrices && "w statystykach: " + stats.price_m2_count,
+      "w statystykach: " + stats.price_m2_count,
       manualCount && "pominięte: " + manualCount,
       d.wynik_ograniczony_limitem && "pobrano " + d.postep,
     ].filter(Boolean).join(" · ") + ".";
@@ -1298,7 +1300,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const areas = usable.map(r => asFiniteNumber(r.area)).filter(v => v > 0);
     const mean = values => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
     const { min, max } = rateExtrema(prices);
-    return { count: records.length, price_m2_count: records.length, price_only: true, streets: [],
+    return { count: prices.length, price_m2_count: prices.length, price_only: true, streets: [],
       median_transaction_value: medianOf(prices), avg_transaction_value: mean(prices),
       min_transaction_value: min, max_transaction_value: max, avg_area: mean(areas) };
   }
@@ -1805,7 +1807,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     scheduleVisualRefresh();
   }
 
-  function renderPriceChart(records) {
+  function priceChartData(records) {
     const onlyPrices = priceOnly(), built = isBuiltLandModule(), land = $("layer").value === "dzialki";
     const counted = records.filter(record => record.rate_class !== "excluded");
     // Bez wybranego rodzaju budynku garaże zniekształcałyby ceny domów.
@@ -1815,12 +1817,17 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       value: onlyPrices ? record => asFiniteNumber(record.price) : unitPriceValue,
       land, dateFrom: range.get("date_from") ?? "", dateTo: range.get("date_to") ?? "",
     });
+    const unit = onlyPrices ? "zł" : "zł/m²";
+    return { onlyPrices, built, land, homes: Boolean(homes), series, unit,
+      config: priceChartConfig(series, { money: fmtMoney, number: value => fmtNum(value, 0), unit, average: !onlyPrices }) };
+  }
+
+  function renderPriceChart(records) {
+    const { onlyPrices, built, land, homes, config } = priceChartData(records);
     $("priceChartTitle").textContent = (onlyPrices ? "Mediana ceny transakcji w czasie" : land && !built ? "Dynamika cen gruntu za m² w czasie" : "Dynamika cen/m² w czasie")
       + (homes ? " — budynki mieszkalne" : "");
     if (priceChart) priceChart.destroy();
-    priceChart = new Chart($("priceChart"), priceChartConfig(series, {
-      money: fmtMoney, number: value => fmtNum(value, 0), unit: onlyPrices ? "zł" : "zł/m²", average: !onlyPrices,
-    }));
+    priceChart = new Chart($("priceChart"), config);
   }
 
   function renderCharts(records) {
@@ -2624,10 +2631,19 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("reportOffersScope").addEventListener("change", refreshOffersReport);
   }
 
+  function wordReportDetails(analysis, count) {
+    const { built, land, homes, series, unit, config } = priceChartData(priceOnly() ? analysis.rows : analysis.records);
+    const { caption, trend } = priceChartText(series, { unit, homes });
+    return {
+      kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0,
+      chart: { caption, image: chartImage(Chart, config, root.ownerDocument) },
+    };
+  }
+
   $("pdfBtn").addEventListener("click", async () => {
     if (exportingWord || signal.aborted) return;
     const analysis = lastAnalysis;
-    const records = priceOnly() ? analysis.rows : wordExportRecords(analysis, isBuiltLandModule());
+    const records = wordExportRecords(analysis, isBuiltLandModule(), priceOnly());
     if (!analysis.rows.length) {
       $("status").textContent = "Brak rekordów do raportu Word.";
       return;
@@ -2648,7 +2664,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     try {
       $("status").textContent = "Przygotowuję raport Word...";
       const reportParams = displayedReportParams();
-      const compact = demo || analysis.active.count < 3;
+      const compact = demo || (priceOnly() ? records : analysis.records).length < 3;
+      const details = compact ? undefined : wordReportDetails(analysis, records.length);
       const cfb = (await loadXlsx(root.ownerDocument)).CFB;
       signal.throwIfAborted();
       let blob;
@@ -2663,7 +2680,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         if (!res.ok) throw new Error(await res.text() || "Błąd raportu Word");
         blob = await res.blob();
       }
-      blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records);
+      blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records, { details });
       signal.throwIfAborted();
       const filename = !includeOffers ? "raport_rcn.docx"
         : offers.scope === "selected" ? "raport_rcn_z_zaznaczonymi_ofertami.docx" : "raport_rcn_z_ofertami.docx";
