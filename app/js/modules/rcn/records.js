@@ -205,6 +205,11 @@ export function prepareRcnRecords(records, mode) {
       if (hasPartialShare(row)) classify(row, "excluded", "fractional_share");
       else if (hasContract) classifyContract(row, mode);
       else classifyLegacy(row, mode);
+      // Te pola zajmują połowę rekordu, a po ocenie stawki nic ich już nie czyta.
+      delete row.raw_fields;
+      delete row.address_raw;
+      delete row.area_source;
+      if (row.geometry?.type === "Point") delete row.geometry;
       if (mode === "grunt_zabudowany" && row.parcel_area_complete === false
         || mode === "grunt_niezabudowany" && row.area_unit !== "geometria_m2" && !row.rate_act) {
         row.area_raw ??= row.area;

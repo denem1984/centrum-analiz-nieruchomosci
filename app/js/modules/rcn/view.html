@@ -230,7 +230,8 @@
       </div>
       <p id="rcn-scope-warning" class="demo-note" role="status" hidden></p>
       <p id="status" class="status" role="status">Wpisz filtry i kliknij „Szukaj”.</p>
-      <p id="rcn-wait" class="status" role="status" hidden></p>
+      <p class="rcn-progress"><span id="rcn-wait" class="status" role="status" hidden></span>
+        <button id="stopFillBtn" class="light" type="button" hidden>Zatrzymaj</button></p>
     </section>
 
     <section class="results">
@@ -256,6 +257,11 @@
             <tbody></tbody>
           </table>
         </div>
+            <div id="tablePages" class="rcn-pages" hidden>
+              <button id="prevRows" class="light" type="button">Poprzednie</button>
+              <span id="rowsRange" role="status"></span>
+              <button id="nextRows" class="light" type="button">Następne</button>
+            </div>
           </section>
           <section class="panel" id="priceChartPanel">
             <h2 id="priceChartTitle">Dynamika cen/m² w czasie</h2>

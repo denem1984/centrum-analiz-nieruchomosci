@@ -101,6 +101,12 @@ button:disabled { opacity: .55; cursor: default; }
 .rcn-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: 1rem; }
 #searchBtn { min-width: 9rem; }
 .status { margin-top: .75rem; color: var(--muted); }
+.rcn-progress { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin: 0; }
+.rcn-progress .status { margin-top: .5rem; font-variant-numeric: tabular-nums; }
+.rcn-progress button { min-height: 2rem; margin: .5rem 0 0; padding: .25rem .75rem; }
+.rcn-pages { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-top: .75rem; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.rcn-pages[hidden] { display: none; }
+.rcn-pages button { min-height: 2rem; margin: 0; padding: .25rem .75rem; }
 .mini-hint { color: var(--muted); font-size: .8rem; line-height: 1.35; }
 .mini-hint:empty { display: none; }
 .range-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .82rem; font-weight: 650; }
