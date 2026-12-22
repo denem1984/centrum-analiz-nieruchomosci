@@ -82,7 +82,7 @@ export function buildPogAreaUrl(service, type, [west, south, east, north], teryt
 }
 
 // Zwraca funkcję dla jednej działki, żeby trzy statusy z Rejestru korzystały z jednej odpowiedzi.
-export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, loadProjection = loadPlanningProjection }) {
+export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, retryDelay, loadProjection = loadPlanningProjection }) {
   const requests = new Map();
   let prepared;
   const prepare = async () => {
@@ -99,7 +99,7 @@ export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, loadProject
     const key = planKey(result.plan?.id);
     const read = async type => {
       const url = buildPogAreaUrl(service, type, box, teryt);
-      if (!requests.has(url)) requests.set(url, service.query ? planningRequest(url, { signal, fetchImpl }).then(parseCityAreas) : readRuPages(url, { signal, fetchImpl }).then(pages => pages.flatMap(parsePogAreas)));
+      if (!requests.has(url)) requests.set(url, service.query ? planningRequest(url, { signal, fetchImpl, retryDelay }).then(parseCityAreas) : readRuPages(url, { signal, fetchImpl, retryDelay }).then(pages => pages.flatMap(parsePogAreas)));
       const found = (await requests.get(url)).filter(item => item.oznaczenie && !item.ended && item.layerId === layerId
         // Na granicy gmin Rejestr zwraca też strefy sąsiedniego planu.
         && (service !== "ru" || !item.plan || (key ? (item.plan + "/").includes("/" + key + "/") : !teryt || item.plan.includes("/" + teryt + "-POG/"))));

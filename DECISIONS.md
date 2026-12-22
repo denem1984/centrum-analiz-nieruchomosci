@@ -531,3 +531,7 @@ Aplikacja nie przechowuje danych o planach ogólnych, które wymagają odśwież
 ## D95 — Wszystkie strefy planu ogólnego na działce
 
 Raport PDF wymienia wszystkie strefy planu ogólnego na działce z przybliżonym udziałem w powierzchni. Granice stref są pobierane na żywo przy dodawaniu działki. Bez kompletnej odpowiedzi raport podaje strefę z jednego punktu i zaznacza to przy niej. [Źródła i ograniczenia](reports/pog-pokrycie.md).
+
+## D96 — Ochrona listy raportu
+
+Aplikacja pyta o potwierdzenie, zanim zmiana lokalizacji usunie działki i widoki mapy z raportu Analizy działki. Dotyczy to też przycisku Wstecz. Przy odświeżaniu i zamykaniu strony ostrzega przeglądarka własnym komunikatem. Lista nadal nie jest zapisywana na dysku ani w przeglądarce.

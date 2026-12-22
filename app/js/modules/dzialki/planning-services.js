@@ -185,7 +185,28 @@ export function parseDraftZoneInfo(html, Parser = globalThis.DOMParser) {
   }).filter((record) => record.Oznaczenie || record.Symbol || record.Nazwa).slice(0, 2);
 }
 
-export async function planningRequest(url, { signal, fetchImpl = globalThis.fetch, format = "json", timeout = 20000 } = {}) {
+const RETRY_PAUSE_MS = 60000;
+const pausedHosts = new WeakMap();
+// Jedno ponowienie po przerwie. Gdy i ono zawiedzie, przez minutę nie ponawiamy zapytań do tego serwera.
+export async function planningRequest(url, { retryDelay, ...options } = {}) {
+  const { signal, fetchImpl = globalThis.fetch } = options;
+  try { return await requestOnce(url, options); } catch (error) {
+    signal?.throwIfAborted();
+    if (retryDelay === undefined || error.status < 500) throw error;
+    if (!pausedHosts.has(fetchImpl)) pausedHosts.set(fetchImpl, new Map());
+    const paused = pausedHosts.get(fetchImpl), { host } = new URL(url);
+    if (Date.now() < (paused.get(host) ?? 0)) throw error;
+    await new Promise(resolve => setTimeout(resolve, retryDelay));
+    signal?.throwIfAborted();
+    try { return await requestOnce(url, options); } catch (repeated) {
+      signal?.throwIfAborted();
+      paused.set(host, Date.now() + RETRY_PAUSE_MS);
+      throw repeated;
+    }
+  }
+}
+
+async function requestOnce(url, { signal, fetchImpl = globalThis.fetch, format = "json", timeout = 20000 }) {
   const response = await fetchImpl(url, { method: "GET", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout) });
   if (!response.ok) throw Object.assign(new Error("Usługa planowania nie odpowiedziała poprawnie."), { status: response.status });
   return format === "json" ? response.json() : response.text();

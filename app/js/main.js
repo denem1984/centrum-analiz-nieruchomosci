@@ -2,7 +2,7 @@ import { APP_STAGE, BACKENDS, BACKEND_IDS } from "./config.js";
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "./health.js";
 import { decodeContext, encodeContext, contextStore } from "./context.js";
 import { combinedReport } from "./location/combined-report.js";
-import { setParcelReportLocation } from "./modules/dzialki/report-ui.js";
+import { parcelReportSize, setParcelReportLocation } from "./modules/dzialki/report-ui.js";
 import { propertyVerification, verificationReport } from "./location/property-verification.js";
 import { saveOffersReport } from "./location/market-report.js";
 import { MODULES, MODULE_BY_ID } from "./modules/registry.js";
@@ -41,6 +41,14 @@ function encodedCurrentContext() {
   const context = contextStore.get();
   if (context.kind === "nieokreslona") return null;
   return encodeContext(context).encoded;
+}
+
+// Lista raportu Analizy działki dotyczy jednej lokalizacji i nie jest nigdzie zapisywana.
+function allowLocationChange(key) {
+  const { parcels, snapshots } = parcelReportSize();
+  if (key === encodedCurrentContext() || !(parcels || snapshots)) return true;
+  return window.confirm("Zmiana lokalizacji usunie listę raportu z Analizy działki (działki: " + parcels + ", widoki mapy: " + snapshots + ").\n\n"
+    + "Jeśli chcesz ją zachować, wybierz Anuluj i najpierw pobierz PDF. Czy zmienić lokalizację?");
 }
 
 export function decodeContextFromHash(hash) {
@@ -142,6 +150,8 @@ function writeContextToHash() {
 }
 
 function setAppContext(value) {
+  const { encoded } = encodeContext(value);
+  if (encoded && !allowLocationChange(encoded)) return { context: null, reason: "Lokalizacja bez zmian. Lista raportu została zachowana." };
   const result = contextStore.set(value);
   if (result.context) {
     showContextLoadError();
@@ -235,6 +245,12 @@ function renderBackendCards(container) {
 }
 
 function renderCurrentView() {
+  // Przycisk Wstecz albo wklejony adres też może prowadzić do innej lokalizacji.
+  const { context: requested } = decodeContextFromHash(window.location.hash);
+  if (!allowLocationChange(requested && requested.kind !== "nieokreslona" ? encodeContext(requested).encoded : null)) {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search
+      + hashForRoute(resolveRoute(window.location.hash), encodedCurrentContext()));
+  }
   if (typeof activeModuleCleanup === "function") {
     activeModuleCleanup();
     activeModuleCleanup = null;
@@ -313,6 +329,7 @@ function init() {
   });
   updateLocationToolbar();
   document.getElementById("clear-location").addEventListener("click", () => {
+    if (!allowLocationChange(null)) return;
     contextStore.clear();
     showContextLoadError();
     writeContextToHash();
@@ -320,6 +337,12 @@ function init() {
   });
   renderCurrentView();
   window.addEventListener("hashchange", renderCurrentView);
+  window.addEventListener("beforeunload", (event) => {
+    const { parcels, snapshots } = parcelReportSize();
+    if (!parcels && !snapshots) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
   if (!["start", "rcn", "oferty", "podobne", "gminy"].some(isModuleDemo)) startHealthChecks();
 }
 

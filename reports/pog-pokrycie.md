@@ -68,8 +68,9 @@ Ten sam limit 10 obiektów dotyczy dokumentów Rejestru. Aplikacja czyta teraz w
 ## Ograniczenia
 
 - Rejestr odpowiadał 22.12.2026 nawet po 11 sekundach. Aplikacja czeka na niego do 20 sekund, wcześniej 8,5.
+- Przy dodawaniu działki do raportu nieudane zapytanie o plan ogólny jest ponawiane raz, po 3 sekundach. Odmowy (4xx) nie są ponawiane. Gdy drugie też zawiedzie, przez minutę nie ma ponowień do tego serwera, żeby go nie obciążać.
 - Na mapie Rejestr rysuje samą granicę planu. Kolory stref są w osobnych warstwach, dostępnych tylko w dużym zbliżeniu. W próbie dwa z pięciu zapytań o te warstwy nie dostały odpowiedzi w 20 s, dlatego ich nie włączono. Symbol strefy podaje okienko i PDF.
-- Gdy nie uda się sprawdzić planu uchwalonego, raport nie podaje samego projektu z GUGiK, a aplikacja prosi o ponowne dodanie działki.
+- Gdy nie uda się sprawdzić planu uchwalonego, raport nie podaje samego projektu z GUGiK, a aplikacja prosi o ponowne dodanie działki. Nowy odczyt nie zastępuje danych, które już są w raporcie, jeśli tym razem zabrakło któregoś źródła.
 - Nie podłączono serwerów bez zgody na odczyt w przeglądarce (voxly, inspire-hub) ani gison, który podaje sam akt bez strefy.
 - Adresy usług Wrocławia i Gdyni są zapisane w kodzie. Zmiana adresu przez miasto wymaga poprawki.
 
