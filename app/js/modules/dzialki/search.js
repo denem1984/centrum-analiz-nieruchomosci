@@ -1,4 +1,5 @@
 import { deriveCommuneFromUnitId, terc7ToTeryt } from "./teryt.js";
+import { withBialystokGroup } from "./bialystok-group.js";
 import { buildEgibGeometryUrl, buildKiegFeatureInfoUrl, parseEgibGeometryText, parseKiegFeatureInfo, parcelReferencePoint } from "./egib.js";
 
 export const PRG_FEATURE_SERVICE =
@@ -381,7 +382,7 @@ export function createSearchApi(options = {}) {
       const geometryText = await request(buildEgibGeometryUrl(parcelId), "text", scopedOptions);
       const geometry = parseEgibGeometryText(geometryText, parseWktGeometry);
       const infoText = await request(buildKiegFeatureInfoUrl(geometry), "text", scopedOptions);
-      return parseKiegFeatureInfo(infoText, parcelId, geometry);
+      return withBialystokGroup(parseKiegFeatureInfo(infoText, parcelId, geometry), parcelId, options?.mapGeometry, { signal: options?.signal, fetchImpl });
     },
   });
 }

@@ -2,7 +2,6 @@ import { checkBackend, getBackendStatus, subscribeBackendStatus } from "../../he
 import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { planningRequest } from "./planning-services.js";
 import { mountRasterMonitor } from "./raster-monitor.js";
-import { wrosipCovers, WROSIP_OWNERSHIP, WROSIP_OWNERSHIP_CLASS, WROSIP_OWNERSHIP_LEGEND } from "./wrosip.js";
 import { belongsToCity, cityOwnershipAvailable, cityOwnershipForFeatures, createCityOwnershipLayer } from "./city-ownership.js";
 import { createParcelPanes } from "../../location/map-view.js";
 import { THEMATIC_LAYERS, THEMATIC_LEGENDS, OWNERSHIP_LEGEND, ownershipStyle, KIUT_LEGEND,
@@ -178,27 +177,6 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     signal.throwIfAborted();
     if (result.state !== "ready") throw new Error("Backend nie odpowiedział.");
   }
-  function showCountyOwnership(entry) {
-    entry.legend.hidden = true;
-    if (!entry.countyLegend) {
-      entry.countyLegend = element(document, "div", undefined, "dzialki-legend-image-scroll");
-      const legend = element(document, "img");
-      legend.alt = "Legenda mapy własności powiatu wrocławskiego";
-      legend.src = WROSIP_OWNERSHIP_LEGEND;
-      entry.countyLegend.append(legend);
-      entry.container.append(entry.countyLegend);
-    }
-    entry.countyLegend.hidden = false;
-    const layer = L.tileLayer.wms(WROSIP_OWNERSHIP, {
-      pane: "dzialki-ownership-pane", layers: "0", styles: "", version: "1.1.1",
-      crs: L.CRS.EPSG4326, format: "image/png", transparent: true, crossOrigin: false,
-      attribution: "© Powiat Wrocławski – WroSIP", className: WROSIP_OWNERSHIP_CLASS,
-      maxZoom: 22, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1,
-    });
-    entry.monitor = mountRasterMonitor(map, layer, entry.status, entry.retry,
-      { ...options, sourceLabel: "WroSIP, mapa powiatu" });
-  }
-
   function showCityOwnership(entry, city, neighbours) {
     entry.legend.hidden = !neighbours.length;
     entry.cityLegend?.remove();
@@ -210,14 +188,13 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     if (neighbours.length) ownershipLayer = L.geoJSON({ type: "FeatureCollection", features: neighbours },
       { pane: "dzialki-ownership-pane", interactive: false, style: ownershipStyle }).addTo(map);
     entry.monitor = mountRasterMonitor(map, createCityOwnershipLayer(L, city), entry.status, entry.retry,
-      { ...options, sourceLabel: "Mapa miejska: " + city.name });
+      { ...options, sourceLabel: "Mapa lokalna: " + city.name });
   }
 
   function clearOwnership() {
     const entry = entries.get("ownership");
     entry.monitor?.cleanup();
     entry.monitor = null;
-    if (entry.countyLegend) entry.countyLegend.hidden = true;
     entry.cityLegend?.remove(); entry.cityLegend = null;
     entry.legend.hidden = !enabled().ownership;
     if (ownershipLayer && map?.hasLayer(ownershipLayer)) map.removeLayer(ownershipLayer);
@@ -242,11 +219,6 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
         if (!data || data.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowa odpowiedź mapy własności.");
         if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
         const nationalFeatures = data.features.filter((feature) => feature?.geometry);
-        if (nationalFeatures.length && nationalFeatures.every(feature => wrosipCovers(feature.properties?.id_dzialki)
-            && !hasOwnershipGroup(feature) && !cache.has(feature.properties?.id_dzialki))) {
-          showCountyOwnership(entry);
-          return;
-        }
         const cityMap = cityOwnershipForFeatures(nationalFeatures, map.getZoom());
         if (cityMap && !nationalFeatures.some(feature => belongsToCity(cityMap, feature) && hasOwnershipGroup(feature))
             && await cityOwnershipAvailable(cityMap, { fetchImpl, signal: controller.signal })) {

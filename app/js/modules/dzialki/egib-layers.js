@@ -2,6 +2,7 @@ import { BACKENDS } from "../../config.js";
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "../../health.js";
 import { addDashboardIcon } from "../../dashboard-icons.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
+import { withBialystokGroup } from "./bialystok-group.js";
 import { KIEG_ENDPOINT, parseKiegFeatureInfo, readKiegParcelId, parcelContainsPoint, parcelReferencePoint } from "./egib.js";
 import { mapPopupOptions } from "../../location/map-popup.js";
 import { createSearchApi } from "./search.js";
@@ -750,7 +751,8 @@ export function mountEgibLayers(container, options = {}) {
       }
       if (action === "select" && !geometry) throw new Error("Brak geometrii działki.");
       const selection = { ...entry?.selection, parcel: { id, number: labelText(id) }, geometry,
-        egib: parseKiegFeatureInfo(text, id, geometry) };
+        egib: await withBialystokGroup(parseKiegFeatureInfo(text, id, geometry), id, geometry, { signal: controller.signal, fetchImpl }) };
+      if (controller.signal.aborted || disposed) return;
       if (event) {
         openParcelPopup(popupContent(document, selection, entry ? "Działka zaznaczona." : ""), event, selection);
       } else {

@@ -5,6 +5,8 @@ import { createFakeLeaflet } from "./helpers/fake-leaflet.mjs";
 import { resetDzialkiState, updateDzialkiState, getDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { mountThematicLayers } from "../app/js/modules/dzialki/thematic-layers.js";
 import { reportMapLegends } from "../app/js/modules/dzialki/report-data.js";
+import { createSearchApi } from "../app/js/modules/dzialki/search.js";
+import { withBialystokGroup } from "../app/js/modules/dzialki/bialystok-group.js";
 import { CITY_OWNERSHIP, CITY_OWNERSHIP_SOURCES, buildCityOwnershipUrl, cityOwnershipForFeatures, createCityOwnershipLayer,
   resetCityOwnership } from "../app/js/modules/dzialki/city-ownership.js";
 
@@ -41,7 +43,7 @@ async function show(t, features, sources, zoom = 17) {
 }
 
 test("każde miasto ma zasięg i legendę bez powtórzonych kolorów", () => {
-  assert.deepEqual(CITY_OWNERSHIP.map(city => city.id), ["krakow", "zory", "tychy", "piekary", "sosnowiec"]);
+  assert.deepEqual(CITY_OWNERSHIP.map(city => city.id), ["krakow", "zory", "tychy", "piekary", "sosnowiec", "wroclawski"]);
   for (const city of CITY_OWNERSHIP) {
     assert.equal(new Set(city.legend.map(([color]) => color)).size, city.legend.length);
     assert.ok(city.bounds[0] < city.bounds[2] && city.bounds[1] < city.bounds[3]);
@@ -56,7 +58,7 @@ test("miasto bez grup rejestrowych dostaje mapę miejską, a działki sąsiadów
   assert.equal(fake.city().length, 1);
   assert.equal(fake.city()[0].options.crossOrigin, "anonymous");
   assert.deepEqual(fake.geoJsonLayers.at(-1).data.features.map(item => item.properties.id_dzialki), ["241402_2.9999.1"]);
-  assert.match(fake.status(), /Mapa miejska: Tychy/);
+  assert.match(fake.status(), /Mapa lokalna: Tychy/);
   assert.match(fake.document.body.textContent, /Mapa własności - Tychy/);
   fake.map.fire("moveend");
   assert.equal(fake.city().length, 0);
@@ -104,4 +106,36 @@ test("PDF dostaje legendę miasta, a krajową tylko przy widocznych działkach s
   assert.deepEqual(labels([], { city: "zory", parcels: false }), []);
   assert.match(reportMapLegends(getDzialkiState(), "", ["ownership"], null, { city: "zory" })[0].notes[0], /Kreskowanie/);
   resetDzialkiState();
+});
+
+test("powiat wrocławski idzie tą samą drogą do jednego raportu, z legendą 16 grup", async t => {
+  const fake = await show(t, [parcel("022399_2.9999.1")], ["wroclawski"]);
+  assert.equal(fake.city().length, 1);
+  assert.match(fake.status(), /powiat wrocławski/);
+  updateDzialkiState({ thematicLayers: { ...getDzialkiState().thematicLayers, ownership: true } });
+  const [legend] = reportMapLegends(getDzialkiState(), "", ["ownership"], null, { city: "wroclawski", parcels: false });
+  assert.equal(legend.label, "Mapa własności - powiat wrocławski");
+  const text = JSON.stringify(legend);
+  for (let group = 1; group <= 16; group += 1) assert.ok(text.includes(group + " - "), "grupa " + group);
+});
+
+test("raport działki z Białegostoku dostaje grupę z GIS miasta tylko przy dokładnym dopasowaniu", async () => {
+  const id = "206101_1.0998.7/1";
+  const geometry = { type: "Polygon", coordinates: [[[23.1, 53.1], [23.11, 53.1], [23.11, 53.11], [23.1, 53.11], [23.1, 53.1]]] };
+  const egib = { id, group: "", groupDescription: "" };
+  const answer = (number) => async () => Response.json({ type: "FeatureCollection", features: [
+    { type: "Feature", geometry, properties: { obreb_gus: "206101_1.0998", numer_dz: number, grupa_rej: 4 } }] });
+  const fail = async () => { throw new TypeError("fetch failed"); };
+  assert.equal((await withBialystokGroup(egib, id, geometry, { fetchImpl: answer("7/1") })).group, "4");
+  assert.equal(await withBialystokGroup(egib, id, geometry, { fetchImpl: answer("7/2") }), egib);
+  assert.equal(await withBialystokGroup(egib, id, geometry, { fetchImpl: fail }), egib);
+  const search = createSearchApi({ fetchImpl: async (url, options) => {
+    if (url.startsWith("https://uldk.gugik.gov.pl/")) return new Response("0\n" + id + "|SRID=2180;POLYGON((778000 593000,778010 593000,778010 593010,778000 593010,778000 593000))");
+    return url.startsWith("https://wms.gisbialystok.pl/") ? answer("7/1")(url, options) : new Response("<Atrybut Nazwa=\"Identyfikator działki\">" + id + "</Atrybut>");
+  } });
+  assert.equal((await search.egib(id, { mapGeometry: geometry })).group, "4", "wyszukiwanie przekazuje położenie w stopniach");
+  const unused = async () => assert.fail("zbędne zapytanie");
+  assert.equal(await withBialystokGroup(egib, "247701_1.9999.1", geometry, { fetchImpl: unused }), egib);
+  const known = { ...egib, group: "7", groupDescription: "osoby fizyczne" };
+  assert.equal(await withBialystokGroup(known, id, geometry, { fetchImpl: unused }), known);
 });

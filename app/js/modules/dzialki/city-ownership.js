@@ -1,4 +1,5 @@
 import { BACKENDS } from "../../config.js";
+import { REGISTRATION_GROUP_DESCRIPTIONS } from "./egib.js";
 import { planningRequest } from "./planning-services.js";
 
 export const CITY_OWNERSHIP_MAP = BACKENDS.Dzialki.baseUrl + "/api/ownership-map";
@@ -7,6 +8,8 @@ export const CITY_OWNERSHIP_SOURCES = CITY_OWNERSHIP_MAP + "/sources";
 // Miejskie mapy własności dla powiatów, które nie podają grup rejestrowych w usłudze EGiB.
 // Serwery miast nie wysyłają CORS, a Sosnowiec działa tylko przez http. Obrazy przekazuje więc usługa Działki.
 // Kolory i opisy pochodzą z legendy (GetLegendGraphic) danego miasta.
+// Powiat wrocławski (WroSIP) koloruje te same 16 grup, a część z nich oznacza dwubarwnymi paskami.
+const group = (number) => number + " - " + REGISTRATION_GROUP_DESCRIPTIONS[number];
 export const CITY_OWNERSHIP = Object.freeze([
   {
     id: "krakow",
@@ -94,6 +97,18 @@ export const CITY_OWNERSHIP = Object.freeze([
       ["#c8b482", "Osoba prawna"], ["#9d8569", "Osoba prawna z osobą fizyczną lub wspólnotą"], ["#0000ff", "Wspólnota"],
       ["#999999", "Inne połączenie praw, bez opisu w legendzie miasta (np. ulice w zarządzie)"],
     ],
+  },
+  {
+    id: "wroclawski",
+    county: "0223",
+    name: "powiat wrocławski",
+    bounds: [50.8062, 16.5562, 51.2775, 17.3799],
+    minZoom: 14,
+    attribution: "© Powiat Wrocławski – WroSIP",
+    legendNote: "Ukośne paski: szaro-błękitne " + group(2) + "; szaro-czerwone " + group(8) + "; pomarańczowo-żółte " + group(9)
+      + "; szaro-beżowe " + group(12) + "; jasno- i ciemnoszare " + group(14) + ".",
+    legend: [...[[1, "#c2a0d7"], [3, "#a0d7c2"], [4, "#ffa900"], [5, "#ffd37f"], [6, "#ffbebe"], [7, "#ff0000"], [10, "#ffedd6"],
+      [11, "#d7c2a0"], [13, "#b4b4b4"], [15, "#e38c6c"], [16, "#c50707"]].map(([number, color]) => [color, group(number)]), ["#ffffff", "Brak danych"]],
   },
 ]);
 

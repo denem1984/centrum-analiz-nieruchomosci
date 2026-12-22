@@ -5,6 +5,7 @@ import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRow
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
+import { withBialystokGroup } from "./bialystok-group.js";
 import { cityOwnership } from "./city-ownership.js";
 import { KIUT_LEGEND, OWNERSHIP_LEGEND, THEMATIC_LAYERS } from "./thematic-services.js";
 import { measureGeometry } from "./map-tools.js";
@@ -47,8 +48,8 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const center = geometry ? interiorPoint(geometry) : null;
   const position = point ?? (center ? { lat: center[1], lng: center[0] } : null);
   const [egib, planning] = await Promise.all([
-    selection?.egib ?? (xml ? parseKiegFeatureInfo(xml, id)
-      : api.egib(id, { signal }).catch(() => null)),
+    selection?.egib ?? (xml ? withBialystokGroup(parseKiegFeatureInfo(xml, id), id, geometry, { signal, fetchImpl })
+      : api.egib(id, { signal, mapGeometry: geometry }).catch(() => null)),
     position ? loadMpzp(position, id, { signal, fetchImpl }).catch(() => ({ incomplete: true }))
       : { incomplete: true },
   ]);

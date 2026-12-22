@@ -21,7 +21,7 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
-- Do odbioru są miejskie mapy własności Krakowa, Żor, Tychów, Piekar Śląskich i Sosnowca z zapisem do PDF. Wymagają wdrożenia zmiany w usłudze Działki. [Wyniki](../reports/mapy-wlasnosci-miast.md).
+- Mapy własności Krakowa, Żor, Tychów, Piekar Śląskich, Sosnowca i powiatu wrocławskiego trafiają z legendą do jednego raportu PDF przez usługę Działki. Karta i raport działki z Białegostoku podają grupę rejestrową z GIS miasta. Formularz obrazów WroSIP usunięto. [Wyniki](../reports/mapy-wlasnosci-miast.md).
 - Do lokalnego odbioru jest uzupełnianie grup rejestrowych z GIS Białegostoku. Potwierdzono poprawne kolory w aplikacji oraz mapę z legendą i źródłem w PDF. [Wyniki i podgląd](../reports/mapa-wlasnosci-bialystok.md).
 - [PR #113](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/113) opublikowano jako `51463f5`. Próba w Olsztynie potwierdziła pusty wynik MPZP przy ratuszu oraz odczyt i zapis symbolu 2KDZ przy dworcu. [Wyniki](../reports/mpzp-ratusz-pdf.md).
 - [PR #112](https://github.com/denem1984/centrum-analiz-nieruchomosci/pull/112) opublikowano jako `102ab57`. Edge na Renderze potwierdził mapę i wykresy RCN, tylko zaznaczone oferty i pełny załącznik Analizy działki. [Zakres](../reports/raport-zbiorczy-rynek-dzialka.md).

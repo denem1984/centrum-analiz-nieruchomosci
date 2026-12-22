@@ -245,7 +245,7 @@ export function mountParcelSearch(container, options = {}) {
 
   async function loadEgib(selection) {
     const result = await runOperation("Pobieranie danych EGiB", ({ onWait, signal }) =>
-      api.egib(selection.parcel.id, { onWait, signal }), () => loadEgib(selection));
+      api.egib(selection.parcel.id, { onWait, signal, mapGeometry: selection.geometry }), () => loadEgib(selection));
     if (disposed) return;
     if (!result) {
       const failed = { ...selection, egib: null, egibState: "error" };
