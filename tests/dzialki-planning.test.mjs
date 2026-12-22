@@ -76,7 +76,7 @@ test("MPZP zachowuje priorytet gminy, fallback RU i równoległe szczegóły dzi
   assert.equal(result.plans[0].tytul, "Plan RU");
   assert.equal(result.mpzp.nazwaAktu, "Fikcyjny plan");
   assert.equal(result.incomplete, false);
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 6);
   assert.ok(calls.findIndex((url) => url.includes("mpzp-gmina")) < calls.findIndex((url) => url.includes("/api/mpzp-info")));
   const partial = await loadMpzp({ lat: 53, lng: 17 }, null, { fetchImpl: async () => ({ ok: false, status: 503 }) });
   assert.equal(partial.incomplete, true);

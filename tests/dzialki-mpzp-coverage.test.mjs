@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { GENERIC_TITLE, gisonPlans, nationalPointPlans } from "../app/js/modules/dzialki/mpzp-point-info.js";
+import { citySource, gisonSource, planningCommune, relayedSource } from "../app/js/modules/dzialki/mpzp-local-sources.js";
+import { municipalService, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
+import { loadMpzp } from "../app/js/modules/dzialki/planning-services.js";
+
+const pair = (name, value) => "<TR><TH>" + name + "</TH><TD>" + value + "</TD></TR>";
+const vertical = (layer, ...fields) => "<TABLE border=1><TR><TH width=25%>Layer</TH><TD>" + layer + "</TD></TR></BR>"
+  + (fields.length ? "<TABLE border=1>" + fields.map(([name, value]) => pair(name, value)).join("") + "</TABLE></BR>" : "") + "</TABLE>";
+const page = body => "<HEAD><TITLE> GetFeatureInfo results </TITLE></HEAD><BODY>" + body + "</BODY>";
+const table = (names, values) => "<table><tr>" + names.map(name => "<th >" + name + "</th>").join("") + "</tr><tr>"
+  + values.map(value => "<td>" + value + "</td>").join("") + "</tr></table>";
+const short = plans => plans.map(plan => [plan.tytul, plan.uchwala, plan.zone]);
+
+test("układ pionowy łączy nazwę planu z przeznaczeniem i pomija strefy dodatkowe", () => {
+  const html = page(vertical("mpzp_meta", ["nazwa", "OBSZAR TESTOWY"], ["numer_uchwaly", "X/1/20"], ["status", "obowiazujacy"], ["uchwala", "X_1_20.pdf"])
+    + vertical("dod_info_pow", ["symbol", "NULL"], ["opis", "Strefa ochrony wód"], ["uchwala", "X/1/20"])
+    + vertical("mpzp", ["oznaczenie", "2RM"], ["opis", "Zabudowa zagrodowa"], ["numer_uchwaly", "X/1/20"]));
+  const plans = nationalPointPlans(html);
+  assert.deepEqual(short(plans), [["Miejscowy plan – OBSZAR TESTOWY", "X/1/20", "2RM – Zabudowa zagrodowa"]]);
+  assert.equal(plans[0].status, "obowiązujący");
+  assert.deepEqual(nationalPointPlans(page(vertical("mpzp_meta") + vertical("mpzp"))), []);
+});
+
+test("samo przeznaczenie terenu wystarcza, a projekt i plan wygasły nie udają obowiązującego", () => {
+  assert.deepEqual(short(nationalPointPlans(table(["fid", "SYMBOL_TER", "OPIS_PRZEZ"], ["1", "14RN", "RN - teren rolny"]))), [[GENERIC_TITLE, undefined, "14RN – RN - teren rolny"]]);
+  assert.deepEqual(nationalPointPlans(page(vertical("mpzp_meta", ["nazwa", "A"], ["numer_uchwaly", "X/1/20"], ["status", "projektowany"]))), []);
+  assert.deepEqual(nationalPointPlans(table(["tytul", "obowiazujedo"], ["Plan A", "2020-01-01"])), []);
+  assert.throws(() => nationalPointPlans("<ServiceExceptionReport><ServiceException>x</ServiceException></ServiceExceptionReport>"));
+});
+
+test("teren bez numeru uchwały trafia do planu tylko, gdy plan w punkcie jest jeden", () => {
+  const zone = table(["Symbol", "Przezn"], ["39-U", "Usługi"]), act = n => table(["UCHW_NR", "NAZWA"], ["X/" + n, "MPZP nr " + n]);
+  assert.deepEqual(short(nationalPointPlans(zone + act(1))), [["MPZP nr 1", "X/1", "39-U – Usługi"]]);
+  assert.deepEqual(short(nationalPointPlans(zone + act(1) + act(2))), [["MPZP nr 1", "X/1", ""], ["MPZP nr 2", "X/2", ""], [GENERIC_TITLE, undefined, "39-U – Usługi"]]);
+});
+
+test("odpowiedzi XML Warszawy i województwa świętokrzyskiego", () => {
+  const row = "<GetFeatureInfo_Result><ROWSET name=\"X\"><ROW num=\"1\"><FUN_NAZWA>usługi</FUN_NAZWA><FUN_SYMB>U</FUN_SYMB><NAZWA_PLAN>rejon A</NAZWA_PLAN><WWW>null</WWW></ROW></ROWSET></GetFeatureInfo_Result>";
+  assert.deepEqual(short(nationalPointPlans(row)), [["rejon A", undefined, "U – usługi"]]);
+  assert.deepEqual(nationalPointPlans("<GetFeatureInfo_Result></GetFeatureInfo_Result>"), []);
+  const gml = '<FeatureCollection xmlns:gml="http://www.opengis.net/gml"><gml:featureMember><Layer Name="MPZP"><Attribute Name="Oznaczenie">X_1_20</Attribute>'
+    + '<Attribute Name="Tytuł">Plan testowy</Attribute><Attribute Name="Obowiązuje od">18/07/2018</Attribute>'
+    + '<Attribute Name="Link do uchwały" xlink:href="https://example.org/u.pdf">link</Attribute></Layer></gml:featureMember></FeatureCollection>';
+  const [plan] = nationalPointPlans(gml);
+  assert.deepEqual([plan.tytul, plan.zone, plan.obowiazujeOd, plan.links[0].href], ["Plan testowy", "", "2018-07-18", "https://example.org/u.pdf"]);
+  assert.deepEqual(nationalPointPlans('<FeatureCollection xmlns="http://www.intergraph.com/geomedia/gml" />'), []);
+});
+
+test("gison: zasięg w stopniach pochodzi z katalogu serwera, a studium nie jest planem", async () => {
+  const layer = box => "<Layer><Name>mpzp</Name></Layer><Layer queryable=\"1\"><Name>app.AktPlanowaniaPrzestrzennego.MPZP</Name><BoundingBox SRS=\"EPSG:2180\" minx=\"0\" miny=\"0\" " + box + " /></Layer>";
+  const endpoint = "https://rastry.gison.pl/wms/test", source = gisonSource(endpoint, layer('maxx="24.09" maxy="54.77"'));
+  assert.deepEqual(source.layers, []);
+  assert.throws(() => gisonSource(endpoint, layer('maxx="860000" maxy="770000"')));
+  const url = new URL(pointInfoUrl(endpoint, source.infoLayers.join(), { lat: 53, lng: 17 }, { srs: source.crs }));
+  assert.equal(url.searchParams.get("SRS"), "EPSG:2180");
+  assert.equal(url.searchParams.get("BBOX"), "16.99995000,52.99995000,17.00005000,53.00005000");
+  const act = type => '<body><span><b>NAZWA: </b>Plan testowy</br></br></span><b>Typ:</b> ' + type + ' </br><b>Numer uchwały:</b> X/1/20 </br><b>Data uchwalenia:</b> 2020/12/17 </br>'
+    + '<b>Uchwała:</b> <a href="https://example.org/u.pdf">link</a></br>...........</br></body>';
+  const [plan] = gisonPlans(act("MPZP"));
+  assert.deepEqual([plan.tytul, plan.uchwala, plan.data, plan.links[0].href], ["Plan testowy", "X/1/20", "2020-12-17", "https://example.org/u.pdf"]);
+  assert.deepEqual(gisonPlans(act("SUIKZP")), []);
+  assert.deepEqual(gisonPlans(act("POG")), []);
+  assert.throws(() => gisonPlans(act("NIEZNANY")));
+  assert.deepEqual(gisonPlans(""), []);
+});
+
+test("adres http ze spisu jest zamieniany na https, a wspólny serwer vmpzp nie jest pytany bez potrzeby", async () => {
+  const calls = [];
+  const registry = address => async url => {
+    calls.push(url);
+    if (url.includes("/eziudp/")) return { data: [{ teryt: "998877_2", zbior: "MPZP", uslugi: { przegladania: [address] } }] };
+    throw Object.assign(new Error("404"), { status: 404 });
+  };
+  assert.equal(await municipalService("998877", registry("http://wms.example.com/mpzp")), null);
+  assert.ok(calls[1].startsWith("https://wms.example.com/mpzp?"));
+  assert.equal(calls.length, 2);
+  calls.length = 0;
+  const relayed = await municipalService("998877", registry("https://voxly.pl/geoserver/voxly_app_9988772/wms"));
+  assert.ok(relayed.endpoint.endsWith("/api/mpzp-map?source=998877"));
+  assert.equal(calls.length, 1);
+  assert.equal(relayedSource("998877", "https://wms.example.com/mpzp"), null);
+});
+
+test("kod jednostki ewidencyjnej wielkiego miasta prowadzi do planów całego miasta", async () => {
+  assert.deepEqual(["146518", "126105", "106102", "306404", "026401", "998877", undefined].map(planningCommune), ["146501", "126101", "106101", "306401", "026401", "998877", undefined]);
+  assert.equal(citySource("146501").infoFormat, "text/xml");
+  const calls = [];
+  const result = await loadMpzp({ lat: 52.2, lng: 21 }, "146518_8.0001.12/3", { includeDrawing: true, fetchImpl: async address => {
+    calls.push(address);
+    const url = new URL(address);
+    if (url.pathname === "/api/mpzp-gmina-info") return Response.json({ exists: null, plans: [], error: "przerwa" });
+    if (url.pathname === "/api/dzinfo") return Response.json({ mpzp: null });
+    if (url.hostname === "mapy.geoportal.gov.pl") return new Response("brak wyniku dla wskazanego obszaru");
+    assert.equal(url.hostname, "wms.um.warszawa.pl");
+    return new Response("<GetFeatureInfo_Result><ROW><FUN_SYMB>U</FUN_SYMB><FUN_NAZWA>usługi</FUN_NAZWA><NAZWA_PLAN>rejon A</NAZWA_PLAN></ROW></GetFeatureInfo_Result>");
+  } });
+  assert.deepEqual([result.plans[0].zone, result.plans[0].source, result.incomplete], ["U – usługi", "WMS gminy", false]);
+  assert.equal(result.drawingSource.endpoint, "https://wms.um.warszawa.pl/serwis");
+  assert.ok(calls[0].includes("teryt=146501"));
+});
