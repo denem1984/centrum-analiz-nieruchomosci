@@ -527,3 +527,7 @@ Gdy rozstrzygnięcie nadzorcze unieważnia tylko część planu ogólnego, Centr
 ## D94 — Plany ogólne tylko ze źródeł na żywo
 
 Aplikacja nie przechowuje danych o planach ogólnych, które wymagają odświeżania. Strefy, daty, uchwały i nieważność czyta na bieżąco z Rejestru Urbanistycznego, usług gmin i państwowego spisu usług. Decyzja zastępuje wykaz uchwał z D91 oraz D92, D93 i kopię Gołdapi. Skutkiem są braki tam, gdzie gmina nie opublikowała danych. [Zakres i skutki](reports/pog-pokrycie.md).
+
+## D95 — Wszystkie strefy planu ogólnego na działce
+
+Raport PDF wymienia wszystkie strefy planu ogólnego na działce z przybliżonym udziałem w powierzchni. Granice stref są pobierane na żywo przy dodawaniu działki. Bez kompletnej odpowiedzi raport podaje strefę z jednego punktu i zaznacza to przy niej. [Źródła i ograniczenia](reports/pog-pokrycie.md).

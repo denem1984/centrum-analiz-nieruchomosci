@@ -1,0 +1,112 @@
+// Wszystkie strefy planu ogólnego na działce i ich udział w jej powierzchni. Granice pochodzą na żywo z tej samej usługi co opis planu.
+import { IGEOMAP_POG_BASE, planningRequest, POG_RU_WFS } from "./planning-services.js";
+import { planKey, readRuPages } from "./pog-acts.js";
+import { pogStatusLayer } from "./planning-pog.js";
+import { loadPlanningProjection } from "./planning-projection.js";
+
+const RU_CRS = "http://www.opengis.net/def/crs/EPSG/0/2180";
+const LINES = 400;
+
+function spans(rings, y) {
+  const xs = [];
+  for (const ring of rings) {
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length];
+      if ((ay > y) !== (by > y)) xs.push(ax + (y - ay) * (bx - ax) / (by - ay));
+    }
+  }
+  xs.sort((a, b) => a - b);
+  return xs.flatMap((x, i) => i % 2 || xs[i + 1] === undefined ? [] : [[x, xs[i + 1]]]);
+}
+
+// Udział liczony na 400 liniach przecinających działkę. Otwory i kilka części obsługuje parzystość przecięć.
+export function shareCalculator(parcel) {
+  const ys = parcel.flat().map(point => point[1]), low = Math.min(...ys), step = (Math.max(...ys) - low) / LINES;
+  const rows = Array.from({ length: LINES }, (_, i) => low + (i + 0.5) * step).map(y => ({ y, parts: spans(parcel, y) }));
+  const total = rows.reduce((sum, { parts }) => sum + parts.reduce((length, [a, b]) => length + b - a, 0), 0);
+  if (!(total > 0)) throw new Error("Nieprawidłowa granica działki.");
+  return rings => {
+    let common = 0;
+    for (const { y, parts } of rows) {
+      if (!parts.length) continue;
+      const others = spans(rings, y);
+      for (const [a, b] of parts) for (const [c, d] of others) common += Math.max(0, Math.min(b, d) - Math.max(a, c));
+    }
+    return common / total;
+  };
+}
+
+const quantity = (value, unit) => {
+  const number = parseFloat(String(value ?? "").replace(",", "."));
+  return Number.isFinite(number) ? number.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + unit : undefined;
+};
+const limits = (height, intensity, built, green) => ({ maksWysokoscZabudowy: quantity(height, " m"), maksNadziemnaIntensywnoscZabudowy: quantity(intensity, ""),
+  maksUdzialPowierzchniZabudowy: quantity(built, "%"), minUdzialPowierzchniBiologicznieCzynnej: quantity(green, "%") });
+
+// Rejestr i iGeoMap używają tych samych nazw pól, różnią się wielkością liter i zapisem słowników. Kolejność osi: północ, wschód.
+export function parsePogAreas(xml) {
+  const returned = Number(/<wfs:FeatureCollection\b[^>]*\bnumberReturned="(\d+)"/.exec(xml)?.[1]);
+  const items = [...xml.matchAll(/<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g)].map(([, item]) => {
+    const get = name => item.match(new RegExp("<[\\w-]+:" + name + "(?:\\s[^>]*)?>([^<]*)<", "i"))?.[1].trim() || undefined;
+    const link = (name, attribute) => item.match(new RegExp("<[\\w-]+:" + name + "\\s[^>]*xlink:" + attribute + "=\"([^\"]*)\"", "i"))?.[1];
+    const rings = [...item.matchAll(/<gml:posList\b[^>]*>([^<]*)</g)].map(([, list]) => {
+      const values = list.trim().split(/\s+/).map(Number);
+      if (values.length < 6 || values.length % 2 || !values.every(Number.isFinite)) throw new Error("Nieprawidłowa granica strefy.");
+      return Array.from({ length: values.length / 2 }, (_, i) => [values[2 * i + 1], values[2 * i]]);
+    });
+    if (!rings.length) throw new Error("Brak granicy strefy.");
+    return { oznaczenie: get("oznaczenie"), nazwa: link("nazwa", "title") ?? get("nazwa_title"), layerId: pogStatusLayer(link("status", "href") ?? get("status_href")),
+      plan: link("plan", "href"), id: item.match(/gml:id="([^"]*-POG_[^"]*)"/)?.[1] ?? get("id"), ended: Boolean(get("koniecWersjiObiektu")), rings,
+      ...limits(get("maksWysokoscZabudowy"), get("maksNadziemnaIntensywnoscZabudowy"), get("maksUdzialPowierzchniZabudowy"), get("minUdzialPowierzchniBiologicznieCzynnej")) };
+  });
+  if (items.length !== returned) throw new Error("Niepełna odpowiedź usługi z granicami stref.");
+  return items;
+}
+
+export function parseCityAreas(data) {
+  if (!Array.isArray(data?.features) || data.exceededTransferLimit) throw new Error("Niepełna odpowiedź usługi miasta.");
+  return data.features.map(({ attributes: a, geometry }) => ({ oznaczenie: a.OZNACZENIE, nazwa: a.NAZWA, layerId: pogStatusLayer(a.STATUS), ended: Boolean(a.KONIECWERS),
+    rings: geometry.rings, ...limits(a.MAKSWYSOKO, a.MAKSNADZIE, a.MAKSUDZIAL, a.MINUDZIALP) }));
+}
+
+export function buildPogAreaUrl(service, type, [west, south, east, north], teryt) {
+  if (![west, south, east, north].every(Number.isFinite)) throw new TypeError("Nieprawidłowy zasięg działki.");
+  const box = values => values.map(value => value.toFixed(2)).join(",");
+  if (service.query) return service.query[type] + "?" + new URLSearchParams({ f: "json", geometry: box([west, south, east, north]), geometryType: "esriGeometryEnvelope",
+    inSR: "2180", outSR: "2180", spatialRel: "esriSpatialRelIntersects", outFields: "*", returnGeometry: "true" });
+  const ru = service === "ru";
+  if (!ru && !/^\d{6}$/.test(teryt ?? "")) throw new TypeError("Wymagany jest sześciocyfrowy kod gminy.");
+  return (ru ? POG_RU_WFS : IGEOMAP_POG_BASE + teryt) + "?" + new URLSearchParams({ SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature",
+    TYPENAMES: (ru ? "app-pog:" : "ms:app.") + type, ...(ru ? { SRSNAME: RU_CRS } : {}),
+    BBOX: box([south, west, north, east]) + "," + (ru ? RU_CRS : "urn:ogc:def:crs:EPSG::2180") });
+}
+
+// Zwraca funkcję dla jednej działki, żeby trzy statusy z Rejestru korzystały z jednej odpowiedzi.
+export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, loadProjection = loadPlanningProjection }) {
+  const requests = new Map();
+  let prepared;
+  const prepare = async () => {
+    const project = await loadProjection();
+    const parcel = (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates).flat().map(ring => ring.map(point => project(point)));
+    const points = parcel.flat(), side = (pick, axis) => pick(...points.map(point => point[axis]));
+    return { box: [side(Math.min, 0), side(Math.min, 1), side(Math.max, 0), side(Math.max, 1)], share: shareCalculator(parcel) };
+  };
+  return async (result, layerId) => {
+    const service = result.city ?? result.service;
+    if (!service || result.city && !result.city.query) return null;
+    const { box, share } = await (prepared ??= prepare());
+    signal?.throwIfAborted();
+    const key = planKey(result.plan?.id);
+    const read = async type => {
+      const url = buildPogAreaUrl(service, type, box, teryt);
+      if (!requests.has(url)) requests.set(url, service.query ? planningRequest(url, { signal, fetchImpl }).then(parseCityAreas) : readRuPages(url, { signal, fetchImpl }).then(pages => pages.flatMap(parsePogAreas)));
+      const found = (await requests.get(url)).filter(item => item.oznaczenie && !item.ended && item.layerId === layerId
+        // Na granicy gmin Rejestr zwraca też strefy sąsiedniego planu.
+        && (service !== "ru" || !item.plan || (key ? (item.plan + "/").includes("/" + key + "/") : !teryt || item.plan.includes("/" + teryt + "-POG/"))));
+      return found.map(({ rings, layerId: _layer, plan: _plan, id: _id, ended: _ended, ...item }) => ({ ...item, udzial: share(rings) }))
+        .filter(item => item.udzial > 0.0005).sort((a, b) => b.udzial - a.udzial);
+    };
+    const [zones, infill] = await Promise.all([read("StrefaPlanistyczna"), read("ObszarUzupelnieniaZabudowy").catch(() => null)]);
+    return zones.length ? { zones, infill } : null;
+  };
+}

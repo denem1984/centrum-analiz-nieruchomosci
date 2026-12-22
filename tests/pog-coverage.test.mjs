@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildRuActsUrl, isCancelled, parseRuActs } from "../app/js/modules/dzialki/pog-acts.js";
+import { buildRuActsUrl, isCancelled, parseRuActs, ruAct } from "../app/js/modules/dzialki/pog-acts.js";
 import { pogDetails, withAct } from "../app/js/modules/dzialki/planning-pog.js";
 import { buildCityPogUrl, buildIgeomapPogUrl, CITY_POG, loadPogReport, municipalPogInfo, parseCityPog, parseIgeomapPog, pogReport } from "../app/js/modules/dzialki/pog-info.js";
 import { emapaTileRequest } from "../app/js/modules/dzialki/planning-projection.js";
@@ -17,7 +17,7 @@ const popupText = data => {
 };
 
 const document = (inner, title) => "<app-pog:DokumentFormalny gml:id=\"a\"><app-pog:tytul>" + title + "</app-pog:tytul>" + inner + "</app-pog:DokumentFormalny>";
-const collection = (...items) => "<wfs:FeatureCollection>" + items.join("") + "</wfs:FeatureCollection>";
+const collection = (...items) => '<wfs:FeatureCollection numberMatched="' + items.length + '" numberReturned="' + items.length + '">' + items.join("") + "</wfs:FeatureCollection>";
 const dates = (published, effective) => '<gco:Date>' + published + '</gco:Date><x codeListValue="publication"/><app-pog:dataWejsciaWZycie>' + effective + "</app-pog:dataWejsciaWZycie>";
 
 const PLAN = "PL.ZIPPZP.10_998877-POG_2POG_20260924T081834";
@@ -51,6 +51,14 @@ test("nieważność z Rejestru dotyczy tylko planu, który wskazuje dokument", (
   assert.equal(parseRuActs(ruling("12POG"), PLAN), null);
   const part = parseRuActs(ruling("2POG", "Rozstrzygnięcie stwierdzające nieważność w części"), PLAN);
   assert.equal(isCancelled(part), false);
+});
+
+test("rozstrzygnięcie z kolejnej porcji dokumentów nie ginie, a brak kompletu jest błędem", async () => {
+  const page = (items, matched) => new Response(collection(...items).replace(/numberMatched="\d+"/, 'numberMatched="' + matched + '"'));
+  const ruling = document(target("uniewaznia", "2POG"), "Rozstrzygnięcie stwierdzające nieważność uchwały w całości");
+  const act = await ruAct(PLAN, { signal, fetchImpl: async url => page([url.includes("STARTINDEX=1") ? ruling : document(target("uchwala", "2POG"), "Uchwała nr I/2")], 2) });
+  assert.equal(act.uniewaznienie.zakres, "całość");
+  await assert.rejects(ruAct(PLAN, { signal, fetchImpl: async url => page(url.includes("STARTINDEX") ? [] : [ruling], 5) }));
 });
 
 test("plan z Rejestru dostaje datę i nieważność na żywo, a brak odpowiedzi oznacza wynik niepełny", async () => {
@@ -127,7 +135,7 @@ test("raport oddziela plan uchwalony od projektu", async () => {
   assert.match(adopted, /^UCHWALONY: Plan A[\s\S]*Wejście w życie: 2026-01-17[\s\S]*Strefa 1SJ[\s\S]*uzupełnienia zabudowy: 7OUZ/);
   assert.match(draft, /Plan B[\s\S]*Strefa 2SU/);
   assert.doesNotMatch(draft, /2026-01-17/);
-  assert.deepEqual(notices, []);
+  assert.match(notices.join(), /^Strefy planu ogólnego odczytano tylko w jednym punkcie działki/, "bez granicy działki");
 });
 
 test("gdy Rejestr nie odpowiada, raport korzysta z usługi gminy ze spisu państwowego", async () => {

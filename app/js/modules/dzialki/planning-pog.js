@@ -26,7 +26,7 @@ export async function withAct(result, layerId, { signal, fetchImpl, today = poli
 export async function pogDetails(layerId, point, { signal, fetchImpl, municipal }) {
   signal.throwIfAborted();
   const national = await loadRuPlanInfo("pog", point, { signal, fetchImpl, layerId })
-    .then(data => ({ ...data, source: data.zones.length || data.plan ? "Rejestr Urbanistyczny" : undefined }))
+    .then(data => ({ ...data, ...(data.zones.length || data.plan ? { source: "Rejestr Urbanistyczny", service: "ru" } : {}) }))
     .catch(error => { signal.throwIfAborted(); return { error }; });
   signal.throwIfAborted();
   const read = result => withAct(result, layerId, { signal, fetchImpl });

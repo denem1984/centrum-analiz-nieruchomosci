@@ -153,10 +153,10 @@ function collectMapElements(mapNode, frame, split) {
         const computed = defaultView.getComputedStyle(node);
         // Leaflet fades decoded tiles in with requestAnimationFrame, which can pause in a background tab.
         // Export the finished drawing at the layer opacity, even before the animation frame is painted.
-        const readyMpzp = node.localName === "canvas" && node.dataset.reportPlanningLayer === "mpzp"
-          && node.dataset.tileState === "loaded" && node.dataset.planningPending !== "true";
+        const readyPlan = Boolean(node.dataset?.reportPlanningLayer) && node.matches(TILE_SELECTOR) && node.dataset.planningPending !== "true"
+          && (node.localName === "canvas" ? node.dataset.tileState === "loaded" : node.classList.contains("leaflet-tile-loaded"));
         const readyBase = base && node.matches(TILE_SELECTOR) && node.classList.contains("leaflet-tile-loaded");
-        const opacity = node === layer || readyMpzp || readyBase ? groupOpacity : groupOpacity * Number(computed.opacity);
+        const opacity = node === layer || readyPlan || readyBase ? groupOpacity : groupOpacity * Number(computed.opacity);
         if (node.matches(TILE_SELECTOR)) {
           const slopeReady = node.classList.contains("dzialki-slope-image") && node.complete && node.naturalWidth;
           if (!slopeReady && !node.classList.contains("leaflet-tile-loaded")) continue;

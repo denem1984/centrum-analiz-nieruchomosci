@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildPogAreaUrl, parcelPogAreas, parsePogAreas, shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
+import { CITY_POG, loadPogReport, pogReport } from "../app/js/modules/dzialki/pog-info.js";
+
+const PLAN = "PL.ZIPPZP.10_998877-POG_1POG_20260101T000000";
+const square = (e, n, width, height = width) => [[e, n], [e + width, n], [e + width, n + height], [e, n + height], [e, n]];
+const posList = ring => "<gml:posList>" + ring.map(([e, n]) => n + " " + e).join(" ") + "</gml:posList>";
+const zone = (symbol, rings, { plan = "998877-POG/1POG", status = "legalForce", extra = "" } = {}) => "<wfs:member><app-pog:StrefaPlanistyczna>"
+  + "<app-pog:oznaczenie>" + symbol + "</app-pog:oznaczenie>" + extra + '<app-pog:status xlink:href="https://example.org/ProcessStepGeneralValue/' + status + '" xlink:title="x"/>'
+  + "<app-pog:geometria>" + rings.map(posList).join("") + '</app-pog:geometria><app-pog:plan xlink:href="https://example.org/app/PL.ZIPPZP.10/' + plan + '"/>'
+  + '<app-pog:nazwa xlink:href="x" xlink:title="strefa testowa"/><app-pog:maksWysokoscZabudowy uom="m">10.0</app-pog:maksWysokoscZabudowy>'
+  + "<app-pog:maksNadziemnaIntensywnoscZabudowy>0.5</app-pog:maksNadziemnaIntensywnoscZabudowy></app-pog:StrefaPlanistyczna></wfs:member>";
+const collection = (items, matched = items.length) => '<wfs:FeatureCollection numberMatched="' + matched + '" numberReturned="' + items.length + '">' + items.join("") + "</wfs:FeatureCollection>";
+// Działka 100 × 100 m; układ „stopnie” równa się tu metrom, więc odwzorowanie niczego nie zmienia.
+const geometry = { type: "Polygon", coordinates: [square(1000, 2000, 100)] };
+const loadProjection = async () => point => point;
+const signal = new AbortController().signal;
+const reader = fetchImpl => parcelPogAreas({ geometry, teryt: "998877", signal, fetchImpl, loadProjection });
+const adopted = { service: "ru", plan: { id: PLAN } };
+
+test("udział liczy działkę w kształcie L, otwory i strefy rozłączne", () => {
+  const share = shareCalculator([[[0, 0], [100, 0], [100, 50], [50, 50], [50, 100], [0, 100], [0, 0]]]);
+  assert.ok(Math.abs(share([square(50, 0, 50)]) - 1 / 3) < 0.005);
+  assert.ok(Math.abs(share([square(-10, -10, 200)]) - 1) < 1e-9);
+  assert.equal(share([square(200, 0, 50)]), 0);
+  const withHole = shareCalculator([square(0, 0, 100), square(25, 25, 50)]);
+  assert.equal(withHole([square(25, 25, 50)]), 0);
+  assert.ok(Math.abs(share([square(0, 0, 100), square(0, 0, 50)]) - 2 / 3) < 0.005, "otwór w strefie nie liczy się do strefy");
+  assert.throws(() => shareCalculator([[[0, 0], [1, 0], [0, 0]]]));
+});
+
+test("adresy zapytań mają zasięg w metrach i kolejność osi wymaganą przez usługę", () => {
+  const ru = new URL(buildPogAreaUrl("ru", "StrefaPlanistyczna", [1000, 2000, 1100, 2100]));
+  assert.equal(ru.host, "rejestr-urbanistyczny.gov.pl");
+  assert.equal(ru.searchParams.get("TYPENAMES"), "app-pog:StrefaPlanistyczna");
+  assert.match(ru.searchParams.get("BBOX"), /^2000\.00,1000\.00,2100\.00,1100\.00,.*2180$/);
+  const local = new URL(buildPogAreaUrl("igeomap", "ObszarUzupelnieniaZabudowy", [1, 2, 3, 4], "998877"));
+  assert.equal(local.origin + local.pathname, "https://pog.igeomap.pl/cgi-bin/pog/998877");
+  assert.equal(new URL(buildPogAreaUrl(CITY_POG["026401"], "StrefaPlanistyczna", [1, 2, 3, 4])).searchParams.get("geometry"), "1.00,2.00,3.00,4.00");
+  assert.throws(() => buildPogAreaUrl("igeomap", "StrefaPlanistyczna", [1, 2, 3, 4], "../x"));
+});
+
+test("działka w kilku strefach dostaje wszystkie, bez sąsiedniego planu, innego statusu i starych wersji", async () => {
+  const urls = [];
+  const areas = reader(async url => {
+    urls.push(url);
+    return new Response(url.includes("ObszarUzup") ? collection([zone("1OUZ", [square(1000, 2000, 50, 100)])]) : collection([
+      zone("1SU", [square(1000, 2000, 30, 100)]), zone("2SO", [square(1030, 2000, 500, 100)]),
+      zone("9SJ", [square(1000, 2000, 100)], { plan: "998878-POG/1POG" }), zone("8SJ", [square(1000, 2000, 100)], { plan: "998877-POG/11POG" }),
+      zone("7SJ", [square(1000, 2000, 100)], { status: "elaboration" }),
+      zone("6SJ", [square(1000, 2000, 100)], { extra: "<app-pog:koniecWersjiObiektu>2026-01-01</app-pog:koniecWersjiObiektu>" }),
+      zone("5SN", [square(1100, 2000, 50)])]));
+  });
+  const found = await areas(adopted, "pogAdopted");
+  assert.deepEqual(found.zones.map(item => [item.oznaczenie, Math.round(item.udzial * 100)]), [["2SO", 70], ["1SU", 30]]);
+  assert.deepEqual([found.zones[0].nazwa, found.zones[0].maksWysokoscZabudowy, found.zones[0].maksNadziemnaIntensywnoscZabudowy], ["strefa testowa", "10 m", "0,5"]);
+  assert.equal(Math.round(found.infill[0].udzial * 100), 50);
+  assert.equal((await areas({ service: "ru", plan: null }, "pogDraftRu")).zones[0].oznaczenie, "7SJ");
+  assert.equal(urls.length, 2, "statusy korzystają z tej samej odpowiedzi");
+});
+
+test("kolejne porcje stref są łączone, a niepełny wynik nie daje udziałów", async () => {
+  const items = Array.from({ length: 12 }, (_, i) => zone(i + 1 + "SU", [square(1000 + i * 10, 2000, 10, 100)]));
+  const paged = limit => async url => {
+    if (url.includes("ObszarUzup")) return new Response(null, { status: 503 });
+    const start = Number(new URL(url).searchParams.get("STARTINDEX") ?? 0);
+    return new Response(collection(start >= limit ? [] : items.slice(start, start + 10), 12));
+  };
+  const found = await reader(paged(99))(adopted, "pogAdopted");
+  assert.equal(found.zones.length, 10, "dwie ostatnie strefy leżą poza działką");
+  assert.equal(found.infill, null);
+  await assert.rejects(reader(paged(10))(adopted, "pogAdopted"), /Nie pobrano wszystkich/);
+  let asked = 0;
+  await assert.rejects(reader(async () => { asked += 1; return new Response(collection(items.slice(0, 10), 305)); })(adopted, "pogAdopted"));
+  assert.equal(asked, 2, "po jednym zapytaniu o strefy i o obszar uzupełnienia");
+  assert.throws(() => parsePogAreas("<ows:ExceptionReport/>"));
+  assert.throws(() => parsePogAreas(collection([zone("1SU", [])])));
+});
+
+const report = async ({ zones, fail = false }) => pogReport(await loadPogReport({ lat: 52, lng: 19 }, "998877_1.0001.1", { signal, geometry, loadProjection, DOMParser: null,
+  fetchImpl: async url => {
+    const { host, pathname, searchParams } = new URL(url);
+    if (host === "integracja.gugik.gov.pl") return Response.json({ data: [] });
+    if (pathname.includes("wfs")) {
+      const type = searchParams.get("TYPENAMES");
+      if (!type) return new Response('<wfs:FeatureCollection numberMatched="0" numberReturned="0"/>');
+      return fail ? new Response(null, { status: 503 }) : new Response(collection(type.includes("Strefa") ? zones : []));
+    }
+    return Response.json({ type: "FeatureCollection", features: searchParams.get("LAYERS").includes("PrawnieWiazacy")
+      ? [{ properties: { Tytuł: "Plan A", Identyfikator: PLAN } }, { properties: { Oznaczenie: "2SO" } }] : [] });
+  } }));
+
+test("raport wymienia wszystkie strefy z udziałem, styk i część bez strefy", async () => {
+  const { text, notices } = await report({ zones: [zone("1SU", [square(1000, 2000, 30, 100)]), zone("2SO", [square(1030, 2000, 50, 100)]), zone("3SN", [square(1080, 2000, 0.5, 100)])] });
+  assert.match(text, /Strefa 2SO – strefa testowa · ok\. 50% działki · maks\. wysokość zabudowy 10 m[\s\S]*Strefa 1SU – strefa testowa · ok\. 30% działki/);
+  assert.match(text, /Styk ze strefami: 3SN \(poniżej 1% działki/);
+  assert.match(text, /Pozostała część \(ok\. (19|20)% działki\): źródło nie podaje strefy/);
+  assert.match(text, /Obszar uzupełnienia zabudowy: źródło nie wskazało go na działce/);
+  assert.deepEqual(notices, []);
+  assert.match((await report({ zones: [zone("2SO", [square(900, 1900, 500)])] })).text, /Strefa 2SO – strefa testowa · cała działka/);
+});
+
+test("bez granic stref raport zostaje przy punkcie i mówi o tym", async () => {
+  const { text, notices } = await report({ fail: true });
+  assert.match(text, /Strefa 2SO · odczyt w jednym punkcie działki/);
+  assert.match(notices.join(), /tylko w jednym punkcie działki/);
+});
