@@ -74,6 +74,7 @@ export function rcnTransactionRows(analysis, activeOnly = false) {
     row.local_id ?? "", row.transaction_id ?? "", row.price_source ?? "",
     row.building_count ?? null, row.parcel_count ?? null,
     row.lat, row.lon, row.similarity_score ?? null, row.right ?? "", row.building_area ?? null,
+    row.building_footprint_area ?? null, row.building_floors ?? null,
   ]);
 }
 
@@ -82,6 +83,7 @@ export const RCN_TRANSACTION_HEADERS = [
   "Cena w podstawie stawki (zł)", "Pow. w podstawie stawki (m²)", "Stawka w analizie (zł/m²)", "Klasa", "Powód",
   "Rynek", "Funkcja", "Kondygnacja", "Nr lokalu", "ID obiektu", "ID transakcji", "Źródło ceny",
   "Budynki", "Działki", "Szerokość geogr.", "Długość geogr.", "Podobieństwo", "Prawo", "Pow. użytk. budynków",
+  "Pow. zabudowy", "Kondygnacje nadziemne",
 ];
 
 export function wordExportRecords(analysis, built) {
@@ -89,11 +91,16 @@ export function wordExportRecords(analysis, built) {
     const { rate_price: price, rate_area: rateArea, comparable_rate: priceM2 } = row;
     const record = { ...row, price, price_m2: priceM2, analysis_included: true, price_m2_quality: rateLabel(row) };
     if (!built) return { ...record, area: rateArea };
+    const count = row.act_buildings_count ?? row.building_count;
+    const estimated = ["footprint", "converted"].includes(row.built_unit);
     return {
-      ...record, price_source: "tran_cena_brutto", building_price_m2: priceM2,
-      building_area: rateArea, building_area_basis: "usable", building_area_complete: true, ownership_share: "1/1",
-      building_count: row.act_buildings_count, building_area_count: row.act_buildings_count,
-      area: row.act_parcels_area_total_m2, parcel_count: row.act_parcels_count, parcel_area_complete: true,
+      ...record, price_source: "tran_cena_brutto", building_price_m2: priceM2, ownership_share: "1/1",
+      ...(estimated ? {
+        building_area: null, building_area_complete: false, building_area_basis: "estimated_footprint_floors",
+        building_estimated_area: rateArea, building_estimated_area_complete: true, building_estimated_area_count: count,
+      } : { building_area: rateArea, building_area_basis: "usable", building_area_complete: true, building_area_count: count }),
+      building_count: count, area: row.act_parcels_area_total_m2 ?? row.area,
+      parcel_count: row.act_parcels_count ?? row.parcel_count, parcel_area_complete: true,
     };
   });
 }

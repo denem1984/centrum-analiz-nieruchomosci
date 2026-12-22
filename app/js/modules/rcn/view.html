@@ -17,11 +17,6 @@
     </label>
     <p id="reportOffersStatus" role="status"></p>
     <a id="reportOffersLink">Przejdź do Ofert</a>
-    <details>
-      <summary>Zakres raportu Word</summary>
-      <p>Dokument służy analizie transakcji. Operat szacunkowy przygotowuje się osobno.</p>
-      <p>Przy ocenie dynamiki cen uwzględnij liczebność próby, rozrzut cen i cechy nieruchomości. Grupy poniżej trzech transakcji mają charakter orientacyjny.</p>
-    </details>
   </section>
 
   <nav class="module-tabs" aria-label="Moduły analizy">
@@ -85,14 +80,13 @@
           <div id="radiusControls">
             <div class="range-head"><span>Promień analizy</span><strong id="radiusLabel">800 m</strong></div>
             <input id="radius_m" class="range" type="range" min="100" max="5000" step="100" value="800" />
-            <p class="mini-hint">Kliknij punkt na mapie. Suwak od razu filtruje pobrane wyniki. Kliknij „Szukaj”, aby pobrać dane dla nowego zasięgu.</p>
           </div>
           <div id="polygonControls" class="polygon-controls hidden">
             <div class="polygon-actions">
               <button id="undoPolygonPoint" class="light" type="button">Cofnij punkt</button>
               <button id="clearPolygon" class="light" type="button">Wyczyść obszar</button>
             </div>
-            <p id="polygonStatus" class="mini-hint">Wybierz tryb dowolnego obszaru i klikaj kolejne punkty na mapie. Obszar zamkniesz, klikając ponownie pierwszy punkt.</p>
+            <p id="polygonStatus" class="mini-hint"></p>
           </div>
         </div>
 
@@ -115,7 +109,6 @@
             <label class="check"><input id="last12" type="checkbox" /> ostatnie 12 miesięcy</label>
             <label class="check"><input id="last24" type="checkbox" /> ostatnie 24 miesiące</label>
           </div>
-          <p class="mini-hint">Przesuń uchwyty suwaka, aby ustawić dokładny dzień, albo wpisz datę ręcznie w polach poniżej. Zaznaczenie opcji 12/24 miesięcy automatycznie ustawia zakres od dzisiaj wstecz.</p>
         </div>
 
         <label>Rynek
@@ -186,15 +179,33 @@
           </select>
         </label>
 
+        <label class="check" id="includeTentativeWrap"><input id="includeTentative" type="checkbox"> Uwzględnij także stawki niepotwierdzone</label>
+
         <button id="searchBtn" class="dashboard-action" data-dashboard-icon="search">Szukaj</button>
+      </section>
+
+      <section class="search-module hidden" id="builtUnitModule">
+        <h2 class="search-module-title">Jednostka porównawcza</h2>
+        <label>Porównuj według
+          <select id="built_unit">
+            <option selected value="none">brak — same wyniki</option>
+            <option value="usable">powierzchnia użytkowa</option>
+            <option value="footprint">powierzchnia zabudowy (budynki jednokondygnacyjne)</option>
+            <option value="converted">pow. zabudowy × kond. × 0,8</option>
+          </select>
+        </label>
+        <label class="hidden" data-built-field="default_floors">Kondygnacje, gdy transakcja ich nie podaje <input id="default_floors" type="number" min="1" step="0.5" placeholder="np. 2" /></label>
+        <h3 class="built-subject-title hidden">Moja nieruchomość</h3>
+        <label class="hidden" data-built-field="usable">Powierzchnia użytkowa m² * <input id="subject_building_area" type="number" min="0.01" step="0.01" /></label>
+        <label class="hidden" data-built-field="footprint">Powierzchnia zabudowy m² * <input id="subject_footprint_area" type="number" min="0.01" step="0.01" /></label>
+        <label class="hidden" data-built-field="floors">Kondygnacje nadziemne * <input id="subject_floors" type="number" min="1" step="0.5" /></label>
+        <p id="builtUnitStatus" class="mini-hint" role="status"></p>
       </section>
 
       <section class="search-module" id="similarModule">
         <h2 class="search-module-title">Analiza nieruchomości podobnej</h2>
-        <p id="similarModuleNote" class="mini-hint"></p>
         <label><span id="subjectAreaFieldLabel">Powierzchnia analizowana m²</span> <input id="subject_area" type="number" step="0.01" placeholder="np. 48" /></label>
         <label><span id="subjectValueFieldLabel">Wartość analizowanej nieruchomości</span> <input id="subject_value" type="number" step="1" placeholder="np. 700000" /></label>
-        <label class="hidden">Powierzchnia użytkowa budynków do porównania (m²) <input id="subject_building_area" type="number" min="0.01" step="0.01" /></label>
         <div class="two">
           <label>Cena/m² od <input id="price_m2_min" type="number" step="1" placeholder="np. 5000" /></label>
           <label>Cena/m² do <input id="price_m2_max" type="number" step="1" placeholder="np. 9000" /></label>
@@ -228,42 +239,26 @@
             <label>Ulica/lokalizacja <input id="w_location" type="number" min="0" max="100" step="1" value="35" /></label>
             <label>Rynek <input id="w_market" type="number" min="0" max="100" step="1" value="15" /></label>
           </div>
-          <p class="hint">Wagi wpływają na ranking „Najbardziej podobne transakcje” w raporcie.</p>
         </details>
 
         <button id="similarBtn" class="secondary" type="button">Znajdź podobne</button>
       </section>
 
       <button id="clearBtn" class="light" type="button">Wyczyść</button>
-      <p class="hint">Aplikacja korzysta z danych Rejestru Cen Nieruchomości – geoportal.gov.pl. Dla lokali sposób wyszukiwania pozostaje bez zmian. Moduły gruntów działają prościej: miejscowość + promień.</p>
     </aside>
 
     <section class="results">
       <p id="rcn-scope-warning" class="demo-note" role="status" hidden></p>
       <div id="status" class="status" role="status">Wpisz filtry i kliknij „Szukaj”.</div>
       <p id="rcn-wait" class="status" role="status" hidden></p>
-      <p id="rcn-indicative-rates" class="demo-note" role="status" hidden></p>
-      <details class="panel audit-panel" id="auditPanel" style="display:none"><summary><b>Audyt zgodności z Geoportalem</b></summary>
-        <h2>Audyt filtrów</h2>
-        <p class="chart-note">Ten panel pokazuje, na którym etapie odpadają rekordy. Oddziela zawężenie listy transakcji od kwalifikacji stawek do statystyk.</p>
-        <div class="table-wrap small">
-          <table id="auditTable">
-            <thead><tr><th>Etap</th><th>Przed</th><th>Po</th><th>Odrzucono</th><th>Uwagi</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <div id="auditSamples" class="audit-samples"></div>
-      </details>
       <section class="panel rcn-map-panel">
         <h2 class="dashboard-section-title" data-dashboard-icon="dzialki">Mapa</h2>
         <div class="map-wrap"><div id="map" role="region" aria-label="Mapa transakcji RCN"></div><div id="mapLegend" class="map-legend"></div></div>
         <p id="rcn-map-count" class="chart-note" aria-live="polite"></p>
-        <p class="chart-note">Ogranicz wyniki promieniem od punktu albo narysuj obszar na mapie. Aby go zamknąć, kliknij pierwszy punkt. Kliknij „Szukaj”, aby pobrać dane dla nowego obszaru.</p>
       </section>
       <section class="panel">
         <h2 id="transactionsTitle">Transakcje</h2>
 
-        <p class="hint">Wybierz nagłówek kolumny, aby posortować wyniki. „Pomiń” wyłącza transakcję z obliczeń i eksportu. Transakcja pozostaje w tabeli.</p>
         <div class="table-wrap">
           <table id="resultsTable">
             <thead>
@@ -276,21 +271,13 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="priceChartPanel">
         <h2 id="priceChartTitle">Dynamika cen/m² w czasie</h2>
         <canvas id="priceChart"></canvas>
       </section>
-      <section class="panel" id="rcn-qualification" hidden>
-        <h2>Kwalifikacja stawek</h2>
-        <label><input id="includeTentative" type="checkbox"> Uwzględnij stawki z RCN bez potwierdzenia przypisania ceny</label>
-        <p class="demo-note" id="rcn-rate-notice" role="status"></p>
-        <p class="chart-note" id="rcn-rate-source"></p>
-        <dl class="rcn-rate-facts" id="rcn-rate-facts"></dl>
-      </section>
       <section class="cards" id="stats"></section>
-      <div id="summaryNote" class="summary-note"></div>
 
-      <section class="grid2">
+      <section class="grid2" id="rateDetails">
         <div class="panel" id="streetsPanel">
           <h2 id="streetsTitle">Średnie wg ulic</h2>
           <div class="table-wrap small">
@@ -303,7 +290,6 @@
         <div class="panel">
           <h2 id="histChartTitle">Histogram ceny/m²</h2>
           <canvas id="histChart"></canvas>
-          <p id="histChartNote" class="chart-note">Histogram pokazuje, ile transakcji mieści się w kolejnych przedziałach ceny za 1 m². Oś X: przedziały ceny/m². Oś Y: liczba transakcji.</p>
         </div>
       </section>
     </section>

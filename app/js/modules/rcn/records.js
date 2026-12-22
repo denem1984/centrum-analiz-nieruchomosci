@@ -29,6 +29,9 @@ export const RATE_REASONS = Object.freeze({
   transaction_price: "API podaje stawkę z ceny aktu bez potwierdzonego przypisania do lokalu.",
   repeated_component: "Powtórzenie pozycji lub aktu liczonego już w jednym wierszu.",
   conflicting_record: "Sprzeczne dane dla tej samej pozycji lub aktu.",
+  extreme_price: "Skrajna cena.",
+  multi_storey: "Budynek ma więcej niż jedną kondygnację.",
+  floors_unknown: "Wpisz liczbę kondygnacji.",
   scope_mismatch: "Podstawa stawki nie pasuje do wybranego typu nieruchomości.",
 });
 
@@ -81,7 +84,7 @@ function consistentRate(price, area, rate) {
     && Number.isFinite(expected) && Math.abs(expected - rate) <= Math.max(0.01, expected * 0.0001);
 }
 
-function classify(row, status, reason = "", rate = null, basis = null) {
+export function classify(row, status, reason = "", rate = null, basis = null) {
   row.rate_class = status;
   row.rate_reason = reason;
   row.comparable_rate = rate;
