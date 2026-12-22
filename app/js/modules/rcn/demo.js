@@ -86,7 +86,7 @@ function search(query) {
   const records = rows.filter((row) => (
     (!query.get("street") || normalizeQuery(row.street).includes(normalizeQuery(query.get("street"))))
     && ["market", "right", "function", "land_use"].every((key) => !query.get(key) || row[key] === query.get(key))
-    && (!query.get("building_type") || ["mieszkalny", "only:mieszkalny"].includes(query.get("building_type")))
+    && (!query.get("building_type") || /^(only:)?mieszkalny/.test(query.get("building_type")))
     && (!query.get("date_from") || row.date >= query.get("date_from"))
     && (!query.get("date_to") || row.date <= query.get("date_to"))
     && isWithin(row.price, query, "price") && isWithin(row.area, query, "area")

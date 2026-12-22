@@ -8,7 +8,10 @@ const UNITS = {
   quarter: { size: 3, label: (year, part) => ["I", "II", "III", "IV"][part] + " kw. " + year },
   year: { size: 12, label: year => String(year) },
 };
-const HOME_TYPES = new Set(["mieszkalny", "gospodarczy", "transportuILacznosci"]);
+// Rejestr zapisuje garaże jako „transportu i łączności”, a budynki pomocnicze często jako „pozostałe niemieszkalne”.
+const HOME_TYPES = ["mieszkalny", "gospodarczy", "transportuILacznosci", "pozostaleNiemieszkalne"];
+// Domyślny filtr „Rodzaj budynku”: budynek mieszkalny jest wymagany, pozostałe są dopuszczone.
+export const HOME_BUILDINGS = "only:" + HOME_TYPES.join("+");
 
 const monthOf = (date) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
 
@@ -41,7 +44,7 @@ function choosePeriods(points, units) {
 // Domy razem z garażem i budynkiem gospodarczym, bez aktów na sam garaż czy lokal użytkowy.
 export function homesOnly(records) {
   const homes = records.filter(({ building_type_codes: codes }) =>
-    codes?.includes("mieszkalny") && codes.every(code => HOME_TYPES.has(code)));
+    codes?.includes("mieszkalny") && codes.every(code => HOME_TYPES.includes(code)));
   return homes.length >= 3 ? homes : null;
 }
 

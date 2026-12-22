@@ -56,6 +56,8 @@ test("grunt zabudowany nazywa wybraną jednostkę, a bez niej nie wspomina o cen
   assert.equal(footprint("Średnia cena łączna / m² budynków (pomocniczo)"), "Średnia cena za m² powierzchni zabudowy");
   assert.equal(footprint("Mediana ceny łącznej / m² budynków (pomocniczo)"), "Mediana ceny za m² powierzchni zabudowy");
   assert.equal(footprint("Wartość jest wyższa o 23,8%. Raport nie wyznacza zweryfikowanej wartości nieruchomości zabudowanej."), "Wartość jest wyższa o 23,8%.");
+  assert.equal(footprint("Pominięto udziały. Uwzględniono wyłącznie transakcje, w których wszystkie budynki są rodzaju: mieszkalny lub gospodarczy lub transportu i łączności lub pozostałe niemieszkalne."),
+    "Pominięto udziały. Uwzględniono budynki mieszkalne, także z garażem lub budynkami gospodarczymi, bez obiektów komercyjnych.");
   const none = reportTextEditor({ kind: "built", unit: "none", trend: "", count: 598 });
   for (const text of [indicator, "Średnia cena łączna / m² budynków (pomocniczo)", "Wskaźnik pomocniczy – liczba transakcji",
     "Rozkład cen jednostkowych pozwala ocenić, czy zbiór jest skupiony."]) assert.equal(none(text), "");

@@ -63,6 +63,8 @@ function rules({ kind, unit, trend, count, trimmed = 0, similarity = true }) {
 
   const rated = unit !== "none";
   list.push(
+    [/Uwzględniono wyłącznie transakcje, w których wszystkie budynki są rodzaju: mieszkalny lub gospodarczy lub [^.]*\./i,
+      "Uwzględniono budynki mieszkalne, także z garażem lub budynkami gospodarczymi, bez obiektów komercyjnych."],
     [/^Analizę oparto na transakcjach .*$/s, all => all + trimmedText],
     [/ ?Raport nie wyznacza zweryfikowanej wartości.*$/s, ""],
     [/^Dlaczego raport nie wyznacza zweryfikowanej wartości$/, ""],

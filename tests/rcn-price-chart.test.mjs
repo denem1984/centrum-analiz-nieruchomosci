@@ -1,8 +1,9 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { excludeExtremes } from "../app/js/modules/rcn/built-unit.js";
 import { withoutOutliers } from "../app/js/modules/rcn/collect.js";
-import { homesOnly, priceChartConfig, priceSeries } from "../app/js/modules/rcn/price-chart.js";
+import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "../app/js/modules/rcn/price-chart.js";
 import { selectRcnRates } from "../app/js/modules/rcn/rates.js";
 import { planLabel, prepareRcnRecords, reviewRcnRows } from "../app/js/modules/rcn/records.js";
 
@@ -59,7 +60,7 @@ test("ceny i liczba transakcji mają osobne pola wykresu", () => {
 
 test("wykres domów pomija akty na same garaże i lokale użytkowe", () => {
   const act = (...codes) => ({ building_type_codes: codes });
-  const homes = [act("mieszkalny"), act("mieszkalny", "transportuILacznosci"), act("gospodarczy", "mieszkalny")];
+  const homes = [act("mieszkalny"), act("mieszkalny", "transportuILacznosci"), act("gospodarczy", "mieszkalny"), act("mieszkalny", "pozostaleNiemieszkalne")];
   assert.deepEqual(homesOnly([...homes, act("transportuILacznosci"), act("mieszkalny", "handlowoUslugowy"), {}]), homes);
   assert.equal(homesOnly([act("mieszkalny"), act("biurowy")]), null);
 });
@@ -84,4 +85,11 @@ test("akt z kilkoma działkami daje jedną stawkę z całej powierzchni", () => 
   const analysis = selectRcnRates(reviewRcnRows(prepareRcnRecords([act], "grunt_niezabudowany"), "grunt_niezabudowany"));
   assert.deepEqual(analysis.records.map(row => [row.comparable_rate, row.area]), [[100, 1000]]);
   assert.equal(planLabel(act.plan_use), "mieszkaniowe jednorodzinne, drogi wewnętrzne");
+});
+
+test("grunt zabudowany domyślnie obejmuje domy z garażem i budynkami gospodarczymi", async () => {
+  const view = await readFile(new URL("../app/js/modules/rcn/view.html", import.meta.url), "utf8");
+  const options = view.match(/<select id="building_type">[\s\S]*?<\/select>/)[0];
+  assert.deepEqual([...options.matchAll(/<option selected value="([^"]*)"/g)].map(match => match[1]), [HOME_BUILDINGS]);
+  assert.match(HOME_BUILDINGS, /^only:mieszkalny\+/);
 });

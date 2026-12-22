@@ -111,7 +111,7 @@ function offerType(params) {
   if (params.layer === "lokale" && params.function === "mieszkalna") return "mieszkanie";
   if (params.layer === "dzialki" && params.land_record_mode === "unbuilt_land") return "działka";
   if (params.layer === "dzialki" && params.land_record_mode === "built_land"
-      && ["only:mieszkalny", "only:mieszkalny+gospodarczy"].includes(params.building_type)) return "dom";
+      && params.building_type?.startsWith("only:mieszkalny")) return "dom";
   return null;
 }
 
@@ -124,7 +124,7 @@ export function matchOffersReport({ location, params, records, demo, offers = la
     return { reason: "Przeprowadź analizę RCN dla miejscowości ze Startu." };
   }
   const type = offerType(params);
-  if (!type) return { reason: "Wybierz w RCN lokale mieszkalne, grunt niezabudowany lub grunt z wyłącznie mieszkalną i ewentualnie gospodarczą zabudową." };
+  if (!type) return { reason: "Wybierz w RCN lokale mieszkalne, grunt niezabudowany lub grunt z wyłącznie mieszkalną zabudową, ewentualnie z garażem i budynkami gospodarczymi." };
   if (!offers || offers.demo !== demo) return { reason: "Najpierw wyszukaj Oferty dla tej miejscowości." };
   if (offers.place.simc !== place.simc || offers.place.teryt !== place.teryt) {
     return { reason: "Ostatnie wyszukiwanie Ofert dotyczy innej miejscowości. Pobierz oferty dla tej ze Startu." };
