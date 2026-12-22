@@ -56,7 +56,7 @@ function describeSurroundings(all, place, found, near, far) {
     + (close.length && further.length ? " Dodatkowo w promieniu 1200 m: " + list(further) + "." : "");
 }
 
-function rules({ kind, unit, trend, count, trimmed = 0, similarity = true, location }) {
+function rules({ kind, unit, trend, count, trimmed = 0, similarity = true, location, nearby }) {
   const trimmedText = trimmed ? " Pominięto transakcje z cenami skrajnymi: " + trimmed + "." : "";
   const list = [
     [/Rynekpierwotny/g, "Rynek pierwotny"],
@@ -78,6 +78,10 @@ function rules({ kind, unit, trend, count, trimmed = 0, similarity = true, locat
     [/^Atrakcyjność lokalizacji oceniono na .*$/s, () => location.summary],
     [/oceniono osobno dla największych miejscowości, w promieniu/, "oceniono w promieniu"],
     [/od środka (?:obszaru|skupienia) transakcji/, () => "od " + location.centre],
+  );
+  if (nearby) list.push(
+    [/(Wagi podobieństwa zastosowane.*)Lokalizacja - /s, "$1odległość od nieruchomości analizowanej - "],
+    [/(Podob\. oznacza ocenę.*na podstawie powierzchni), lokalizacji i /s, "$1, odległości (do 1,5 km) i "],
   );
   if (!similarity) list.push([/^Podobieństwo transakcji$/, ""], [/^Wagi podobieństwa zastosowane.*$/s, ""]);
   if (kind === "flats") list.push([/^Analizę oparto na transakcjach .*$/s, all => all

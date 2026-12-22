@@ -1,4 +1,4 @@
-import { asFiniteNumber, codeLabel, marketKind, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows } from "./records.js";
+import { asFiniteNumber, codeLabel, haversine, marketKind, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows } from "./records.js";
 import { rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
@@ -15,7 +15,7 @@ import { loadXlsx } from "../oferty/export.js";
 import { offerCount } from "../oferty/results.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
 import { chartImage } from "./report-word-chart.js";
-import { subjectLocationRequest } from "./report-word-location.js";
+import { subjectLocationRequest, withSubjectDistance } from "./report-word-location.js";
 import { priceChartText } from "./report-word-text.js";
 import { groupByPoint, mountPointMenu, pointColors, recordPlace, similarItem } from "./map-points.js";
 import { similarQueue } from "../../location/similar-queue.js";
@@ -899,15 +899,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
   }
 
-
-  function haversine(lat1, lon1, lat2, lon2) {
-    const R = 6371000;
-    const toRad = (x) => x * Math.PI / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-    const a = Math.sin(dLat/2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2) ** 2;
-    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-  }
 
   function getCenter(records) {
     const pts = records.filter(r => isValidPolandPoint(r.lat, r.lon)).map(r => ({...r, lat: Number(r.lat), lon: Number(r.lon), price_m2: unitPriceValue(r), price: asFiniteNumber(r.price), area: asFiniteNumber(r.area)}));
@@ -2683,7 +2674,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       } else {
         const request = subjectLocationRequest(location, reportParams);
         const [res, scored] = await Promise.all([
-          postWord({ records, params: reportParams }),
+          postWord({ records: request?.nearby ? withSubjectDistance(records, request.point) : records, params: reportParams }),
           request && postWord(request.body).then(res => res.ok ? res.blob() : null).catch(() => null),
         ]);
         if (request) subject = { ...request, blob: scored };

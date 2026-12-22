@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { priceSeries } from "../app/js/modules/rcn/price-chart.js";
 import { wordExportRecords } from "../app/js/modules/rcn/rates.js";
-import { subjectLocationRequest } from "../app/js/modules/rcn/report-word-location.js";
+import { subjectLocationRequest, withSubjectDistance } from "../app/js/modules/rcn/report-word-location.js";
 import { mapPixel } from "../app/js/modules/rcn/report-word-map-marker.js";
 import { priceChartText, reportTextEditor } from "../app/js/modules/rcn/report-word-text.js";
 
@@ -132,4 +132,23 @@ test("znacznik nieruchomości trafia w to samo miejsce mapy co transakcje", () =
   near(mapPixel([at(53.75, 20.4)], "53.75,20.4|53.75,20.5|53.75,20.5", [53.75, 20.45]), 490, 280);
   assert.equal(mapPixel(wide, "", [54.5, 20.45]), null);
   assert.equal(mapPixel([at(null, null)], "", [53.75, 20.45]), null);
+});
+
+test("podobieństwo w Wordzie uwzględnia odległość od działki lub adresu", () => {
+  const place = { name: "Testowo" }, street = { name: "ul. Przykładowa", number: "1" };
+  const nearby = (role, params) => subjectLocationRequest({ place, street, parcel: { id: "286201_1.0001.12/3" }, point: { lat: 53, lon: 20, role } }, params).nearby;
+  assert.deepEqual([nearby("parcel", {}), nearby("address", {}), nearby("street", {}), nearby("address", { street: "Przykładowa" })], [true, true, false, false]);
+  const records = [{ lat: 53, lon: 20 }, { lat: "53.01", lon: "20", distance_m: 5 }, { lat: null, lon: null }, { lat: "", lon: 20 }];
+  const measured = withSubjectDistance(records, [53, 20]).map(row => row.distance_m);
+  assert.deepEqual([measured[0], measured[2], measured[3]], [0, 1500, 1500]);
+  assert.ok(Math.abs(measured[1] - 1112) < 2);
+  assert.equal(records[1].distance_m, 5);
+
+  const base = { kind: "flats", unit: "", trend: "", count: 1 };
+  const weights = "Wagi podobieństwa zastosowane przy ocenie transakcji porównawczych: powierzchnia - 50%, Lokalizacja - 35%, Rynek - 15%.";
+  const legend = "Podob. oznacza ocenę podobieństwa transakcji do nieruchomości analizowanej, wyznaczoną na podstawie powierzchni, lokalizacji i rodzaju rynku.";
+  const edit = reportTextEditor({ ...base, nearby: true });
+  assert.equal(edit(weights), "Wagi podobieństwa zastosowane przy ocenie transakcji porównawczych: powierzchnia - 50%, odległość od nieruchomości analizowanej - 35%, Rynek - 15%.");
+  assert.equal(edit(legend), "Podob. oznacza ocenę podobieństwa transakcji do nieruchomości analizowanej, wyznaczoną na podstawie powierzchni, odległości (do 1,5 km) i rodzaju rynku.");
+  assert.equal(reportTextEditor(base)(weights), weights);
 });
