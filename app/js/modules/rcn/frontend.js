@@ -18,6 +18,7 @@ import { offerCount } from "../oferty/results.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
 import { chartImage } from "./report-word-chart.js";
 import { subjectLocationRequest, withSubjectDistance } from "./report-word-location.js";
+import { compareSubject } from "./report-word-subject.js";
 import { priceChartText } from "./report-word-text.js";
 import { groupByPoint, mountPointMenu, pointColors, recordPlace, similarItem } from "./map-points.js";
 import { similarQueue } from "../../location/similar-queue.js";
@@ -1321,7 +1322,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       limited: d.wynik_ograniczony_limitem === true,
       analysis: onlyPrices ? undefined : lastAnalysis,
       extraFacts: !built ? [] : onlyPrices ? [["Mediana ceny transakcji", fmtMoney(stats.median_transaction_value)], ["Średnia cena transakcji", fmtMoney(stats.avg_transaction_value)]]
-        : [["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label]],
+        : [["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label], ...(subjectRateArea > 0 && getSubjectValue() > 0
+          ? [["Analizowana nieruchomość", fmtMoney(getSubjectValue()) + " ÷ " + fmtNum(subjectRateArea) + " m² = " + fmtMoney(getSubjectValue() / subjectRateArea) + "/m²"]] : [])],
       records: lastRecords,
       subjectRate: subjectRateArea > 0 ? getSubjectValue() / subjectRateArea : null,
       built,
@@ -2701,6 +2703,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     return {
       kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0,
       similarity: Number(displayedReportParams().subject_area) > 0,
+      comparison: built && !priceOnly() ? compareSubject({ unit: builtUnit(), value: getSubjectValue(), unitArea: builtSubject().area,
+        footprint: Number($("subject_footprint_area").value), floors: Number($("subject_floors").value),
+        rates: analysis.records.map(row => row.comparable_rate), average: analysis.active.average, median: analysis.active.median }) : null,
       chart: { caption, image: chartImage(Chart, config, root.ownerDocument) },
     };
   }
@@ -2721,6 +2726,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
     if (records.length > WORD_MAX_RECORDS) {
       $("status").textContent = "Raport Word mieści do " + fmtNum(WORD_MAX_RECORDS, 0) + " transakcji. Zawęź okres, obszar albo powierzchnię.";
+      return;
+    }
+    if (isBuiltLandModule() && !priceOnly() && getSubjectValue() > 0 && !builtSubject().area) {
+      $("status").textContent = "Uzupełnij dane mojej nieruchomości potrzebne do jednostki porównawczej.";
       return;
     }
     const includeOffers = shared && $("includeOffers").checked;
