@@ -34,6 +34,28 @@ export function priceChartText(series, { unit, homes = false }) {
   return { caption, trend };
 }
 
+// Udogodnienia z opisu lokalizacji: nazwa w usłudze i nazwa w raporcie.
+const AMENITIES = [
+  ["placówki edukacyjne i opiekuńcze", "placówki edukacyjne i opiekuńcze"],
+  ["handel i usługi codzienne", "sklepy i usługi"],
+  ["komunikację publiczną", "komunikacja publiczna"],
+  ["podstawowe usługi zdrowotne lub apteki", "apteki lub placówki zdrowia"],
+  ["tereny zielone, rekreacyjne lub zbiorniki wodne", "tereny zielone lub woda"],
+];
+const surroundings = /^(?:W bezpośrednim otoczeniu, do około 500 m|W promieniu około 500 m od środka skupienia transakcji w miejscowości (.+?)), (rozpoznano|nie rozpoznano) (.+?)\. (?:Dalej|W dalszym otoczeniu), (.+?)\.(?= |$)/;
+
+// Dalsze otoczenie dopisujemy tylko wtedy, gdy wnosi coś, czego nie ma bliżej.
+function describeSurroundings(all, place, found, near, far) {
+  const named = text => AMENITIES.filter(([name]) => text.includes(name)).map(([, name]) => name);
+  const list = names => names.length > 1 ? names.slice(0, -1).join(", ") + " oraz " + names.at(-1) : names[0];
+  const close = found === "rozpoznano" ? named(near) : [];
+  const further = named(far).filter(name => !close.includes(name));
+  if (!close.length && !further.length) return all;
+  const centre = " od środka " + (place ? "skupienia transakcji w miejscowości " + place : "obszaru transakcji");
+  return "Udogodnienia w promieniu " + (close.length ? 500 : 1200) + " m" + centre + ": " + list(close.length ? close : further) + "."
+    + (close.length && further.length ? " Dodatkowo w promieniu 1200 m: " + list(further) + "." : "");
+}
+
 function rules({ kind, unit, trend, count, trimmed = 0, similarity = true }) {
   const trimmedText = trimmed ? " Pominięto transakcje z cenami skrajnymi: " + trimmed + "." : "";
   const list = [
@@ -48,6 +70,7 @@ function rules({ kind, unit, trend, count, trimmed = 0, similarity = true }) {
     [/Przyjęte do analizy transakcje \((\d+)\) dotyczą (\d+) miejscowości/, (all, known, places) =>
       Number(known) < count ? "Miejscowość podano dla " + known + " z " + count + " transakcji. Dotyczą one " + places + " miejscowości" : all],
     [trendParagraph, () => trend],
+    [surroundings, describeSurroundings],
     [/Poniższe wykresy pokazują zmianę średniej ceny jednostkowej w czasie oraz rozkład cen m² w przyjętym zbiorze transakcji\./,
       "Wykresy pokazują ceny w czasie oraz rozkład cen m²."],
   ];
