@@ -12,8 +12,11 @@ export function subjectLocationRequest(location, { layer, land_record_mode }) {
   const subject = sharedSubject(location);
   if (!subject) return null;
   const [lat, lon] = subject.point;
+  const street = location.point.role === "street";
   return {
-    centre: location.point.role === "street" ? "punktu orientacyjnego wybranej ulicy" : "nieruchomości analizowanej",
+    point: subject.point,
+    centre: street ? "punktu orientacyjnego wybranej ulicy" : "nieruchomości analizowanej",
+    label: street ? "punkt orientacyjny wybranej ulicy" : "nieruchomość analizowana",
     body: {
       records: ["2026-01-01", "2026-01-02", "2026-01-03"].map(date => ({ date, price: 100_000, area: 100, price_m2: 1000, market: "wtorny" })),
       params: { layer, land_record_mode, area_mode: "radius", use_radius: "true", radius_m: "1200", center_lat: String(lat), center_lon: String(lon) },

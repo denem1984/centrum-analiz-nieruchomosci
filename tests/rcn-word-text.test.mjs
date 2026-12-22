@@ -3,6 +3,7 @@ import test from "node:test";
 import { priceSeries } from "../app/js/modules/rcn/price-chart.js";
 import { wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { subjectLocationRequest } from "../app/js/modules/rcn/report-word-location.js";
+import { mapPixel } from "../app/js/modules/rcn/report-word-map-marker.js";
 import { priceChartText, reportTextEditor } from "../app/js/modules/rcn/report-word-text.js";
 
 const spaces = text => text.replace(/[\u00a0\u202f]/g, " ");
@@ -92,12 +93,14 @@ test("ocena lokalizacji w Wordzie liczona jest od nieruchomości ze Startu", () 
   const at = (role, extra) => ({ place, point: { lat: 53.1, lon: 20.2, role }, ...extra });
   const parcel = subjectLocationRequest(at("parcel", { parcel: { id: "286201_1.0001.12/3" } }), params);
   assert.equal(parcel.centre, "nieruchomości analizowanej");
+  assert.deepEqual([parcel.point, parcel.label], [[53.1, 20.2], "nieruchomość analizowana"]);
   assert.deepEqual(parcel.body.params, { layer: "dzialki", land_record_mode: "built_land", area_mode: "radius", use_radius: "true",
     radius_m: "1200", center_lat: "53.1", center_lon: "20.2" });
   assert.ok(parcel.body.records.length === 3 && parcel.body.records.every(row => !("lat" in row) && !("address" in row)));
   const street = { name: "ul. Przykładowa", number: "1" };
   assert.equal(subjectLocationRequest(at("address", { street }), params).centre, "nieruchomości analizowanej");
-  assert.equal(subjectLocationRequest(at("street", { street }), params).centre, "punktu orientacyjnego wybranej ulicy");
+  const { centre, label } = subjectLocationRequest(at("street", { street }), params);
+  assert.deepEqual([centre, label], ["punktu orientacyjnego wybranej ulicy", "punkt orientacyjny wybranej ulicy"]);
   assert.equal(subjectLocationRequest(at("place"), params), null);
   assert.equal(subjectLocationRequest({ place }, params), null);
   assert.equal(subjectLocationRequest(undefined, params), null);
@@ -113,4 +116,20 @@ test("teksty raportu Word podają punkt i ocenę wybranej nieruchomości", () =>
   const method = "Wyposażenie w infrastrukturę (szkoły) oceniono osobno dla największych miejscowości, w promieniu 500 m i 1200 m od środka skupienia transakcji.";
   assert.equal(edit(method), "Wyposażenie w infrastrukturę (szkoły) oceniono w promieniu 500 m i 1200 m od nieruchomości analizowanej.");
   assert.equal(reportTextEditor(base)(method), method);
+});
+
+test("znacznik nieruchomości trafia w to samo miejsce mapy co transakcje", () => {
+  const at = (lat, lon) => ({ lat, lon });
+  const near = (pixel, x, y) => assert.ok(Math.abs(pixel.x - x) < 0.6 && Math.abs(pixel.y - y) < 0.6, JSON.stringify(pixel));
+  // Rozrzut 0,1° daje powiększenie 12: jeden stopień długości to 256 · 4096 / 360 pikseli.
+  const wide = [at(53.7, 20.4), at("53.8", "20.5"), at(null, null), at(undefined, "")];
+  near(mapPixel(wide, "", [53.75, 20.45]), 490, 280);
+  near(mapPixel(wide, undefined, [53.75, 20.5]), 490 + 0.05 * 256 * 4096 / 360, 280);
+  assert.ok(mapPixel(wide, "", [53.78, 20.45]).y < 200);
+  // Mniejszy rozrzut to większe powiększenie.
+  near(mapPixel([at(53.75, 20.45), at(53.75, 20.46)], "", [53.75, 20.46]), 490 + 0.005 * 256 * 2 ** 15 / 360, 280);
+  // Własny obszar też wpływa na kadr.
+  near(mapPixel([at(53.75, 20.4)], "53.75,20.4|53.75,20.5|53.75,20.5", [53.75, 20.45]), 490, 280);
+  assert.equal(mapPixel(wide, "", [54.5, 20.45]), null);
+  assert.equal(mapPixel([at(null, null)], "", [53.75, 20.45]), null);
 });
