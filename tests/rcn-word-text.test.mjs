@@ -4,6 +4,7 @@ import { priceSeries } from "../app/js/modules/rcn/price-chart.js";
 import { wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { subjectLocationRequest, withSubjectDistance } from "../app/js/modules/rcn/report-word-location.js";
 import { mapPixel } from "../app/js/modules/rcn/report-word-map-marker.js";
+import { compareSubject, subjectFacts, subjectRow, subjectTextEditor } from "../app/js/modules/rcn/report-word-subject.js";
 import { priceChartText, reportTextEditor } from "../app/js/modules/rcn/report-word-text.js";
 
 const spaces = text => text.replace(/[\u00a0\u202f]/g, " ");
@@ -67,6 +68,32 @@ test("grunt zabudowany nazywa wybraną jednostkę, a bez niej nie wspomina o cen
   const weights = "Wagi podobieństwa zastosowane przy ocenie transakcji porównawczych: powierzchnia - 50%.";
   assert.equal(none(weights), weights);
   assert.equal(reportTextEditor({ kind: "built", unit: "none", trend: "", count: 598, similarity: false })(weights), "");
+});
+
+test("Word dzieli wartość nieruchomości analizowanej przez jednostkę porównawczą", () => {
+  const input = { unit: "converted", value: 900_000, unitArea: 192, footprint: 120, floors: 2, rates: [4000, 4687.5, 6000, 8000], average: 5671.875, median: 5343.75 };
+  const result = compareSubject(input);
+  assert.deepEqual([result.own, result.lower, result.higher, result.percentile, result.min, result.max], [4687.5, 1, 2, 38, 4000, 8000]);
+  assert.deepEqual(subjectFacts(result).map(row => row.map(spaces)), [
+    ["Powierzchnia porównawcza", "192 m² powierzchni przeliczonej (120 m² × 2 × 0,8)"], ["Cena za m² powierzchni przeliczonej", "4 688 zł/m²"]]);
+  assert.deepEqual(subjectRow(result, "Mediana cen transakcji porównawczych").map(spaces), ["Mediana cen za m² transakcji", "5 344 zł/m²"]);
+  assert.deepEqual(subjectRow(result, "Odchylenie od średniej"), ["Odchylenie od średniej", "-17,36%"]);
+  assert.equal(subjectRow(result, "Rodzaj nieruchomości"), undefined);
+  const edit = text => spaces(subjectTextEditor(result)(text));
+  const own = "Cena nieruchomości analizowanej za m² powierzchni przeliczonej ";
+  assert.equal(edit("Wartość nieruchomości analizowanej (900 000 zł) jest wyższa od mediany cen o 41,2%."),
+    own + "(4 688 zł/m²) jest niższa od mediany transakcji (5 344 zł/m²) o 12,3%.");
+  assert.equal(edit("Wartość nieruchomości analizowanej jest wyższa niż cena w 83% transakcji porównawczych i odbiega od mediany cen o +41,2%."),
+    own + "jest wyższa niż w 38% transakcji porównawczych.");
+  assert.equal(edit("Wartość nieruchomości analizowanej jest wyższa od mediany cen transakcji o 41,2% i wyższa od ich średniej o 13,7%. Ceny obejmują grunt."),
+    own + "jest niższa od mediany transakcji o 12,3% i niższa od średniej o 17,4%.");
+  assert.equal(edit("Cena całej nieruchomości w przeliczeniu na 1 m² powierzchni przeliczonej wynosi średnio 6 288 zł/m²."), "");
+  assert.equal(edit("Wartość nieruchomości"), "Wartość nieruchomości");
+
+  const footprint = compareSubject({ ...input, unit: "footprint", unitArea: 120, median: 7500 });
+  assert.deepEqual([footprint.own, footprint.formula], [7500, ""]);
+  assert.match(subjectTextEditor(footprint)("Wartość nieruchomości analizowanej (1 zł) jest wyższa od mediany cen o 1%."), /jest równa medianie transakcji\.$/);
+  for (const missing of [{ unit: "none" }, { value: null }, { unitArea: null }, { rates: [] }]) assert.equal(compareSubject({ ...input, ...missing }), null);
 });
 
 test("opis lokalizacji w Wordzie nie powtarza udogodnień", () => {

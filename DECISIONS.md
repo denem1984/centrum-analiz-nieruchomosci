@@ -587,3 +587,7 @@ Lista jednostek porównawczych pokazuje, ile transakcji trafi do statystyk po wy
 ## D109 — Automatyczne kondygnacje domów w RCN
 
 Po wyborze jednostki zależnej od kondygnacji aplikacja uzupełnia je na bieżąco z usług publicznych. Budynek łączymy z transakcją przez numer działki i zgodność powierzchni zabudowy. Dom stojący częściowo na sąsiedniej działce dobieramy tylko przy zgodnej liczbie budynków i powierzchni. Liczbę bierzemy z ewidencji budynków, a gdy pole jest puste, z BDOT10k. Małym garażom i budynkom gospodarczym przypisujemy jedną kondygnację. Ręczny wpis ma pierwszeństwo, a brak danych zostawia pole puste. Domy o nieznanej liczbie kondygnacji są w tabeli, ale nie wchodzą do statystyk jednostki „pow. zabudowy, 1 kondygnacja”. Naraz sprawdzamy najwyżej cztery transakcje, a po serii błędów usługi pobieranie się zatrzymuje.
+
+## D110 — Jedna jednostka w całym porównaniu domu
+
+Wartość każdej nieruchomości, transakcyjnej i analizowanej, dzielimy przez jej powierzchnię porównawczą ustaloną tym samym wzorem. Ekran, PDF i Word porównują ceny za m² tej jednostki, a nie ceny całych nieruchomości. „1 kondygnacja” to 100% powierzchni zabudowy. Gdy podano wartość nieruchomości analizowanej bez danych do jej powierzchni porównawczej, raport Word prosi o ich uzupełnienie.
