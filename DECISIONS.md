@@ -567,3 +567,7 @@ Gdy w Start wybrano działkę lub adres, Centrum wysyła do raportu Word odległ
 ## D104 — Jedna ocena podobieństwa na ekranie i w raporcie Word
 
 „Znajdź podobne” liczy podobieństwo w Centrum tym samym wzorem, którego usługa używa w raporcie Word: powierzchnia, odległość od działki lub adresu ze Startu (D103) i rynek, z wagami ustawionymi w filtrach. Data transakcji nie wpływa już na ocenę. Zmiana wag od razu przelicza wynik. Kolumna „Podobieństwo” jest w tabelach wszystkich rodzajów nieruchomości, ale tylko w tym trybie. Zmiana wzoru w `rcn-web-app` wymaga zmiany `similarity.js`.
+
+## D105 — Filtry „Znajdź podobne” działają w Centrum
+
+„Znajdź podobne” pobiera z usługi te same transakcje co „Szukaj”, a filtr powierzchni i ceny za m² stosuje Centrum. Wcześniej usługa odrzucała transakcje różniące się powierzchnią o ponad 20%, także przy ustawieniu „wszystkie” i przy własnym zakresie. Zmiana filtra po wyszukaniu działa od razu na pełnym zbiorze.

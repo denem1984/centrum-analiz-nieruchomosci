@@ -104,13 +104,15 @@ test("skrajne ceny odpadają według jednej reguły dla całego zbioru", () => {
   assert.equal(withoutOutliers(rows.slice(4)).length, 6);
 });
 
-test("podobne lokale są zawężane powierzchnią już w bazie usługi", () => {
-  const [params] = serviceQueries("layer=lokale&similar_mode=true&subject_area=50&area_tolerance=20&exclude_outliers=true");
-  assert.equal(params.get("exclude_outliers"), "false");
-  assert.ok(Number(params.get("area_min")) <= 40 && Number(params.get("area_min")) > 39.9);
-  assert.ok(Number(params.get("area_max")) >= 60 && Number(params.get("area_max")) < 60.1);
-  assert.equal(serviceQueries("layer=dzialki&similar_mode=true&subject_area=50")[0].has("area_min"), false);
-  assert.equal(serviceQueries("layer=lokale&similar_mode=false")[0].has("area_min"), false);
+test("„Znajdź podobne” pobiera to samo co „Szukaj”, bez filtrów stosowanych w aplikacji", () => {
+  const common = "layer=dzialki&city=Olsztyn&market=wtorny&area_min=100";
+  const local = "&subject_area=500&subject_value=1&subject_area_filter_mode=range&subject_area_min=100&subject_area_max=2000"
+    + "&area_tolerance=30&price_m2_min=1&price_m2_max=9&w_area=50&w_location=35&w_market=15";
+  const [similar] = serviceQueries(common + "&similar_mode=true&exclude_outliers=true" + local);
+  const [plain] = serviceQueries(common + "&similar_mode=false&exclude_outliers=true");
+  assert.deepEqual(Object.fromEntries(similar), Object.fromEntries(plain));
+  assert.equal(similar.get("exclude_outliers"), "false");
+  assert.equal(similar.get("area_min"), "100");
 });
 
 test("Warszawa, Kraków i Łódź są pytane kodami dzielnic, a inne gminy własnym kodem", () => {

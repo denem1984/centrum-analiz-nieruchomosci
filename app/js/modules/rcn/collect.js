@@ -154,16 +154,16 @@ export function withoutOutliers(records) {
   return records.filter(record => !extreme.has(record));
 }
 
-// Zapytanie do usługi: skrajne ceny odrzuca aplikacja, a podobną powierzchnię usługa filtruje już w bazie.
+// Filtry „Znajdź podobne” działają w aplikacji. Usługa zawsze ucinałaby powierzchnię do ±20%, a cenę/m² liczyłaby z innej podstawy.
+const LOCAL_FILTERS = ["subject_area", "subject_value", "subject_area_filter_mode", "subject_area_min", "subject_area_max",
+  "area_tolerance", "price_m2_min", "price_m2_max", "w_area", "w_location", "w_market"];
+
+// Zapytanie do usługi: skrajne ceny też odrzuca aplikacja.
 export function serviceQueries(query) {
   const params = new URLSearchParams(query);
   params.set("exclude_outliers", "false");
-  const area = Number(params.get("subject_area"));
-  if (params.get("layer") === "lokale" && params.get("similar_mode") === "true" && area > 0) {
-    const tolerance = (Number(params.get("area_tolerance")) || 20) / 100;
-    params.set("area_min", String(Math.max(0, area * (1 - tolerance) - 0.01)));
-    params.set("area_max", String(area * (1 + tolerance) + 0.01));
-  }
+  params.set("similar_mode", "false");
+  for (const key of LOCAL_FILTERS) params.delete(key);
   const districts = params.get("area_admin_level") === "gmina" && CITY_UNITS.get(params.get("gmina_teryt6"));
   if (!districts) return [params];
   if (params.get("layer") !== "lokale") {
