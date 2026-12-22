@@ -2,6 +2,7 @@ import { trendParagraph } from "./report-word-chart.js";
 
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const RATE_COLUMN = "Cena/m² bud.*";
+const NOTES_COLUMN = "Uwagi podobieństwa", SIMILARITY_COLUMN = "Podobieństwo";
 const UNIT_AREA = {
   usable: "powierzchni użytkowej budynków",
   footprint: "powierzchni zabudowy",
@@ -33,7 +34,7 @@ export function priceChartText(series, { unit, homes = false }) {
   return { caption, trend };
 }
 
-function rules({ kind, unit, trend, count, trimmed = 0 }) {
+function rules({ kind, unit, trend, count, trimmed = 0, similarity = true }) {
   const trimmedText = trimmed ? " Pominięto transakcje z cenami skrajnymi: " + trimmed + "." : "";
   const list = [
     [/Rynekpierwotny/g, "Rynek pierwotny"],
@@ -50,6 +51,7 @@ function rules({ kind, unit, trend, count, trimmed = 0 }) {
     [/Poniższe wykresy pokazują zmianę średniej ceny jednostkowej w czasie oraz rozkład cen m² w przyjętym zbiorze transakcji\./,
       "Wykresy pokazują ceny w czasie oraz rozkład cen m²."],
   ];
+  if (!similarity) list.push([/^Podobieństwo transakcji$/, ""], [/^Wagi podobieństwa zastosowane.*$/s, ""]);
   if (kind === "flats") list.push([/^Analizę oparto na transakcjach .*$/s, all => all
     + " Gdy Rejestr podaje tylko cenę całego aktu z kilkoma mieszkaniami, podzielono ją przez ich łączną powierzchnię."]);
   if (kind === "land") list.push(
@@ -120,21 +122,28 @@ function dropColumn(table, index, target) {
 
 export function updateReportText(body, details) {
   const edit = reportTextEditor(details);
-  let skipping = false;
+  const { unit, similarity = true } = details;
+  // Tabela o podstawie wskaźnika ma sens tylko przy mieszanych jednostkach, a tu jednostka jest jedna.
+  // Bez powierzchni nieruchomości podobieństwo wszystkich transakcji jest prawie takie samo.
+  const blocks = [["Podstawa wskaźnika pomocniczego", "Wskaźnik pomocniczy dzieli cenę"],
+    ...(similarity ? [] : [["Transakcje najbardziej zbliżone", "Podob. oznacza ocenę"]])];
+  const dropped = [NOTES_COLUMN, ...(unit === "none" ? [RATE_COLUMN] : []), ...(similarity ? [] : [SIMILARITY_COLUMN])];
+  let end = "";
   for (const node of Array.from(body.children)) {
     const text = node.localName === "p" ? node.textContent.trim() : "";
-    if (text.startsWith("Podstawa wskaźnika pomocniczego")) skipping = true;
-    if (skipping) {
-      // Tabela o podstawie wskaźnika ma sens tylko przy mieszanych jednostkach, a tu jednostka jest jedna.
-      skipping = !text.startsWith("Wskaźnik pomocniczy dzieli cenę");
+    end ||= blocks.find(([start]) => text.startsWith(start))?.[1] ?? "";
+    if (end) {
+      if (text.startsWith(end)) end = "";
       node.remove();
     } else if (node.localName === "p") {
       if (!writeText(node, edit)) node.remove();
     } else if (node.localName === "tbl") {
       const rows = Array.from(node.children).filter(row => row.localName === "tr");
-      const column = cells(rows[0]).findIndex(cell => cell.textContent.trim() === RATE_COLUMN);
-      if (column >= 0 && details.unit === "none") dropColumn(node, column, 2);
-      else if (column >= 0) writeText(cells(rows[0])[column], () => "Cena/m²");
+      const find = name => cells(rows[0]).findIndex(cell => cell.textContent.trim() === name);
+      for (const name of dropped) if (find(name) >= 0) dropColumn(node, find(name), 2);
+      for (const [name, short] of [[RATE_COLUMN, "Cena/m²"], [SIMILARITY_COLUMN, "Podob."]]) {
+        if (find(name) >= 0) writeText(cells(rows[0])[find(name)], () => short);
+      }
       for (const row of rows) {
         cells(row).forEach((cell, index) => { if (!writeText(cell, edit) && !index) row.remove(); });
       }
