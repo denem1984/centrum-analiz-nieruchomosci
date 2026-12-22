@@ -1,0 +1,146 @@
+import { buildEgibGeometryUrl, interiorPoint, parcelContainsPoint, parseEgibGeometryText } from "../dzialki/egib.js";
+import { parseWktGeometry } from "../dzialki/search.js";
+import { footprintArea } from "./built-unit.js";
+
+// Kondygnacje budynków z transakcji: działka → budynki z ewidencji → liczba z ewidencji albo z BDOT10k.
+const BUILDINGS_URL = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/EGIB/WFS/UslugaZbiorcza";
+const TOPO_URL = "https://mapy.geoportal.gov.pl/wss/service/pub/guest/kompozycja_BDOT10k_WMS/MapServer/WMSServer";
+const TOPO_LAYERS = "BudMJ,BudMW,BudGo";
+const TIMEOUT_MS = 15_000;
+
+const withParams = (url, params) => url + "?" + new URLSearchParams(params);
+
+async function read(url, { fetchImpl, signal }) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const limit = AbortSignal.timeout(TIMEOUT_MS);
+      const response = await fetchImpl(url, { signal: signal ? AbortSignal.any([signal, limit]) : limit });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const text = await response.text();
+      if (/<(?:\w+:)?(?:ServiceException|ExceptionReport)\b/.test(text)) throw new Error("Usługa zwróciła błąd.");
+      return text;
+    } catch (error) {
+      if (signal?.aborted || attempt) throw error;
+    }
+  }
+}
+
+const parcelIds = row => String(row.local_id ?? "").split(",").map(id => id.trim()).filter(Boolean);
+
+function parcelUrl(id) {
+  try { return buildEgibGeometryUrl(id); } catch { return null; }
+}
+
+function parcelGeometry(text) {
+  try { return parseEgibGeometryText(text, parseWktGeometry); } catch { return null; }
+}
+
+function buildingsUrl(geometries) {
+  const points = geometries.flatMap(({ type, coordinates }) => (type === "Polygon" ? [coordinates] : coordinates).flatMap(([ring]) => ring));
+  const east = points.map(([x]) => x), north = points.map(([, y]) => y);
+  const box = [Math.min(...north), Math.min(...east), Math.max(...north), Math.max(...east)].map(value => value.toFixed(1));
+  return withParams(BUILDINGS_URL, { SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature", TYPENAMES: "ms:budynki",
+    COUNT: "500", BBOX: [...box, "urn:ogc:def:crs:EPSG::2180"].join(",") });
+}
+
+function floorsUrl([east, north]) {
+  const box = [north - 5, east - 5, north + 5, east + 5].map(value => value.toFixed(2)).join(",");
+  return withParams(TOPO_URL, { SERVICE: "WMS", VERSION: "1.3.0", REQUEST: "GetFeatureInfo", LAYERS: TOPO_LAYERS,
+    QUERY_LAYERS: TOPO_LAYERS, STYLES: ",,", CRS: "EPSG:2180", BBOX: box, WIDTH: "101", HEIGHT: "101", I: "50", J: "50",
+    FORMAT: "image/png", INFO_FORMAT: "text/html" });
+}
+
+function ringArea(ring) {
+  const [x0, y0] = ring[0];
+  let twice = 0;
+  for (let i = 1; i < ring.length; i++) {
+    twice += (ring[i - 1][0] - x0) * (ring[i][1] - y0) - (ring[i][0] - x0) * (ring[i - 1][1] - y0);
+  }
+  return Math.abs(twice) / 2;
+}
+
+const count = value => Number.parseInt(value, 10) > 0 ? Number.parseInt(value, 10) : null;
+
+// Współrzędne w odpowiedzi mają kolejność północ, wschód; dalej używamy wschód, północ jak w obrysie działki.
+export function parseBuildings(xml) {
+  return [...xml.matchAll(/<ms:budynki[ >][\s\S]*?<\/ms:budynki>/g)].map(([feature]) => {
+    const field = name => feature.match(new RegExp("<ms:" + name + ">\\s*([^<]*?)\\s*<"))?.[1] ?? "";
+    const coordinates = [...feature.matchAll(/<gml:Polygon[ >][\s\S]*?<\/gml:Polygon>/g)].map(([polygon]) =>
+      [...polygon.matchAll(/<gml:posList[^>]*>([^<]+)</g)].map(([, list]) => {
+        const values = list.trim().split(/\s+/).map(Number);
+        return Array.from({ length: values.length >> 1 }, (_, i) => [values[2 * i + 1], values[2 * i]]);
+      })).filter(rings => rings[0]?.length > 3);
+    return { type: field("RODZAJ"), floors: count(field("KONDYGNACJE_NADZIEMNE")), geometry: { type: "MultiPolygon", coordinates },
+      area: coordinates.reduce((sum, [outer, ...holes]) => sum + ringArea(outer) - holes.reduce((total, hole) => total + ringArea(hole), 0), 0) };
+  }).filter(({ area }) => area > 0);
+}
+
+export function parseTopoFloors(html) {
+  return count(html.replace(/<[^>]+>/g, " ").match(/(?:^|\s)liczbaKondygnacji\s+(\d+)/)?.[1]);
+}
+
+// Małe garaże i budynki gospodarcze nie mają własnego wpisu w BDOT10k.
+const isOutbuilding = ({ type, area }) => ["t", "i", "g", "s"].includes(type) && area < 100;
+
+// Zwraca null, gdy źródła nie podają liczby lub budynki nie zgadzają się z transakcją. Błąd usługi zgłasza wyjątkiem.
+export async function transactionFloors(row, { fetchImpl = globalThis.fetch, signal } = {}) {
+  const expected = footprintArea(row);
+  const urls = parcelIds(row).map(parcelUrl).filter(Boolean);
+  if (!expected || !urls.length) return null;
+  const options = { fetchImpl, signal };
+  const parcels = (await Promise.all(urls.map(url => read(url, options)))).map(parcelGeometry).filter(Boolean);
+  if (!parcels.length) return null;
+  const buildings = parseBuildings(await read(buildingsUrl(parcels), options))
+    .map(building => ({ ...building, point: interiorPoint(building.geometry) }))
+    .filter(({ point }) => point && parcels.some(parcel => parcelContainsPoint(parcel, { lng: point[0], lat: point[1] })));
+  const area = buildings.reduce((sum, building) => sum + building.area, 0);
+  if (!buildings.length || Math.abs(area - expected) > Math.max(1, expected * 0.01)) return null;
+  const floors = await Promise.all(buildings.map(async building => building.floors
+    ?? (isOutbuilding(building) ? 1 : parseTopoFloors(await read(floorsUrl(building.point), options)))));
+  if (floors.some(value => !value)) return null;
+  return Math.round(buildings.reduce((sum, building, i) => sum + building.area * floors[i], 0) / area * 100) / 100;
+}
+
+// Kolejka: najwyżej kilka transakcji naraz, każda tylko raz. Po serii błędów usługi pobieranie się zatrzymuje.
+export function createFloorsQueue({ keyOf, load, onProgress = () => {}, onDone = () => {}, signal, parallel = 4, maxErrors = 6 }) {
+  const found = new Map(), failed = new Set(), busy = new Set();
+  let waiting = [], workers = 0, errors = 0;
+  const known = key => found.has(key) || failed.has(key);
+
+  async function work() {
+    while (waiting.length && !signal?.aborted) {
+      const row = waiting.shift(), key = keyOf(row);
+      if (known(key) || busy.has(key)) continue;
+      busy.add(key);
+      try {
+        found.set(key, await load(row));
+        errors = 0;
+      } catch {
+        failed.add(key);
+        if (++errors >= maxErrors) waiting = [];
+      }
+      busy.delete(key);
+      if (!signal?.aborted) onProgress();
+    }
+    workers--;
+    if (!workers && !signal?.aborted) onDone();
+  }
+
+  return {
+    found, known,
+    get running() { return workers > 0; },
+    get stopped() { return errors >= maxErrors; },
+    // Nowa lista zastępuje poprzednią, więc po zmianie filtrów nie pobieramy zbędnych danych.
+    set(rows) {
+      waiting = errors >= maxErrors ? [] : rows.filter(row => !known(keyOf(row)) && !busy.has(keyOf(row)));
+      while (workers < Math.min(parallel, waiting.length)) {
+        workers++;
+        queueMicrotask(work);
+      }
+    },
+    retry() {
+      failed.clear();
+      errors = 0;
+    },
+  };
+}

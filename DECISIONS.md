@@ -583,3 +583,7 @@ Dopóki nie wybrano jednostki porównawczej, tabela gruntów zabudowanych nie po
 ## D108 — Liczba transakcji przy jednostkach porównawczych
 
 Lista jednostek porównawczych pokazuje, ile transakcji trafi do statystyk po wyborze każdej z nich. Liczba uwzględnia bieżące filtry, skrajne ceny i pominięte transakcje. Przy przeliczniku z kondygnacjami pojawia się po wpisaniu domyślnych kondygnacji.
+
+## D109 — Automatyczne kondygnacje domów w RCN
+
+Po wyborze jednostki zależnej od kondygnacji aplikacja uzupełnia je na bieżąco z usług publicznych. Budynek łączymy z transakcją przez numer działki i zgodność powierzchni zabudowy. Liczbę bierzemy z ewidencji budynków, a gdy pole jest puste, z BDOT10k. Małym garażom i budynkom gospodarczym przypisujemy jedną kondygnację. Ręczny wpis ma pierwszeństwo, a brak danych zostawia pole puste. Naraz sprawdzamy najwyżej cztery transakcje, a po serii błędów usługi pobieranie się zatrzymuje.

@@ -36,12 +36,13 @@ function sourceFloors(row, footprint) {
   return total && footprint ? Math.round(total / footprint * 100) / 100 : null;
 }
 
-export function applyBuiltUnit(rows, unit, { floors = new Map(), defaultFloors = null } = {}) {
+export function applyBuiltUnit(rows, unit, { floors = new Map(), foundFloors = new Map(), defaultFloors = null } = {}) {
   const result = [];
   for (const source of rows) {
     const row = { ...source, built_unit: unit };
     const footprint = footprintArea(row);
-    const known = positive(floors.get(transactionKey(row))) ?? sourceFloors(row, footprint);
+    const known = positive(floors.get(transactionKey(row))) ?? sourceFloors(row, footprint)
+      ?? positive(foundFloors.get(transactionKey(row)));
     row.building_floors = known ?? (unit === "converted" ? positive(defaultFloors) : null);
     if (unit === "none") {
       if (row.rate_class !== "excluded") classify(row, "unconfirmed");
