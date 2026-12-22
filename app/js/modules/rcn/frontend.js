@@ -4,7 +4,8 @@ import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { createFloorsQueue, transactionFloors } from "./building-floors.js";
 import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
-import { rankSimilar } from "./similarity.js";
+import { keepOrder } from "./report-word-similar.js";
+import { rankSimilar, similarityWeights } from "./similarity.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
@@ -1290,7 +1291,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function refreshFromBaseRecords({ keepView = false } = {}) {
     let visibleRecords = reviewedRecords(builtUnit());
     renderedQuery = parametersForDisplayedResults();
-    if (similarMode) visibleRecords = rankSimilar(visibleRecords, displayedReportParams(), location, isBuiltLandModule());
+    if (similarMode) visibleRecords = rankSimilar(visibleRecords, displayedReportParams(), location, isBuiltLandModule(), builtSubject().area);
     lastAnalysis = selectRcnRates(withoutSkipped(visibleRecords),
       $("includeTentative").checked);
     const onlyPrices = priceOnly();
@@ -2697,12 +2698,13 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("reportOffersScope").addEventListener("change", refreshOffersReport);
   }
 
-  function wordReportDetails(analysis, count) {
+  function wordReportDetails(analysis, count, ranked) {
     const { built, land, homes, series, unit, config } = priceChartData(priceOnly() ? analysis.rows : analysis.records);
     const { caption, trend } = priceChartText(series, { unit, homes });
     return {
       kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0,
-      similarity: Number(displayedReportParams().subject_area) > 0,
+      similarity: Boolean(ranked) || Number(displayedReportParams().subject_area) > 0,
+      ranked, weights: ranked && similarityWeights(displayedReportParams()),
       comparison: built && !priceOnly() ? compareSubject({ unit: builtUnit(), value: getSubjectValue(), unitArea: builtSubject().area,
         footprint: Number($("subject_footprint_area").value), floors: Number($("subject_floors").value),
         rates: analysis.records.map(row => row.comparable_rate), average: analysis.active.average, median: analysis.active.median }) : null,
@@ -2719,7 +2721,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   $("pdfBtn").addEventListener("click", async () => {
     if (exportingWord || signal.aborted) return;
     const analysis = lastAnalysis;
-    const records = wordExportRecords(analysis, isBuiltLandModule(), priceOnly());
+    let records = wordExportRecords(analysis, isBuiltLandModule(), priceOnly());
     if (!analysis.rows.length) {
       $("status").textContent = "Brak rekordów do raportu Word.";
       return;
@@ -2745,7 +2747,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("status").textContent = "Przygotowuję raport Word...";
       const reportParams = displayedReportParams();
       const compact = demo || (priceOnly() ? records : analysis.records).length < 3;
-      const details = compact ? undefined : wordReportDetails(analysis, records.length);
+      const unitArea = compact ? null : builtSubject().area;
+      if (unitArea) records = rankSimilar(records, reportParams, location, true, unitArea);
+      const details = compact ? undefined : wordReportDetails(analysis, records.length, unitArea ? records : undefined);
       const cfb = (await loadXlsx(root.ownerDocument)).CFB;
       signal.throwIfAborted();
       let blob, subject;
@@ -2754,7 +2758,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       } else {
         const request = subjectLocationRequest(location, reportParams);
         const [res, scored] = await Promise.all([
-          postWord({ records: request?.nearby ? withSubjectDistance(records, request.point) : records, params: reportParams }),
+          postWord({ records: request?.nearby ? withSubjectDistance(records, request.point) : records,
+            params: unitArea ? keepOrder(reportParams) : reportParams }),
           request && postWord(request.body).then(res => res.ok ? res.blob() : null).catch(() => null),
         ]);
         if (request) subject = { ...request, blob: scored };

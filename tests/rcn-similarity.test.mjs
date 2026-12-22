@@ -34,6 +34,19 @@ test("bez działki i adresu podobieństwo ma dotychczasową ocenę lokalizacji",
   assert.deepEqual(scores(rows.slice(0, 1), {}, null), [[1, 72]]);
 });
 
+test("po wybraniu jednostki domy porównuje się powierzchnią porównawczą, a nie działką", () => {
+  const rows = [
+    { id: "ta sama działka", act_parcels_area_total_m2: 600, rate_area: 384, lat: 53, lon: 20 },
+    { id: "ten sam dom", act_parcels_area_total_m2: 1200, rate_area: 192, lat: 53, lon: 20 },
+    { id: "bez jednostki", act_parcels_area_total_m2: 600, rate_area: null, lat: 53, lon: 20 },
+  ];
+  const unit = params => rankSimilar(rows, params, address, true, 192).map(row => [row.id, row.similarity_score]);
+  const expected = [["ten sam dom", 100], ["bez jednostki", 82.5], ["ta sama działka", 50]];
+  assert.deepEqual(unit({ subject_area: "600" }), expected);
+  assert.deepEqual(unit({}), expected);
+  assert.deepEqual(scores(rows, { subject_area: "600" }, address, true), [["ta sama działka", 100], ["bez jednostki", 100], ["ten sam dom", 50]]);
+});
+
 test("grunt zabudowany porównuje powierzchnię działek z aktu", () => {
   const row = { id: 1, area: 100, rate_area: 80, act_parcels_area_total_m2: 500, lat: 53, lon: 20 };
   assert.deepEqual(scores([row], { subject_area: "500" }, address, true), [[1, 100]]);
