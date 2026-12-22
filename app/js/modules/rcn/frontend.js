@@ -1,5 +1,6 @@
 import { asFiniteNumber, codeLabel, marketKind, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows } from "./records.js";
 import { rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
+import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
@@ -342,6 +343,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let lastFetchQuery = null;
   let searchResultsCache = [];
   const SEARCH_CACHE_MAX_ENTRIES = 6;
+  const SEARCH_CACHE_MAX_RECORDS = 200_000;
+  const TABLE_PAGE = 500;
+  // Usługa wpisuje do Worda każdą transakcję (ok. 0,1 MB pamięci na wiersz) i przy tysiącach przestaje odpowiadać.
+  const WORD_MAX_RECORDS = 1000;
+  const textOrder = new Intl.Collator("pl", { sensitivity: "base", numeric: true });
   const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
   let map, markersLayer, radiusLayer, polygonLayer, analysisMarkerLayer, priceChart, histChart;
   let unmountMapLayers;
@@ -354,6 +360,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let sortState = { key: null, dir: 1 };
   let excludedTransactionKeys = new Set();
   let selectedKeys = new Set();
+  let tableRecords = [], tableStart = 0;
   const manualFloors = new Map();
   let pointMenu;
   const dayList = [];
@@ -716,6 +723,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function pruneSearchResultsCache() {
     const now = Date.now();
     searchResultsCache = searchResultsCache.filter(e => now - e.timestamp < SEARCH_CACHE_TTL_MS);
+    const size = () => searchResultsCache.reduce((sum, e) => sum + e.records.length, 0);
+    while (searchResultsCache.length > 1 && size() > SEARCH_CACHE_MAX_RECORDS) searchResultsCache.shift();
   }
 
   function scheduleDateRangeChange(reason = "Zmieniono zakres dat.") {
@@ -1014,8 +1023,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         p.set("center_lon", String(c.lon));
       }
     }
-    if (location && shared && $("gmina_mode").checked) {
-      const gmina = location.canonicalGmina ?? location.gmina;
+    const gmina = shared && location ? location.canonicalGmina ?? location.gmina : null;
+    // Działki często nie mają adresu. Miasto będące całą gminą pewniej wskazuje kod niż nazwa.
+    const landInCity = gmina?.terc7.at(-1) === "1" && $("layer").value === "dzialki" && !$("street").value.trim();
+    if (gmina && ($("gmina_mode").checked || landInCity)) {
       p.set("area_admin_level", "gmina");
       p.set("gmina", gmina.name);
       p.set("powiat", location.powiat.name);
@@ -1195,7 +1206,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
 
   function activeCandidateRecords() {
-    const records = applyPolygonFilter(applyRadiusFilter(applyDateFilter(withBuiltUnit(baseRecords))));
+    // Próg skrajnych cen liczy się dla wybranego okresu, więc zawężenie dat daje to samo, co nowe wyszukiwanie.
+    const dated = applyDateFilter(withBuiltUnit(baseRecords));
+    const trimmed = new URLSearchParams(resultQuery).get("exclude_outliers") === "true" ? withoutOutliers(dated) : dated;
+    const records = applyPolygonFilter(applyRadiusFilter(trimmed));
     if (!similarMode) return records;
     const matches = applySubjectAreaFilter(records);
     const min = asFiniteNumber($("price_m2_min")?.value);
@@ -1244,7 +1258,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const stats = onlyPrices ? transactionPriceStats(lastRecords) : calcClientStats(lastRecords, lastAnalysis.active);
     renderBuiltUnit();
     renderStats(stats);
-    renderRows(visibleRecords);
+    renderRows(visibleRecords, keepView);
     renderStreets(stats.streets || []);
     const showResultsWithoutRates = !lastRecords.length && lastAnalysis.rows.length > 0;
     renderMap(showResultsWithoutRates ? lastAnalysis.rows : lastRecords,
@@ -1276,7 +1290,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       "Transakcje: " + visibleRecords.length,
       !onlyPrices && "w statystykach: " + stats.price_m2_count,
       manualCount && "pominięte: " + manualCount,
-      d.wynik_ograniczony_limitem && "pobrano " + d.limit_lokalnej_bazy + " z " + d.kandydaci_przed_limitem,
+      d.wynik_ograniczony_limitem && "pobrano " + d.postep,
     ].filter(Boolean).join(" · ") + ".";
     const warning = $("rcn-scope-warning");
     warning.hidden = d.used_teryt_gmina_fallback !== true;
@@ -1469,7 +1483,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const av = sortable(a), bv = sortable(b);
       if (av == null || bv == null) return Number(av == null) - Number(bv == null);
       const delta = col.type === "number" ? av - bv
-        : String(av).localeCompare(String(bv), "pl", { sensitivity: "base", numeric: true });
+        : textOrder.compare(String(av), String(bv));
       return delta * sortState.dir;
     });
   }
@@ -1494,14 +1508,24 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     });
   }
 
-  function renderRows(records) {
+  function renderRows(records, keepPage = false) {
     refreshOffersReport();
-    const table = $("resultsTable");
-    const body = table.querySelector("tbody");
     renderTableHeader();
-    const displayRecords = sortRecords(records);
+    tableRecords = sortRecords(records);
     setupTableSorting(records);
+    showTablePage(keepPage ? tableStart : 0);
+  }
+
+  function showTablePage(start) {
+    tableStart = start < tableRecords.length ? start : 0;
+    const body = $("resultsTable").querySelector("tbody");
+    const displayRecords = tableRecords.slice(tableStart, tableStart + TABLE_PAGE);
     const cols = currentTableColumns();
+    $("tablePages").hidden = tableRecords.length <= TABLE_PAGE;
+    $("rowsRange").textContent = fmtNum(tableStart + 1, 0) + "–" + fmtNum(tableStart + displayRecords.length, 0)
+      + " z " + fmtNum(tableRecords.length, 0);
+    $("prevRows").disabled = tableStart === 0;
+    $("nextRows").disabled = tableStart + TABLE_PAGE >= tableRecords.length;
 
     body.innerHTML = displayRecords.map((r, idx) => {
       const key = recordKey(r);
@@ -1648,6 +1672,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   // Podświetlenie zostaje do wskazania kolejnej transakcji.
   function selectRows(records) {
     selectedKeys = new Set(records.map(recordKey));
+    const index = tableRecords.findIndex(record => selectedKeys.has(recordKey(record)));
+    if (index >= 0 && (index < tableStart || index >= tableStart + TABLE_PAGE)) showTablePage(index - index % TABLE_PAGE);
     let first;
     for (const row of root.querySelectorAll("tr.result-row")) {
       const selected = selectedKeys.has(row.dataset.key);
@@ -2087,7 +2113,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
 
   let currentSearch = null;
+  let currentFill = null;
   let waitTimer = null;
+  let fillProgress = "";
 
   function setSearchWaiting(waiting) {
     const wait = $("rcn-wait");
@@ -2095,10 +2123,14 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     wait.hidden = !waiting;
     $("searchBtn").disabled = waiting;
     $("similarBtn").disabled = waiting;
+    $("exportBtn").disabled = waiting;
+    $("pdfBtn").disabled = waiting || exportingWord;
+    $("stopFillBtn").hidden = true;
+    fillProgress = "";
     if (!waiting) return;
     const started = Date.now();
     const tick = () => {
-      wait.textContent = "Oczekiwanie na dane RCN — " + Math.floor((Date.now() - started) / 1000) + " s";
+      wait.textContent = (fillProgress || "Oczekiwanie na dane RCN") + " — " + Math.floor((Date.now() - started) / 1000) + " s";
       waitTimer = later(tick, 1000);
     };
     tick();
@@ -2119,8 +2151,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         : "Wybierz miejscowość, całą gminę lub gotowy obszar na mapie.";
       return;
     }
-    const request = new AbortController();
+    const request = new AbortController(), fill = new AbortController();
     currentSearch = request;
+    currentFill = fill;
     setSearchWaiting(true);
     try {
       // Jeżeli użytkownik ręcznie zmienił miejscowość, najpierw usuwamy poprzedni punkt/promień.
@@ -2152,28 +2185,39 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const activeTeryt = $("teryt")?.value || "";
       $("status").textContent = `Odświeżam dane RCN — moduł: ${activeModule}${activeCity ? ", miasto: " + activeCity : ""}${activeStreet ? ", ulica/obręb: " + activeStreet : ""}${activeTeryt ? ", TERYT: " + activeTeryt : ""}...`;
       const requestedQuery = queryExcludingDate();
-      const res = await fetch(`/api/search?${requestedParams}`, { signal: request.signal });
-      const text = await res.text();
-      let data;
-      try { data = JSON.parse(text); }
-      catch { throw new Error("Serwer zwrócił nieczytelną odpowiedź."); }
-      if (signal.aborted || request !== currentSearch) return;
-      if (!res.ok) throw new Error(formatApiError(data?.detail));
-      if (!Array.isArray(data?.records)) throw new Error("W odpowiedzi zabrakło listy transakcji.");
-      if (requestedQuery !== queryExcludingDate()) {
-        $("status").textContent = "Filtry zmieniły się podczas pobierania. Kliknij „Szukaj”, aby pobrać właściwe dane.";
-        return;
+      const module = activeModuleFromInputs();
+      const original = new URLSearchParams(requestedParams);
+      const pageSignal = AbortSignal.any([request.signal, fill.signal]);
+      async function fetchPage(query) {
+        const res = await fetch(`/api/search?${query}`, { signal: pageSignal });
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); }
+        catch { throw new Error("Serwer zwrócił nieczytelną odpowiedź."); }
+        if (!res.ok) throw new Error(formatApiError(data?.detail));
+        if (!Array.isArray(data?.records)) throw new Error("W odpowiedzi zabrakło listy transakcji.");
+        return data;
       }
-      baseRecords = prepareRcnRecords(data.records, activeModuleFromInputs());
-      resultQuery = requestedParams;
-      excludedTransactionKeys.clear();
-      lastDiagnostics = data.diagnostics || null;
-      {
-        const fetchedParams = new URLSearchParams(requestedParams);
-        lastFetchDateFrom = fetchedParams.get("date_from") || "";
-        lastFetchDateTo = fetchedParams.get("date_to") || "";
+      let collected = [], started = false, filtersChanged = false;
+      const current = () => !signal.aborted && request === currentSearch;
+      function showCollected(state, final) {
+        const before = collected.length;
+        const after = original.get("exclude_outliers") === "true" ? withoutOutliers(collected).length : before;
+        baseRecords = collected;
+        if (similarMode) baseRecords = [...baseRecords].sort((a, b) => (b.similarity_score ?? 0) - (a.similarity_score ?? 0));
+        resultQuery = requestedParams;
+        lastDiagnostics = {
+          ...state.first.diagnostics,
+          wynik_ograniczony_limitem: !state.complete,
+          postep: state.progress,
+          audit_stages: [
+            ...state.stages.filter(({ stage }) => stage !== "IQR skrajnych cen"),
+            { stage: "Skrajne ceny", before, after, removed: before - after },
+          ],
+        };
+        lastFetchDateFrom = state.coveredFrom;
+        lastFetchDateTo = original.get("date_to") || "";
         lastFetchQuery = requestedQuery;
-        pruneSearchResultsCache();
         searchResultsCache = searchResultsCache.filter(e => e.key !== lastFetchQuery);
         searchResultsCache.push({
           key: lastFetchQuery,
@@ -2184,9 +2228,40 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
           diagnostics: lastDiagnostics,
           timestamp: Date.now(),
         });
+        pruneSearchResultsCache();
         if (searchResultsCache.length > SEARCH_CACHE_MAX_ENTRIES) searchResultsCache.shift();
+        // Po dobraniu starszych danych mapa zostaje tam, gdzie jest.
+        refreshFromBaseRecords({ keepView: final && started });
       }
-      refreshFromBaseRecords();
+      const result = await collectAreas(fetchPage, serviceQueries(requestedParams), (records, state, done) => {
+        if (!current() || filtersChanged) return;
+        if (!started && requestedQuery !== queryExcludingDate()) {
+          filtersChanged = true;
+          fill.abort();
+          return;
+        }
+        collected = collected.concat(prepareRcnRecords(records, module));
+        if (!done) {
+          $("stopFillBtn").hidden = false;
+          fillProgress = (state.partial ? "Pobieram dane: " : "Dobieram starsze transakcje: ") + state.progress;
+        }
+        if (!started && !done && !state.partial) {
+          excludedTransactionKeys.clear();
+          showCollected(state, false);
+          started = true;
+        }
+      });
+      if (!current()) return;
+      if (filtersChanged) {
+        $("status").textContent = "Filtry zmieniły się podczas pobierania. Kliknij „Szukaj”, aby pobrać właściwe dane.";
+        return;
+      }
+      if (!started) excludedTransactionKeys.clear();
+      showCollected(result, true);
+      if (result.error && !fill.signal.aborted) {
+        $("status").textContent += " Nie udało się pobrać reszty transakcji. Kliknij „Szukaj”, aby ponowić.";
+      }
+      const data = result.first;
       if (!baseRecords.length && activeStreet && !$("wholePlaceWrap").classList.contains("hidden")) {
         $("status").textContent += " Możesz wybrać „Cała miejscowość” i ponowić wyszukiwanie.";
       }
@@ -2200,6 +2275,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     } finally {
       if (request === currentSearch) {
         currentSearch = null;
+        currentFill = null;
         setSearchWaiting(false);
       }
     }
@@ -2504,6 +2580,13 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   $("searchBtn").addEventListener("click", () => { similarMode = false; search(); });
   $("similarBtn").addEventListener("click", () => { similarMode = true; search(); });
   $("clearBtn").addEventListener("click", clearFilters);
+  $("stopFillBtn").addEventListener("click", () => currentFill?.abort());
+  for (const [id, step] of [["prevRows", -TABLE_PAGE], ["nextRows", TABLE_PAGE]]) {
+    $(id).addEventListener("click", () => {
+      showTablePage(tableStart + step);
+      $("resultsTable").closest(".table-wrap").scrollTop = 0;
+    });
+  }
   $("includeTentative").addEventListener("change", () => {
     tentativeRatesByMode[activeModuleFromInputs()] = $("includeTentative").checked;
     refreshCalculatedOnly();
@@ -2578,6 +2661,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("status").textContent = "Brak rekordów do raportu Word.";
       return;
     }
+    if (records.length > WORD_MAX_RECORDS) {
+      $("status").textContent = "Raport Word mieści do " + fmtNum(WORD_MAX_RECORDS, 0) + " transakcji. Zawęź okres, obszar albo powierzchnię.";
+      return;
+    }
     const includeOffers = shared && $("includeOffers").checked;
     const offers = refreshOffersReport();
     if (includeOffers && !offers) {
@@ -2616,7 +2703,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     } finally {
       exportingWord = false;
       if (!signal.aborted) {
-        $("pdfBtn").disabled = false;
+        $("pdfBtn").disabled = Boolean(currentSearch);
         refreshOffersReport();
       }
     }
