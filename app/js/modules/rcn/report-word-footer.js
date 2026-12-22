@@ -1,11 +1,11 @@
-const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const packageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
+export const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+export const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+export const packageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
 const contentTypes = "http://schemas.openxmlformats.org/package/2006/content-types";
 const footerType = "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml";
 const footerLabel = "Źródło danych: portale ofertowe";
-const relsPath = "word/_rels/document.xml.rels";
-const typesPath = "[Content_Types].xml";
+export const relsPath = "word/_rels/document.xml.rels";
+export const typesPath = "[Content_Types].xml";
 const utf8 = new TextEncoder();
 const decode = new TextDecoder("utf-8", { fatal: true });
 
@@ -13,7 +13,7 @@ function child(parent, name) {
   return Array.from(parent?.children ?? []).find(element => element.namespaceURI === word && element.localName === name);
 }
 
-function readPart(cfb, archive, path, window, fallback) {
+export function readPart(cfb, archive, path, window, fallback) {
   const part = cfb.find(archive, "/" + path);
   if (!part?.content && !fallback) return null;
   const xml = new window.DOMParser().parseFromString(part?.content ? decode.decode(part.content) : fallback, "application/xml");
@@ -21,7 +21,7 @@ function readPart(cfb, archive, path, window, fallback) {
   return xml;
 }
 
-function writePart(cfb, archive, path, xml, window) {
+export function writePart(cfb, archive, path, xml, window) {
   const bytes = utf8.encode(new window.XMLSerializer().serializeToString(xml));
   const part = cfb.find(archive, "/" + path);
   if (part) {

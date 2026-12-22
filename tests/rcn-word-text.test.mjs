@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { priceSeries } from "../app/js/modules/rcn/price-chart.js";
+import { wordExportRecords } from "../app/js/modules/rcn/rates.js";
+import { priceChartText, reportTextEditor } from "../app/js/modules/rcn/report-word-text.js";
+
+const spaces = text => text.replace(/[\u00a0\u202f]/g, " ");
+const sales = (date, prices, market = "wtorny") => prices.map(price => ({ date, market, price }));
+const series = (rows, options) => priceSeries(rows, { value: row => row.price, dateFrom: "2024-01-01", dateTo: "2024-04-30", ...options });
+
+test("opis zmian w Wordzie powstaje z danych wykresu", () => {
+  const months = ["2024-01-10", "2024-02-10", "2024-03-10", "2024-04-10"];
+  const flats = months.flatMap((date, i) => [...sales(date, Array(5).fill(8000 + (i > 1) * 400)), ...sales(date, Array(5).fill(9000 - (i > 1) * 90), "pierwotny")]);
+  const { caption, trend } = priceChartText(series(flats), { unit: "zł/m²" });
+  assert.equal(caption, "Mediana ceny m² na rynku wtórnym i pierwotnym");
+  assert.equal(spaces(trend), "Rynek wtórny: mediana ceny m² wynosiła 8 000 zł/m² w pierwszej połowie okresu i 8 400 zł/m² w drugiej (+5,0%). "
+    + "Rynek pierwotny: mediana ceny m² wynosiła 9 000 zł/m² w pierwszej połowie okresu i 8 910 zł/m² w drugiej (-1,0%).");
+  const homes = priceChartText(series(months.flatMap(date => sales(date, Array(4).fill(700_000))), { land: true }), { unit: "zł", homes: true });
+  assert.equal(homes.caption, "Mediana ceny transakcji w czasie – budynki mieszkalne");
+  assert.match(spaces(homes.trend), /^Budynki mieszkalne: mediana ceny transakcji wynosiła 700 000 zł .* \(0,0%\)\.$/);
+  assert.equal(priceChartText(series(sales("2024-01-10", [1, 2, 3])), { unit: "zł" }).trend, "");
+  assert.equal(priceChartText(series([]), { unit: "zł" }).trend, "");
+});
+
+test("grunt zabudowany bez jednostki trafia do Worda z ceną całej nieruchomości", () => {
+  const row = { rate_class: "unconfirmed", price: "800000", price_m2: 5, act_buildings_count: 0, building_count: 2, act_parcels_area_total_m2: 900, area: 100 };
+  const records = wordExportRecords({ rows: [row, { ...row, rate_class: "excluded" }, { ...row, price: null }], records: [] }, true, true);
+  assert.equal(records.length, 1);
+  const { price, price_m2, building_count, area, price_source } = records[0];
+  assert.deepEqual({ price, price_m2, building_count, area, price_source },
+    { price: 800_000, price_m2: null, building_count: 2, area: 900, price_source: "tran_cena_brutto" });
+});
+
+const scope = "Analizę oparto na transakcjach zarejestrowanych w Rejestrze. Cenę obliczono jako iloraz ceny i powierzchni; "
+  + "cenę całej transakcji wykorzystano tylko wtedy, gdy obejmowała ona dokładnie jedną działkę.";
+const indicator = "Pomocniczy wskaźnik ceny łącznej (grunt wraz z budynkami) na 1 m² powierzchni użytkowej budynków udało się wyznaczyć "
+  + "dla 602 z 602 transakcji (średnio 6 788 zł/m²), ponieważ Rejestr podaje ją dla części budynków.";
+
+test("opis metody w Wordzie odpowiada obecnym obliczeniom", () => {
+  const land = reportTextEditor({ kind: "land", unit: "", trend: "Zmiana.", count: 336, trimmed: 18 });
+  assert.equal(land(scope), "Analizę oparto na transakcjach zarejestrowanych w Rejestrze. Cenę obliczono jako iloraz ceny i powierzchni. "
+    + "Gdy akt obejmuje kilka działek, cenę całego aktu podzielono przez ich łączną powierzchnię. Pominięto transakcje z cenami skrajnymi: 18.");
+  assert.equal(land("W pierwszej części badanego okresu średnia cena jednostkowa wynosiła 1 zł/m². Oznacza to wzrost."), "Zmiana.");
+  const places = "transakcji przyjętych do analizy dotyczą jednej miejscowości: Olsztyn.";
+  assert.equal(land("Wszystkie 296 " + places), "Miejscowość podano dla 296 z 336 transakcji: Olsztyn.");
+  assert.equal(land("Wszystkie 336 " + places), "Wszystkie 336 " + places);
+  assert.equal(land("Rynekwtorny"), "Rynek wtórny");
+  assert.equal(land("inna ulica; rynek: rynekPierwotny"), "inna ulica; rynek: pierwotny");
+  assert.equal(land("Olsztyn, ul. Rynek 7"), "Olsztyn, ul. Rynek 7");
+  assert.doesNotMatch(reportTextEditor({ kind: "land", unit: "", trend: "", count: 1 })(scope), /skrajnymi/);
+});
+
+test("grunt zabudowany nazywa wybraną jednostkę, a bez niej nie wspomina o cenie m²", () => {
+  const footprint = reportTextEditor({ kind: "built", unit: "footprint", trend: "", count: 602 });
+  assert.equal(footprint(indicator), "Cena całej nieruchomości w przeliczeniu na 1 m² powierzchni zabudowy wynosi średnio 6 788 zł/m².");
+  assert.equal(footprint("Średnia cena łączna / m² budynków (pomocniczo)"), "Średnia cena za m² powierzchni zabudowy");
+  assert.equal(footprint("Mediana ceny łącznej / m² budynków (pomocniczo)"), "Mediana ceny za m² powierzchni zabudowy");
+  assert.equal(footprint("Wartość jest wyższa o 23,8%. Raport nie wyznacza zweryfikowanej wartości nieruchomości zabudowanej."), "Wartość jest wyższa o 23,8%.");
+  const none = reportTextEditor({ kind: "built", unit: "none", trend: "", count: 598 });
+  for (const text of [indicator, "Średnia cena łączna / m² budynków (pomocniczo)", "Wskaźnik pomocniczy – liczba transakcji",
+    "Rozkład cen jednostkowych pozwala ocenić, czy zbiór jest skupiony."]) assert.equal(none(text), "");
+  assert.equal(none("3. Wskaźnik pomocniczy i przebieg cen"), "3. Przebieg cen");
+});

@@ -1,0 +1,143 @@
+import { trendParagraph } from "./report-word-chart.js";
+
+const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const RATE_COLUMN = "Cena/m² bud.*";
+const UNIT_AREA = {
+  usable: "powierzchni użytkowej budynków",
+  footprint: "powierzchni zabudowy",
+  converted: "powierzchni przeliczonej",
+};
+const UNIT_METHOD = {
+  usable: "powierzchnię użytkową budynków podaną w Rejestrze",
+  footprint: "powierzchnię zabudowy obliczoną z konturów budynków",
+  converted: "powierzchnię zabudowy pomnożoną przez liczbę kondygnacji i 0,8",
+};
+
+function amount(value, unit) {
+  const digits = unit === "zł" || value >= 1000 ? 0 : 2;
+  return value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: "always" }) + "\u00a0" + unit;
+}
+
+// Podpis i opis powstają z tych samych danych co wykres.
+export function priceChartText(series, { unit, homes = false }) {
+  const price = unit === "zł" ? "ceny transakcji" : "ceny m²";
+  const markets = series.trend.some(({ label }) => label);
+  const caption = (markets ? "Mediana " + price + " na rynku wtórnym i pierwotnym"
+    : (unit === "zł" ? "Mediana " : "Średnia i mediana ") + price + " w czasie") + (homes ? " – budynki mieszkalne" : "");
+  const trend = series.trend.filter(({ first, second }) => first != null && second != null).map(({ label, first, second }) => {
+    const change = (second / first - 1) * 100;
+    return (label ? label + ": mediana " : homes ? "Budynki mieszkalne: mediana " : "Mediana ") + price + " wynosiła " + amount(first, unit)
+      + " w pierwszej połowie okresu i " + amount(second, unit) + " w drugiej ("
+      + change.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" }) + "%).";
+  }).join(" ");
+  return { caption, trend };
+}
+
+function rules({ kind, unit, trend, count, trimmed = 0 }) {
+  const trimmedText = trimmed ? " Pominięto transakcje z cenami skrajnymi: " + trimmed + "." : "";
+  const list = [
+    [/Rynekpierwotny/g, "Rynek pierwotny"],
+    [/Rynekwtorny/g, "Rynek wtórny"],
+    [/rynek: rynekPierwotny/g, "rynek: pierwotny"],
+    [/rynek: rynekWtorny/g, "rynek: wtórny"],
+    [/zprawem zwi[aą]zanym/g, "z prawem związanym"],
+    [/dla lokalizacji analizowanym obszarze/, "dla wybranego obszaru"],
+    [/Wszystkie (\d+) transakcji przyjętych do analizy dotyczą jednej miejscowości: /, (all, known) =>
+      Number(known) < count ? "Miejscowość podano dla " + known + " z " + count + " transakcji: " : all],
+    [/Przyjęte do analizy transakcje \((\d+)\) dotyczą (\d+) miejscowości/, (all, known, places) =>
+      Number(known) < count ? "Miejscowość podano dla " + known + " z " + count + " transakcji. Dotyczą one " + places + " miejscowości" : all],
+    [trendParagraph, () => trend],
+    [/Poniższe wykresy pokazują zmianę średniej ceny jednostkowej w czasie oraz rozkład cen m² w przyjętym zbiorze transakcji\./,
+      "Wykresy pokazują ceny w czasie oraz rozkład cen m²."],
+  ];
+  if (kind === "flats") list.push([/^Analizę oparto na transakcjach .*$/s, all => all
+    + " Gdy Rejestr podaje tylko cenę całego aktu z kilkoma mieszkaniami, podzielono ją przez ich łączną powierzchnię."]);
+  if (kind === "land") list.push(
+    [/; cenę całej transakcji wykorzystano tylko wtedy, gdy obejmowała ona dokładnie jedną działkę\./,
+      ". Gdy akt obejmuje kilka działek, cenę całego aktu podzielono przez ich łączną powierzchnię."],
+    [/^Analizę oparto na transakcjach .*$/s, all => all + trimmedText],
+  );
+  if (kind !== "built") return list;
+
+  const rated = unit !== "none";
+  list.push(
+    [/^Analizę oparto na transakcjach .*$/s, all => all + trimmedText],
+    [/ ?Raport nie wyznacza zweryfikowanej wartości.*$/s, ""],
+    [/^Dlaczego raport nie wyznacza zweryfikowanej wartości$/, ""],
+    [/^W przypadku nieruchomości zabudowanych cena transakcji obejmuje.*$/s, ""],
+    [/^Do wyznaczenia zweryfikowanej wartości na podstawie ceny za m².*$/s, ""],
+    [/^Rejestr nie podaje powierzchni użytkowej budynków dla transakcji w zbiorze.*$/s, ""],
+    [/^\* Wskaźnik pomocniczy:.*$/s, ""],
+    [/^Wskaźnik pomocniczy – liczba transakcji$/, ""],
+    [/ \(wskaźnik pomocniczy: [^)]*\)$/, ""],
+    [/Wskaźnik pomocniczy i przebieg cen/, "Przebieg cen"],
+    [/Wynik porównania i ograniczenia analizy/, "Wynik porównania"],
+    [/ Powierzchnię gruntu analizowanej nieruchomości porównano z sumą powierzchni działek w transakcjach\./, ""],
+    [/liczbę i rodzaj budynków, kompletność danych o powierzchni budynków oraz rodzaj rynku/, "liczbę i rodzaj budynków oraz rodzaj rynku"],
+    [/, a zbiór porównawczy dobrano według zbliżonej powierzchni gruntu, lokalizacji i rodzaju rynku, dlatego porównanie ma charakter orientacyjny\./, "."],
+    [/ Dodatkowo, dla transakcji, w których Rejestr podaje powierzchnię użytkową budynków, wyznaczono wskaźnik pomocniczy.*$/s,
+      rated ? " Cenę m² obliczono, dzieląc cenę całej nieruchomości przez " + UNIT_METHOD[unit] + "." : ""],
+    [/^Pomocniczy wskaźnik ceny łącznej .*?\(średnio ([^)]+)\).*$/s,
+      (_, average) => rated ? "Cena całej nieruchomości w przeliczeniu na 1 m² " + UNIT_AREA[unit] + " wynosi średnio " + average + "." : ""],
+    [/^Poniższe wykresy dotyczą wskaźnika pomocniczego.*$/s, rated
+      ? "Wykresy pokazują cenę całej nieruchomości (gruntu wraz z budynkami) w przeliczeniu na 1 m² " + UNIT_AREA[unit] + "."
+      : "Wykres pokazuje ceny całych nieruchomości (gruntu wraz z budynkami)."],
+    [/^(Średnia|Mediana) cen[ay] łączn(?:a|ej) \/ m² budynków \(pomocniczo\)$/, (_, name) =>
+      rated ? (name === "Średnia" ? "Średnia cena" : "Mediana ceny") + " za m² " + UNIT_AREA[unit] : ""],
+  );
+  if (!rated) list.push([/^Rozkład cen jednostkowych pozwala ocenić.*$/s, ""]);
+  return list;
+}
+
+export function reportTextEditor(details) {
+  const list = rules(details);
+  return text => list.reduce((value, [from, to]) => value.replace(from, to), text);
+}
+
+function writeText(node, edit) {
+  const runs = Array.from(node.getElementsByTagNameNS(word, "t"));
+  const text = runs.map(run => run.textContent).join("");
+  const updated = text && edit(text.trim());
+  if (!text || updated === text.trim()) return true;
+  runs.forEach((run, index) => { run.textContent = index ? "" : updated; });
+  return Boolean(updated);
+}
+
+const cells = (row) => Array.from(row.children).filter(node => node.localName === "tc");
+
+// Szerokość usuniętej kolumny przejmuje kolumna z adresem.
+function dropColumn(table, index, target) {
+  const widen = (nodes, read) => {
+    const [from, to] = [nodes[index], nodes[target]].map(read);
+    if (from && to) to.setAttributeNS(word, "w:w", String(Number(to.getAttributeNS(word, "w")) + Number(from.getAttributeNS(word, "w"))));
+    nodes[index].remove();
+  };
+  widen(Array.from(table.getElementsByTagNameNS(word, "gridCol")), node => node);
+  for (const row of Array.from(table.children).filter(node => node.localName === "tr")) {
+    widen(cells(row), node => node.getElementsByTagNameNS(word, "tcW")[0]);
+  }
+}
+
+export function updateReportText(body, details) {
+  const edit = reportTextEditor(details);
+  let skipping = false;
+  for (const node of Array.from(body.children)) {
+    const text = node.localName === "p" ? node.textContent.trim() : "";
+    if (text.startsWith("Podstawa wskaźnika pomocniczego")) skipping = true;
+    if (skipping) {
+      // Tabela o podstawie wskaźnika ma sens tylko przy mieszanych jednostkach, a tu jednostka jest jedna.
+      skipping = !text.startsWith("Wskaźnik pomocniczy dzieli cenę");
+      node.remove();
+    } else if (node.localName === "p") {
+      if (!writeText(node, edit)) node.remove();
+    } else if (node.localName === "tbl") {
+      const rows = Array.from(node.children).filter(row => row.localName === "tr");
+      const column = cells(rows[0]).findIndex(cell => cell.textContent.trim() === RATE_COLUMN);
+      if (column >= 0 && details.unit === "none") dropColumn(node, column, 2);
+      else if (column >= 0) writeText(cells(rows[0])[column], () => "Cena/m²");
+      for (const row of rows) {
+        cells(row).forEach((cell, index) => { if (!writeText(cell, edit) && !index) row.remove(); });
+      }
+    }
+  }
+}

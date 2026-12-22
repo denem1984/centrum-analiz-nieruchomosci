@@ -538,8 +538,12 @@ Aplikacja pyta o potwierdzenie, zanim zmiana lokalizacji usunie działki i widok
 
 ## D97 — Grunty po aktach i nowy wykres cen RCN
 
-W gruntach RCN jeden akt to jedna pozycja: cena całego aktu podzielona przez sumę powierzchni jego działek, z udziałami liczonymi proporcjonalnie. Grunt niezabudowany sprzedany z budynkiem albo lokalem nie jest pozycją tego modułu. Próg skrajnych cen liczy się osobno dla roku, jeśli rok ma co najmniej 30 transakcji. Wykres cen rozdziela rynek pierwotny i wtórny lokali, sam dobiera miesiąc, kwartał lub rok do liczby transakcji i przerywaną linią oznacza niepełne okresy. Bez wybranego rodzaju budynku wykres gruntów zabudowanych obejmuje budynki mieszkalne. Właściciel zgodził się 22 grudnia 2026 na potrzebną do tego zmianę w cn-web-app i jej wdrożenie. Dotychczasowy RCN Analizator działa bez zmian.
+W gruntach RCN jeden akt to jedna pozycja: cena całego aktu podzielona przez sumę powierzchni jego działek, z udziałami liczonymi proporcjonalnie. Grunt niezabudowany sprzedany z budynkiem albo lokalem nie jest pozycją tego modułu. Próg skrajnych cen liczy się osobno dla roku, jeśli rok ma co najmniej 30 transakcji. Wykres cen rozdziela rynek pierwotny i wtórny lokali, sam dobiera miesiąc, kwartał lub rok do liczby transakcji i przerywaną linią oznacza niepełne okresy. Bez wybranego rodzaju budynku wykres gruntów zabudowanych obejmuje budynki mieszkalne. Właściciel zgodził się 22 grudnia 2026 na potrzebną do tego zmianę w `rcn-web-app` i jej wdrożenie. Dotychczasowy RCN Analizator działa bez zmian.
 
 ## D98 — Mieszkania z ceną całego aktu
 
 Gdy rejestr podaje przy mieszkaniu tylko cenę całego aktu, a akt obejmuje kilka lokali, cena nie jest już dzielona przez powierzchnię jednego mieszkania. Same mieszkania tworzą jedną pozycję: cena aktu podzielona przez sumę ich powierzchni. Mieszkanie sprzedane razem z garażem lub innym lokalem zostaje na liście bez stawki. Pozostałe mieszkania liczą się jak dotąd. Skład aktu dostarcza `rcn-web-app` w trybie `act_mode`; właściciel zgodził się na tę zmianę i jej wdrożenie 22 grudnia 2026.
+
+## D99 — Raport Word zgodny z ekranem
+
+Raport Word z Analizy RCN pokazuje ten sam wykres cen co ekran, a zdanie pod nim porównuje medianę z pierwszej i drugiej połowy okresu na tych samych danych. Grunt zabudowany bez jednostki porównawczej dostaje pełny raport z cenami całych nieruchomości, a nie samą listę. Opis metody mówi o cenie całego aktu, wybranej jednostce i pominiętych cenach skrajnych. Raport nadal powstaje w `rcn-web-app`; Centrum poprawia gotowy plik, więc usługa i dotychczasowy RCN Analizator zostają bez zmian. Liczba transakcji na ekranie w widoku cen całych nieruchomości obejmuje tylko te, z których liczona jest mediana.
