@@ -2,6 +2,7 @@ import { formatOfferNumber as format } from "../oferty/results.js";
 import { appendOfferAnalysis } from "./report-word-offers.js";
 import { addOffersSection } from "./report-word-footer.js";
 import { appendRcnMapLegend } from "./report-word-map-legend.js";
+import { MARKER_COLOR, markSubjectOnMap } from "./report-word-map-marker.js";
 import { placePriceChart } from "./report-word-chart.js";
 import { placeSubjectLocation, readSubjectLocation } from "./report-word-location.js";
 import { updateReportText } from "./report-word-text.js";
@@ -150,7 +151,7 @@ async function openWord(blob, cfb, window) {
 
 // Bez oceny dla samej nieruchomości raport zostaje przy ocenie od środka transakcji.
 async function subjectLocation({ blob, centre }, body, archive, cfb, window) {
-  const source = await openWord(blob, cfb, window).catch(() => null);
+  const source = blob && await openWord(blob, cfb, window).catch(() => null);
   const score = source && readSubjectLocation(source.body, cfb, source.archive, window);
   return score && placeSubjectLocation(body, score, cfb, archive, window) ? { centre, summary: score.summary } : undefined;
 }
@@ -164,7 +165,9 @@ export async function prepareRcnWord(base, offers, rcn, cfb, window, records, { 
     placePriceChart(body, details.chart, cfb, archive, window);
     updateReportText(body, { ...details, location });
   }
-  const legendAdded = details?.unit !== "none" && appendRcnMapLegend(body, records, cfb, archive, window);
+  const marked = details && subject && await markSubjectOnMap(body, records, rcn.polygon, subject.point, cfb, archive, window).catch(() => false);
+  const legendAdded = appendRcnMapLegend(body, records, cfb, archive, window,
+    { prices: details?.unit !== "none", marker: marked ? { color: MARKER_COLOR, label: subject.label } : undefined });
   if (analysis) appendQualification(xml, body, analysis);
   if (offers) {
     const section = addOffersSection(body, cfb, archive, window);

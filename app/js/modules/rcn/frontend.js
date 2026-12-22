@@ -2686,7 +2686,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
           postWord({ records, params: reportParams }),
           request && postWord(request.body).then(res => res.ok ? res.blob() : null).catch(() => null),
         ]);
-        if (scored) subject = { blob: scored, centre: request.centre };
+        if (request) subject = { ...request, blob: scored };
         if (!res.ok) throw new Error(await res.text() || "Błąd raportu Word");
         blob = await res.blob();
       }

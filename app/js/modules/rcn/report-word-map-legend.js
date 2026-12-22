@@ -2,25 +2,27 @@ const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const drawing = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const documentRels = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const packageRels = "http://schemas.openxmlformats.org/package/2006/relationships";
+export const MAP_SIZE = { width: 980, height: 560 };
 const numbers = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 });
 
-function mapType(picture, relationships, cfb, archive) {
+function mapFile(picture, relationships, cfb, archive) {
   const embed = picture?.getElementsByTagNameNS(drawing, "blip")[0]?.getAttributeNS(documentRels, "embed");
   if (!embed) return null;
   const target = relationships.find((item) => item.getAttribute("Id") === embed)?.getAttribute("Target");
   if (!/^media\/[\w.-]+\.png$/i.test(target ?? "")) return null;
-  const png = cfb.find(archive, "/word/" + target)?.content;
+  const part = cfb.find(archive, "/word/" + target);
+  const png = part?.content;
   if (!png || png.length < 24) return null;
-  const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const header = new DataView(Uint8Array.from(png.slice(0, 24)).buffer);
   if (header.getUint32(0) !== 0x89504e47 || header.getUint32(12) !== 0x49484452) return null;
   // The RCN generator uses distinct image sizes for the OSM map and the schematic.
   const width = header.getUint32(16), height = header.getUint32(20);
-  if (width === 980 && height === 560) return "osm";
-  if (width === 1200 && height === 700) return "schematic";
+  if (width === MAP_SIZE.width && height === MAP_SIZE.height) return { part, type: "osm" };
+  if (width === 1200 && height === 700) return { part, type: "schematic" };
   return null;
 }
 
-function numericValue(value) {
+export function numericValue(value) {
   if (typeof value === "number") return value;
   if (typeof value === "string" && value.trim()) return Number(value);
   return NaN;
@@ -54,17 +56,23 @@ function legendRows(records, type) {
   return rows;
 }
 
-export function appendRcnMapLegend(body, records, cfb, archive, window) {
-  if (!records?.length) return false;
+export function findRcnMap(body, cfb, archive, window) {
   const caption = Array.from(body.children).find((node) => node.localName === "p"
     && /^Rys\. \d+\. Rozmieszczenie transakcji przyjętych do analizy$/.test(node.textContent.trim()));
-  if (!caption || caption.nextElementSibling?.textContent.startsWith("Cena transakcyjna za m²")) return false;
+  if (!caption) return null;
   const picture = caption.previousElementSibling;
   const part = cfb.find(archive, "/word/_rels/document.xml.rels");
-  if (!part?.content) return false;
+  if (!part?.content) return null;
   const rels = new window.DOMParser().parseFromString(new TextDecoder().decode(part.content), "application/xml");
-  const type = mapType(picture, Array.from(rels.getElementsByTagNameNS(packageRels, "Relationship")), cfb, archive);
-  if (!type) return false;
+  const file = mapFile(picture, Array.from(rels.getElementsByTagNameNS(packageRels, "Relationship")), cfb, archive);
+  return file && { ...file, picture, caption };
+}
+
+export function appendRcnMapLegend(body, records, cfb, archive, window, { prices = true, marker } = {}) {
+  if (!records?.length || !prices && !marker) return false;
+  const map = findRcnMap(body, cfb, archive, window);
+  if (!map || map.caption.nextElementSibling?.textContent.startsWith("Cena transakcyjna za m²")) return false;
+  const { type, picture, caption } = map;
 
   const element = (name) => body.ownerDocument.createElementNS(word, "w:" + name);
   const attribute = (node, name, value) => node.setAttributeNS(word, "w:" + name, value);
@@ -102,10 +110,16 @@ export function appendRcnMapLegend(body, records, cfb, archive, window) {
     item.append(style, text);
     legend.append(item);
   }
-  run("Cena transakcyjna za m² [zł]  ", { bold: true });
-  for (const [color, label] of legendRows(records, type)) {
-    run("●", { color });
-    run("\u00a0" + label + "   ");
+  if (prices) {
+    run("Cena transakcyjna za m² [zł]  ", { bold: true });
+    for (const [color, label] of legendRows(records, type)) {
+      run("●", { color });
+      run("\u00a0" + label + "   ");
+    }
+  }
+  if (marker) {
+    run("◆", { color: marker.color });
+    run("\u00a0" + marker.label);
   }
   caption.after(legend);
   return true;

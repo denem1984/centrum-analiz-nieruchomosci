@@ -555,3 +555,7 @@ Filtr „Rodzaj budynku” jest od razu ustawiony na budynki mieszkalne z gospod
 ## D101 — Ocena lokalizacji od wybranej nieruchomości
 
 Gdy w Start wybrano działkę lub adres, raport Word podaje ocenę lokalizacji liczoną od tego punktu, a nie od środka transakcji. Przy samej ulicy liczy ją od punktu orientacyjnego i to zaznacza. Centrum wysyła do istniejącej usługi drugie, małe zapytanie z samym punktem i trzema fikcyjnymi transakcjami bez położenia, równocześnie z głównym raportem. Z odpowiedzi bierze tylko pasek, opis, tabelę punktów i zdanie podsumowania. Gdy ocena nie przyjdzie, zostaje dotychczasowa. Usługa `rcn-web-app` pozostaje bez zmian.
+
+## D102 — Wybrana nieruchomość na mapie w raporcie Word
+
+Na mapie transakcji w raporcie Word czarny romb pokazuje nieruchomość wybraną w Start, a przy samej ulicy jej punkt orientacyjny. Legenda pod mapą go objaśnia. Centrum dorysowuje go na gotowym obrazie, bo kadr mapy wynika wprost z położenia wysłanych transakcji. Zmiana sposobu kadrowania mapy w `rcn-web-app` wymaga zmiany `report-word-map-marker.js`. Gdy punkt wypada poza kadrem, mapa zostaje bez znacznika.
