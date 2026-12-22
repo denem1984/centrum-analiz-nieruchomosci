@@ -1,6 +1,6 @@
 import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
-import { cancelledText } from "./pog-acts.js";
+import { cancelledText, noZoneText } from "./pog-acts.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
 function line(document, container, label, value, appOnly = false) {
@@ -102,7 +102,7 @@ export function renderAdoptedPog(document, container, data) {
   line(document, container, cancelled ? "Wejście w życie wg uchwały" : "Wejście w życie", data?.plan?.wejscieWZycie);
   line(document, container, "", data?.plan?.uwagaDaty);
   line(document, container, "", data?.plan?.uwagaStatusu);
-  if (data?.actOnly) line(document, container, "", "Źródła nie zwróciły strefy dla tego punktu. Poniżej jest uchwała ogłoszona dla całej gminy.");
+  if (data?.actOnly) line(document, container, "", noZoneText(data.plan) ?? "Źródła nie zwróciły strefy dla tego punktu. Poniżej jest uchwała ogłoszona dla całej gminy.");
   for (const zone of data?.zones ?? []) {
     line(document, container, "POG – strefa", zone.oznaczenie);
     line(document, container, "", zone.nazwa);

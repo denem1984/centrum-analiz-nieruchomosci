@@ -54,6 +54,9 @@ test("nieważność całej uchwały i jej części są rozróżnione", async () 
   const report = pogReport({ adopted: whole, pending: empty, draft: empty, draftZones: [], incomplete: false });
   assert.match(report.text, /^UCHWAŁA Z ROZSTRZYGNIĘCIEM O NIEWAŻNOŚCI/);
   assert.doesNotMatch(report.text, /^UCHWALONY:/m);
+  assert.match(report.text, /^Wejście w życie wg uchwały: /m);
+  assert.match(report.text, /Strefy nie podano, bo unieważniono całą uchwałę/);
+  assert.match(popupText(whole), /Strefy nie podano, bo unieważniono całą uchwałę/);
 });
 
 const document = (inner, title) => "<app-pog:DokumentFormalny gml:id=\"a\"><app-pog:tytul>" + title + "</app-pog:tytul>" + inner + "</app-pog:DokumentFormalny>";
@@ -159,6 +162,8 @@ test("wykaz uchwał ma poprawne kody, daty i oficjalne adresy", async () => {
     if (item.w && item.p && item.w < item.p) assert.ok(item.uw, code + ": data przed ogłoszeniem bez ostrzeżenia");
     for (const link of [item.l, item.un?.l]) if (link) assert.match(link, /^https:\/\//, code);
     assert.ok(item.nr || item.g === 1, code);
+    if (item.un) assert.ok(["całość", "część"].includes(item.un.z), code + ": nieustalony zakres nieważności");
+    if (item.un?.z === "całość") assert.ok(!item.s, code + ": kopia stref unieważnionej uchwały");
   }
   const { act: found } = await pogActs("306101", { fetchImpl: async url => new Response(await readFile(new URL(url))) });
   assert.equal(found.wejscieWZycie, "2026-05-22");
