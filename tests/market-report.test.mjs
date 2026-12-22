@@ -48,6 +48,8 @@ test("zgodność raportu zależy od wyszukania RCN, SIMC, TERC, typu i trybu dan
   assert.ok(matchOffersReport({ ...scope, params: grounds, offers: { ...summary, propertyType: "działka" } }).offers);
   const built = { ...grounds, land_record_mode: "built_land", building_type: "only:mieszkalny" };
   assert.ok(matchOffersReport({ ...scope, params: built, offers: { ...summary, propertyType: "dom" } }).offers);
+  const homes = { ...built, building_type: "only:mieszkalny+gospodarczy+transportuILacznosci+pozostaleNiemieszkalne" };
+  assert.ok(matchOffersReport({ ...scope, params: homes, offers: { ...summary, propertyType: "dom" } }).offers);
   assert.match(matchOffersReport({ ...scope, params: { ...built, building_type: "mieszkalny" } }).reason, /wyłącznie/);
 });
 

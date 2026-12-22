@@ -2,7 +2,7 @@ import { asFiniteNumber, codeLabel, marketKind, planLabel, prepareRcnRecords, ra
 import { rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
-import { homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
+import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
@@ -931,8 +931,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   // Filtry zależne od modułu: Lokale → „Funkcja lokalu”; Grunt niezabudowany → „Sposób użytkowania”;
-  // Grunt zabudowany → „Rodzaj budynku”. Nieużywane filtry są ukrywane i zerowane, żeby stara
-  // wartość nie wpływała po cichu na wyszukiwanie w innym module.
+  // Grunt zabudowany → „Rodzaj budynku”. Nieużywane filtry są ukrywane i wracają do wartości początkowej,
+  // żeby stara wartość nie wpływała po cichu na wyszukiwanie w innym module.
   function setModuleSpecificFilters(module) {
     const show = (id, on) => $(id)?.classList.toggle("hidden-control", !on);
     show("functionWrap", module === "lokale");
@@ -940,7 +940,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     show("planUseWrap", module === "grunt_niezabudowany");
     show("buildingTypeWrap", module === "grunt_zabudowany");
     if (module !== "grunt_niezabudowany") $("land_use").value = $("plan_use").value = "";
-    if (module !== "grunt_zabudowany" && $("building_type")) $("building_type").value = "";
+    if (module !== "grunt_zabudowany") $("building_type").value = HOME_BUILDINGS;
 
     // W obu modułach gruntowych dostępne są tylko prawa do gruntu:
     // własność gruntu i użytkowanie wieczyste. Prawa lokalu/budynku nie pasują
@@ -2284,6 +2284,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     similarMode = false;
     manualFloors.clear();
     $("built_unit").value = "none";
+    $("building_type").value = HOME_BUILDINGS;
     if ($("teryt")) $("teryt").value = "";
     $("right").value = "";
     $("market").value = "";
