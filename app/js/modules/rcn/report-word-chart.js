@@ -1,4 +1,5 @@
-import { packageRelationships, readPart, relationships, relsPath, typesPath, word, writePart } from "./report-word-footer.js";
+import { relationships, word } from "./report-word-footer.js";
+import { addPng, removeWithImages } from "./report-word-images.js";
 
 const EMU = 360_000;
 const WIDTH = 640, HEIGHT = 280, SCALE = 3;
@@ -44,35 +45,17 @@ export function placePriceChart(body, { image, caption }, cfb, archive, window) 
   const paragraphs = Array.from(body.children).filter(node => node.localName === "p");
   const old = paragraphs.find(node => oldCaption.test(node.textContent.trim()));
   const anchor = old ?? paragraphs.find(node => trendParagraph.test(node.textContent.trim()));
-  const rels = readPart(cfb, archive, relsPath, window), types = readPart(cfb, archive, typesPath, window);
-  if (!anchor || !rels || !types) throw new Error("Raport RCN ma nieznany układ wykresu cen.");
+  if (!anchor) throw new Error("Raport RCN ma nieznany układ wykresu cen.");
 
   const id = "rIdCenyWCzasie";
-  const relation = rels.createElementNS(packageRelationships, "Relationship");
-  for (const [key, value] of Object.entries({ Id: id, Type: relationships + "/image", Target: "media/ceny_w_czasie.png" })) relation.setAttribute(key, value);
-  rels.documentElement.append(relation);
   const [picture, text] = pictureNodes(body.ownerDocument, window, id, caption);
   anchor.before(picture, text);
   if (old) {
     const unused = picture.previousElementSibling;
-    const embed = Array.from(unused.getElementsByTagName("*")).find(node => node.localName === "blip")?.getAttributeNS(relationships, "embed");
-    const source = embed && Array.from(rels.documentElement.children).find(node => node.getAttribute("Id") === embed);
-    if (source) {
-      cfb.utils.cfb_del(archive, "/word/" + source.getAttribute("Target"));
-      source.remove();
-      unused.remove();
-    }
-    old.remove();
+    const hasImage = Array.from(unused.getElementsByTagName("*")).some(node => node.localName === "blip");
+    removeWithImages(body, hasImage ? [unused, old] : [old], cfb, archive, window);
   }
-  writePart(cfb, archive, relsPath, rels, window);
-  cfb.utils.cfb_add(archive, "word/media/ceny_w_czasie.png", image);
-  if (!Array.from(types.documentElement.children).some(node => node.getAttribute("Extension")?.toLowerCase() === "png")) {
-    const png = types.createElementNS(types.documentElement.namespaceURI, "Default");
-    png.setAttribute("Extension", "png");
-    png.setAttribute("ContentType", "image/png");
-    types.documentElement.prepend(png);
-    writePart(cfb, archive, typesPath, types, window);
-  }
+  addPng(cfb, archive, window, { id, name: "ceny_w_czasie.png", bytes: image });
 
   let figure = 0;
   for (const node of body.getElementsByTagNameNS(word, "t")) {

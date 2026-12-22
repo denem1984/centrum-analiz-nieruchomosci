@@ -15,6 +15,7 @@ import { loadXlsx } from "../oferty/export.js";
 import { offerCount } from "../oferty/results.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
 import { chartImage } from "./report-word-chart.js";
+import { subjectLocationRequest } from "./report-word-location.js";
 import { priceChartText } from "./report-word-text.js";
 import { groupByPoint, mountPointMenu, pointColors, recordPlace, similarItem } from "./map-points.js";
 import { similarQueue } from "../../location/similar-queue.js";
@@ -2642,6 +2643,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     };
   }
 
+  const postWord = body => fetch("/api/export_current.docx", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
   $("pdfBtn").addEventListener("click", async () => {
     if (exportingWord || signal.aborted) return;
     const analysis = lastAnalysis;
@@ -2670,19 +2677,20 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const details = compact ? undefined : wordReportDetails(analysis, records.length);
       const cfb = (await loadXlsx(root.ownerDocument)).CFB;
       signal.throwIfAborted();
-      let blob;
+      let blob, subject;
       if (compact) {
         blob = demoRcnWord({ records, stats: { price_m2_count: analysis.active.count }, params: reportParams, demo }, cfb, window);
       } else {
-        const res = await fetch("/api/export_current.docx", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ records, params: reportParams }),
-        });
+        const request = subjectLocationRequest(location, reportParams);
+        const [res, scored] = await Promise.all([
+          postWord({ records, params: reportParams }),
+          request && postWord(request.body).then(res => res.ok ? res.blob() : null).catch(() => null),
+        ]);
+        if (scored) subject = { blob: scored, centre: request.centre };
         if (!res.ok) throw new Error(await res.text() || "Błąd raportu Word");
         blob = await res.blob();
       }
-      blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records, { details });
+      blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records, { details, subject });
       signal.throwIfAborted();
       const filename = !includeOffers ? "raport_rcn.docx"
         : offers.scope === "selected" ? "raport_rcn_z_zaznaczonymi_ofertami.docx" : "raport_rcn_z_ofertami.docx";

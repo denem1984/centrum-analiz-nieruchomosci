@@ -551,3 +551,7 @@ Raport Word z Analizy RCN pokazuje ten sam wykres cen co ekran, a zdanie pod nim
 ## D100 — Grunt zabudowany domyślnie pokazuje domy
 
 Filtr „Rodzaj budynku” jest od razu ustawiony na budynki mieszkalne z gospodarczymi i garażami, bez obiektów komercyjnych. Samodzielne garaże zaniżały medianę. Rejestr zapisuje garaże jako „transportu i łączności”, a budynki pomocnicze często jako „pozostałe niemieszkalne”, dlatego filtr dopuszcza oba rodzaje obok budynku mieszkalnego. Wybór „Wszystkie” pozostaje dostępny. Wykres przy wyborze „Wszystkie” używa tej samej definicji domów.
+
+## D101 — Ocena lokalizacji od wybranej nieruchomości
+
+Gdy w Start wybrano działkę lub adres, raport Word podaje ocenę lokalizacji liczoną od tego punktu, a nie od środka transakcji. Przy samej ulicy liczy ją od punktu orientacyjnego i to zaznacza. Centrum wysyła do istniejącej usługi drugie, małe zapytanie z samym punktem i trzema fikcyjnymi transakcjami bez położenia, równocześnie z głównym raportem. Z odpowiedzi bierze tylko pasek, opis, tabelę punktów i zdanie podsumowania. Gdy ocena nie przyjdzie, zostaje dotychczasowa. Usługa `rcn-web-app` pozostaje bez zmian.

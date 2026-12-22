@@ -3,6 +3,7 @@ import { appendOfferAnalysis } from "./report-word-offers.js";
 import { addOffersSection } from "./report-word-footer.js";
 import { appendRcnMapLegend } from "./report-word-map-legend.js";
 import { placePriceChart } from "./report-word-chart.js";
+import { placeSubjectLocation, readSubjectLocation } from "./report-word-location.js";
 import { updateReportText } from "./report-word-text.js";
 import { qualificationFacts } from "./rates.js";
 import { rateLabel } from "./records.js";
@@ -140,16 +141,28 @@ function appendQualification(xml, body, analysis) {
   else body.prepend(header, table);
 }
 
-export async function prepareRcnWord(base, offers, rcn, cfb, window, records, { analysis, details } = {}) {
-  const archive = cfb.read(new Uint8Array(await base.arrayBuffer()), { type: "array" });
+async function openWord(blob, cfb, window) {
+  const archive = cfb.read(new Uint8Array(await blob.arrayBuffer()), { type: "array" });
   const part = cfb.find(archive, "/" + documentPath);
   if (!part?.content) throw new Error("Raport RCN nie zawiera dokumentu Word.");
-  const { xml, body } = readDocument(new TextDecoder("utf-8", { fatal: true }).decode(part.content), window);
+  return { archive, part, ...readDocument(new TextDecoder("utf-8", { fatal: true }).decode(part.content), window) };
+}
+
+// Bez oceny dla samej nieruchomości raport zostaje przy ocenie od środka transakcji.
+async function subjectLocation({ blob, centre }, body, archive, cfb, window) {
+  const source = await openWord(blob, cfb, window).catch(() => null);
+  const score = source && readSubjectLocation(source.body, cfb, source.archive, window);
+  return score && placeSubjectLocation(body, score, cfb, archive, window) ? { centre, summary: score.summary } : undefined;
+}
+
+export async function prepareRcnWord(base, offers, rcn, cfb, window, records, { analysis, details, subject } = {}) {
+  const { archive, part, xml, body } = await openWord(base, cfb, window);
   const updated = updateLevelLabels(body);
   const noticesRemoved = omitWordTemplateNotices(body);
   if (details) {
+    const location = subject && await subjectLocation(subject, body, archive, cfb, window);
     placePriceChart(body, details.chart, cfb, archive, window);
-    updateReportText(body, details);
+    updateReportText(body, { ...details, location });
   }
   const legendAdded = details?.unit !== "none" && appendRcnMapLegend(body, records, cfb, archive, window);
   if (analysis) appendQualification(xml, body, analysis);
