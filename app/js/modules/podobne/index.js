@@ -8,6 +8,9 @@ import { demoFields, demoSimilarFetch } from "./demo.js";
 import { createSimilarMap, distanceLabel } from "./map.js";
 import { propertyView, similarView } from "./view.js";
 import { similarQueue } from "../../location/similar-queue.js";
+import { createStartClient } from "../../location/start-client.js";
+import { loadXlsx } from "../oferty/export.js";
+import { amronTitle, locateAmron, parseAmron } from "./amron.js";
 
 const overlays = ["lines", "labels", "price", "date"];
 const unitPrompt = { county: "Wybierz powiat", commune: "Wybierz gminę", region: "Wybierz obręb" };
@@ -285,17 +288,80 @@ function mountSimilar(container, context) {
   const isBlank = ({ location, request, field }) => !location && !request
     && !["address", "number", "price", "date"].some(name => field(name).value.trim());
 
+  function fillEditor({ title, price, date }) {
+    const editor = editors.slice(1).find(isBlank) ?? makeEditor(false);
+    editor.field("address").value = title;
+    editor.field("price").value = price;
+    editor.field("date").value = date;
+    return editor;
+  }
+
   function receive() {
     const items = similarQueue.take();
     for (const { key, point, title, detail, price, date } of items) {
-      const editor = editors.slice(1).find(isBlank) ?? makeEditor(false);
+      const editor = fillEditor({ title, price, date });
       editor.queueKey = key;
-      editor.field("address").value = title;
-      editor.field("price").value = price;
-      editor.field("date").value = date;
       chooseLocation(editor, { point, title, detail }, false);
     }
     if (items.length) fit();
+  }
+
+  let addressClient;
+  async function loadAmron(file) {
+    const status = message => { part("amronStatus").textContent = message; };
+    const controls = ["amronType", "amronLoad"].map(part);
+    controls.forEach(control => { control.disabled = true; });
+    status("Wczytywanie…");
+    try {
+      const [xlsx, data] = await Promise.all([loadXlsx(document), file.arrayBuffer()]);
+      const known = new Set(editors.map(({ amronKey }) => amronKey));
+      const rows = parseAmron(xlsx, data, part("amronType").value).filter(({ key }) => !known.has(key));
+      if (lifetime.signal.aborted) return;
+      addressClient ??= createStartClient({
+        signal: lifetime.signal, project: () => loadPlanningProjection(document, window, { inverse: true }),
+      });
+      const waiting = rows.map(row => {
+        const editor = fillEditor({ ...row, title: amronTitle(row) });
+        editor.amronKey = row.key;
+        editor.request = new AbortController();
+        setStatus(editor, "Ustalanie położenia…");
+        return { row, editor, request: editor.request };
+      });
+      for (const key of overlays) part(key).checked = true;
+      let done = 0, missing = 0;
+      // Po cztery adresy naraz, aby nie obciążać usługi.
+      const worker = async () => {
+        for (let next = waiting.shift(); next; next = waiting.shift()) {
+          const { row, editor, request } = next;
+          try {
+            const location = await locateAmron(addressClient, row, request.signal);
+            if (lifetime.signal.aborted) return;
+            if (editor.request === request) {
+              editor.request = null;
+              editor.field("address").value = location.title;
+              chooseLocation(editor, location, false);
+            }
+          } catch (error) {
+            if (lifetime.signal.aborted) return;
+            if (editor.request === request) {
+              editor.request = null;
+              missing += 1;
+              setStatus(editor, error.name === "TimeoutError" ? "Usługa nie odpowiedziała. Kliknij „Lokalizuj”." : error.message, true);
+            }
+          }
+          status("Położenie: " + (done += 1) + " z " + rows.length);
+        }
+      };
+      await Promise.all(Array.from({ length: 4 }, worker));
+      if (lifetime.signal.aborted) return;
+      draw();
+      fit();
+      status(rows.length ? "Wczytano: " + rows.length + (missing ? " · bez położenia: " + missing : "") : "Te nieruchomości są już na liście.");
+    } catch (error) {
+      if (!lifetime.signal.aborted) status(error.message);
+    } finally {
+      controls.forEach(control => { control.disabled = false; });
+    }
   }
 
   const subjectEditor = makeEditor(true);
@@ -316,6 +382,14 @@ function mountSimilar(container, context) {
     const editor = makeEditor(false);
     draw();
     focusEditor(editor.id);
+  });
+  part("amron").hidden = demo;
+  part("amronType").addEventListener("change", () => { part("amronLoad").disabled = !part("amronType").value; });
+  part("amronLoad").addEventListener("click", () => part("amronFile").click());
+  part("amronFile").addEventListener("change", () => {
+    const [file] = part("amronFile").files;
+    if (file) void loadAmron(file);
+    part("amronFile").value = "";
   });
   for (const key of overlays) part(key).addEventListener("change", draw);
   part("fit").addEventListener("click", fit);

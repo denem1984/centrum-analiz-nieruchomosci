@@ -24,6 +24,20 @@ export const similarView = `
       <section aria-labelledby="similar-properties">
         <div class="similar-section-heading"><h3 id="similar-properties" class="dashboard-section-title">${iconMarkup("podobne")} Nieruchomości porównawcze</h3>
           <button type="button" class="dashboard-action" data-part="add">${iconMarkup("add")} Dodaj nieruchomość</button></div>
+        <div class="similar-amron" data-part="amron">
+          <label>Wczytaj z AMRON
+            <select data-part="amronType">
+              <option value="">wybierz typ nieruchomości</option>
+              <option value="LM">Lokal mieszkalny (LM)</option>
+              <option value="LNM">Lokal niemieszkalny (LNM)</option>
+              <option value="NK">Nieruchomość komercyjna (NK)</option>
+              <option value="GNZ">Grunt niezabudowany (GNZ)</option>
+            </select>
+          </label>
+          <input type="file" data-part="amronFile" accept=".xlsx,.xls" aria-label="Plik Excel z AMRON" hidden>
+          <button type="button" class="dashboard-action" data-part="amronLoad" disabled>${iconMarkup("download")} Wybierz plik</button>
+          <p class="similar-status" data-part="amronStatus" role="status"></p>
+        </div>
         <div data-part="comparisons"></div>
       </section>
     </aside>
