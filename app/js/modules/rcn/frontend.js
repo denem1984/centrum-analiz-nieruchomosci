@@ -1,7 +1,8 @@
-import { asFiniteNumber, codeLabel, marketKind, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows } from "./records.js";
+import { asFiniteNumber, codeLabel, marketKind, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows } from "./records.js";
 import { rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
+import { homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
@@ -133,8 +134,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("function").value = "";
       setModuleSpecificFilters(built ? "grunt_zabudowany" : "grunt_niezabudowany");
       $("streetsPanel")?.classList.add("hidden");
-      $("outliersWrap")?.classList.toggle("hidden", !built);
-      if (built) $("exclude_outliers").checked = true;
+      $("outliersWrap")?.classList.remove("hidden");
+      $("exclude_outliers").checked = true;
       $("cityFieldWrap")?.classList.add("hidden");
       $("gminaPickerWrap")?.classList.remove("hidden");
       if ($("gminaModeWrap")) $("gminaModeWrap").classList.remove("hidden");
@@ -160,7 +161,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     renderRows([]);
     renderMap([]);
     renderStreets([]);
-    renderCharts([], {});
+    renderCharts([]);
     $("stats").innerHTML = "";
 
     const moduleLabel = module === "lokale" ? "Lokale" : (module === "grunt_zabudowany" ? "Grunt zabudowany" : "Grunt niezabudowany");
@@ -274,7 +275,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
     $("builtUnitStatus").textContent = subject.multiStorey ? "Przy kilku kondygnacjach wybierz przelicznik × 0,8."
       : subject.area ? "Powierzchnia porównawcza: " + fmtNum(subject.area) + " m²" : "";
-    $("priceChartPanel").classList.toggle("hidden", priceOnly());
     $("rateDetails").classList.toggle("hidden", priceOnly());
   }
 
@@ -310,7 +310,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const built = module === "grunt_zabudowany";
     const unbuilt = module === "grunt_niezabudowany";
     const setText = (id, value) => { const element = $(id); if (element) element.textContent = value; };
-    setText("priceChartTitle", unbuilt ? "Dynamika cen gruntu za m² w czasie" : "Dynamika cen/m² w czasie");
     setText("histChartTitle", unbuilt ? "Histogram ceny gruntu za m²" : "Histogram ceny/m²");
     setText("transactionsTitle", built ? "Transakcje grunt + budynki" : "Transakcje");
     setText("subjectAreaFieldLabel", built ? "Powierzchnia gruntu m²" : (unbuilt ? "Powierzchnia działki m²" : "Powierzchnia m²"));
@@ -936,8 +935,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const show = (id, on) => $(id)?.classList.toggle("hidden-control", !on);
     show("functionWrap", module === "lokale");
     show("landUseWrap", module === "grunt_niezabudowany");
+    show("planUseWrap", module === "grunt_niezabudowany");
     show("buildingTypeWrap", module === "grunt_zabudowany");
-    if (module !== "grunt_niezabudowany" && $("land_use")) $("land_use").value = "";
+    if (module !== "grunt_niezabudowany") $("land_use").value = $("plan_use").value = "";
     if (module !== "grunt_zabudowany" && $("building_type")) $("building_type").value = "";
 
     // W obu modułach gruntowych dostępne są tylko prawa do gruntu:
@@ -972,7 +972,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     // Filtry modułów gruntowych wysyłamy tylko w ich module.
     const landMode = $("land_record_mode")?.value || "";
     if ($("layer")?.value === "dzialki") {
+      p.set("act_mode", "true"); // jeden akt to jedna pozycja
       if (landMode === "unbuilt_land" && $("land_use")?.value) p.set("land_use", $("land_use").value);
+      if (landMode === "unbuilt_land" && $("plan_use")?.value) p.set("plan_use", $("plan_use").value);
       if (landMode === "built_land" && $("building_type")?.value) p.set("building_type", $("building_type").value);
     }
     // Pow./Cena od-do to pola współdzielone z modułem Grunty — dla Lokali są ukryte
@@ -1089,13 +1091,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const secondAvg = second.reduce((a,b)=>a+b,0) / second.length;
       trend = { first_avg_price_m2: firstAvg, second_avg_price_m2: secondAvg, percent: ((secondAvg-firstAvg)/firstAvg)*100, first_from: dated[0].date, first_to: dated[half-1].date, second_from: dated[half].date, second_to: dated[dated.length-1].date, first_count: first.length, second_count: second.length };
     }
-    const monthlyMap = new Map();
-    dated.forEach(r => {
-      const m = r.date.slice(0,7);
-      if (!monthlyMap.has(m)) monthlyMap.set(m, []);
-      monthlyMap.get(m).push(r.price_m2);
-    });
-    const monthly_series = [...monthlyMap.entries()].sort().map(([month, vals]) => ({ month, ...forGroup(vals) }));
     const marketCounts = { pierwotny: 0, wtorny: 0, other: 0 };
     records.forEach(r => {
       marketCounts[marketKind(r.market)]++;
@@ -1147,7 +1142,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       subject_diff_to_avg_transaction: subjectDiffToEstimated,
       subject_diff_to_avg_transaction_pct: subjectDiffToEstimatedPct,
       trend,
-      monthly_series,
       market_distribution,
     };
   }
@@ -1247,7 +1241,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const candidates = activeCandidateRecords();
     const mode = activeModuleFromInputs();
     const visibleRecords = reviewRcnRows(candidates, mode);
-    if (builtUnit() && $("exclude_outliers").checked) {
+    if ($("layer").value === "dzialki" && $("exclude_outliers").checked) {
       excludeExtremes(visibleRecords, priceOnly() ? row => asFiniteNumber(row.price) : row => row.comparable_rate);
     }
     lastAnalysis = selectRcnRates(visibleRecords.filter(row => !excludedTransactionKeys.has(recordKey(row))),
@@ -1264,7 +1258,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     renderMap(showResultsWithoutRates ? lastAnalysis.rows : lastRecords,
       analysisCenter || selectedPlace || getCenter(visibleRecords.length ? visibleRecords : baseRecords),
       showResultsWithoutRates, keepView);
-    renderCharts(lastRecords, stats);
+    renderCharts(lastRecords);
     const d = lastDiagnostics || {};
     const isParquetSource = d.source_mode === "local_parquet" || d.source_mode === "r2_parquet";
     const sourceLabel = d.source_label || (isParquetSource ? "Rejestr Cen Nieruchomości – geoportal.gov.pl" : "WFS Geoportalu");
@@ -1303,7 +1297,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const areas = usable.map(r => asFiniteNumber(r.area)).filter(v => v > 0);
     const mean = values => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
     const { min, max } = rateExtrema(prices);
-    return { count: records.length, price_m2_count: records.length, price_only: true, streets: [], monthly_series: [],
+    return { count: records.length, price_m2_count: records.length, price_only: true, streets: [],
       median_transaction_value: medianOf(prices), avg_transaction_value: mean(prices),
       min_transaction_value: min, max_transaction_value: max, avg_area: mean(areas) };
   }
@@ -1347,7 +1341,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       ];
     } else {
       items = [
-        [isDzialki ? "Liczba pozycji (działki)" : "Liczba transakcji", s.count, "key"],
+        ["Liczba transakcji", s.count, "key"],
         ["Min powierzchnia", fmtArea(s.min_area)],
         ["Max powierzchnia", fmtArea(s.max_area)],
         isDzialki ? ["Średnia powierzchnia", fmtArea(s.avg_area)] : ["Średnia powierzchnia", fmtArea(s.avg_area), "key"],
@@ -1397,6 +1391,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     { key: "price", type: "number", label: "Cena z RCN (PLN)" },
     { key: "area", type: "number", label: "Pow. gruntu m²" },
     { key: "price_m2", type: "number", label: "Cena/m² gruntu" },
+    { key: "parcel_count", type: "number", label: "Działki" },
+    { key: "plan_use", type: "text", label: "Przeznaczenie w planie" },
     { key: "rate_note", type: "text", label: "Uwagi" },
     { key: "address", type: "text", label: "Adres / ID działki" },
     { key: "city", type: "text", label: "Miejscowość" },
@@ -1462,6 +1458,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (key === "building_price_m2" || key === "price_m2") return fmtMoney(unitPriceValue(r));
     if (key === "building_count" || key === "parcel_count") return escapeHtml(r[key] ?? "—");
     if (key === "building_types") return escapeHtml(r.building_types || "—");
+    if (key === "plan_use") return escapeHtml(planLabel(r.plan_use) || "—");
     if (key === "price") return fmtMoney(r[key]);
     if (key === "similarity_score") return r[key] != null ? fmtNum(r[key], 1) + "%" : "—";
     if (key === "address" && isValidPolandPoint(r.lat, r.lon)) {
@@ -1589,6 +1586,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       ["Nr lokalu", r.unit_number],
       ["Kondygnacja", r.floor],
       [land ? "Pow. gruntu" : "Pow. użytkowa", asFiniteNumber(r.area) == null ? "" : fmtNum(r.area) + " m²"],
+      ["Działki", land && r.parcel_count > 1 ? r.parcel_count : ""],
+      ["Przeznaczenie", planLabel(r.plan_use)],
       ["Cena", fmtMoney(r.price)],
       ["Cena/m²", value == null ? "" : fmtMoney(value)],
       ["Rynek", codeLabel(r.market)],
@@ -1755,9 +1754,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         ? "Transakcje: <b>" + group.length + "</b>" + (rates.length ? (onlyPrices ? "<br>Cena: <b>" : "<br>Cena/m²: <b>") + fmtMoney(range.min) + (range.max > range.min ? " – " + fmtMoney(range.max) : "") + "</b>" : "")
         : recordDetails(r));
       const color = many ? "#334155" : priceColor(r.price_m2, min, max);
-      const shapes = group.filter(item => item.geometry?.type === "Polygon" && item.geometry.coordinates?.length);
+      const shapes = group.filter(item => /Polygon$/.test(item.geometry?.type) && item.geometry.coordinates?.length);
       for (const item of many ? shapes.slice(0, 1) : shapes) {
-        const latlngs = item.geometry.coordinates.map(ring => ring.map(pt => [pt[1], pt[0]]));
+        const { type, coordinates } = item.geometry;
+        const latlngs = (type === "Polygon" ? [coordinates] : coordinates).map(rings => rings.map(ring => ring.map(pt => [pt[1], pt[0]])));
         bindPoint(L.polygon(latlngs, { color, fillColor: color, fillOpacity: many ? 0.12 : 0.28, weight: 2 }).addTo(markersLayer), group, html);
       }
       if (many) {
@@ -1804,56 +1804,26 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     scheduleVisualRefresh();
   }
 
-  function fillMissingMonths(series) {
-    if (!series.length) return series;
-    const monthIndex = (date) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5)) - 1;
-    const known = new Map(series.map((period) => [monthIndex(period.month), period]));
-    const first = monthIndex(series[0].month);
-    const last = monthIndex(series.at(-1).month);
-    return Array.from({ length: last - first + 1 }, (_, index) => {
-      const month = first + index;
-      const label = Math.floor(month / 12) + "-" + String((month % 12) + 1).padStart(2, "0");
-      return known.get(month) ?? { month: label, count: 0, avg_price_m2: null, median_price_m2: null };
+  function renderPriceChart(records) {
+    const onlyPrices = priceOnly(), built = isBuiltLandModule(), land = $("layer").value === "dzialki";
+    const counted = records.filter(record => record.rate_class !== "excluded");
+    // Bez wybranego rodzaju budynku garaże zniekształcałyby ceny domów.
+    const homes = built && !new URLSearchParams(resultQuery).get("building_type") ? homesOnly(counted) : null;
+    const range = new URLSearchParams(renderedQuery);
+    const series = priceSeries(homes ?? counted, {
+      value: onlyPrices ? record => asFiniteNumber(record.price) : unitPriceValue,
+      land, dateFrom: range.get("date_from") ?? "", dateTo: range.get("date_to") ?? "",
     });
+    $("priceChartTitle").textContent = (onlyPrices ? "Mediana ceny transakcji w czasie" : land && !built ? "Dynamika cen gruntu za m² w czasie" : "Dynamika cen/m² w czasie")
+      + (homes ? " — budynki mieszkalne" : "");
+    if (priceChart) priceChart.destroy();
+    priceChart = new Chart($("priceChart"), priceChartConfig(series, {
+      money: fmtMoney, number: value => fmtNum(value, 0), unit: onlyPrices ? "zł" : "zł/m²", average: !onlyPrices,
+    }));
   }
 
-  function renderCharts(records, stats) {
-    const monthly = fillMissingMonths(stats.monthly_series ?? []);
-    const labels = monthly.map(r => r.month);
-    const avgValues = monthly.map(r => asFiniteNumber(r.avg_price_m2));
-    const medValues = monthly.map(r => asFiniteNumber(r.median_price_m2));
-    if (priceChart) priceChart.destroy();
-
-    const priceCanvas = $("priceChart");
-    const emptyTrend = !labels.length || (!avgValues.some(v => v != null) && !medValues.some(v => v != null));
-    priceChart = new Chart(priceCanvas, {
-      type: "line",
-      data: {
-        labels: labels.length ? labels : ["brak danych"],
-        datasets: [
-          { label: "Średnia", data: avgValues.length ? avgValues : [null], tension: 0.25, pointRadius: 2, borderColor: "#1557ff", backgroundColor: "#1557ff" },
-          { label: "Mediana", data: medValues.length ? medValues : [null], tension: 0.25, pointRadius: 2, borderColor: "#f58220", backgroundColor: "#f58220" }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          tooltip: { callbacks: {
-            label: (ctx) => `${ctx.dataset.label}: ${fmtMoney(ctx.raw)}`,
-            footer: (items) => {
-              const month = monthly[items[0]?.dataIndex];
-              return ["Liczba pozycji w miesiącu: " + (month?.count ?? 0), month?.notice].filter(Boolean);
-            },
-          } },
-          title: { display: emptyTrend, text: "Brak danych do wykresu dynamiki" }
-        },
-        scales: {
-          x: { ticks: { maxTicksLimit: 8, maxRotation: 0 }, grid: { display: false } },
-          y: { title: { display: true, text: "zł/m²" }, ticks: { callback: (v) => fmtNum(v, 0) }, beginAtZero: false }
-        }
-      }
-    });
+  function renderCharts(records) {
+    renderPriceChart(records);
 
     const nums = records.map(unitPriceValue).filter(v => v != null).map(Math.round);
     const buckets = [];
@@ -2723,7 +2693,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   // Zwykłe filtry i zakres czasu nie odświeżają już automatycznie pełnego wyniku.
   // Automatyczne odświeżanie zostaje wyłącznie dla zmian obszaru na mapie.
-  ["street", "market", "right", "function", "land_use", "building_type", "land_record_mode", "exclude_outliers", "subject_area", "subject_value", "price_m2_min", "price_m2_max", "area_tolerance", "w_area", "w_location", "w_market"].forEach(id => {
+  ["street", "market", "right", "function", "land_use", "plan_use", "building_type", "land_record_mode", "exclude_outliers", "subject_area", "subject_value", "price_m2_min", "price_m2_max", "area_tolerance", "w_area", "w_location", "w_market"].forEach(id => {
     const el = $(id);
     if (!el) return;
     const markChanged = () => {

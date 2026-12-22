@@ -49,11 +49,23 @@ const CODE_LABELS = Object.freeze({
   nieruchomoscBudynkowa: "budynek", handlowoUslugowa: "handlowo-usługowa", garaz: "garaż",
   gruntyRolne: "grunty rolne", gruntyLesne: "grunty leśne", terenyKomunikacyjne: "tereny komunikacyjne",
   gruntyZabudowaneIZurbanizowane: "grunty zabudowane i zurbanizowane", sprzedaz: "sprzedaż", wolnyRynek: "wolny rynek",
+  budownictwoMieszkanioweJednorodzinne: "mieszkaniowe jednorodzinne", budownictwoMieszkanioweWielorodzinne: "mieszkaniowe wielorodzinne",
+  terenZabudowyUslugowej: "usługi", terenObiektowProdukcyjnychSkladowIMagazynow: "produkcja, składy, magazyny",
+  terenDrogWewnetrznych: "drogi wewnętrzne", terenDrogPublicznych: "drogi publiczne", terenRolniczy: "rolnicze", las: "las",
+  terenZieleniUrzadzonej: "zieleń urządzona", terenSportuIRekreacji: "sport i rekreacja",
+  terenZabudowyZagrodowejGospodarstwRolnych: "zabudowa zagrodowa", terenInfrastrukturyTechnicznej: "infrastruktura techniczna",
+  terenWodPowierzchniowychSrodladowych: "wody", terenOgrodowDzialkowych: "ogrody działkowe",
+  terenZieleniObjetyFormaOchronyPrzyrody: "zieleń chroniona", decyzjaWarunkiZabudowy: "warunki zabudowy",
+  brakMPZPLubWZ: "brak planu i warunków", innyNiewymieniony: "inne",
 });
 
 // Kody źródła zamieniane na zwykłe nazwy tylko do wyświetlania.
 export function codeLabel(value) {
   return Object.hasOwn(CODE_LABELS, value) ? CODE_LABELS[value] : value ?? "";
+}
+
+export function planLabel(value) {
+  return [...new Set(String(value ?? "").split(";").map(code => codeLabel(code.trim())).filter(Boolean))].join(", ");
 }
 
 export function marketKind(value) {
@@ -64,6 +76,12 @@ export function asFiniteNumber(value) {
   if (typeof value !== "number" && !(typeof value === "string" && value.trim())) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
+}
+
+// Ceny rosną, więc próg skrajnych cen liczy się osobno dla roku. Rok z małą liczbą transakcji korzysta z całego zbioru.
+export function yearGroups(records, minimum = 30) {
+  const years = Map.groupBy(records, ({ date }) => String(date ?? "").slice(0, 4));
+  return [...years.values()].map(members => ({ members, base: members.length >= minimum ? members : records }));
 }
 
 export function recordKey(record) {

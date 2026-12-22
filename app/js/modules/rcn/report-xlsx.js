@@ -19,7 +19,7 @@ export function rcnWorkbook(xlsx, analysis, streets, filters = []) {
     xlsx.utils.book_append_sheet(book, data, name);
   }
 
-  const widths = [12, 38, 21, 20, 25, 25, 25, 34, 65, 16, 20, 14, 14, 25, 25, 24, 12, 12, 16, 16, 16, 15, 23, 16, 22];
+  const widths = [12, 38, 21, 20, 25, 25, 25, 34, 65, 16, 20, 14, 14, 25, 25, 24, 12, 12, 16, 16, 16, 15, 23, 16, 22, 30];
   const formats = { 2: currency, 3: decimal, 4: currency, 5: decimal, 6: currency };
   sheet("Transakcje", RCN_TRANSACTION_HEADERS, rcnTransactionRows(analysis, true), widths, formats);
   sheet("Statystyki", ["Miara", "Wartość"], qualificationFacts(analysis), [48, 77]);

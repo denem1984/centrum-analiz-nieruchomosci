@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { excludeExtremes } from "../app/js/modules/rcn/built-unit.js";
+import { withoutOutliers } from "../app/js/modules/rcn/collect.js";
+import { homesOnly, priceChartConfig, priceSeries } from "../app/js/modules/rcn/price-chart.js";
+import { selectRcnRates } from "../app/js/modules/rcn/rates.js";
+import { planLabel, prepareRcnRecords, reviewRcnRows } from "../app/js/modules/rcn/records.js";
+
+const month = (index) => (2021 + Math.floor(index / 12)) + "-" + String(index % 12 + 1).padStart(2, "0");
+const many = (months, perMonth, make = () => ({})) => Array.from({ length: months }, (_, m) =>
+  Array.from({ length: perMonth }, (_, i) => ({ date: month(m) + "-10", market: "wtorny", rate: 5000 + m * 100 + i, ...make(m, i) }))).flat();
+const value = record => record.rate;
+const texts = { money: v => v + " zł", number: String, unit: "zł/m²" };
+
+test("rynek pierwotny i wtórny mają osobne linie, a liczba transakcji obejmuje oba", () => {
+  const rows = many(12, 10, (m, i) => i < 5 ? {} : { market: "pierwotny", rate: 9000 });
+  const series = priceSeries(rows, { value });
+  assert.equal(series.unit, "month");
+  assert.deepEqual(series.lines.map(line => [line.label, line.values[0]]), [["Rynek wtórny", 5002], ["Rynek pierwotny", 9000]]);
+  assert.deepEqual(series.counts, Array(12).fill(10));
+  assert.deepEqual(priceSeries(many(12, 10), { value }).lines.map(({ label }) => label), ["Średnia", "Mediana"]);
+});
+
+test("przy małej liczbie transakcji okres jest dłuższy", () => {
+  assert.equal(priceSeries(many(48, 1), { value }).unit, "year");
+  assert.equal(priceSeries(many(48, 2), { value }).unit, "quarter");
+  assert.deepEqual(priceSeries(many(24, 4), { value, land: true }).labels.slice(0, 2), ["I kw. 2021", "II kw. 2021"]);
+  assert.equal(priceSeries(many(12, 1), { value, land: true }).unit, "quarter");
+  assert.deepEqual(priceSeries([], { value }).labels, []);
+});
+
+test("okres bez transakcji zostaje przerwą, a nie zerem", () => {
+  const rows = many(12, 6).filter(row => !row.date.startsWith("2021-05"));
+  const series = priceSeries(rows, { value });
+  assert.equal(series.labels[4], "2021-05");
+  assert.equal(series.counts[4], 0);
+  assert.equal(series.lines[0].values[4], null);
+});
+
+test("niepełny pierwszy i ostatni okres są przerywane", () => {
+  const rows = many(12, 6);
+  const partial = range => { const list = priceSeries(rows, { value, ...range }).partial; return [list[0], list[5], list.at(-1)]; };
+  assert.deepEqual(partial({}), [false, false, true]);
+  assert.deepEqual(partial({ dateTo: "2021-12-20" }), [false, false, true]);
+  assert.deepEqual(partial({ dateFrom: "2021-01-01", dateTo: "2021-12-31" }), [false, false, false]);
+  assert.deepEqual(partial({ dateFrom: "2021-01-08", dateTo: "2021-12-31" }), [true, false, false]);
+  assert.deepEqual(partial({ dateFrom: "2020-06-15", dateTo: "2021-12-31" }), [false, false, false]);
+  const { borderDash } = priceChartConfig(priceSeries(rows, { value }), texts).data.datasets[0].segment;
+  assert.equal(borderDash({ p0DataIndex: 9, p1DataIndex: 10 }), undefined);
+  assert.ok(borderDash({ p0DataIndex: 10, p1DataIndex: 11 }));
+});
+
+test("ceny i liczba transakcji mają osobne pola wykresu", () => {
+  const { data, options } = priceChartConfig(priceSeries(many(12, 6), { value }), { ...texts, average: false });
+  assert.deepEqual(data.datasets.map(({ label, yAxisID }) => [label, yAxisID]), [["Mediana", "y"], ["Liczba transakcji", "n"]]);
+  assert.equal(options.scales.y.stack, options.scales.n.stack);
+  assert.equal(priceChartConfig(priceSeries([], { value }), texts).options.plugins.title.display, true);
+});
+
+test("wykres domów pomija akty na same garaże i lokale użytkowe", () => {
+  const act = (...codes) => ({ building_type_codes: codes });
+  const homes = [act("mieszkalny"), act("mieszkalny", "transportuILacznosci"), act("gospodarczy", "mieszkalny")];
+  assert.deepEqual(homesOnly([...homes, act("transportuILacznosci"), act("mieszkalny", "handlowoUslugowy"), {}]), homes);
+  assert.equal(homesOnly([act("mieszkalny"), act("biurowy")]), null);
+});
+
+test("wzrost cen nie usuwa transakcji z nowszych lat", () => {
+  const year = (name, base) => Array.from({ length: 40 }, (_, i) => ({ date: name + "-05-01", price_m2: base + i }));
+  const rows = [...year("2021", 5000), ...year("2022", 5000), ...year("2023", 5000), ...year("2026", 9000), { date: "2026-06-01", price_m2: 30_000 }];
+  assert.equal(withoutOutliers(rows).length, 160);
+  const land = [...year("2021", 100), ...year("2026", 900)].map(row => ({ ...row, rate_class: "confirmed", comparable_rate: row.price_m2 }));
+  land.push({ date: "2026-01-01", rate_class: "confirmed", comparable_rate: 100_000 });
+  assert.equal(excludeExtremes(land, row => row.comparable_rate).filter(row => row.rate_class === "excluded").length, 1);
+});
+
+test("akt z kilkoma działkami daje jedną stawkę z całej powierzchni", () => {
+  const act = {
+    transaction_id: "akt-1", local_id: "999901_1.0001.1, 999901_1.0001.2", date: "2026-01-05", price: 100_000, area: 1000, area_unit: "geometria_m2",
+    ownership_share: "1/1", parcel_count: 2, plan_use: "budownictwoMieszkanioweJednorodzinne;terenDrogWewnetrznych",
+    act_rate_status: "confirmed", act_rate_reason: "", act_price_total_pln: 100_000, act_price_scope: "homogeneous", act_has_mixed_components: false,
+    act_components_complete: true, transaction_scope_complete: true, act_parcels_count: 2, act_parcels_area_total_m2: 1000,
+    act_premises_count: 0, act_buildings_count: 0, act_rate_price_pln: 100_000, act_rate_area_m2: 1000, unit_price_basis: "act_price_over_parcels",
+  };
+  const analysis = selectRcnRates(reviewRcnRows(prepareRcnRecords([act], "grunt_niezabudowany"), "grunt_niezabudowany"));
+  assert.deepEqual(analysis.records.map(row => [row.comparable_rate, row.area]), [[100, 1000]]);
+  assert.equal(planLabel(act.plan_use), "mieszkaniowe jednorodzinne, drogi wewnętrzne");
+});
