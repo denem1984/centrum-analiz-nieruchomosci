@@ -1,8 +1,6 @@
-// Uchwały o planach ogólnych: wykaz przygotowany z dzienników wojewódzkich i Rejestru Urbanistycznego,
-// a dla planów spoza wykazu dokumenty podane przez sam Rejestr.
+// Uchwała o planie ogólnym, jej daty i rozstrzygnięcie o nieważności z dokumentów Rejestru Urbanistycznego.
 import { planningRequest, POG_RU_WFS } from "./planning-services.js";
 
-const ACTS = new URL("../../../data/pog/", import.meta.url);
 const DATE = /^\d{4}-\d\d-\d\d$/;
 
 export function polishToday() {
@@ -13,43 +11,11 @@ export function polishToday() {
   return [get("year"), get("month"), get("day")].join("-");
 }
 
-export const cancelledText = ({ tytul, zakres, opis }) => "stwierdzono nieważność uchwały o planie ogólnym "
-  + (zakres === "całość" ? "w całości" : zakres === "część" ? opis ? "w części (" + opis + ")" : "w części – zakres sprawdź w dokumencie" : "– zakres sprawdź w dokumencie") + ": " + tytul;
-
-const files = new Map();
-function actsFile(region, fetchImpl) {
-  // Plik jest wspólny dla województwa, więc przerwanie jednego zapytania nie może przerwać pozostałych.
-  if (fetchImpl !== globalThis.fetch) return planningRequest(new URL("uchwaly-" + region + ".json", ACTS).href, { fetchImpl });
-  if (!files.has(region)) {
-    const job = planningRequest(new URL("uchwaly-" + region + ".json", ACTS).href);
-    files.set(region, job);
-    job.catch(() => files.delete(region));
-  }
-  return files.get(region);
-}
-
-// Zwraca { act, igeomap, zones }: act to null, gdy wykaz nie zna uchwały. Nie oznacza to, że gmina nie ma planu.
-// zones oznacza, że aplikacja ma kopię stref z GML ogłoszonego razem z tą uchwałą.
-export async function pogActs(teryt, { signal, fetchImpl = globalThis.fetch } = {}) {
-  if (!/^\d{6}$/.test(teryt ?? "")) return { act: null, igeomap: false, zones: false };
-  const data = await actsFile(teryt.slice(0, 2), fetchImpl);
-  signal?.throwIfAborted();
-  const row = data?.gminy?.[teryt];
-  const act = row?.nr ? {
-    tytul: row.t, nrUchwaly: row.nr, dataUchwaly: row.d, dataPublikacji: row.p, wejscieWZycie: row.w,
-    uwagaDaty: row.uw, legalUrl: row.l, uniewaznienie: row.un ? { tytul: row.un.t, data: row.un.d, legalUrl: row.un.l, zakres: row.un.z,
-      ...(row.un.o ? { opis: row.un.o, teryt } : {}) } : undefined,
-  } : null;
-  return { act, igeomap: Boolean(row?.g), zones: Boolean(row?.s) };
-}
-
-export const noZoneText = act => isCancelled(act) && act.uniewaznienie.zakres === "całość"
-  ? "Strefy nie podano, bo unieważniono całą uchwałę." : null;
+export const cancelledText = ({ tytul, zakres }) => "stwierdzono nieważność uchwały o planie ogólnym "
+  + (zakres === "całość" ? "w całości" : zakres === "część" ? "w części – zakres sprawdź w dokumencie" : "– zakres sprawdź w dokumencie") + ": " + tytul;
 
 // Nieważność samej części uchwały nie usuwa planu w pozostałym zakresie.
-export const isCancelled = act => Boolean(act?.uniewaznienie && act.uniewaznienie.zakres !== "część");
-export const actLayer = (act, today = polishToday()) => !act ? null : isCancelled(act) ? "pogAdopted"
-  : act.wejscieWZycie && act.wejscieWZycie > today ? "pogPending" : "pogAdopted";
+export const isCancelled = plan => Boolean(plan?.uniewaznienie && plan.uniewaznienie.zakres !== "część");
 
 const NAMESPACES = 'xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:app-pog="https://www.gov.pl/static/zagospodarowanieprzestrzenne/schemas/app/3.0"';
 export function buildRuActsUrl(planId) {
@@ -63,24 +29,45 @@ export function buildRuActsUrl(planId) {
   });
 }
 
-export function parseRuActs(xml) {
+// „PL.ZIPPZP.10_998877-POG_2POG_20260924T081834” to wersja planu „2POG” ze zbioru „PL.ZIPPZP.10/998877-POG”.
+const planKey = planId => /_(\d{6}-POG)_(.+)_\d{8}T\d+$/.exec(planId ?? "")?.slice(1).join("/");
+
+// Zbiór gminy może zawierać dokumenty kilku planów, więc odnośnik do innego planu wyklucza dokument.
+export function parseRuActs(xml, planId) {
   if (!/<wfs:FeatureCollection\b/.test(xml)) throw new Error("Nieprawidłowa odpowiedź Rejestru Urbanistycznego.");
-  const acts = [];
+  const key = planKey(planId), acts = [], cancelled = [];
   for (const [, item] of xml.matchAll(/<app-pog:DokumentFormalny\b[^>]*>([\s\S]*?)<\/app-pog:DokumentFormalny>/g)) {
-    const get = name => item.match(new RegExp("<app-pog:" + name + "\\b[^>]*>([^<]*)</app-pog:" + name + ">"))?.[1].trim();
-    const title = get("tytul") ?? "", effective = get("dataWejsciaWZycie");
-    // Uchwała o przystąpieniu do prac też ma datę wejścia w życie, ale nie jest planem.
-    if (/<app-pog:(?:przystapienie|uniewaznia)\b/.test(item) || /prz[ey]st[ąa]pi|nieważno/i.test(title) || !DATE.test(effective ?? "")) continue;
-    const published = /codeListValue="publication"/.test(item) ? item.match(/<gco:Date>(\d{4}-\d\d-\d\d)/)?.[1] : undefined;
-    const link = get("lacze")?.replaceAll("&amp;", "&");
-    acts.push({ wejscieWZycie: effective, dataPublikacji: published, legalUrl: link,
-      ...(published && (effective < published || Date.parse(effective) - Date.parse(published) > 200 * 864e5)
+    const get = name => item.match(new RegExp("<app-pog:" + name + "\\b[^>]*>([^<]*)</app-pog:" + name + ">"))?.[1].trim() || undefined;
+    const relation = name => {
+      const targets = [...item.matchAll(new RegExp("<app-pog:" + name + "\\b([^>]*)>", "g"))].map(match => match[1]);
+      return targets.length > 0 && (!key || targets.some(target => !target.includes("/AktPlanowaniaPrzestrzennego/")
+        || new RegExp("/" + key.replace(/[^\w/-]/g, "\\$&") + "(?:/[^\"/]*)?\"").test(target)));
+    };
+    const title = (get("tytul") ?? "").replace(/\s+/g, " ");
+    const links = [...item.matchAll(/<app-pog:lacze>([^<]*)</g)].map(match => match[1].trim().replaceAll("&amp;", "&")).filter(link => link.startsWith("https://"));
+    const legalUrl = links.find(link => /legalact|dziennik/i.test(link)) ?? links[0];
+    if (/<app-pog:uniewaznia\b/.test(item)) {
+      if (relation("uniewaznia")) cancelled.push({ tytul: title || "dokument w Rejestrze Urbanistycznym", legalUrl,
+        ...(/w całości/i.test(title) ? { zakres: "całość" } : /w części/i.test(title) ? { zakres: "część" } : {}) });
+      continue;
+    }
+    const adopts = /<app-pog:uchwala\b/.test(item), effective = get("dataWejsciaWZycie");
+    if (adopts ? !relation("uchwala")
+      // Uchwała o przystąpieniu do prac też ma datę wejścia w życie, ale nie jest planem.
+      : /<app-pog:przystapienie\b/.test(item) || /prz[ey]st[ąa]pi|nieważno/i.test(title) || !DATE.test(effective ?? "")) continue;
+    const date = type => new RegExp("<gco:Date>(\\d{4}-\\d\\d-\\d\\d)</gco:Date>(?:(?!<gco:Date>)[\\s\\S])*?codeListValue=\"" + type + "\"").exec(item)?.[1];
+    const published = date("publication");
+    acts.push({ wejscieWZycie: DATE.test(effective ?? "") ? effective : undefined, dataPublikacji: published, dataUchwaly: date("creation"),
+      nrUchwaly: title.match(/uchwał\S*\s+nr\s+([^\s,;]+)/i)?.[1], legalUrl,
+      ...(published && effective && (effective < published || Date.parse(effective) - Date.parse(published) > 200 * 864e5)
         ? { uwagaDaty: "Data z Rejestru wygląda na pomyłkę. Sprawdź ją w uchwale." } : {}) });
   }
-  return acts.sort((a, b) => b.wejscieWZycie.localeCompare(a.wejscieWZycie))[0] ?? null;
+  const act = acts.sort((a, b) => (b.wejscieWZycie ?? "").localeCompare(a.wejscieWZycie ?? ""))[0];
+  if (!act && !cancelled.length) return null;
+  return { ...Object.fromEntries(Object.entries(act ?? {}).filter(([, value]) => value)), ...(cancelled.length ? { uniewaznienie: cancelled.at(-1) } : {}) };
 }
 
 export async function ruAct(planId, options) {
   const url = buildRuActsUrl(planId);
-  return url ? parseRuActs(await planningRequest(url, { ...options, format: "text", timeout: 8500 })) : null;
+  return url ? parseRuActs(await planningRequest(url, { ...options, format: "text" }), planId) : null;
 }

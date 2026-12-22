@@ -10,10 +10,7 @@ import { mapPopupOptions } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
 import { parcelContainsPoint } from "./egib.js";
 import { communesAt } from "./mpzp-municipal.js";
-import { createMunicipalPogSnapshots, municipalPogAt, municipalPogStyle,
-  pogDetails, pogStatusLayer, readPogZones, zonesInPogBounds } from "./planning-pog.js";
-import { addCancelledHatch, CANCELLED_LAYER, CANCELLED_STYLE, cancelledParts } from "./pog-cancelled.js";
-import { actLayer, pogActs } from "./pog-acts.js";
+import { pogDetails, pogStatusLayer } from "./planning-pog.js";
 import { municipalPogInfo } from "./pog-info.js";
 import { planningCommune } from "./mpzp-local-sources.js";
 
@@ -50,8 +47,6 @@ export function mountPlanningLayers(container, options = {}) {
   const entries = new Map();
   const capabilities = new Map();
   const nationalPog = new Map();
-  const lifetime = new AbortController();
-  const readSnapshot = options.readMunicipalPogSnapshot ?? createMunicipalPogSnapshots({ fetchImpl, signal: lifetime.signal });
   let map, L, disposed = false, viewTimer = null, coverageController = null, popupController = null, activePopupRoot = null;
   let popupBackendStatus = null;
   let activePopup = null;
@@ -131,14 +126,13 @@ export function mountPlanningLayers(container, options = {}) {
     entry.status.dataset.loaded = String(stats.loaded);
     entry.status.dataset.total = String(stats.total);
     const awaitingCoverage = ["loading", "error"].includes(entry.coverage);
-    const vectorReady = Boolean(entry.vector) && entry.coverage === "ready";
     const mpzpTiles = entry.id === "mpzp" ? Object.values(entry.layers[0]?._tiles ?? {}).filter(r => r.current !== false) : [];
     const partialDrawing = mpzpTiles.some(r => r.el?.dataset?.mpzpPartial === "true" && r.el?.complete);
     const allTilesLoaded = stats.total > 0 && stats.missing === 0;
-    const complete = vectorReady || (allTilesLoaded && !awaitingCoverage && !partialDrawing);
+    const complete = allTilesLoaded && !awaitingCoverage && !partialDrawing;
     const exhausted = now() - entry.started >= 40000 || entry.coverage === "error" || (partialDrawing && stats.missing === 0);
     entry.status.dataset.state = complete ? "complete" : exhausted ? "incomplete" : "loading";
-    entry.status.textContent = vectorReady ? entry.coverageText : (allTilesLoaded ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ")
+    entry.status.textContent = (allTilesLoaded ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ")
       + stats.loaded + "/" + stats.total + (entry.coverageText ? ". " + entry.coverageText : "");
     if (entry.id === "mpzp") {
       const sources = new Set(mpzpTiles.flatMap(r => (r.el?.dataset?.mpzpSource || "").split(" + ")).filter(Boolean));
@@ -167,8 +161,6 @@ export function mountPlanningLayers(container, options = {}) {
       if (map?.hasLayer(layer)) map.removeLayer(layer);
     }
     entry.layers = [];
-    removeVector(entry);
-    removeCancelled(entry);
   }
   function watch(entry, layer) {
     entry.layers.push(layer);
@@ -243,6 +235,8 @@ export function mountPlanningLayers(container, options = {}) {
       return true;
     } catch (error) {
       if (error.status === 404) { capabilities.set(teryt, false); return false; }
+      // e-mapa nie zezwala przeglądarce odczytać odpowiedzi 404, więc brak usługi gminy wygląda jak błąd sieci.
+      if (error instanceof TypeError) return false;
       throw error;
     }
   }
@@ -264,7 +258,7 @@ export function mountPlanningLayers(container, options = {}) {
     return parseEmapaInfo(xml, options.DOMParser ?? globalThis.DOMParser);
   }
 
-  // Usługi gmin mają ten sam układ warstw. Adres iGeoMap znamy z rejestru usług, więc nie odpytujemy go na próbę.
+  // Usługi gmin mają ten sam układ warstw. Adres iGeoMap podaje państwowy spis usług, więc nie odpytujemy go na próbę.
   async function municipalPog(teryt, latlng, signal) {
     const info = await municipalPogInfo(teryt, latlng, { signal, fetchImpl, loadProjection: options.loadProjection });
     return info === undefined ? emapaPog(teryt, latlng, signal) : info;
@@ -274,7 +268,7 @@ export function mountPlanningLayers(container, options = {}) {
   async function drawnNationally(teryt, layerId, latlng, signal) {
     const key = teryt + layerId;
     if (!nationalPog.has(key)) {
-      const found = await loadRuPlanInfo("pog", latlng, { signal, fetchImpl, layerId, timeout: 8500 })
+      const found = await loadRuPlanInfo("pog", latlng, { signal, fetchImpl, layerId })
         .then(data => Boolean(data.plan || data.zones.length)).catch(() => { signal.throwIfAborted(); return null; });
       if (found === null) return false;
       nationalPog.set(key, found);
@@ -298,65 +292,7 @@ export function mountPlanningLayers(container, options = {}) {
     return { zones: matchingZones, plan: pointPlan, source: "Gminny WMS" };
   }
 
-  function removeVector(entry) {
-    if (!entry.vector) return;
-    map.removeLayer(entry.vector.layer);
-    map.removeLayer(entry.vector.renderer);
-    entry.vector = null;
-  }
-
-  function removeCancelled(entry) {
-    if (!entry.cancelled) return;
-    map.removeLayer(entry.cancelled.layer);
-    map.removeLayer(entry.cancelled.renderer);
-    entry.cancelled = null;
-  }
-
-  // Obrys unieważnionej części leży nad strefami niezależnie od tego, które źródło je narysowało.
-  async function drawCancelled(current, teryt, signal, stale) {
-    const { act } = await pogActs(planningCommune(teryt), { fetchImpl, signal });
-    const cancelled = act?.uniewaznienie;
-    const parts = cancelled?.zakres === "część" && cancelled.teryt ? await cancelledParts(cancelled.teryt, readPogZones, { fetchImpl, signal }) : null;
-    if (stale()) return;
-    for (const entry of current) {
-      if (!parts || entry.id !== actLayer(act)) { removeCancelled(entry); continue; }
-      if (entry.cancelled?.teryt === cancelled.teryt) continue;
-      removeCancelled(entry);
-      const pane = map.getPane("cancelledPogPane") ?? map.createPane("cancelledPogPane");
-      pane.style.zIndex = "442"; // Nad granicami i zaznaczeniem działki, pod numerami działek.
-      pane.style.pointerEvents = "none";
-      const renderer = L.svg({ pane: "cancelledPogPane" });
-      const layer = L.geoJSON([...parts.features, ...parts.infill.map(area => ({ type: "Feature", properties: {}, geometry: area.geometry }))],
-        { renderer, interactive: false, style: () => CANCELLED_STYLE, attribution: "Unieważnione części POG: rozstrzygnięcia nadzorcze, GUGiK, PIG-PIB (CC BY 4.0)" });
-      entry.cancelled = { layer, renderer, teryt: cancelled.teryt };
-      map.addLayer(layer);
-      addCancelledHatch(renderer._container);
-      renderer._container.dataset.reportPlanningLayer = CANCELLED_LAYER;
-    }
-  }
-
-  function drawSnapshot(entry, snapshot) {
-    const bounds = map.getBounds().pad(0.15);
-    const visible = zonesInPogBounds(snapshot, [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]);
-    if (!visible.length) { removeVector(entry); return false; }
-    if (!entry.vector) {
-      const pane = map.getPane("municipalPogPane") ?? map.createPane("municipalPogPane");
-      pane.style.zIndex = "395";
-      const renderer = L.svg({ pane: "municipalPogPane" });
-      const layer = L.geoJSON(null, { renderer, interactive: false, style: feature => municipalPogStyle(feature, entry.id),
-        attribution: snapshot.attribution ?? "Dane POG: BIP gminy" });
-      entry.vector = { layer, renderer };
-      map.addLayer(layer);
-    }
-    const { layer, renderer } = entry.vector;
-    layer.clearLayers().addData(visible);
-    // Leaflet reuses its renderer for subsequent moves. The PDF uses the same SVG.
-    renderer._container.dataset.reportPlanningLayer = entry.id;
-    return true;
-  }
-
   function clearSupplement(entry) {
-    removeVector(entry);
     while (entry.layers.length > 1) {
       entry.retries.pop().cancel();
       const old = entry.layers.pop();
@@ -374,7 +310,6 @@ export function mountPlanningLayers(container, options = {}) {
     if (map.getZoom() < 13) {
       for (const entry of current) {
         clearSupplement(entry);
-        removeCancelled(entry);
         entry.coverage = "below-zoom";
         entry.coverageText = "Uzupełnienie gminne dostępne od przybliżenia 13";
         monitor(entry);
@@ -383,7 +318,7 @@ export function mountPlanningLayers(container, options = {}) {
     }
     for (const entry of current) {
       entry.coverage = "loading";
-      if (!entry.vector && !entry.municipalCode) entry.coverageText = "Sprawdzanie uzupełnienia gminnego POG";
+      if (!entry.municipalCode) entry.coverageText = "Sprawdzanie uzupełnienia gminnego POG";
       monitor(entry);
     }
     viewTimer = setTimer(async () => {
@@ -395,32 +330,17 @@ export function mountPlanningLayers(container, options = {}) {
       try {
         const center = map.getCenter();
         const teryt = await municipalityAt(center, signal);
-        drawCancelled(current, teryt, signal, stale).catch(() => { if (!stale()) for (const entry of current) removeCancelled(entry); });
-        const snapshots = await Promise.all(current.map(entry => readSnapshot(teryt, entry.id).catch(() => undefined)));
-        if (stale()) return;
-        const remaining = [];
-        for (const [index, entry] of current.entries()) {
-          if (snapshots[index] && drawSnapshot(entry, snapshots[index])) {
-            entry.coverage = "ready";
-            entry.coverageText = "Strefy z opublikowanego GML gminy · uchwała " + snapshots[index].plan.nrUchwaly;
-            monitor(entry);
-          } else {
-            removeVector(entry);
-            if (entry.municipalCode !== teryt) clearSupplement(entry);
-            remaining.push(entry);
-          }
-        }
-        if (!remaining.length) return;
+        for (const entry of current) if (entry.municipalCode !== teryt) clearSupplement(entry);
         const info = await municipalPog(teryt, center, signal);
         if (stale()) return;
-        const versions = remaining.filter(entry => municipalVersion(info, entry.id));
+        const versions = current.filter(entry => municipalVersion(info, entry.id));
         const drawn = await Promise.all(versions.map(entry => info.layerId ? drawnNationally(teryt, entry.id, center, signal) : false));
         if (stale()) return;
         const matches = versions.filter((_, index) => !drawn[index]);
         const projection = matches.some(entry => entry.municipalCode !== teryt)
           ? await (options.loadProjection ?? loadPlanningProjection)() : null;
         if (stale()) return;
-        for (const entry of remaining) {
+        for (const entry of current) {
           if (matches.includes(entry)) {
             if (entry.municipalCode !== teryt) {
               watch(entry, info.city ? L.tileLayer.wms(info.city.endpoint, { pane: "overlayPane", layers: info.city.drawing, styles: "", version: "1.3.0", crs: L.CRS.EPSG4326,
@@ -433,16 +353,14 @@ export function mountPlanningLayers(container, options = {}) {
             entry.coverageText = "Uzupełnienie gminne POG aktywne";
           } else {
             clearSupplement(entry);
-            const unread = snapshots[current.indexOf(entry)] === undefined && !versions.includes(entry);
-            entry.coverage = unread ? "error" : "no-data";
-            entry.coverageText = unread ? "Nie udało się odczytać kopii stref gminy" : versions.includes(entry) ? "Plan rysuje Rejestr Urbanistyczny" : "Brak gminnych danych dla tego statusu w środku widoku";
+            entry.coverage = "no-data";
+            entry.coverageText = versions.includes(entry) ? "Plan rysuje Rejestr Urbanistyczny" : "Brak gminnych danych dla tego statusu w środku widoku";
           }
           monitor(entry);
         }
       } catch {
         if (stale()) return;
         for (const entry of current) {
-          if (entry.vector) continue;
           clearSupplement(entry);
           entry.coverage = "error";
           entry.coverageText = "Nie udało się sprawdzić uzupełnienia gminnego POG";
@@ -574,9 +492,7 @@ export function mountPlanningLayers(container, options = {}) {
     for (const id of POG_DETAIL_LAYERS.filter(id => enabled()[id])) {
       section(PLANNING_LAYERS[id].label, () => pogDetails(id, event.latlng, {
         ...requestOptions,
-        snapshot: async () => municipalPogAt(await readSnapshot(await forPog(), id), event.latlng),
         municipal: async () => municipalVersion(await municipalPog(await forPog(), event.latlng, signal), id),
-        acts: async () => (await pogActs(planningCommune(await forPog()), requestOptions)).act,
       }), renderAdoptedPog, "Usługi nie zwróciły danych planu ogólnego w tym statusie dla tego punktu.");
     }
     if (enabled().pogDraftGugik) section("Projektowany plan ogólny – GUGiK", async () => {
@@ -621,7 +537,6 @@ export function mountPlanningLayers(container, options = {}) {
     cleanup() {
       if (disposed) return;
       disposed = true;
-      lifetime.abort();
       if (viewTimer !== null) clearTimer(viewTimer);
       coverageController?.abort();
       popupController?.abort();
