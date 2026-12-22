@@ -574,4 +574,4 @@ Gdy w Start wybrano działkę lub adres, Centrum wysyła do raportu Word odległ
 
 ## D106 — „Pomiń” zostaje po ponownym wyszukaniu
 
-Transakcje ręcznie pominięte w Analizie RCN zostają pominięte po ponownym wyszukaniu, zmianie rodzaju nieruchomości i powrocie z innej zakładki. Przywraca je odznaczenie, „Wyczyść” albo odświeżenie strony. Transakcję rozpoznaje numer transakcji razem z numerem wpisu. Nietypowe powierzchnie działek właściciel wyklucza ręcznie, więc aplikacja ich nie odrzuca.
+Transakcje ręcznie pominięte w Analizie RCN zostają pominięte po ponownym wyszukaniu, zmianie rodzaju nieruchomości i powrocie z innej zakładki. Przywraca je odznaczenie, „Wyczyść” albo odświeżenie strony. Transakcję rozpoznaje numer transakcji razem z numerem wpisu. Nietypowe powierzchnie działek właściciel wyklucza ręcznie, więc aplikacja ich nie odrzuca. Przycisk „Pominięte” przy tabeli pokazuje same pominięte pozycje. Podgląd zmienia tylko tabelę na ekranie, bez wpływu na statystyki i raporty.

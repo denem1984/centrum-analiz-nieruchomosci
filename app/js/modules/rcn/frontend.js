@@ -363,7 +363,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let markerClickInProgress = false;
   let sortState = { key: null, dir: 1 };
   let selectedKeys = new Set();
-  let tableRecords = [], tableStart = 0;
+  let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false;
   const manualFloors = new Map();
   let pointMenu;
   const dayList = [];
@@ -1505,7 +1505,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function renderRows(records, keepPage = false) {
     refreshOffersReport();
     renderTableHeader();
-    tableRecords = sortRecords(records);
+    allRows = records;
+    const skipped = records.filter(row => excludedTransactionKeys.has(skipKey(row)));
+    onlySkipped &&= skipped.length > 0;
+    $("skippedBtn").hidden = !skipped.length;
+    $("skippedBtn").textContent = onlySkipped ? "Pokaż wszystkie" : "Pominięte: " + fmtNum(skipped.length, 0);
+    tableRecords = sortRecords(onlySkipped ? skipped : records);
     setupTableSorting(records);
     showTablePage(keepPage ? tableStart : 0);
   }
@@ -1668,7 +1673,14 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   // Podświetlenie zostaje do wskazania kolejnej transakcji.
   function selectRows(records) {
     selectedKeys = new Set(records.map(recordKey));
-    const index = tableRecords.findIndex(record => selectedKeys.has(recordKey(record)));
+    const findIndex = () => tableRecords.findIndex(record => selectedKeys.has(recordKey(record)));
+    let index = findIndex();
+    if (index < 0 && onlySkipped) {
+      // Punkt wskazany na mapie jest poza podglądem pominiętych, więc wracamy do pełnej listy.
+      onlySkipped = false;
+      renderRows(allRows);
+      index = findIndex();
+    }
     if (index >= 0 && (index < tableStart || index >= tableStart + TABLE_PAGE)) showTablePage(index - index % TABLE_PAGE);
     let first;
     for (const row of root.querySelectorAll("tr.result-row")) {
@@ -2556,6 +2568,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("resultsTable").closest(".table-wrap").scrollTop = 0;
     });
   }
+  $("skippedBtn").addEventListener("click", () => {
+    onlySkipped = !onlySkipped;
+    renderRows(allRows);
+  });
   $("includeTentative").addEventListener("change", () => {
     tentativeRatesByMode[activeModuleFromInputs()] = $("includeTentative").checked;
     refreshCalculatedOnly();

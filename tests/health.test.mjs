@@ -95,7 +95,7 @@ test("stan waking pokazuje komunikat i aktualizuje licznik sekund", async () => 
     now: () => current,
     onState: (state) => states.push(state),
     fetchImpl: async () => {
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await new Promise((resolve) => setTimeout(resolve, 100));
       return { ok: true, status: 200 };
     },
   });
