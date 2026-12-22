@@ -41,6 +41,15 @@ test("niezgodna powierzchnia lub brak liczby zostawia puste pole", async () => {
   assert.equal(parseTopoFloors("<td>PowodbrakuwartosciwpoluliczbaKondygnacji</td><td>4</td>"), null);
 });
 
+test("dom na granicy działek jest dobierany po powierzchni i liczbie budynków", async () => {
+  const own = building("m", 1010, 2010, 10, 10), across = building("m", 1044, 2010, 20, 5), next = building("m", 1050, 2030, 10, 10);
+  assert.equal((await run(row(100), [across, next], 2)).floors, 2);
+  assert.equal((await run(row(200, 2), [own, across, next], 2)).floors, 2);
+  assert.equal((await run(row(100), [next], 2)).floors, null);
+  assert.equal((await run(row(200, 1), [own, across], 2)).floors, null);
+  assert.equal((await run(row(100), [across, building("m", 1044, 2020, 20, 5)], 2)).floors, null);
+});
+
 test("błąd usługi jest zgłaszany po jednej ponownej próbie", async () => {
   let calls = 0;
   await assert.rejects(transactionFloors(row(100), { fetchImpl: async () => { calls++; return new Response("", { status: 503 }); } }));
