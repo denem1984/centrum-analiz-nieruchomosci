@@ -6,11 +6,17 @@
     </div>
   </header>
   <p id="rcn-demo-note" class="demo-note" hidden>Dane przykładowe. Wyniki służą do sprawdzenia interfejsu.</p>
+  <div class="rcn-top-row">
+  <nav class="module-tabs" aria-label="Moduły analizy">
+    <button class="module-tab active" data-module="lokale" type="button">Lokale</button>
+    <button class="module-tab" data-module="grunt_niezabudowany" type="button" title="Analiza cen gruntów niezabudowanych">Grunt niezabudowany</button>
+    <button class="module-tab" data-module="grunt_zabudowany" type="button" title="Ceny nieruchomości gruntowych zabudowanych">Grunt zabudowany</button>
+  </nav>
   <section id="reportOffersOptions" class="rcn-report-options" aria-label="Opcje raportu Word" hidden>
-    <label class="check"><input type="checkbox" id="includeOffers" disabled aria-describedby="reportOffersStatus"> Dołącz analizę ofert do raportu Word</label>
+    <label class="check"><input type="checkbox" id="includeOffers" disabled aria-describedby="reportOffersStatus"> Oferty w raporcie Word</label>
     <label class="rcn-report-scope" id="reportOffersScopeLabel" hidden>
-      Zakres analizy ofert
-      <select id="reportOffersScope" aria-describedby="reportOffersStatus" disabled>
+      
+      <select id="reportOffersScope" aria-label="Zakres analizy ofert" aria-describedby="reportOffersStatus" disabled>
         <option value="all">Wszystkie wyniki</option>
         <option value="selected">Tylko zaznaczone</option>
       </select>
@@ -18,23 +24,21 @@
     <p id="reportOffersStatus" role="status"></p>
     <a id="reportOffersLink">Przejdź do Ofert</a>
   </section>
+  </div>
 
-  <nav class="module-tabs" aria-label="Moduły analizy">
-    <button class="module-tab active" data-module="lokale" type="button">Lokale</button>
-    <button class="module-tab" data-module="grunt_niezabudowany" type="button" title="Analiza cen gruntów niezabudowanych">Grunt niezabudowany</button>
-    <button class="module-tab" data-module="grunt_zabudowany" type="button" title="Ceny nieruchomości gruntowych zabudowanych">Grunt zabudowany</button>
-  </nav>
+  <div class="layout">
+    <section class="cards" id="stats" aria-label="Podsumowanie"></section>
 
-  <div class="layout dashboard-layout">
-    <aside class="panel filters dashboard-sidebar" aria-label="Filtry RCN i warstwy mapy" tabindex="0">
-      <h3 id="rcn-filters-title" class="dashboard-section-title" data-dashboard-icon="filters"><span id="searchTitle">Wyszukiwanie — lokale</span></h3>
-      <div id="rcn-map-layers" class="map-layer-tools"></div>
-
+    <section class="panel filters" aria-label="Filtry RCN">
+      <div class="rcn-filter-head">
+        <h3 id="rcn-filters-title" class="dashboard-section-title" data-dashboard-icon="filters"><span id="searchTitle">Wyszukiwanie — lokale</span></h3>
+      </div>
       <input id="layer" type="hidden" value="lokale" />
       <input id="property_kind" type="hidden" value="nieruchomoscLokalowa" />
       <input id="land_record_mode" type="hidden" value="unbuilt_land" />
-<label class="city-suggest-wrap hidden" id="cityFieldWrap">Miasto <input id="city" placeholder="wybierz z listy, np. Olsztyn" autocomplete="off" /><input id="teryt" type="hidden" /><div id="city_suggestions" class="suggestions hidden"></div></label>
-      <div id="gminaPickerWrap" class="hidden">
+      <div class="rcn-fields" id="generalSearchModule">
+        <label class="city-suggest-wrap hidden" id="cityFieldWrap">Miasto <input id="city" placeholder="wybierz z listy, np. Olsztyn" autocomplete="off" /><input id="teryt" type="hidden" /><div id="city_suggestions" class="suggestions hidden"></div></label>
+        <div id="gminaPickerWrap" class="hidden">
         <label>Województwo
           <select id="gmina_voivodeship"><option value="">— wybierz —</option></select>
         </label>
@@ -48,12 +52,10 @@
         <label id="miejscowoscFieldWrap">Miejscowość
           <select id="gmina_miejscowosc" disabled><option value="">— najpierw wybierz gminę —</option></select>
         </label>
-        <label class="check" id="gminaModeWrap"><input id="gmina_mode" type="checkbox" /> szukaj w całej gminie (zamiast pojedynczej miejscowości)</label>
+        <label class="check" id="gminaModeWrap"><input id="gmina_mode" type="checkbox" /> cała gmina</label>
       </div>
-      <label id="streetFieldWrap"><span id="streetLabel">Ulica</span> <input id="street" placeholder="np. Kościuszki albo Barcza" /></label>
-      <label class="check hidden" id="wholePlaceWrap"><input id="whole_place" type="checkbox" /> Cała miejscowość (bez filtra ulicy)</label>
-
-      <div id="basicRangeFiltersWrap" class="hidden">
+        <label id="streetFieldWrap"><span id="streetLabel">Ulica</span> <input id="street" placeholder="np. Kościuszki albo Barcza" /></label>
+        <div id="basicRangeFiltersWrap" class="hidden">
         <div class="two">
           <label><span id="areaMinLabel">Pow. od</span> <input id="area_min" type="number" step="0.01" /></label>
           <label><span id="areaMaxLabel">Pow. do</span> <input id="area_max" type="number" step="0.01" /></label>
@@ -63,54 +65,8 @@
           <label>Cena do <input id="price_max" type="number" step="1" /></label>
         </div>
       </div>
-
-      <section class="search-module" id="generalSearchModule">
-        <h2 class="search-module-title">Wyszukiwanie ogólne</h2>
-
-        <div class="range-box map-area-box">
-          <div class="range-head"><span>Obszar analizy na mapie</span><strong id="areaModeLabel">bez ograniczenia</strong></div>
-          <label>Tryb obszaru
-            <select id="area_mode">
-              <option selected value="none">bez ograniczenia mapą</option>
-              <option value="radius">promień od punktu</option>
-              <option value="polygon">dowolny obszar</option>
-            </select>
-          </label>
-          <input id="use_radius" class="hidden-control" type="checkbox" />
-          <div id="radiusControls">
-            <div class="range-head"><span>Promień analizy</span><strong id="radiusLabel">800 m</strong></div>
-            <input id="radius_m" class="range" type="range" min="100" max="5000" step="100" value="800" />
-          </div>
-          <div id="polygonControls" class="polygon-controls hidden">
-            <div class="polygon-actions">
-              <button id="undoPolygonPoint" class="light" type="button">Cofnij punkt</button>
-              <button id="clearPolygon" class="light" type="button">Wyczyść obszar</button>
-            </div>
-            <p id="polygonStatus" class="mini-hint"></p>
-          </div>
-        </div>
-
-        <label class="checkline" id="outliersWrap">
-          <input id="exclude_outliers" type="checkbox" checked />
-          Odrzuć skrajne ceny
-        </label>
-
-        <div class="range-box">
-          <div class="range-head"><span>Zakres czasu</span><strong id="dateRangeLabel">—</strong></div>
-          <div class="dual-range" id="dateRangeControl">
-            <input id="date_start_idx" class="range range-start" type="range" min="0" max="1" value="0" title="Data od" />
-            <input id="date_end_idx" class="range range-end" type="range" min="0" max="1" value="1" title="Data do" />
-          </div>
-          <div class="date-pickers">
-            <label>Data od <input id="date_from" type="date" /></label>
-            <label>Data do <input id="date_to" type="date" /></label>
-          </div>
-          <div class="preset-checks">
-            <label class="check"><input id="last12" type="checkbox" /> ostatnie 12 miesięcy</label>
-            <label class="check"><input id="last24" type="checkbox" /> ostatnie 24 miesiące</label>
-          </div>
-        </div>
-
+        <label>Data od <input id="date_from" type="date" /></label>
+        <label>Data do <input id="date_to" type="date" /></label>
         <label>Rynek
           <select id="market">
             <option value="">wszystkie</option>
@@ -169,23 +125,31 @@
             </optgroup>
           </select>
         </label>
-        <label>Rodzaj prawa
-          <select id="right">
-            <option value="">Wszystkie</option>
-            <option value="wlasnoscNieruchomosciGruntowej">własność nieruchomości działkowej</option>
-            <option value="uzytkowanieWieczyste">użytkowanie wieczyste</option>
-            <option value="wlasnoscLokaluWrazZPrawemZwiazanym">własność lokalu z prawem związanym</option>
-            <option value="wlasnoscBudynkuZPrawemZwiazanym">własność budynku z prawem związanym</option>
+        <label>Obszar na mapie
+          <select id="area_mode">
+            <option selected value="none">bez ograniczenia</option>
+            <option value="radius">promień od punktu</option>
+            <option value="polygon">dowolny obszar</option>
           </select>
         </label>
+        <input id="use_radius" class="hidden-control" type="checkbox" />
+        <div id="radiusControls" style="display: none">
+          <div class="range-head"><span>Promień analizy</span><strong id="radiusLabel">800 m</strong></div>
+          <input id="radius_m" class="range" type="range" min="100" max="5000" step="100" value="800" aria-label="Promień analizy w metrach" />
+        </div>
+        <div id="polygonControls" class="polygon-controls hidden">
+          <div class="range-head"><span>Obszar</span><strong id="areaModeLabel">bez ograniczenia</strong></div>
+          <div class="polygon-actions">
+            <button id="undoPolygonPoint" class="light" type="button">Cofnij punkt</button>
+            <button id="clearPolygon" class="light" type="button">Wyczyść obszar</button>
+          </div>
+          <p id="polygonStatus" class="mini-hint"></p>
+        </div>
+        <label><span id="subjectAreaFieldLabel">Powierzchnia analizowana m²</span> <input id="subject_area" type="number" step="0.01" placeholder="np. 48" /></label>
+        <label><span id="subjectValueFieldLabel">Wartość analizowanej nieruchomości</span> <input id="subject_value" type="number" step="1" placeholder="np. 700000" /></label>
+      </div>
 
-        <label class="check" id="includeTentativeWrap"><input id="includeTentative" type="checkbox"> Uwzględnij także stawki niepotwierdzone</label>
-
-        <button id="searchBtn" class="dashboard-action" data-dashboard-icon="search">Szukaj</button>
-      </section>
-
-      <section class="search-module hidden" id="builtUnitModule">
-        <h2 class="search-module-title">Jednostka porównawcza</h2>
+      <section class="rcn-fields rcn-built hidden" id="builtUnitModule" aria-label="Jednostka porównawcza">
         <label>Porównuj według
           <select id="built_unit">
             <option selected value="none">brak — same wyniki</option>
@@ -194,7 +158,7 @@
             <option value="converted">pow. zabudowy × kond. × 0,8</option>
           </select>
         </label>
-        <label class="hidden" data-built-field="default_floors">Kondygnacje, gdy transakcja ich nie podaje <input id="default_floors" type="number" min="1" step="0.5" placeholder="np. 2" /></label>
+        <label class="hidden" data-built-field="default_floors">Domyślne kondygnacje <input id="default_floors" type="number" min="1" step="0.5" placeholder="np. 2" /></label>
         <h3 class="built-subject-title hidden">Moja nieruchomość</h3>
         <label class="hidden" data-built-field="usable">Powierzchnia użytkowa m² * <input id="subject_building_area" type="number" min="0.01" step="0.01" /></label>
         <label class="hidden" data-built-field="footprint">Powierzchnia zabudowy m² * <input id="subject_footprint_area" type="number" min="0.01" step="0.01" /></label>
@@ -202,23 +166,28 @@
         <p id="builtUnitStatus" class="mini-hint" role="status"></p>
       </section>
 
-      <section class="search-module" id="similarModule">
-        <h2 class="search-module-title">Analiza nieruchomości podobnej</h2>
-        <label><span id="subjectAreaFieldLabel">Powierzchnia analizowana m²</span> <input id="subject_area" type="number" step="0.01" placeholder="np. 48" /></label>
-        <label><span id="subjectValueFieldLabel">Wartość analizowanej nieruchomości</span> <input id="subject_value" type="number" step="1" placeholder="np. 700000" /></label>
-        <div class="two">
+      <details class="rcn-more">
+        <summary>Więcej filtrów</summary>
+        <div class="rcn-fields">
+          <label>Rodzaj prawa
+          <select id="right">
+            <option value="">Wszystkie</option>
+            <option value="wlasnoscNieruchomosciGruntowej">własność nieruchomości działkowej</option>
+            <option value="uzytkowanieWieczyste">użytkowanie wieczyste</option>
+            <option value="wlasnoscLokaluWrazZPrawemZwiazanym">własność lokalu z prawem związanym</option>
+            <option value="wlasnoscBudynkuZPrawemZwiazanym">własność budynku z prawem związanym</option>
+          </select>
+        </label>
           <label>Cena/m² od <input id="price_m2_min" type="number" step="1" placeholder="np. 5000" /></label>
           <label>Cena/m² do <input id="price_m2_max" type="number" step="1" placeholder="np. 9000" /></label>
-        </div>
-
-        <label>Sposób filtrowania powierzchni
+          <label>Sposób filtrowania powierzchni
           <select id="subject_area_filter_mode">
             <option selected value="all">wszystkie — bez filtrowania powierzchni</option>
             <option value="tolerance">tolerancja procentowa</option>
             <option value="range">powierzchnia minimalna i maksymalna</option>
           </select>
         </label>
-        <div id="areaToleranceBox">
+          <div id="areaToleranceBox">
           <label>Tolerancja powierzchni
             <select id="area_tolerance">
               <option value="10">±10%</option>
@@ -227,12 +196,18 @@
             </select>
           </label>
         </div>
-        <div id="subjectAreaRangeBox" class="two hidden">
+          <div id="subjectAreaRangeBox" class="two hidden">
           <label>Powierzchnia min. m² <input id="subject_area_min" type="number" step="0.01" placeholder="np. 40" /></label>
           <label>Powierzchnia max. m² <input id="subject_area_max" type="number" step="0.01" placeholder="np. 60" /></label>
         </div>
-
-        <details class="weights-box">
+          <div class="rcn-date-slider">
+            <div class="range-head"><span>Zakres czasu</span><strong id="dateRangeLabel">—</strong></div>
+            <div class="dual-range" id="dateRangeControl">
+              <input id="date_start_idx" class="range range-start" type="range" min="0" max="1" value="0" title="Data od" />
+              <input id="date_end_idx" class="range range-end" type="range" min="0" max="1" value="1" title="Data do" />
+            </div>
+          </div>
+          <details class="weights-box">
           <summary>Wagi podobieństwa w raporcie Word</summary>
           <div class="two">
             <label>Powierzchnia <input id="w_area" type="number" min="0" max="100" step="1" value="50" /></label>
@@ -240,26 +215,38 @@
             <label>Rynek <input id="w_market" type="number" min="0" max="100" step="1" value="15" /></label>
           </div>
         </details>
+        </div>
+      </details>
 
+      <div class="rcn-filter-actions">
+        <button id="searchBtn" class="dashboard-action" data-dashboard-icon="search">Szukaj</button>
         <button id="similarBtn" class="secondary" type="button">Znajdź podobne</button>
-      </section>
-
-      <button id="clearBtn" class="light" type="button">Wyczyść</button>
-    </aside>
+        <button id="clearBtn" class="light" type="button">Wyczyść</button>
+        <label class="check"><input id="last12" type="checkbox" /> 12 miesięcy</label>
+        <label class="check"><input id="last24" type="checkbox" /> 24 miesiące</label>
+        <label class="check" id="outliersWrap"><input id="exclude_outliers" type="checkbox" checked /> bez skrajnych cen</label>
+        <label class="check" id="includeTentativeWrap"><input id="includeTentative" type="checkbox"> także stawki niepotwierdzone</label>
+        <label class="check hidden" id="wholePlaceWrap"><input id="whole_place" type="checkbox" /> Cała miejscowość (bez filtra ulicy)</label>
+      </div>
+      <p id="rcn-scope-warning" class="demo-note" role="status" hidden></p>
+      <p id="status" class="status" role="status">Wpisz filtry i kliknij „Szukaj”.</p>
+      <p id="rcn-wait" class="status" role="status" hidden></p>
+    </section>
 
     <section class="results">
-      <p id="rcn-scope-warning" class="demo-note" role="status" hidden></p>
-      <div id="status" class="status" role="status">Wpisz filtry i kliknij „Szukaj”.</div>
-      <p id="rcn-wait" class="status" role="status" hidden></p>
-      <section class="panel rcn-map-panel">
-        <h2 class="dashboard-section-title" data-dashboard-icon="dzialki">Mapa</h2>
-        <div class="map-wrap"><div id="map" role="region" aria-label="Mapa transakcji RCN"></div><div id="mapLegend" class="map-legend"></div></div>
-        <p id="rcn-map-count" class="chart-note" aria-live="polite"></p>
-      </section>
-      <section class="panel">
-        <h2 id="transactionsTitle">Transakcje</h2>
-
-        <div class="table-wrap">
+      <div class="rcn-split">
+        <section class="panel rcn-map-panel">
+          <div class="map-card-head">
+            <h2 class="dashboard-section-title" data-dashboard-icon="dzialki">Mapa</h2>
+            <div id="rcn-map-layers"></div>
+          </div>
+          <div class="map-wrap"><div id="map" role="region" aria-label="Mapa transakcji RCN"></div><div id="mapLegend" class="map-legend"></div></div>
+          <p id="rcn-map-count" class="chart-note" aria-live="polite"></p>
+        </section>
+        <div class="rcn-side">
+          <section class="panel rcn-table-panel">
+            <h2 id="transactionsTitle">Transakcje</h2>
+            <div class="table-wrap">
           <table id="resultsTable">
             <thead>
               <tr>
@@ -269,14 +256,13 @@
             <tbody></tbody>
           </table>
         </div>
-      </section>
-
-      <section class="panel" id="priceChartPanel">
-        <h2 id="priceChartTitle">Dynamika cen/m² w czasie</h2>
-        <canvas id="priceChart"></canvas>
-      </section>
-      <section class="cards" id="stats"></section>
-
+          </section>
+          <section class="panel" id="priceChartPanel">
+            <h2 id="priceChartTitle">Dynamika cen/m² w czasie</h2>
+            <canvas id="priceChart"></canvas>
+          </section>
+        </div>
+      </div>
       <section class="grid2" id="rateDetails">
         <div class="panel" id="streetsPanel">
           <h2 id="streetsTitle">Średnie wg ulic</h2>

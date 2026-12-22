@@ -9,12 +9,33 @@ export function popupArea(rect, width, height) {
   };
 }
 
+// Szerokość mapy zasłonięta przez rozwinięte panele pływające.
+function floatInsets(element, rect) {
+  const inset = { left: 0, right: 0 };
+  for (const panel of element.closest?.("[data-map-floats]")?.querySelectorAll("[data-map-float]") ?? []) {
+    const box = panel.dataset.collapsed === undefined && panel.getBoundingClientRect?.();
+    if (!box || box.right <= rect.left || box.left >= rect.right || box.bottom <= rect.top || box.top >= rect.bottom) continue;
+    if (panel.dataset.mapFloat === "left") inset.left = Math.max(inset.left, box.right - rect.left);
+    else inset.right = Math.max(inset.right, rect.right - box.left);
+  }
+  return inset;
+}
+
+export function floatPadding(map, base) {
+  const element = map.getContainer?.();
+  const rect = element?.getBoundingClientRect?.();
+  const { left, right } = rect ? floatInsets(element, rect) : { left: 0, right: 0 };
+  return { paddingTopLeft: [left + base, base], paddingBottomRight: [right + base, base] };
+}
+
 function visibleArea(map) {
   const element = map.getContainer();
   const win = element.ownerDocument?.defaultView;
   const rect = element.getBoundingClientRect();
+  const right = rect.right ?? rect.left + rect.width;
+  const inset = floatInsets(element, rect);
   return popupArea({
-    left: rect.left, top: rect.top, right: rect.right ?? rect.left + rect.width, bottom: rect.bottom ?? rect.top + rect.height,
+    left: rect.left + inset.left, top: rect.top, right: right - inset.right, bottom: rect.bottom ?? rect.top + rect.height,
   }, win?.innerWidth ?? Infinity, win?.innerHeight ?? Infinity);
 }
 

@@ -5,10 +5,11 @@
 .tools-module :is(input, select) {
   min-inline-size: 0;
   width: 100%;
-  padding: .45rem .55rem;
+  min-height: 2.75rem;
+  padding: .45rem .75rem;
   border: 1px solid var(--border);
-  border-radius: .4rem;
-  background: var(--surface);
+  border-radius: var(--radius);
+  background: var(--field);
   color: inherit;
   font: inherit;
 }

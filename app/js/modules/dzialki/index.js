@@ -100,10 +100,35 @@ export function mountDzialki(container, ctx = {}) {
   header.append(backendStatus);
   root.append(header);
 
-  const layout = element("div", undefined, "dashboard-layout dzialki-layout");
-  const controls = element("aside", undefined, "dashboard-sidebar dzialki-controls");
+  const layout = element("div", undefined, "dzialki-layout");
+  layout.dataset.mapFloats = "";
+  // Panel nad mapą można zwinąć do samego nagłówka.
+  function floatPanel(panel, side, label, icon) {
+    panel.dataset.mapFloat = side;
+    const toggle = element("button", undefined, "dzialki-float-toggle");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.append(element("span", label));
+    addDashboardIcon(toggle, icon);
+    const arrow = element("span", "⌄", "dzialki-layer-chevron");
+    arrow.setAttribute("aria-hidden", "true");
+    toggle.append(arrow);
+    toggle.addEventListener("click", () => {
+      const collapse = panel.dataset.collapsed === undefined;
+      if (collapse) panel.dataset.collapsed = "";
+      else delete panel.dataset.collapsed;
+      toggle.setAttribute("aria-expanded", String(!collapse));
+    });
+    panel.append(toggle);
+  }
+  const controls = element("aside", undefined, "dzialki-float dzialki-controls");
   controls.setAttribute("aria-label", "Ustawienia mapy Działki");
   controls.setAttribute("tabindex", "0");
+  floatPanel(controls, "left", "Wyszukiwanie i warstwy", "layers");
+  const facts = element("aside", undefined, "dzialki-float dzialki-facts");
+  facts.setAttribute("aria-label", "Dane działki i raport");
+  facts.setAttribute("tabindex", "0");
+  floatPanel(facts, "right", "Działka i raport", "raport");
   const searchArea = element("section", undefined, "dzialki-search-area");
   searchArea.setAttribute("aria-label", "Wyszukiwanie i raport działki");
   controls.append(searchArea);
@@ -130,6 +155,7 @@ export function mountDzialki(container, ctx = {}) {
 
   unmountSearch = mountParcelSearch(searchArea, {
     ...ctx,
+    reportContainer: facts,
     selectAddressParcel: !ctx.startDemo && ctx.location?.kind === "adres" && ctx.location.point?.role === "address"
       ? () => {
         if (!map || mapTools?.isMeasuring()) return;
@@ -350,7 +376,7 @@ export function mountDzialki(container, ctx = {}) {
       updateDzialkiState({ archiveComparison: { split } });
     },
   });
-  parcelPdf = mountParcelPdf(controls, {
+  parcelPdf = mountParcelPdf(facts, {
     mapViewport,
     onDraft(appendix) {
       if (!appendix) {
@@ -425,7 +451,7 @@ export function mountDzialki(container, ctx = {}) {
       map?.closePopup?.();
     },
   });
-  layout.append(controls, mapFrame);
+  layout.append(controls, mapFrame, facts);
   root.append(layout);
   container.append(root);
 

@@ -312,8 +312,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     setText("priceChartTitle", unbuilt ? "Dynamika cen gruntu za m² w czasie" : "Dynamika cen/m² w czasie");
     setText("histChartTitle", unbuilt ? "Histogram ceny gruntu za m²" : "Histogram ceny/m²");
     setText("transactionsTitle", built ? "Transakcje grunt + budynki" : "Transakcje");
-    setText("subjectAreaFieldLabel", built ? "Powierzchnia gruntu m²" : (unbuilt ? "Powierzchnia działki m²" : "Powierzchnia analizowana m²"));
-    setText("subjectValueFieldLabel", built ? "Cena całej nieruchomości analizowanej" : "Wartość analizowanej nieruchomości");
+    setText("subjectAreaFieldLabel", built ? "Powierzchnia gruntu m²" : (unbuilt ? "Powierzchnia działki m²" : "Powierzchnia m²"));
+    setText("subjectValueFieldLabel", built ? "Cena mojej nieruchomości" : "Wartość nieruchomości");
     renderBuiltUnit();
   }
 
@@ -1297,9 +1297,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function renderStats(s) {
     if (s.price_only) {
       $("stats").innerHTML = statCards([
-        ["Liczba transakcji", s.count], ["Mediana ceny transakcji", fmtMoney(s.median_transaction_value)],
-        ["Średnia cena transakcji", fmtMoney(s.avg_transaction_value)], ["Min cena", fmtMoney(s.min_transaction_value)],
-        ["Max cena", fmtMoney(s.max_transaction_value)], ["Średnia pow. gruntu", fmtArea(s.avg_area)],
+        ["Liczba transakcji", s.count, "key"], ["Mediana ceny transakcji", fmtMoney(s.median_transaction_value), "key"],
+        ["Średnia cena transakcji", fmtMoney(s.avg_transaction_value), "key"], ["Średnia pow. gruntu", fmtArea(s.avg_area), "key"],
+        ["Min cena", fmtMoney(s.min_transaction_value)], ["Max cena", fmtMoney(s.max_transaction_value)],
       ]);
       return;
     }
@@ -1310,50 +1310,53 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const est = s.estimated;
     const md = s.market_distribution || {};
     const marketText = (md.pierwotny != null || md.wtorny != null)
-      ? `<div class="market-card-lines"><div>rynek wtórny <b>${md.wtorny || 0}</b> (${fmtPct(md.wtorny_pct).replace("+", "")})</div><div>rynek pierwotny <b>${md.pierwotny || 0}</b> (${fmtPct(md.pierwotny_pct).replace("+", "")})</div>${md.other ? `<div>rynek nieokreślony <b>${md.other}</b> (${fmtPct((md.other / ((md.pierwotny||0)+(md.wtorny||0)+md.other))*100).replace("+", "")})</div>` : ""}</div>`
+      ? `<div class="market-card-lines"><div>wtórny <b>${md.wtorny || 0}</b> (${fmtPct(md.wtorny_pct).replace("+", "")})</div><div>pierwotny <b>${md.pierwotny || 0}</b> (${fmtPct(md.pierwotny_pct).replace("+", "")})</div>${md.other ? `<div>nieokreślony <b>${md.other}</b> (${fmtPct((md.other / ((md.pierwotny||0)+(md.wtorny||0)+md.other))*100).replace("+", "")})</div>` : ""}</div>`
       : "—";
     const isDzialki = $("layer")?.value === "dzialki";
     const builtLand = isBuiltLandModule();
     let items;
     if (builtLand) {
       items = [
-        ["Liczba transakcji", s.count],
+        ["Liczba transakcji", s.count, "key"],
         ["Mediana ceny całej transakcji", fmtMoney(s.median_transaction_value)],
         ["Średnia cena całej transakcji", fmtMoney(s.avg_transaction_value)],
         ["Min cena/m²", fmtMoney(s.min_price_m2)],
         ["Max cena/m²", fmtMoney(s.max_price_m2)],
-        ["Mediana ceny/m² " + BUILT_UNITS[builtUnit()].short, fmtMoney(s.median_price_m2)],
-        [currentUnitPriceLabel(), fmtMoney(s.avg_price_m2)],
+        ["Mediana ceny/m² " + BUILT_UNITS[builtUnit()].short, fmtMoney(s.median_price_m2), "key"],
+        [currentUnitPriceLabel(), fmtMoney(s.avg_price_m2), "key"],
         ["Średnia " + BUILT_UNITS[builtUnit()].short.replace("pow. ", "pow. "), fmtArea(s.avg_unit_area)],
         ["Średnia pow. gruntu", fmtArea(s.avg_area)],
         ["Moja nieruchomość — pow. porównawcza", s.subject_area ? fmtArea(s.subject_area) : "—"],
         ["Moja nieruchomość — cena/m²", s.subject_area && s.subject_value ? fmtMoney(s.subject_value / s.subject_area) : "—"],
-        ["Wartość wg średniej ceny/m²", est ? fmtMoney(est.by_avg) : "—"],
-        ["Odchylenie od wartości wg średniej", s.subject_diff_to_avg_transaction != null ? `${fmtMoney(s.subject_diff_to_avg_transaction)} (${fmtPct(s.subject_diff_to_avg_transaction_pct)})` : "—"],
+        ["Wartość wg średniej ceny/m²", est ? fmtMoney(est.by_avg) : "—", "mine"],
+        ["Odchylenie od średniej", s.subject_diff_to_avg_transaction != null ? `${fmtMoney(s.subject_diff_to_avg_transaction)} (${fmtPct(s.subject_diff_to_avg_transaction_pct)})` : "—"],
       ];
     } else {
       items = [
-        [isDzialki ? "Liczba pozycji (działki)" : "Liczba transakcji", s.count],
+        [isDzialki ? "Liczba pozycji (działki)" : "Liczba transakcji", s.count, "key"],
         ["Min powierzchnia", fmtArea(s.min_area)],
         ["Max powierzchnia", fmtArea(s.max_area)],
-        ["Średnia powierzchnia", fmtArea(s.avg_area)],
+        isDzialki ? ["Średnia powierzchnia", fmtArea(s.avg_area)] : ["Średnia powierzchnia", fmtArea(s.avg_area), "key"],
         isDzialki
-          ? [`<span class="stat-help" title="Mediana jest mniej wrażliwa na skrajne ceny niż średnia — przydatna, gdy w zbiorze mieszają się np. małe działki budowlane i duże grunty rolne.">Mediana cena/m² gruntu</span>`, fmtMoney(s.median_price_m2)]
+          ? [`<span class="stat-help" title="Mediana jest mniej wrażliwa na skrajne ceny niż średnia — przydatna, gdy w zbiorze mieszają się np. małe działki budowlane i duże grunty rolne.">Mediana cena/m² gruntu</span>`, fmtMoney(s.median_price_m2), "key"]
           : ["Rodzaj rynku", marketText],
         ["Min cena/m²", fmtMoney(s.min_price_m2)],
         ["Max cena/m²", fmtMoney(s.max_price_m2)],
-        [currentUnitPriceLabel(), fmtMoney(s.avg_price_m2)],
-        [`<span class="stat-help" title="Zakres to średnia cena/m² pomnożona przez powierzchnię analizowanej nieruchomości, ±20%. Dolna granica: średnia × 0,8 × powierzchnia. Górna granica: średnia × 1,2 × powierzchnia. To orientacyjny przedział, nie precyzyjna wycena.">Przedział wartości</span>`, est ? `${fmtMoney(est.low)} – ${fmtMoney(est.high)}` : "—"],
-        ["Wartość wg średniej ceny m²", est ? fmtMoney(est.by_avg) : "—"],
-        ["Wartość analizowanej nieruchomości", s.subject_value ? fmtMoney(s.subject_value) : "—"],
-        ["Odchylenie od wartości wg średniej", s.subject_diff_to_avg_transaction != null ? `${fmtMoney(s.subject_diff_to_avg_transaction)} (${fmtPct(s.subject_diff_to_avg_transaction_pct)})` : "—"],
+        [currentUnitPriceLabel(), fmtMoney(s.avg_price_m2), "key"],
+        [`<span class="stat-help" title="Zakres to średnia cena/m² pomnożona przez powierzchnię analizowanej nieruchomości, ±20%. Dolna granica: średnia × 0,8 × powierzchnia. Górna granica: średnia × 1,2 × powierzchnia. To orientacyjny przedział, nie precyzyjna wycena.">Przedział wartości</span>`, est ? `${fmtMoney(est.low)} – ${fmtMoney(est.high)}` : "—", "mine"],
+        ["Wartość wg średniej", est ? fmtMoney(est.by_avg) : "—"],
+        ["Moja nieruchomość", s.subject_value ? fmtMoney(s.subject_value) : "—"],
+        ["Odchylenie od średniej", s.subject_diff_to_avg_transaction != null ? `${fmtMoney(s.subject_diff_to_avg_transaction)} (${fmtPct(s.subject_diff_to_avg_transaction_pct)})` : "—"],
       ];
     }
     $("stats").innerHTML = statCards(items);
   }
 
   function statCards(items) {
-    return items.map(([label, value]) => `<div class="card"><div class="label">${label}</div><div class="value">${value}</div></div>`).join("");
+    // Najważniejsze liczby są duże, pozostałe trafiają do jednego zwartego pasa.
+    const card = ([label, value, key]) => `<div class="card${key === "mine" && value !== "—" ? " mine" : ""}"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+    const rest = items.filter(item => !item[2]);
+    return items.filter(item => item[2]).map(card).join("") + (rest.length ? `<div class="card-rest">${rest.map(card).join("")}</div>` : "");
   }
 
   const lokalTableColumns = [
@@ -1607,14 +1610,15 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function priceColor(value, min, max) {
     if (!Number.isFinite(value)) return "#677681";
-    if (min == null || max == null || max === min) return "#2563eb";
+    if (min == null || max == null || max === min) return "#1557ff";
     const t = Math.max(0, Math.min(1, (value - min) / (max - min)));
-    // gradient blue -> cyan -> yellow -> red
+    // niebieski -> morski -> żółty -> pomarańczowy -> czerwony
     const stops = [
-      [0.00, [37, 99, 235]],
-      [0.35, [6, 182, 212]],
-      [0.65, [250, 204, 21]],
-      [1.00, [220, 38, 38]],
+      [0.00, [21, 87, 255]],
+      [0.25, [20, 163, 184]],
+      [0.50, [242, 194, 48]],
+      [0.75, [245, 130, 32]],
+      [1.00, [224, 50, 60]],
     ];
     let a = stops[0], b = stops[stops.length - 1];
     for (let i = 0; i < stops.length - 1; i++) {
@@ -1801,8 +1805,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       data: {
         labels: labels.length ? labels : ["brak danych"],
         datasets: [
-          { label: "Średnia", data: avgValues.length ? avgValues : [null], tension: 0.25, pointRadius: 3 },
-          { label: "Mediana", data: medValues.length ? medValues : [null], tension: 0.25, pointRadius: 3 }
+          { label: "Średnia", data: avgValues.length ? avgValues : [null], tension: 0.25, pointRadius: 2, borderColor: "#1557ff", backgroundColor: "#1557ff" },
+          { label: "Mediana", data: medValues.length ? medValues : [null], tension: 0.25, pointRadius: 2, borderColor: "#f58220", backgroundColor: "#f58220" }
         ]
       },
       options: {
@@ -1819,7 +1823,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
           title: { display: emptyTrend, text: "Brak danych do wykresu dynamiki" }
         },
         scales: {
-          x: { title: { display: true, text: "Data transakcji (miesiąc)" }, ticks: { maxTicksLimit: 10 } },
+          x: { ticks: { maxTicksLimit: 8, maxRotation: 0 }, grid: { display: false } },
           y: { title: { display: true, text: "zł/m²" }, ticks: { callback: (v) => fmtNum(v, 0) }, beginAtZero: false }
         }
       }
@@ -1836,7 +1840,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (histChart) histChart.destroy();
     histChart = new Chart($("histChart"), {
       type: "bar",
-      data: { labels: buckets.map(b => b.label), datasets: [{ label: "Liczba transakcji", data: buckets.map(b => b.count) }] },
+      data: { labels: buckets.map(b => b.label), datasets: [{ label: "Liczba transakcji", data: buckets.map(b => b.count), backgroundColor: "#1557ff", borderRadius: 4 }] },
       options: {
         responsive: true,
         maintainAspectRatio: false,

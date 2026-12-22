@@ -12,7 +12,6 @@ export const similarView = `
   <div class="similar-layout dashboard-layout">
     <aside class="similar-panel dashboard-sidebar dashboard-card" aria-label="Lista nieruchomości" tabindex="0" data-part="panel">
       <div data-part="subject"></div>
-      <div data-part="mapLayers" class="similar-map-layers"></div>
       <fieldset class="similar-display">
         <legend>Wyniki na mapie</legend>
         <label><input type="checkbox" data-part="lines"> Linie i odległości</label>
@@ -42,6 +41,7 @@ export const similarView = `
       </section>
     </aside>
     <section class="similar-map-card" aria-label="Mapa nieruchomości">
+      <div class="map-card-head"><h3 class="dashboard-section-title">${iconMarkup("dzialki")} Mapa</h3><div data-part="mapLayers"></div></div>
       <div class="similar-basemaps" data-part="demoBases" role="group" aria-label="Podkład mapy" hidden>
         <button type="button" data-part="street" aria-pressed="true">Mapa</button>
         <button type="button" data-part="satellite" aria-pressed="false">Esri</button>
