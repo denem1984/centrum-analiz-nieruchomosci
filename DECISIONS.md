@@ -539,3 +539,7 @@ Aplikacja pyta o potwierdzenie, zanim zmiana lokalizacji usunie działki i widok
 ## D97 — Grunty po aktach i nowy wykres cen RCN
 
 W gruntach RCN jeden akt to jedna pozycja: cena całego aktu podzielona przez sumę powierzchni jego działek, z udziałami liczonymi proporcjonalnie. Grunt niezabudowany sprzedany z budynkiem albo lokalem nie jest pozycją tego modułu. Próg skrajnych cen liczy się osobno dla roku, jeśli rok ma co najmniej 30 transakcji. Wykres cen rozdziela rynek pierwotny i wtórny lokali, sam dobiera miesiąc, kwartał lub rok do liczby transakcji i przerywaną linią oznacza niepełne okresy. Bez wybranego rodzaju budynku wykres gruntów zabudowanych obejmuje budynki mieszkalne. Właściciel zgodził się 22 grudnia 2026 na potrzebną do tego zmianę w cn-web-app i jej wdrożenie. Dotychczasowy RCN Analizator działa bez zmian.
+
+## D98 — Mieszkania z ceną całego aktu
+
+Gdy rejestr podaje przy mieszkaniu tylko cenę całego aktu, a akt obejmuje kilka lokali, cena nie jest już dzielona przez powierzchnię jednego mieszkania. Same mieszkania tworzą jedną pozycję: cena aktu podzielona przez sumę ich powierzchni. Mieszkanie sprzedane razem z garażem lub innym lokalem zostaje na liście bez stawki. Pozostałe mieszkania liczą się jak dotąd. Skład aktu dostarcza `rcn-web-app` w trybie `act_mode`; właściciel zgodził się na tę zmianę i jej wdrożenie 22 grudnia 2026.
