@@ -1,4 +1,4 @@
-import { asFiniteNumber, codeLabel, haversine, marketKind, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows } from "./records.js";
+import { asFiniteNumber, codeLabel, haversine, marketKind, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey } from "./records.js";
 import { rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
@@ -20,6 +20,9 @@ import { subjectLocationRequest, withSubjectDistance } from "./report-word-locat
 import { priceChartText } from "./report-word-text.js";
 import { groupByPoint, mountPointMenu, pointColors, recordPlace, similarItem } from "./map-points.js";
 import { similarQueue } from "../../location/similar-queue.js";
+
+// Pominięte transakcje obowiązują do odznaczenia, „Wyczyść” albo odświeżenia strony, także po wyjściu z zakładki.
+const excludedTransactionKeys = new Set();
 
 // Frontend port of denem1984/rcn-web-app static/app.js at 85cb2f91348e10fc1fa3491c5e4e0c07b4a952bb.
 export function scrollToTransactionRow(row) {
@@ -161,7 +164,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     lastAnalysis = selectRcnRates([]);
     resultQuery = renderedQuery = "";
     $("rcn-scope-warning").hidden = true;
-    excludedTransactionKeys.clear();
     renderRows([]);
     renderMap([]);
     renderStreets([]);
@@ -175,7 +177,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     // były już wyszukane wcześniej w tej sesji — np. wracamy z Gruntów do Lokali po tym
     // samym wyszukiwaniu — przywracamy wynik z krótkotrwałej pamięci przeglądarki
     // zamiast pytać serwer od nowa. To ten sam bufor, co przy zmianie zakresu dat.
-    // Uwaga: ręczne „Pomiń” dla pojedynczych transakcji nie jest tu przywracane.
     pruneSearchResultsCache();
     const key = queryExcludingDate();
     const newFrom = $("date_from")?.value || "";
@@ -361,7 +362,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let cityChangedManually = false;
   let markerClickInProgress = false;
   let sortState = { key: null, dir: 1 };
-  let excludedTransactionKeys = new Set();
   let selectedKeys = new Set();
   let tableRecords = [], tableStart = 0;
   const manualFloors = new Map();
@@ -800,7 +800,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       signal,
       label: r => [r.date, r.unit_number && "lok. " + r.unit_number, fmtArea(asFiniteNumber(r.area)), fmtMoney(r.price)].filter(Boolean).join(" · "),
       onSkip(records) {
-        records.forEach(r => excludedTransactionKeys.add(recordKey(r)));
+        records.forEach(r => excludedTransactionKeys.add(skipKey(r)));
         map.closePopup();
         refreshFromBaseRecords({ keepView: true });
       },
@@ -1242,7 +1242,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
     renderedQuery = parametersForDisplayedResults();
     if (similarMode) visibleRecords = rankSimilar(visibleRecords, displayedReportParams(), location, isBuiltLandModule());
-    lastAnalysis = selectRcnRates(visibleRecords.filter(row => !excludedTransactionKeys.has(recordKey(row))),
+    lastAnalysis = selectRcnRates(visibleRecords.filter(row => !excludedTransactionKeys.has(skipKey(row))),
       $("includeTentative").checked);
     const onlyPrices = priceOnly();
     lastRecords = onlyPrices ? lastAnalysis.rows : lastAnalysis.records;
@@ -1433,8 +1433,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function tableCellValue(r, key) {
     if (key === "_exclude") {
-      const rowKey = escapeHtml(recordKey(r));
-      const excluded = excludedTransactionKeys.has(recordKey(r));
+      const rowKey = escapeHtml(skipKey(r));
+      const excluded = excludedTransactionKeys.has(skipKey(r));
       return `<input type="checkbox" class="exclude-row" data-key="${rowKey}" ${excluded ? "checked" : ""} title="Pomiń tę transakcję w bieżącej analizie" />`;
     }
     if (key === "area") {
@@ -1523,7 +1523,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
     body.innerHTML = displayRecords.map((r, idx) => {
       const key = recordKey(r);
-      const excluded = excludedTransactionKeys.has(key);
+      const excluded = excludedTransactionKeys.has(skipKey(r));
       return `
       <tr class="result-row ${excluded ? "excluded" : ""} ${selectedKeys.has(key) ? "selected" : ""}" data-idx="${idx}" data-key="${escapeHtml(key)}" title="Kliknij, aby wyśrodkować mapę na tej transakcji">
         ${cols.map(c => `<td>${tableCellValue(r, c.key)}</td>`).join("")}
@@ -2146,7 +2146,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       lastAnalysis = selectRcnRates([]);
       resultQuery = renderedQuery = "";
       $("rcn-scope-warning").hidden = true;
-      excludedTransactionKeys.clear();
       renderRows([]);
       renderMap([]);
       renderStats({ count: 0, price_m2_count: 0, price_m2_quality_counts: {}, market_distribution: {} });
@@ -2217,7 +2216,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
           fillProgress = (state.partial ? "Pobieram dane: " : "Dobieram starsze transakcje: ") + state.progress;
         }
         if (!started && !done && !state.partial) {
-          excludedTransactionKeys.clear();
           showCollected(state, false);
           started = true;
         }
@@ -2227,7 +2225,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         $("status").textContent = "Filtry zmieniły się podczas pobierania. Kliknij „Szukaj”, aby pobrać właściwe dane.";
         return;
       }
-      if (!started) excludedTransactionKeys.clear();
       showCollected(result, true);
       if (result.error && !fill.signal.aborted) {
         $("status").textContent += " Nie udało się pobrać reszty transakcji. Kliknij „Szukaj”, aby ponowić.";

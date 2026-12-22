@@ -88,6 +88,11 @@ export function recordKey(record) {
   return record[rowId];
 }
 
+// Ręczne „Pomiń” ma przetrwać ponowne pobranie, a numer wiersza zmienia się przy każdym.
+export function skipKey(record) {
+  return record.transaction_id && record.id ? JSON.stringify([record.transaction_id, record.id]) : recordKey(record);
+}
+
 function hasPartialShare(record) {
   const share = String(record.ownership_share || record.raw_fields?.nier_udzial || "").replace(/\s/g, "");
   const fraction = /^(\d+)\/(\d+)$/.exec(share);

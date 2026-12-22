@@ -571,3 +571,7 @@ Gdy w Start wybrano działkę lub adres, Centrum wysyła do raportu Word odległ
 ## D105 — Filtry „Znajdź podobne” działają w Centrum
 
 „Znajdź podobne” pobiera z usługi te same transakcje co „Szukaj”, a filtr powierzchni i ceny za m² stosuje Centrum. Wcześniej usługa odrzucała transakcje różniące się powierzchnią o ponad 20%, także przy ustawieniu „wszystkie” i przy własnym zakresie. Zmiana filtra po wyszukaniu działa od razu na pełnym zbiorze.
+
+## D106 — „Pomiń” zostaje po ponownym wyszukaniu
+
+Transakcje ręcznie pominięte w Analizie RCN zostają pominięte po ponownym wyszukaniu, zmianie rodzaju nieruchomości i powrocie z innej zakładki. Przywraca je odznaczenie, „Wyczyść” albo odświeżenie strony. Transakcję rozpoznaje numer transakcji razem z numerem wpisu. Nietypowe powierzchnie działek właściciel wyklucza ręcznie, więc aplikacja ich nie odrzuca.
