@@ -21,7 +21,7 @@ Wersja Centrum pochodzi z [`APP_STAGE`](../app/js/config.js).
 
 ## Kolejka akceptacji
 
-- Plany ogólne gmin mają datę wejścia w życie, uchwałę i strefę także spoza Rejestru Urbanistycznego. Raport PDF oddziela plany uchwalone od projektów (D91). Wykaz uchwał ma stan na 22.12.2026 i wymaga odświeżania. [Pomiar i wyniki](../reports/pog-pokrycie.md).
+- Plany ogólne gmin mają datę wejścia w życie, uchwałę i strefę także spoza Rejestru Urbanistycznego. Raport PDF oddziela plany uchwalone od projektów (D91). Strefy Kalisza, Bytomia, Sopotu i Konina pochodzą z GML ogłoszonych z uchwałami. Wykaz uchwał ma stan na 22.12.2026 i wymaga odświeżania. [Pomiar i wyniki](../reports/pog-pokrycie.md).
 - Plany miejscowe są czytane także ze źródeł miast i platform gminnych, a rysunek i opis trafiają do jednego raportu PDF (D90). [Pomiar i wyniki](../reports/mpzp-pokrycie.md).
 - Mapy własności Krakowa, Żor, Tychów, Piekar Śląskich, Sosnowca i powiatu wrocławskiego trafiają z legendą do jednego raportu PDF przez usługę Działki. Karta i raport działki z Białegostoku podają grupę rejestrową z GIS miasta. Formularz obrazów WroSIP usunięto. [Wyniki](../reports/mapy-wlasnosci-miast.md).
 - Do lokalnego odbioru jest uzupełnianie grup rejestrowych z GIS Białegostoku. Potwierdzono poprawne kolory w aplikacji oraz mapę z legendą i źródłem w PDF. [Wyniki i podgląd](../reports/mapa-wlasnosci-bialystok.md).

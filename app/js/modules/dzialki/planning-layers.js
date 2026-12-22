@@ -10,7 +10,7 @@ import { mapPopupOptions } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
 import { parcelContainsPoint } from "./egib.js";
 import { communesAt } from "./mpzp-municipal.js";
-import { createMunicipalPogSnapshots, municipalPogAt, municipalPogStyle,
+import { createMunicipalPogSnapshots, municipalPogAt, municipalPogStyle, onlyPublishedPog,
   pogDetails, pogStatusLayer, zonesInPogBounds } from "./planning-pog.js";
 import { pogActs } from "./pog-acts.js";
 import { municipalPogInfo } from "./pog-info.js";
@@ -264,6 +264,7 @@ export function mountPlanningLayers(container, options = {}) {
 
   // Usługi gmin mają ten sam układ warstw. Adres iGeoMap znamy z rejestru usług, więc nie odpytujemy go na próbę.
   async function municipalPog(teryt, latlng, signal) {
+    if (onlyPublishedPog(planningCommune(teryt))) return null;
     const info = await municipalPogInfo(teryt, latlng, { signal, fetchImpl, loadProjection: options.loadProjection });
     return info === undefined ? emapaPog(teryt, latlng, signal) : info;
   }
@@ -312,7 +313,7 @@ export function mountPlanningLayers(container, options = {}) {
       pane.style.zIndex = "395";
       const renderer = L.svg({ pane: "municipalPogPane" });
       const layer = L.geoJSON(null, { renderer, interactive: false, style: feature => municipalPogStyle(feature, entry.id),
-        attribution: "Dane POG: BIP gminy" });
+        attribution: snapshot.attribution ?? "Dane POG: BIP gminy" });
       entry.vector = { layer, renderer };
       map.addLayer(layer);
     }
@@ -362,7 +363,10 @@ export function mountPlanningLayers(container, options = {}) {
       try {
         const center = map.getCenter();
         const teryt = await municipalityAt(center, signal);
-        const snapshots = await Promise.all(current.map(entry => readSnapshot(teryt, entry.id).catch(() => null)));
+        const snapshots = await Promise.all(current.map(entry => readSnapshot(teryt, entry.id).catch(error => {
+          if (onlyPublishedPog(teryt)) throw error;
+          return null;
+        })));
         if (stale()) return;
         const remaining = [];
         for (const [index, entry] of current.entries()) {
