@@ -1,4 +1,4 @@
-import { asFiniteNumber, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows } from "./records.js";
+import { asFiniteNumber, codeLabel, marketKind, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows } from "./records.js";
 import { qualificationFacts, rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
@@ -11,6 +11,8 @@ import { fitOpenMapPopup, mapPopupOptions } from "../../location/map-popup.js";
 import { loadXlsx } from "../oferty/export.js";
 import { offerCount } from "../oferty/results.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
+import { groupByPoint, mountPointMenu, pointColors, recordPlace, similarItem } from "./map-points.js";
+import { similarQueue } from "../../location/similar-queue.js";
 
 // Frontend port of denem1984/rcn-web-app static/app.js at 85cb2f91348e10fc1fa3491c5e4e0c07b4a952bb.
 export function scrollToTransactionRow(row) {
@@ -343,6 +345,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let markerClickInProgress = false;
   let sortState = { key: null, dir: 1 };
   let excludedTransactionKeys = new Set();
+  let selectedKeys = new Set();
+  let pointMenu;
   const dayList = [];
 
   function scheduleVisualRefresh() {
@@ -771,6 +775,21 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     radiusLayer = L.layerGroup().addTo(map);
     polygonLayer = L.layerGroup().addTo(map);
     analysisMarkerLayer = L.layerGroup().addTo(map);
+    pointMenu = mountPointMenu(root, {
+      signal,
+      label: r => [r.date, r.unit_number && "lok. " + r.unit_number, fmtArea(asFiniteNumber(r.area)), fmtMoney(r.price)].filter(Boolean).join(" · "),
+      onSkip(records) {
+        records.forEach(r => excludedTransactionKeys.add(recordKey(r)));
+        map.closePopup();
+        refreshFromBaseRecords({ keepView: true });
+      },
+      onSimilar(records) {
+        const added = similarQueue.add(records.map(r => similarItem(r, JSON.stringify([r.transaction_id ?? r.id ?? "", r.local_id ?? "", r.date, r.price]))));
+        $("status").textContent = added ? "Dodano do rozkładu nieruchomości podobnych: " + recordPlace(records[0]) + (added > 1 ? " (" + added + ")" : "") + "."
+          : "Ta transakcja jest już w rozkładzie nieruchomości podobnych.";
+      },
+    });
+    for (const type of ["movestart", "zoomstart"]) map.on(type, () => pointMenu.close());
     setupResizeObservers();
     map.on("click", (e) => {
       if (markerClickInProgress) { markerClickInProgress = false; return; }
@@ -1059,9 +1078,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const monthly_series = [...monthlyMap.entries()].sort().map(([month, vals]) => ({ month, ...forGroup(vals) }));
     const marketCounts = { pierwotny: 0, wtorny: 0, other: 0 };
     records.forEach(r => {
-      if (r.market === "pierwotny") marketCounts.pierwotny++;
-      else if (r.market === "wtorny") marketCounts.wtorny++;
-      else marketCounts.other++;
+      marketCounts[marketKind(r.market)]++;
     });
     const marketTotal = marketCounts.pierwotny + marketCounts.wtorny + marketCounts.other;
     const market_distribution = {
@@ -1224,7 +1241,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
 
-  function refreshFromBaseRecords() {
+  function refreshFromBaseRecords({ keepView = false } = {}) {
     const candidates = activeCandidateRecords();
     const mode = activeModuleFromInputs();
     const visibleRecords = reviewRcnRows(candidates, mode);
@@ -1240,7 +1257,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const showResultsWithoutRates = !lastRecords.length && lastAnalysis.rows.length > 0;
     renderMap(showResultsWithoutRates ? lastAnalysis.rows : lastRecords,
       analysisCenter || selectedPlace || getCenter(visibleRecords.length ? visibleRecords : baseRecords),
-      showResultsWithoutRates);
+      showResultsWithoutRates, keepView);
     renderCharts(lastRecords, stats);
     const d = lastDiagnostics || {};
     const isParquetSource = d.source_mode === "local_parquet" || d.source_mode === "r2_parquet";
@@ -1541,7 +1558,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const address = escapeHtml(r.address || r.local_id || "Pokaż na mapie");
       return `<button type="button" class="rcn-show-on-map" data-rcn-show-on-map aria-label="Pokaż na mapie: ${address}">${address}</button>`;
     }
-    return escapeHtml(r[key]);
+    return escapeHtml(codeLabel(r[key]));
   }
 
 
@@ -1594,7 +1611,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const key = recordKey(r);
       const excluded = excludedTransactionKeys.has(key);
       return `
-      <tr class="result-row ${excluded ? "excluded" : ""}" data-idx="${idx}" data-key="${escapeHtml(key)}" title="Kliknij, aby wyśrodkować mapę na tej transakcji">
+      <tr class="result-row ${excluded ? "excluded" : ""} ${selectedKeys.has(key) ? "selected" : ""}" data-idx="${idx}" data-key="${escapeHtml(key)}" title="Kliknij, aby wyśrodkować mapę na tej transakcji">
         ${cols.map(c => `<td>${tableCellValue(r, c.key)}</td>`).join("")}
       </tr>`;
     }).join("");
@@ -1605,7 +1622,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         const key = input.dataset.key;
         if (input.checked) excludedTransactionKeys.add(key);
         else excludedTransactionKeys.delete(key);
-        refreshFromBaseRecords();
+        refreshFromBaseRecords({ keepView: true });
       });
     });
     body.querySelectorAll("tr.result-row").forEach(row => {
@@ -1617,6 +1634,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       });
       row.addEventListener("click", () => {
         const r = displayRecords[Number(row.dataset.idx)];
+        if (r) selectRows([r]);
         if (r && isValidPolandPoint(r.lat, r.lon) && map) {
           map.setView([r.lat, r.lon], 16);
           if (analysisMarkerLayer) {
@@ -1632,19 +1650,52 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
 
+  // Najważniejsze dane jednej transakcji: wspólne dla okienka i podpowiedzi przy kursorze.
+  function recordDetails(r, compact = false) {
+    const built = r.is_built_land, land = r.layer === "dzialki", value = unitPriceValue(r);
+    if (compact) return "<b>" + fmtMoney(r.price) + (value == null ? "" : " · " + fmtMoney(value) + "/m²") + "</b><br>"
+      + escapeHtml([r.date, r.unit_number && "lok. " + r.unit_number, asFiniteNumber(r.area) != null && fmtNum(r.area) + " m²",
+        r.floor && "kond. " + r.floor, codeLabel(r.market)].filter(Boolean).join(" · "));
+    return [
+      ["Data", r.date],
+      ["Nr lokalu", r.unit_number],
+      ["Kondygnacja", r.floor],
+      [land ? "Pow. gruntu" : "Pow. użytkowa", asFiniteNumber(r.area) == null ? "" : fmtNum(r.area) + " m²"],
+      ["Cena", fmtMoney(r.price)],
+      ["Cena/m²", value == null ? "" : fmtMoney(value)],
+      ["Rynek", codeLabel(r.market)],
+      ["Budynki", built ? [r.building_count, r.building_types].filter(Boolean).join(" · ") : ""],
+    ].filter(([, text]) => text != null && text !== "").map(([label, text]) => escapeHtml(label) + ": <b>" + escapeHtml(text) + "</b>")
+      .concat(built ? builtLandAreaDetails(r) || [] : []).join("<br>");
+  }
+
   function focusRecordOnMap(r) {
-    if (!r || !map) return;
-    if (isValidPolandPoint(r.lat, r.lon)) {
-      map.setView([r.lat, r.lon], Math.max(map.getZoom(), 17), { animate: true });
-      L.popup(mapPopupOptions(map))
-        .setLatLng([r.lat, r.lon])
-        .setContent($("layer")?.value === "dzialki"
-          ? (r.is_built_land
-            ? `<b>Transakcja grunt + budynki</b><br>Adres: ${escapeHtml(r.address || "—")}<br>Data: ${escapeHtml(r.date || "")}<br>Pow. gruntu (suma działek): ${fmtNum(r.area)} m²<br>${builtLandAreaDetails(r)}<br>Cena łączna: ${fmtMoney(r.price)}<br>${buildingUnitPriceDescription(r)}${r.valuation_note ? `<br><small>${escapeHtml(r.valuation_note)}</small>` : ""}`
-            : `<b>Działka / powiązanie</b><br>Adres: ${escapeHtml(r.address || "—")}<br>ID działki: ${escapeHtml(r.local_id || "—")}<br>Typ: ${escapeHtml(r.land_record_type_label || "—")}<br>Data: ${escapeHtml(r.date || "")}<br>Pow.: ${fmtNum(r.area)} m²<br>Cena: ${fmtMoney(r.price)}<br>Cena/m²: ${r.price_m2 == null ? "—" : fmtMoney(r.price_m2)}`)
-          : `<b>Transakcja</b><br>Adres: ${escapeHtml(r.address || "—")}<br>Data: ${escapeHtml(r.date || "")}<br>Pow.: ${fmtNum(r.area)} m²<br>Cena użyta: ${fmtMoney(r.price)}<br>Źródło ceny: ${escapeHtml(r.price_source || "—")}<br>Cena/m²: ${r.price_m2 == null ? "—" : fmtMoney(r.price_m2)}<br><small>tran: ${fmtMoney(r.tran_cena_brutto)} | nier: ${fmtMoney(r.nier_cena_brutto)} | lok: ${fmtMoney(r.lok_cena_brutto)}</small>`)
-        .openOn(map);
+    if (r) openPointPopup([r]);
+  }
+
+  function openPointPopup(records) {
+    const [first] = records;
+    if (!map || !isValidPolandPoint(first.lat, first.lon)) return;
+    const document = root.ownerDocument;
+    const content = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = recordPlace(first) + (records.length > 1 ? " · transakcje: " + records.length : "");
+    content.append(title);
+    for (const r of records) {
+      const entry = document.createElement(records.length > 1 ? "button" : "div");
+      entry.className = "rcn-popup-record";
+      entry.innerHTML = recordDetails(r, records.length > 1);
+      if (records.length > 1) {
+        entry.type = "button";
+        entry.addEventListener("click", () => {
+          selectRows([r]);
+          for (const other of content.querySelectorAll(".rcn-popup-record")) other.classList.toggle("selected", other === entry);
+        });
+      }
+      content.append(entry);
     }
+    map.setView([first.lat, first.lon], Math.max(map.getZoom(), 17), { animate: true });
+    L.popup(mapPopupOptions(map)).setLatLng([first.lat, first.lon]).setContent(content).openOn(map);
   }
 
   function renderStreets(streets) {
@@ -1689,26 +1740,16 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     el.innerHTML = html;
   }
 
-  function highlightRecordInTable(r) {
-    if (!root.getElementById("rcn-row-flash-style")) {
-      const style = root.ownerDocument.createElement("style");
-      style.id = "rcn-row-flash-style";
-      style.textContent = `
-        tr.result-row.row-flash { animation: rcnRowFlash 2.2s ease-out; }
-        @keyframes rcnRowFlash {
-          0% { background-color: #fde68a; }
-          75% { background-color: #fde68a; }
-          100% { background-color: transparent; }
-        }
-      `;
-      root.appendChild(style);
+  // Podświetlenie zostaje do wskazania kolejnej transakcji.
+  function selectRows(records) {
+    selectedKeys = new Set(records.map(recordKey));
+    let first;
+    for (const row of root.querySelectorAll("tr.result-row")) {
+      const selected = selectedKeys.has(row.dataset.key);
+      row.classList.toggle("selected", selected);
+      if (selected) first ??= row;
     }
-    const key = recordKey(r);
-    const row = root.querySelector(`tr.result-row[data-key="${CSS.escape(key)}"]`);
-    if (!row) return;
-    scrollToTransactionRow(row);
-    row.classList.add("row-flash");
-    later(() => row.classList.remove("row-flash"), 2200);
+    if (first) scrollToTransactionRow(first);
   }
 
   const MAP_FIT_PADDING_PX = 28;
@@ -1722,18 +1763,19 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     map.fitBounds(bounds, { padding: [MAP_FIT_PADDING_PX, MAP_FIT_PADDING_PX], maxZoom: 18, animate: false });
   }
 
-  function renderMap(records, centerForCircle = null, showResultsWithoutRates = false) {
+  function renderMap(records, centerForCircle = null, showResultsWithoutRates = false, keepView = false) {
     if (!markersLayer || !radiusLayer) return;
     try { if (map) map.invalidateSize(true); } catch (e) {}
     markersLayer.clearLayers();
     radiusLayer.clearLayers();
     if (analysisMarkerLayer) analysisMarkerLayer.clearLayers();
     const pts = records.filter(r => isValidPolandPoint(r.lat, r.lon)).map(r => ({...r, lat: Number(r.lat), lon: Number(r.lon), price_m2: unitPriceValue(r), price: asFiniteNumber(r.price), area: asFiniteNumber(r.area)}));
-    const visible = pts.slice(0, 1500);
+    // Limit dotyczy punktów, więc w pokazanym miejscu nie brakuje żadnej transakcji.
+    const groups = groupByPoint(pts), shownGroups = groups.slice(0, 1500), visible = shownGroups.flat();
     const prices = showResultsWithoutRates ? [] : visible.map(r => r.price_m2).filter(v => Number.isFinite(v));
     const { min, max } = rateExtrema(prices);
     $("rcn-map-count").textContent = records.length
-      ? `${showResultsWithoutRates ? "Transakcje bez stawek w analizie" : "W analizie"} ${records.length} · z lokalizacją ${pts.length} · na mapie ${visible.length}${pts.length > visible.length ? " (limit 1500)" : ""}`
+      ? `${showResultsWithoutRates ? "Transakcje bez stawek w analizie" : "W analizie"} ${records.length} · na mapie ${visible.length} w ${shownGroups.length} punktach${groups.length > shownGroups.length ? ` (z ${groups.length}; limit 1500)` : ""}`
       : "";
     renderLegend(min, max, visible.length !== prices.length);
 
@@ -1766,40 +1808,38 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     function hideTooltip() { tooltip.style.display = "none"; }
 
     hideTooltip();
-    visible.forEach(r => {
-      const color = priceColor(r.price_m2, min, max);
-      const isGrunt = r.layer === "dzialki";
-      const areaLabel = isGrunt ? (r.is_built_land ? "Pow. gruntu (suma działek)" : "Pow. gruntu") : "Pow. użytkowa";
-      const builtPrice = unitPriceValue(r);
-      const builtQuality = unitPriceQuality(r);
-      const builtInfo = r.is_built_land
-        ? `Działki: ${escapeHtml(r.parcel_count != null ? r.parcel_count : "brak danych")}; budynki: ${escapeHtml(r.building_count != null ? r.building_count : "brak danych")}${escapeHtml(r.building_types ? " (" + r.building_types + ")" : "")}<br>${builtLandAreaDetails(r)}`
-        : "";
-      const priceM2Label = r.is_built_land
-        ? `${builtPrice != null ? buildingUnitPriceDescription(r) : `Cena/m² nieobliczona: ${escapeHtml(builtQuality || "brak kompletnych danych")}`}<br>${builtInfo}`
-        : (isGrunt ? `Cena/m² gruntu: ${fmtMoney(r.price_m2)}` : `Cena/m²: ${fmtMoney(r.price_m2)}`);
-      const note = r.valuation_note ? `<br>Uwaga: ${escapeHtml(r.valuation_note)}` : "";
-      const html = `<b>Transakcja</b><br>Adres: ${escapeHtml(r.address || "—")}<br>Data: ${escapeHtml(r.date || "")}<br>${areaLabel}: ${fmtNum(r.area)} m²<br>Cena: ${fmtMoney(r.price)}<br>Źródło ceny: ${escapeHtml(r.price_source || "—")}<br>${priceM2Label}<br>Rynek: ${escapeHtml(r.market || "")}${note}`;
-      if (r.geometry && r.geometry.type === "Polygon" && r.geometry.coordinates?.length) {
-        const latlngs = r.geometry.coordinates.map(ring => ring.map(pt => [pt[1], pt[0]]));
-        const poly = L.polygon(latlngs, { color, fillColor: color, fillOpacity: 0.28, weight: 2 }).addTo(markersLayer);
-        poly.on("mouseover", (e) => { markerClickInProgress = true; showTooltip(e, html); });
-        poly.on("mousemove", moveTooltip);
-        poly.on("mouseout", () => { markerClickInProgress = false; hideTooltip(); });
-        poly.on("click", (e) => { markerClickInProgress = false; L.DomEvent.stopPropagation(e); hideTooltip(); highlightRecordInTable(r); focusRecordOnMap(r); });
-      } else {
-        const marker = L.circleMarker([r.lat, r.lon], { radius: 6, color, fillColor: color, fillOpacity: 0.78, weight: 1.5 }).addTo(markersLayer);
-        marker.on("mouseover", (e) => { markerClickInProgress = true; showTooltip(e, html); });
-        marker.on("mousemove", moveTooltip);
-        marker.on("mouseout", () => { markerClickInProgress = false; hideTooltip(); });
-        marker.on("click", (e) => { markerClickInProgress = false; L.DomEvent.stopPropagation(e); hideTooltip(); highlightRecordInTable(r); focusRecordOnMap(r); });
+    const bindPoint = (layer, group, html) => {
+      layer.on("mouseover", (e) => { markerClickInProgress = true; showTooltip(e, html); });
+      layer.on("mousemove", moveTooltip);
+      layer.on("mouseout", () => { markerClickInProgress = false; hideTooltip(); });
+      layer.on("click", (e) => { markerClickInProgress = false; L.DomEvent.stopPropagation(e); hideTooltip(); selectRows(group); openPointPopup(group); });
+      layer.on("contextmenu", (e) => { L.DomEvent.stopPropagation(e); hideTooltip(); selectRows(group); pointMenu.open(group, e.originalEvent ?? e, map.getContainer()); });
+    };
+    shownGroups.forEach(group => {
+      const [r] = group, many = group.length > 1;
+      const rates = group.map(item => item.price_m2).filter(Number.isFinite), range = rateExtrema(rates);
+      const html = "<b>" + escapeHtml(recordPlace(r) || "—") + "</b><br>" + (many
+        ? "Transakcje: <b>" + group.length + "</b>" + (rates.length ? "<br>Cena/m²: <b>" + fmtMoney(range.min) + (range.max > range.min ? " – " + fmtMoney(range.max) : "") + "</b>" : "")
+        : recordDetails(r));
+      const color = many ? "#334155" : priceColor(r.price_m2, min, max);
+      const shapes = group.filter(item => item.geometry?.type === "Polygon" && item.geometry.coordinates?.length);
+      for (const item of many ? shapes.slice(0, 1) : shapes) {
+        const latlngs = item.geometry.coordinates.map(ring => ring.map(pt => [pt[1], pt[0]]));
+        bindPoint(L.polygon(latlngs, { color, fillColor: color, fillOpacity: many ? 0.12 : 0.28, weight: 2 }).addTo(markersLayer), group, html);
+      }
+      if (many) {
+        const icon = L.divIcon({ className: "rcn-multi-point", iconSize: [26, 26], iconAnchor: [13, 13],
+          html: '<span style="background:' + pointColors(group.map(item => item.price_m2), value => priceColor(value, min, max)) + '"><b>' + group.length + "</b></span>" });
+        bindPoint(L.marker([r.lat, r.lon], { icon, alt: recordPlace(r) + ", transakcje: " + group.length }).addTo(markersLayer), group, html);
+      } else if (!shapes.length) {
+        bindPoint(L.circleMarker([r.lat, r.lon], { radius: 6, color, fillColor: color, fillOpacity: 0.78, weight: 1.5 }).addTo(markersLayer), group, html);
       }
     });
 
     drawSpatialOverlay();
     if (markersLayer && markersLayer.bringToFront) markersLayer.bringToFront();
     if (pts.length) {
-      // Bounds liczymy z tych samych punktów, które faktycznie rysujemy (pierwsze 1500) —
+      // Bounds liczymy z tych samych punktów, które faktycznie rysujemy —
       // inaczej niewidoczne na mapie rekordy rozciągałyby widok na puste obszary.
       const bounds = L.latLngBounds(visible.map(r => [r.lat, r.lon]));
       const centerObj = centerForCircle || getCenter(pts);
@@ -1818,8 +1858,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       }
       try {
         // Zawsze dopasowanie do TRAFIEŃ (także przy promieniu / obszarze): mapa nie pokazuje
-        // pustych fragmentów, w których nie ma żadnej transakcji.
-        fitMapToHits(bounds);
+        // pustych fragmentów, w których nie ma żadnej transakcji. Pominięcie transakcji nie rusza widoku.
+        if (!keepView) fitMapToHits(bounds);
       } catch (e) {
         console.warn("Nie udało się dopasować mapy:", e);
       }

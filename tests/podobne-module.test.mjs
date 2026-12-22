@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { similarModule } from "../app/js/modules/podobne/index.js";
+import { similarQueue } from "../app/js/location/similar-queue.js";
 
 test("Podobne montuje formularze z atrapą DOM, obsługuje błąd mapy i sprząta widok", async () => {
   const { document } = createFakeDom();
@@ -29,6 +30,11 @@ test("Podobne montuje formularze z atrapą DOM, obsługuje błąd mapy i sprząt
     assert.equal(view.querySelector('[data-part="subject"]').children.length, 1);
     assert.equal(view.querySelector('[data-part="comparisons"]').children.length, 3);
     assert.equal(view.querySelector('[data-part="demo"]').hidden, false);
+    const comparisons = view.querySelector('[data-part="comparisons"]');
+    similarQueue.add([1, 2, 3, 4].map(index => ({ key: "t" + index, point: [53.77, 20.48], title: "Testowo " + index, detail: "", price: "100", date: "2026-01-02" })));
+    assert.equal(comparisons.children.length, 4, "przekazane lokalizacje zajmują najpierw puste pola");
+    assert.match(comparisons.children[3].querySelector('[data-field="status"]').textContent, /Testowo 4/);
+    assert.equal(comparisons.children[0].querySelector('[data-field="price"]').value, "100");
     document.head.querySelector("script").dispatch("error");
     await new Promise((resolve) => setImmediate(resolve));
     assert.match(view.querySelector('[data-part="mapStatus"]').textContent, /Leaflet/);

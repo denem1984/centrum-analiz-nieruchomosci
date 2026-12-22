@@ -261,20 +261,6 @@
         <p class="chart-note">Ogranicz wyniki promieniem od punktu albo narysuj obszar na mapie. Aby go zamknąć, kliknij pierwszy punkt. Kliknij „Szukaj”, aby pobrać dane dla nowego obszaru.</p>
       </section>
       <section class="panel">
-        <h2 id="priceChartTitle">Dynamika cen/m² w czasie</h2>
-        <canvas id="priceChart"></canvas>
-      </section>
-      <section class="panel" id="rcn-qualification" hidden>
-        <h2>Kwalifikacja stawek</h2>
-        <label><input id="includeTentative" type="checkbox"> Uwzględnij stawki z RCN bez potwierdzenia przypisania ceny</label>
-        <p class="demo-note" id="rcn-rate-notice" role="status"></p>
-        <p class="chart-note" id="rcn-rate-source"></p>
-        <dl class="rcn-rate-facts" id="rcn-rate-facts"></dl>
-      </section>
-      <section class="cards" id="stats"></section>
-      <div id="summaryNote" class="summary-note"></div>
-
-      <section class="panel">
         <h2 id="transactionsTitle">Transakcje</h2>
 
         <p class="hint">Wybierz nagłówek kolumny, aby posortować wyniki. „Pomiń” wyłącza transakcję z obliczeń i eksportu. Transakcja pozostaje w tabeli.</p>
@@ -289,6 +275,20 @@
           </table>
         </div>
       </section>
+
+      <section class="panel">
+        <h2 id="priceChartTitle">Dynamika cen/m² w czasie</h2>
+        <canvas id="priceChart"></canvas>
+      </section>
+      <section class="panel" id="rcn-qualification" hidden>
+        <h2>Kwalifikacja stawek</h2>
+        <label><input id="includeTentative" type="checkbox"> Uwzględnij stawki z RCN bez potwierdzenia przypisania ceny</label>
+        <p class="demo-note" id="rcn-rate-notice" role="status"></p>
+        <p class="chart-note" id="rcn-rate-source"></p>
+        <dl class="rcn-rate-facts" id="rcn-rate-facts"></dl>
+      </section>
+      <section class="cards" id="stats"></section>
+      <div id="summaryNote" class="summary-note"></div>
 
       <section class="grid2">
         <div class="panel" id="streetsPanel">

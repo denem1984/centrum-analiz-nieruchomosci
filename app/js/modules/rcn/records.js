@@ -38,6 +38,25 @@ const componentBasis = {
   grunt_zabudowany: { basis: "act_price_over_buildings", kind: "buildings", source: "tran_cena_brutto" },
 };
 
+const CODE_LABELS = Object.freeze({
+  rynekPierwotny: "pierwotny", rynekWtorny: "wtórny", wtorny: "wtórny",
+  wlasnoscNieruchomosciGruntowej: "własność gruntu", uzytkowanieWieczyste: "użytkowanie wieczyste",
+  wlasnoscLokaluWrazZPrawemZwiazanym: "własność lokalu", wlasnoscBudynkuZPrawemZwiazanym: "własność budynku",
+  nieruchomoscLokalowa: "lokal", nieruchomoscGruntowaNiezabudowana: "grunt niezabudowany", nieruchomoscGruntowaZabudowana: "grunt zabudowany",
+  nieruchomoscBudynkowa: "budynek", handlowoUslugowa: "handlowo-usługowa", garaz: "garaż",
+  gruntyRolne: "grunty rolne", gruntyLesne: "grunty leśne", terenyKomunikacyjne: "tereny komunikacyjne",
+  gruntyZabudowaneIZurbanizowane: "grunty zabudowane i zurbanizowane", sprzedaz: "sprzedaż", wolnyRynek: "wolny rynek",
+});
+
+// Kody źródła zamieniane na zwykłe nazwy tylko do wyświetlania.
+export function codeLabel(value) {
+  return Object.hasOwn(CODE_LABELS, value) ? CODE_LABELS[value] : value ?? "";
+}
+
+export function marketKind(value) {
+  return /pierwotny$/i.test(value ?? "") ? "pierwotny" : /wtorny$/i.test(value ?? "") ? "wtorny" : "other";
+}
+
 export function asFiniteNumber(value) {
   if (typeof value !== "number" && !(typeof value === "string" && value.trim())) return null;
   const number = Number(value);
