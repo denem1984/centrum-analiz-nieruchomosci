@@ -56,7 +56,7 @@ function describeSurroundings(all, place, found, near, far) {
     + (close.length && further.length ? " Dodatkowo w promieniu 1200 m: " + list(further) + "." : "");
 }
 
-function rules({ kind, unit, trend, count, trimmed = 0, similarity = true }) {
+function rules({ kind, unit, trend, count, trimmed = 0, similarity = true, location }) {
   const trimmedText = trimmed ? " Pominięto transakcje z cenami skrajnymi: " + trimmed + "." : "";
   const list = [
     [/Rynekpierwotny/g, "Rynek pierwotny"],
@@ -74,6 +74,11 @@ function rules({ kind, unit, trend, count, trimmed = 0, similarity = true }) {
     [/Poniższe wykresy pokazują zmianę średniej ceny jednostkowej w czasie oraz rozkład cen m² w przyjętym zbiorze transakcji\./,
       "Wykresy pokazują ceny w czasie oraz rozkład cen m²."],
   ];
+  if (location) list.push(
+    [/^Atrakcyjność lokalizacji oceniono na .*$/s, () => location.summary],
+    [/oceniono osobno dla największych miejscowości, w promieniu/, "oceniono w promieniu"],
+    [/od środka (?:obszaru|skupienia) transakcji/, () => "od " + location.centre],
+  );
   if (!similarity) list.push([/^Podobieństwo transakcji$/, ""], [/^Wagi podobieństwa zastosowane.*$/s, ""]);
   if (kind === "flats") list.push([/^Analizę oparto na transakcjach .*$/s, all => all
     + " Gdy Rejestr podaje tylko cenę całego aktu z kilkoma mieszkaniami, podzielono ją przez ich łączną powierzchnię."]);

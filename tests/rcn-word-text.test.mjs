@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { priceSeries } from "../app/js/modules/rcn/price-chart.js";
 import { wordExportRecords } from "../app/js/modules/rcn/rates.js";
+import { subjectLocationRequest } from "../app/js/modules/rcn/report-word-location.js";
 import { priceChartText, reportTextEditor } from "../app/js/modules/rcn/report-word-text.js";
 
 const spaces = text => text.replace(/[\u00a0\u202f]/g, " ");
@@ -84,4 +85,32 @@ test("opis lokalizacji w Wordzie nie powtarza udogodnień", () => {
     "Udogodnienia w promieniu 1200 m od środka obszaru transakcji: placówki edukacyjne i opiekuńcze, sklepy i usługi, komunikacja publiczna, "
     + "apteki lub placówki zdrowia oraz tereny zielone lub woda." + score);
   assert.equal(edit(near + "rozpoznano handel i usługi codzienne." + none), "Udogodnienia w promieniu 500 m od środka obszaru transakcji: sklepy i usługi.");
+});
+
+test("ocena lokalizacji w Wordzie liczona jest od nieruchomości ze Startu", () => {
+  const place = { name: "Testowo" }, params = { layer: "dzialki", land_record_mode: "built_land", city: "Testowo", subject_value: "500000" };
+  const at = (role, extra) => ({ place, point: { lat: 53.1, lon: 20.2, role }, ...extra });
+  const parcel = subjectLocationRequest(at("parcel", { parcel: { id: "286201_1.0001.12/3" } }), params);
+  assert.equal(parcel.centre, "nieruchomości analizowanej");
+  assert.deepEqual(parcel.body.params, { layer: "dzialki", land_record_mode: "built_land", area_mode: "radius", use_radius: "true",
+    radius_m: "1200", center_lat: "53.1", center_lon: "20.2" });
+  assert.ok(parcel.body.records.length === 3 && parcel.body.records.every(row => !("lat" in row) && !("address" in row)));
+  const street = { name: "ul. Przykładowa", number: "1" };
+  assert.equal(subjectLocationRequest(at("address", { street }), params).centre, "nieruchomości analizowanej");
+  assert.equal(subjectLocationRequest(at("street", { street }), params).centre, "punktu orientacyjnego wybranej ulicy");
+  assert.equal(subjectLocationRequest(at("place"), params), null);
+  assert.equal(subjectLocationRequest({ place }, params), null);
+  assert.equal(subjectLocationRequest(undefined, params), null);
+});
+
+test("teksty raportu Word podają punkt i ocenę wybranej nieruchomości", () => {
+  const summary = "Atrakcyjność lokalizacji oceniono na 69 pkt na 100 (dobra atrakcyjność lokalizacji).";
+  const base = { kind: "flats", unit: "", trend: "", count: 1 };
+  const edit = reportTextEditor({ ...base, location: { centre: "nieruchomości analizowanej", summary } });
+  assert.equal(edit("Atrakcyjność lokalizacji oceniono na 100 pkt na 100 (bardzo wysoka atrakcyjność lokalizacji)."), summary);
+  assert.equal(edit("W bezpośrednim otoczeniu, do około 500 m, rozpoznano handel i usługi codzienne. W dalszym otoczeniu, do około 1200 m, nie rozpoznano istotnego uzupełnienia infrastruktury w danych OSM."),
+    "Udogodnienia w promieniu 500 m od nieruchomości analizowanej: sklepy i usługi.");
+  const method = "Wyposażenie w infrastrukturę (szkoły) oceniono osobno dla największych miejscowości, w promieniu 500 m i 1200 m od środka skupienia transakcji.";
+  assert.equal(edit(method), "Wyposażenie w infrastrukturę (szkoły) oceniono w promieniu 500 m i 1200 m od nieruchomości analizowanej.");
+  assert.equal(reportTextEditor(base)(method), method);
 });
