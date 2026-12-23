@@ -85,7 +85,30 @@ function streetNames(rows) {
 }
 
 // Przy kilku działkach w akcie liczy się obręb pierwszej.
-const precinctOf = ({ local_id: id }) => String(id ?? "").match(/^\d{6}_\d\.\d{4}(?=\.)/)?.[0] ?? "";
+export const precinctOf = ({ local_id: id }) => String(id ?? "").match(/^\d{6}_\d\.\d{4}(?=\.)/)?.[0] ?? "";
+
+// Przy działkach źródło wpisuje czasem w pole adresu sam identyfikator.
+export const hasAddress = ({ address }) => Boolean(address) && !/^\d{6}_\d\.\d{4}\./.test(address);
+
+const PARTS = { AR: "ark. ", BUD: "bud. ", LOK: "lok. " };
+const idPart = part => {
+  const [, before, sheet, number = part, kind = before] = part.match(/^(?:(AR)_(\w+)|(.+)_(BUD|LOK))$/) ?? [];
+  return (PARTS[kind] ?? "dz. ") + (sheet ?? number);
+};
+
+// Czytelny opis pozycji bez adresu, np. „Alfa, dz. 111/5”. Bez nazwy obrębu zwraca pusty tekst.
+export function parcelLabel({ local_id: list }, precinctNames) {
+  const ids = String(list ?? "").split(",").map(id => id.trim()).filter(Boolean);
+  const [first, ...rest] = ids.map(id => id.match(/^(\d{6}_\d\.\d{4})\.(.+)$/));
+  const name = first && precinctNames.get(first[1]);
+  if (!name) return "";
+  // Numery z tego samego obrębu wymieniamy do trzech, resztę tylko liczymy.
+  const plain = match => match && match[1] === first[1] && !/[._]/.test(match[2]);
+  const more = plain(first) ? rest.slice(0, 2).filter(plain) : [];
+  const hidden = rest.length - more.length;
+  return (/^\d+$/.test(name) ? "obręb " + name : name) + ", " + first[2].split(".").map(idPart).join(", ")
+    + more.map(match => ", " + match[2]).join("") + (hidden ? " (+" + hidden + ")" : "");
+}
 
 // Transakcje dzielimy na ulice, a gdy większość ich nie ma, na obręby z numerów działek.
 export function areaGroups(rows, precinctNames = new Map()) {
