@@ -451,7 +451,7 @@ try {
   await evaluate("rcn('searchBtn').click()");
   await check("rcn('status').textContent.includes('W tabeli:')");
   await leaveRcn();
-  await check("part('oferty','submit')?.disabled && document.querySelector('[data-oferty] .shared-location-notice').textContent.includes('wymagają miejscowości')");
+  await check("part('oferty','submit')?.disabled === false && part('oferty','location').value === 'Olsztyn'");
   await evaluate("go('start')");
   await check("!id('submit')?.disabled && id('commune').value === '2862011'");
   await evaluate("change('voiv',''), change('mode','address'), change('place-query','Olsztyn','input'), id('find-place').click()");

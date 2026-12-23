@@ -742,4 +742,10 @@ GUS odrzuca zapytania usługi Ofert o kody miejscowości, dlatego zakres miejsco
 
 Centrum wysyła do usługi Ofert kod TERYT, SIMC oraz nazwy powiatu i gminy. Usługa korzysta z tych danych i nie odpytuje GUS, więc oferty działają w całej Polsce, a nie tylko w miastach z jej listy awaryjnej. Zapytania bez powiatu działają po staremu. Domy w Domiporcie są szukane we właściwym województwie, wcześniej zawsze w warmińsko-mazurskim.
 
-Zmianę w repozytorium Analizator-cen-ofertowych (`d8e860f`) wprowadzono i wdrożono za zgodą właściciela z 2026-12-23. Miejscowość wpisana ręcznie w zakładce ofert, bez wyboru w Start, nadal jest rozpoznawana przez GUS.
+Zmianę w repozytorium Analizator-cen-ofertowych (`d8e860f`) wprowadzono i wdrożono za zgodą właściciela z 2026-12-23.
+
+## D141 — Miejscowość w ofertach z listy Centrum
+
+W zakładce Analiza cen ofertowych można wpisać miejscowość bez wybierania jej w Start. Podpowiedzi pochodzą ze słownika SIMC, z którego korzysta Start, a nie z GUS przez usługę Ofert. Lista pomija części miejscowości, bo portale ich nie rozróżniają. Powtarzającą się nazwę zawęża dopisana gmina, powiat lub województwo. Miasto wybrane w Start jako cała gmina jest wpisywane od razu.
+
+Miejscowość wybrana w Start nadal obowiązuje w zakładce i nie da się jej tam zmienić. Do raportu zbiorczego trafiają tylko oferty dla miejscowości ze Startu.

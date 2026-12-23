@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { BACKENDS } from "../app/js/config.js";
 import { summarizeOffers } from "../app/js/location/market-report.js";
 import { createOffersClient, searchValues } from "../app/js/modules/oferty/client.js";
-import { createOffersDemoFetch } from "../app/js/modules/oferty/demo.js";
+import { createOffersDemoFetch, demoPlaces } from "../app/js/modules/oferty/demo.js";
 import { offersWorkbook } from "../app/js/modules/oferty/export.js";
 import { comparison, normalizeResults, sortOffers } from "../app/js/modules/oferty/results.js";
 
@@ -18,16 +18,13 @@ test("arkusz ofert zachowuje zakres i kodowanie dokładnych tras wrappera", asyn
     assert.equal(options.method, "GET");
     assert.equal(options.credentials, "omit");
     const path = new URL(url).pathname;
-    return Response.json(path.endsWith("suggestions") ? [place] : path.endsWith("combined") ? { offers: [] } : place);
+    assert.ok(path.endsWith("combined"));
+    return Response.json({ offers: [] });
   } });
-  assert.deepEqual(await client.suggest("Nowa Wieś"), [place]);
-  const resolved = await client.resolve(fields.location, place);
-  await client.search(searchValues(fields), resolved);
+  await client.search(searchValues(fields), place);
   const origin = BACKENDS.Oferty.baseUrl;
-  await client.search(searchValues(fields), { ...resolved, powiat: "wrocławski", gmina: "Długołęka" });
+  await client.search(searchValues(fields), { ...place, powiat: "wrocławski", gmina: "Długołęka" });
   assert.deepEqual(requests, [
-    origin + "/api/location-suggestions?q=Nowa%20Wie%C5%9B",
-    origin + "/api/resolve-location?location=Nowa%20Wie%C5%9B&teryt=020101&simc=0123020",
     origin + "/api/live/combined?location=Nowa%20Wie%C5%9B&teryt=020101&simc=0123020&area=100&tolerance=20&radius=5&propertyType=dzia%C5%82ka",
     origin + "/api/live/combined?location=Nowa%20Wie%C5%9B&teryt=020101&simc=0123020&area=100&tolerance=20&radius=5&propertyType=dzia%C5%82ka&powiat=wroc%C5%82awski&gmina=D%C5%82ugo%C5%82%C4%99ka",
   ]);
@@ -41,14 +38,13 @@ test("zachowuje kontrakt trybu bez filtra, tolerancji i dokładnego zakresu", ()
   assert.throws(() => searchValues({ ...fields, min: "" }), /Od/);
 });
 
-test("nie podmienia wybranego SIMC i rozpoznaje błędne odpowiedzi", async () => {
-  const client = createOffersClient({ fetchImpl: async () => Response.json({ ...place, simc: "0230112" }) });
-  await assert.rejects(client.resolve(place.name, place), /inną miejscowość/);
+test("rozpoznaje błędne odpowiedzi", async () => {
+  const client = createOffersClient({ fetchImpl: async () => Response.json(place) });
   await assert.rejects(client.search(searchValues(fields), place), /listy ofert/);
   const broken = createOffersClient({ fetchImpl: async () => new Response("HTML", { status: 502 }) });
-  await assert.rejects(broken.suggest("Olsztyn"), /nieczytelną/);
+  await assert.rejects(broken.search(searchValues(fields), place), /nieczytelną/);
   const offline = createOffersClient({ fetchImpl: async () => { throw new TypeError("Failed to fetch"); } });
-  await assert.rejects(offline.resolve("Olsztyn"), /połączyć z usługą Oferty/);
+  await assert.rejects(offline.search(searchValues(fields), place), /połączyć z usługą Oferty/);
 });
 
 test("wyjaśnia rozbieżności liczników, oznacza awarię portalu i sortuje braki na końcu", () => {
@@ -210,10 +206,10 @@ test("zapis i ponowny odczyt XLSX zachowuje polski adres, liczby i tekstowe pola
 
 test("fikstury Ofert rozróżniają miejscowości o tej samej nazwie", async () => {
   const client = createOffersClient({ fetchImpl: createOffersDemoFetch() });
-  const items = await client.suggest("Testowo");
+  const items = await demoPlaces.search("Testowo");
   assert.equal(items.length, 2);
   assert.notEqual(items[0].simc, items[1].simc);
-  assert.equal((await client.resolve("Testowo", items[1])).simc, "0102001");
+  assert.equal((await client.search(searchValues(fields), items[1])).location, "Testowo");
 });
 
 test("komercyjne: przyjmuje odległość sprawdzoną według miejscowości na karcie", () => {

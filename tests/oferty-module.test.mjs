@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { offersModule } from "../app/js/modules/oferty/index.js";
 
-test("Oferty montują formularz i wyniki w powłoce z atrapą DOM", async () => {
+function mountOffers(context, values = {}) {
   const { document } = createFakeDom();
   const createElement = document.createElement;
-  const fields = { location: "Olsztyn", propertyType: "dom", radius: "5", mode: "percent", area: "120", tolerance: "10" };
+  const fields = { location: "Olsztyn", propertyType: "dom", radius: "5", mode: "percent", area: "120", tolerance: "10", ...values };
   document.createElement = (tag) => {
     const element = createElement(tag);
     element.classList = { toggle() {} };
@@ -26,10 +26,14 @@ test("Oferty montują formularz i wyniki w powłoce z atrapą DOM", async () => 
     return element;
   };
   const view = document.getElementById("module-view");
-  const stop = offersModule.mount(view, { ofertyDemo: true });
+  const stop = offersModule.mount(view, context);
+  return { view, stop, part: (name) => view.querySelector(`[data-part="${name}"]`) };
+}
+
+test("Oferty montują formularz i wyniki w powłoce z atrapą DOM", async () => {
+  const { view, stop, part } = mountOffers({ ofertyDemo: true });
   try {
     assert.ok(view.querySelector("[data-oferty]"));
-    const part = (name) => view.querySelector(`[data-part="${name}"]`);
     part("form").dispatch("submit");
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(part("results").hidden, false);
@@ -42,5 +46,53 @@ test("Oferty montują formularz i wyniki w powłoce z atrapą DOM", async () => 
     assert.equal(part("export").disabled, true);
   } finally {
     stop();
+  }
+});
+
+async function until(condition) {
+  for (let index = 0; index < 200 && !condition(); index += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.ok(condition());
+}
+
+test("miejscowość spoza Startu pochodzi z listy Centrum, a usługa dostaje jej kody", async () => {
+  const realFetch = globalThis.fetch, asked = [];
+  const units = [["28", "PRZYKŁADOWE", "województwo"], ["2801", "alfowy", "powiat"],
+    ["2801011", "Testowo", "gmina miejska"], ["2801022", "Beta", "gmina wiejska"]];
+  const places = [["9999901", "Testowo", "2801011", "miasto", "9999901"], ["9999902", "Testowo", "2801022", "wieś", "9999902"],
+    ["9999903", "Łaka", "2801022", "wieś", "9999903"], ["9999904", "Łąka", "2801022", "wieś", "9999904"]];
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    const name = url.pathname.split("/").at(-1);
+    if (name === "units.json") return Response.json(units);
+    if (name.startsWith("places-")) return Response.json(name === "places-28.json" ? places : []);
+    asked.push(url);
+    return Response.json({ location: "Testowo", offers: [], sources: [] });
+  };
+  try {
+    const typed = mountOffers({ sharedSearch: true, location: null }, { location: "testowo" });
+    assert.equal(Boolean(typed.part("submit").disabled), false);
+    typed.part("form").dispatch("submit");
+    await until(() => /Kilka miejscowości/.test(typed.part("status").textContent));
+    assert.deepEqual(typed.part("suggestions").children.map((item) => item.textContent),
+      ["Testowo · gm. Testowo · pow. alfowy · przykładowe", "Testowo · gm. Beta · pow. alfowy · przykładowe"]);
+    assert.equal(asked.length, 0);
+    typed.part("suggestions").children[1].dispatch("click");
+    typed.part("form").dispatch("submit");
+    await until(() => asked.length === 1);
+    assert.deepEqual(["location", "teryt", "simc", "powiat", "gmina"].map((name) => asked[0].searchParams.get(name)),
+      ["Testowo", "2801022", "9999902", "alfowy", "Beta"]);
+    await until(() => /Znaleziono/.test(typed.part("status").textContent));
+    typed.part("location").value = "Łąka";
+    typed.part("location").dispatch("input");
+    typed.part("form").dispatch("submit");
+    await until(() => asked.length === 2);
+    assert.equal(asked[1].searchParams.get("simc"), "9999904");
+    typed.stop();
+
+    const city = mountOffers({ sharedSearch: true, location: { gmina: { terc7: "2801011", name: "Testowo" } } }, { location: "" });
+    await until(() => city.part("location").value === "Testowo");
+    city.stop();
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });
