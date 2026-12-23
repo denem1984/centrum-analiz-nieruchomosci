@@ -1101,16 +1101,19 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       if (value == null) return;
       const st = streetOf(r);
       if (!byStreet.has(st)) byStreet.set(st, []);
-      byStreet.get(st).push(value);
+      byStreet.get(st).push({ value, market: marketKind(r.market) });
     });
-    function forGroup(vals) {
-      const group = rcnSample(vals);
+    function forGroup(items) {
+      const group = rcnSample(items.map(({ value }) => value));
+      // Udział liczymy z transakcji o znanym rynku.
+      const known = items.filter(({ market }) => market !== "other");
       return {
+        primary_share: known.length ? known.filter(({ market }) => market === "pierwotny").length / known.length : null,
         count: group.count, avg_price_m2: group.average, median_price_m2: group.median,
         min_price_m2: group.min, max_price_m2: group.max, notice: group.notice,
       };
     }
-    const streets = [...byStreet.entries()].map(([street, vals]) => ({ street, ...forGroup(vals) }))
+    const streets = [...byStreet.entries()].map(([street, items]) => ({ street, ...forGroup(items) }))
       .filter(entry => entry.avg_price_m2 != null)
       .map(entry => ({ ...entry, difference: entry.avg_price_m2 / avg - 1 }))
       .sort((a,b) => b.count - a.count);
@@ -1476,7 +1479,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   const streetColumns = [
     { key: "street", label: "Ulica" }, { key: "count", label: "Liczba" }, { key: "avg_price_m2", label: "Śr. cena/m²" },
-    { key: "difference", label: "Różnica" },
+    { key: "difference", label: "Różnica" }, { key: "primary_share", label: "Pierwotny" },
     { key: "median_price_m2", label: "Mediana" }, { key: "min_price_m2", label: "Min" }, { key: "max_price_m2", label: "Max" },
   ];
 
@@ -1736,7 +1739,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function renderStreets(streets) {
     $("streetsPanel").classList.toggle("hidden", !streets.length || activeModuleFromInputs() !== "lokale");
     const { key, dir } = streetSort;
-    const sorted = [...streets].sort((a, b) => dir * (key === "street" ? textOrder.compare(a.street, b.street) : a[key] - b[key]));
+    const sorted = [...streets].sort((a, b) => key === "street" ? dir * textOrder.compare(a.street, b.street)
+      : Number(a[key] == null) - Number(b[key] == null) || dir * (a[key] - b[key]));
     // Pierwsze kliknięcie: ulice od A, liczby od największej.
     $("streetsTable").querySelectorAll("thead th").forEach((th, index) => {
       const column = streetColumns[index];
@@ -1749,7 +1753,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     });
     const body = $("streetsTable").querySelector("tbody");
     body.innerHTML = sorted.map(r => `
-      <tr><td><button type="button" class="street-button" data-street="${escapeHtml(r.street)}" title="Pokaż transakcje z tej ulicy">${escapeHtml(r.street)}</button></td><td>${escapeHtml(r.count)}</td><td>${fmtMoney(r.avg_price_m2)}</td><td>${percentDifference(r.difference)}</td><td>${fmtMoney(r.median_price_m2)}</td><td>${fmtMoney(r.min_price_m2)}</td><td>${fmtMoney(r.max_price_m2)}</td></tr>`).join("");
+      <tr><td><button type="button" class="street-button" data-street="${escapeHtml(r.street)}" title="Pokaż transakcje z tej ulicy">${escapeHtml(r.street)}</button></td><td>${escapeHtml(r.count)}</td><td>${fmtMoney(r.avg_price_m2)}</td><td>${percentDifference(r.difference)}</td><td>${r.primary_share == null ? "—" : Math.round(r.primary_share * 100) + "%"}</td><td>${fmtMoney(r.median_price_m2)}</td><td>${fmtMoney(r.min_price_m2)}</td><td>${fmtMoney(r.max_price_m2)}</td></tr>`).join("");
     body.querySelectorAll("[data-street]").forEach(button => button.addEventListener("click", () => {
       const { street } = button.dataset;
       pickStreet(street === onlyStreet ? null : street);
