@@ -2,7 +2,7 @@ import { asFiniteNumber, codeLabel, haversine, marketKind, planLabel, prepareRcn
 import { rcnSample, selectRcnRates, statisticsCount, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
-import { createFloorsQueue, transactionFloors } from "./building-floors.js";
+import { createFloorsQueue, transactionFloors, waitForFloors } from "./building-floors.js";
 import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
 import { areaFilterMode, filterByArea } from "./similar-filter.js";
@@ -2718,8 +2718,37 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     body: JSON.stringify(body),
   });
 
+  // Bez uzupełnionych kondygnacji raport objąłby tylko część domów.
+  async function floorsReadyForReport() {
+    const source = baseRecords;
+    const waited = await waitForFloors(floorsQueue, {
+      needed: () => floorRows.length > 0,
+      isCurrent: () => !signal.aborted && baseRecords === source,
+      onWait: () => { $("status").textContent = "Raport Word powstanie po uzupełnieniu kondygnacji."; },
+    });
+    if (waited) refreshFromBaseRecords({ keepView: true });
+    return waited !== null;
+  }
+
   $("pdfBtn").addEventListener("click", async () => {
     if (exportingWord || signal.aborted) return;
+    exportingWord = true;
+    $("pdfBtn").disabled = true;
+    refreshOffersReport();
+    try {
+      if (await floorsReadyForReport()) await createWordReport();
+    } catch (err) {
+      if (!signal.aborted) $("status").textContent = "Błąd raportu Word: " + (err?.message || err);
+    } finally {
+      exportingWord = false;
+      if (!signal.aborted) {
+        $("pdfBtn").disabled = Boolean(currentSearch);
+        refreshOffersReport();
+      }
+    }
+  });
+
+  async function createWordReport() {
     const analysis = lastAnalysis;
     let records = wordExportRecords(analysis, isBuiltLandModule(), priceOnly());
     if (!analysis.rows.length) {
@@ -2740,48 +2769,35 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("status").textContent = $("reportOffersStatus").textContent;
       return;
     }
-    exportingWord = true;
-    $("pdfBtn").disabled = true;
-    refreshOffersReport();
-    try {
-      $("status").textContent = "Przygotowuję raport Word...";
-      const reportParams = displayedReportParams();
-      const compact = demo || (priceOnly() ? records : analysis.records).length < 3;
-      const unitArea = compact ? null : builtSubject().area;
-      if (unitArea) records = rankSimilar(records, reportParams, location, true, unitArea);
-      const details = compact ? undefined : wordReportDetails(analysis, records.length, unitArea ? records : undefined);
-      const cfb = (await loadXlsx(root.ownerDocument)).CFB;
-      signal.throwIfAborted();
-      let blob, subject;
-      if (compact) {
-        blob = demoRcnWord({ records, stats: { price_m2_count: analysis.active.count }, params: reportParams, demo }, cfb, window);
-      } else {
-        const request = subjectLocationRequest(location, reportParams);
-        const [res, scored] = await Promise.all([
-          postWord({ records: request?.nearby ? withSubjectDistance(records, request.point) : records,
-            params: unitArea ? keepOrder(reportParams) : serviceWeights(reportParams) }),
-          request && postWord(request.body).then(res => res.ok ? res.blob() : null).catch(() => null),
-        ]);
-        if (request) subject = { ...request, blob: scored };
-        if (!res.ok) throw new Error(await res.text() || "Błąd raportu Word");
-        blob = await res.blob();
-      }
-      blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records, { details, subject });
-      signal.throwIfAborted();
-      const filename = !includeOffers ? "raport_rcn.docx"
-        : offers.scope === "selected" ? "raport_rcn_z_zaznaczonymi_ofertami.docx" : "raport_rcn_z_ofertami.docx";
-      saveDownload(blob, filename);
-      $("status").textContent = includeOffers ? "Wygenerowano raport Word z analizą ofert." : "Wygenerowano raport Word.";
-    } catch (err) {
-      if (!signal.aborted) $("status").textContent = "Błąd raportu Word: " + (err?.message || err);
-    } finally {
-      exportingWord = false;
-      if (!signal.aborted) {
-        $("pdfBtn").disabled = Boolean(currentSearch);
-        refreshOffersReport();
-      }
+    $("status").textContent = "Przygotowuję raport Word...";
+    const reportParams = displayedReportParams();
+    const compact = demo || (priceOnly() ? records : analysis.records).length < 3;
+    const unitArea = compact ? null : builtSubject().area;
+    if (unitArea) records = rankSimilar(records, reportParams, location, true, unitArea);
+    const details = compact ? undefined : wordReportDetails(analysis, records.length, unitArea ? records : undefined);
+    const cfb = (await loadXlsx(root.ownerDocument)).CFB;
+    signal.throwIfAborted();
+    let blob, subject;
+    if (compact) {
+      blob = demoRcnWord({ records, stats: { price_m2_count: analysis.active.count }, params: reportParams, demo }, cfb, window);
+    } else {
+      const request = subjectLocationRequest(location, reportParams);
+      const [res, scored] = await Promise.all([
+        postWord({ records: request?.nearby ? withSubjectDistance(records, request.point) : records,
+          params: unitArea ? keepOrder(reportParams) : serviceWeights(reportParams) }),
+        request && postWord(request.body).then(res => res.ok ? res.blob() : null).catch(() => null),
+      ]);
+      if (request) subject = { ...request, blob: scored };
+      if (!res.ok) throw new Error(await res.text() || "Błąd raportu Word");
+      blob = await res.blob();
     }
-  });
+    blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records, { details, subject });
+    signal.throwIfAborted();
+    const filename = !includeOffers ? "raport_rcn.docx"
+      : offers.scope === "selected" ? "raport_rcn_z_zaznaczonymi_ofertami.docx" : "raport_rcn_z_ofertami.docx";
+    saveDownload(blob, filename);
+    $("status").textContent = includeOffers ? "Wygenerowano raport Word z analizą ofert." : "Wygenerowano raport Word.";
+  }
 
 
   initDaySlider();

@@ -116,6 +116,19 @@ export async function transactionFloors(row, { fetchImpl = globalThis.fetch, sig
   return Math.round(buildings.reduce((sum, building, i) => sum + building.area * floors[i], 0) / area * 100) / 100;
 }
 
+// Raport czeka na koniec uzupełniania, ale nie na usługę, która nie odpowiada.
+// Zwraca, czy trzeba było czekać, albo null, gdy w tym czasie zmieniły się dane.
+export async function waitForFloors(queue, { needed = () => true, isCurrent = () => true, onWait = () => {}, stepMs = 250 } = {}) {
+  let waited = false;
+  while (needed() && queue.running && !queue.stopped) {
+    waited = true;
+    onWait();
+    await new Promise(resolve => setTimeout(resolve, stepMs));
+    if (!isCurrent()) return null;
+  }
+  return waited;
+}
+
 // Kolejka: najwyżej kilka transakcji naraz, każda tylko raz. Po serii błędów usługi pobieranie się zatrzymuje,
 // a brakujące pozycje są ponawiane co minutę, najwyżej pięć razy na jedno wyszukiwanie.
 export function createFloorsQueue({ keyOf, load, onProgress = () => {}, onDone = () => {}, signal, parallel = 4, maxErrors = 6,

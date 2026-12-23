@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createFloorsQueue, parseTopoFloors, transactionFloors } from "../app/js/modules/rcn/building-floors.js";
+import { createFloorsQueue, parseTopoFloors, transactionFloors, waitForFloors } from "../app/js/modules/rcn/building-floors.js";
 import { applyBuiltUnit } from "../app/js/modules/rcn/built-unit.js";
 
 const parcel = "0\n286201_1.0001.12/3|SRID=2180;POLYGON((1000 2000,1050 2000,1050 2050,1000 2050,1000 2000))";
@@ -111,6 +111,28 @@ test("po awarii kolejka sama ponawia tylko brakujące transakcje", async () => {
   down = false;
   await until(() => created.found.size === items.length && !created.running);
   assert.deepEqual([calls.slice(5), created.stopped, created.retrying, done], [[2, 3, 4, 5, 6, 7, 8, 9, 10, 11], false, false, 2]);
+});
+
+test("raport czeka na kondygnacje, ale nie na niedziałającą usługę ani nieaktualne dane", async () => {
+  const load = async () => { await new Promise(resolve => setTimeout(resolve, 3)); return 2; };
+  const make = extra => createFloorsQueue({ keyOf: ({ id }) => id, load, ...extra });
+  const options = { stepMs: 2 };
+  let messages = 0;
+  const working = make();
+  assert.equal(await waitForFloors(working, options), false);
+  working.set(items);
+  assert.equal(await waitForFloors(working, { ...options, onWait: () => messages++ }), true);
+  assert.deepEqual([working.found.size, working.running, messages > 0], [12, false, true]);
+
+  const broken = make({ load: async () => { throw new Error("503"); }, maxErrors: 2, maxRetries: 0 });
+  broken.set(items);
+  await waitForFloors(broken, options);
+  assert.equal(broken.stopped, true);
+
+  const changed = make();
+  changed.set(items);
+  assert.equal(await waitForFloors(changed, { ...options, isCurrent: () => false }), null);
+  assert.equal(await waitForFloors(changed, { ...options, needed: () => false }), false);
 });
 
 test("ponawianie kończy się po ustalonej liczbie prób, a nowe wyszukiwanie, pusta lista i zamknięcie je przerywają", async () => {
