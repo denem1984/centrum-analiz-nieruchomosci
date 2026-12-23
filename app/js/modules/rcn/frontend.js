@@ -1112,6 +1112,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
     const streets = [...byStreet.entries()].map(([street, vals]) => ({ street, ...forGroup(vals) }))
       .filter(entry => entry.avg_price_m2 != null)
+      .map(entry => ({ ...entry, difference: entry.avg_price_m2 / avg - 1 }))
       .sort((a,b) => b.count - a.count);
 
     const dated = records.map(r => ({ ...r, price_m2: unitPriceValue(r) }))
@@ -1475,6 +1476,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   const streetColumns = [
     { key: "street", label: "Ulica" }, { key: "count", label: "Liczba" }, { key: "avg_price_m2", label: "Śr. cena/m²" },
+    { key: "difference", label: "Różnica" },
     { key: "median_price_m2", label: "Mediana" }, { key: "min_price_m2", label: "Min" }, { key: "max_price_m2", label: "Max" },
   ];
 
@@ -1725,6 +1727,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     L.popup(mapPopupOptions(map)).setLatLng([first.lat, first.lon]).setContent(content).openOn(map);
   }
 
+  function percentDifference(value) {
+    const percent = Math.round(value * 100);
+    return (percent > 0 ? "+" : percent < 0 ? "−" : "") + Math.abs(percent) + "%";
+  }
+
   // Tabela dotyczy lokali i pokazuje tylko ulice, dla których da się policzyć średnią.
   function renderStreets(streets) {
     $("streetsPanel").classList.toggle("hidden", !streets.length || activeModuleFromInputs() !== "lokale");
@@ -1742,7 +1749,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     });
     const body = $("streetsTable").querySelector("tbody");
     body.innerHTML = sorted.map(r => `
-      <tr><td><button type="button" class="street-button" data-street="${escapeHtml(r.street)}" title="Pokaż transakcje z tej ulicy">${escapeHtml(r.street)}</button></td><td>${escapeHtml(r.count)}</td><td>${fmtMoney(r.avg_price_m2)}</td><td>${fmtMoney(r.median_price_m2)}</td><td>${fmtMoney(r.min_price_m2)}</td><td>${fmtMoney(r.max_price_m2)}</td></tr>`).join("");
+      <tr><td><button type="button" class="street-button" data-street="${escapeHtml(r.street)}" title="Pokaż transakcje z tej ulicy">${escapeHtml(r.street)}</button></td><td>${escapeHtml(r.count)}</td><td>${fmtMoney(r.avg_price_m2)}</td><td>${percentDifference(r.difference)}</td><td>${fmtMoney(r.median_price_m2)}</td><td>${fmtMoney(r.min_price_m2)}</td><td>${fmtMoney(r.max_price_m2)}</td></tr>`).join("");
     body.querySelectorAll("[data-street]").forEach(button => button.addEventListener("click", () => {
       const { street } = button.dataset;
       pickStreet(street === onlyStreet ? null : street);
