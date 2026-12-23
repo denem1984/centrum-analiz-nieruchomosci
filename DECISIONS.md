@@ -615,3 +615,7 @@ Po przejściu do raportu moduł RCN dalej uzupełnia kondygnacje w tle. Karta RC
 ## D116 — Raport PDF czeka na starsze transakcje
 
 Przy dużych wyszukiwaniach RCN najpierw pokazuje najnowsze transakcje, a starsze dobiera w tle. Raport PDF powstaje dopiero po ich dobraniu, a karta RCN pokazuje postęp. Po przerwaniu dobierania albo błędzie usługi raport obejmuje to, co udało się pobrać.
+
+## D117 — Ustawienia startowe
+
+Analiza RCN zaczyna od ostatnich 12 miesięcy, także po „Wyczyść”. W Starcie sposób wyszukiwania nie jest wybrany z góry: pola formularza pojawiają się dopiero po jego wybraniu. Zapisana lokalizacja nadal otwiera się ze swoim sposobem wyszukiwania.
