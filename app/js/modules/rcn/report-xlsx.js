@@ -1,4 +1,4 @@
-import { qualificationFacts, rcnTransactionRows, RCN_TRANSACTION_HEADERS } from "./rates.js";
+import { qualificationFacts, rcnTransactionHeaders, rcnTransactionRows } from "./rates.js";
 
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const currency = "#,##0.00";
@@ -8,7 +8,7 @@ export function rcnWorkbook(xlsx, analysis, streets, filters = [], { title = "Ś
   const book = xlsx.utils.book_new();
   function sheet(name, headers, rows, widths, formats = {}) {
     const data = xlsx.utils.aoa_to_sheet([headers, ...rows]);
-    data["!cols"] = widths.map(wch => ({ wch }));
+    data["!cols"] = widths.slice(0, headers.length).map(wch => ({ wch }));
     if (rows.length) data["!autofilter"] = { ref: data["!ref"] };
     rows.forEach((row, index) => {
       for (const [column, format] of Object.entries(formats)) {
@@ -19,9 +19,9 @@ export function rcnWorkbook(xlsx, analysis, streets, filters = [], { title = "Ś
     xlsx.utils.book_append_sheet(book, data, name);
   }
 
-  const widths = [12, 38, 21, 20, 25, 25, 25, 34, 65, 16, 20, 14, 14, 25, 25, 24, 12, 12, 16, 16, 16, 15, 23, 16, 22, 30];
-  const formats = { 2: currency, 3: decimal, 4: currency, 5: decimal, 6: currency };
-  sheet("Transakcje", RCN_TRANSACTION_HEADERS, rcnTransactionRows(analysis, true), widths, formats);
+  const widths = [12, 38, 21, 20, 25, 25, 25, 34, 65, 16, 20, 14, 14, 25, 25, 24, 12, 12, 16, 16, 16, 15, 23, 16, 22, 30, 32];
+  const formats = { 2: currency, 3: decimal, 4: currency, 5: decimal, 6: currency, 26: currency };
+  sheet("Transakcje", rcnTransactionHeaders(analysis), rcnTransactionRows(analysis, true), widths, formats);
   sheet("Statystyki", ["Miara", "Wartość"], qualificationFacts(analysis), [48, 77]);
   if (streets.length) sheet(title, [column, "Liczba", "Średnia", "Różnica względem średniej ogółem", "Udział rynku pierwotnego", "Mediana", "Min", "Max"],
     streets.map(entry => [entry.street, entry.count, entry.avg_price_m2, entry.difference, entry.primary_share,
@@ -35,7 +35,7 @@ export function rcnWorkbook(xlsx, analysis, streets, filters = [], { title = "Ś
     filters.map(({ stage, before, after, removed, note }) =>
       [String(stage ?? ""), Number(before) || 0, Number(after) || 0, Number(removed) || 0, String(note ?? "")]),
     [40, 12, 12, 12, 75]);
-  sheet("AUDYT_RCN", RCN_TRANSACTION_HEADERS, rcnTransactionRows(analysis), widths, formats);
+  sheet("AUDYT_RCN", rcnTransactionHeaders(analysis), rcnTransactionRows(analysis), widths, formats);
   return book;
 }
 

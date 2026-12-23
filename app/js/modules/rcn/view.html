@@ -182,6 +182,14 @@
         <p id="builtUnitStatus" class="mini-hint" role="status"></p>
       </section>
 
+      <section class="rcn-fields rcn-built" aria-label="Aktualizacja cen">
+        <h3 class="built-subject-title">Aktualizacja cen</h3>
+        <label>Zmiana cen w % rocznie <input id="price_change" type="number" min="-50" max="100" step="0.1" placeholder="bez zmian" /></label>
+        <label>Ceny na dzień <input id="price_date" type="date" /></label>
+        <button id="priceTrendBtn" class="light" type="button" hidden></button>
+        <p id="priceTrendText" class="mini-hint rcn-trend" role="status"></p>
+      </section>
+
       <details class="rcn-more">
         <summary>Więcej filtrów</summary>
         <div class="rcn-fields">
