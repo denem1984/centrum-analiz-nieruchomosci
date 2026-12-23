@@ -736,4 +736,10 @@ Analiza RCN pokazuje, o ile procent mediana cen ofertowych różni się od media
 
 Porównania nie ma, gdy transakcje są zawężone do ulicy, promienia, obszaru z mapy, rynku lub przeznaczenia, gdy obejmują gminę z wieloma miejscowościami oraz przy powierzchni zabudowy, bo ofert nie da się zawęzić tak samo. Liczba trafia do PDF, Worda i arkusza Statystyki.
 
-Stan na 2026-12-23: GUS odrzuca zapytania usługi Ofert o kody miejscowości. Usługa odpowiada tylko dla miast ze swojej listy awaryjnej (Olsztyn, Ełk, Pisz), także w zakładce ofert. Poprawka wymaga zmiany w repozytorium Analizator-cen-ofertowych i osobnej zgody właściciela.
+GUS odrzuca zapytania usługi Ofert o kody miejscowości, dlatego zakres miejscowości rozszerza D140.
+
+## D140 — Oferty bez pytania GUS
+
+Centrum wysyła do usługi Ofert kod TERYT, SIMC oraz nazwy powiatu i gminy. Usługa korzysta z tych danych i nie odpytuje GUS, więc oferty działają w całej Polsce, a nie tylko w miastach z jej listy awaryjnej. Zapytania bez powiatu działają po staremu. Domy w Domiporcie są szukane we właściwym województwie, wcześniej zawsze w warmińsko-mazurskim.
+
+Zmianę w repozytorium Analizator-cen-ofertowych (`d8e860f`) wprowadzono i wdrożono za zgodą właściciela z 2026-12-23. Miejscowość wpisana ręcznie w zakładce ofert, bez wyboru w Start, nadal jest rozpoznawana przez GUS.

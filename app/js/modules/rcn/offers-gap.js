@@ -18,7 +18,7 @@ export function offersTarget(location, params, unit) {
   if (params.area_admin_level === "gmina") {
     // Miasto, które jest całą gminą. Gmina z wieloma miejscowościami nie ma jednego zbioru ofert.
     if (gmina?.terc7.at(-1) !== "1" || params.gmina_teryt6 !== gmina.terc7.slice(0, 6)) return null;
-    return { propertyType, place: { name: gmina.name, teryt: gmina.terc7, powiat: location.powiat.name, wojewodztwo: location.voivodeship.name,
+    return { propertyType, place: { name: gmina.name, teryt: gmina.terc7, gmina: gmina.name, powiat: location.powiat.name, wojewodztwo: location.voivodeship.name,
       simc: place && normalizeQuery(place.name) === normalizeQuery(gmina.name) ? place.simc : "" } };
   }
   return place && normalizeQuery(params.city) === normalizeQuery(place.name) && params.teryt === place.teryt.slice(0, 6)

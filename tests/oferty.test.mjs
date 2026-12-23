@@ -24,10 +24,12 @@ test("arkusz ofert zachowuje zakres i kodowanie dokładnych tras wrappera", asyn
   const resolved = await client.resolve(fields.location, place);
   await client.search(searchValues(fields), resolved);
   const origin = BACKENDS.Oferty.baseUrl;
+  await client.search(searchValues(fields), { ...resolved, powiat: "wrocławski", gmina: "Długołęka" });
   assert.deepEqual(requests, [
     origin + "/api/location-suggestions?q=Nowa%20Wie%C5%9B",
     origin + "/api/resolve-location?location=Nowa%20Wie%C5%9B&teryt=020101&simc=0123020",
     origin + "/api/live/combined?location=Nowa%20Wie%C5%9B&teryt=020101&simc=0123020&area=100&tolerance=20&radius=5&propertyType=dzia%C5%82ka",
+    origin + "/api/live/combined?location=Nowa%20Wie%C5%9B&teryt=020101&simc=0123020&area=100&tolerance=20&radius=5&propertyType=dzia%C5%82ka&powiat=wroc%C5%82awski&gmina=D%C5%82ugo%C5%82%C4%99ka",
   ]);
 });
 

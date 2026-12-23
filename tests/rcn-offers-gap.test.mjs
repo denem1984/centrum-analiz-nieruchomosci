@@ -11,10 +11,11 @@ const city = { ...flats, area_admin_level: "gmina", gmina_teryt6: "999999" };
 
 test("oferty dobieramy tylko do całej miejscowości i zgodnego rodzaju", () => {
   assert.deepEqual(offersTarget(location, city, ""), { propertyType: "mieszkanie",
-    place: { name: "Alfa", teryt: "9999991", powiat: "przykładowy", wojewodztwo: "przykładowe", simc: "" } });
+    place: { name: "Alfa", teryt: "9999991", gmina: "Alfa", powiat: "przykładowy", wojewodztwo: "przykładowe", simc: "" } });
   assert.equal(offersTarget({ ...location, place: { simc7: "9999902", name: "Alfa" } }, city, "").place.simc, "9999902");
   const inVillage = { ...flats, city: "gamma", teryt: "999999" };
   assert.equal(offersTarget(village, inVillage, "").place.simc, "9999901");
+  assert.equal(offersTarget(village, inVillage, "").place.gmina, "Beta");
   // Gmina z wieloma miejscowościami, ulica, promień, rynek i przeznaczenie nie mają odpowiednika w ofertach.
   assert.equal(offersTarget(village, city, ""), null);
   for (const more of [{ street: "Długa" }, { area_mode: "radius" }, { area_mode: "polygon" }, { market: "pierwotny" }, { function: "handlowa" }, { teryt: "111111" }]) {

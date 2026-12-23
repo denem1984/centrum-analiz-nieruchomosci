@@ -88,6 +88,8 @@ export function createOffersClient({ fetchImpl = globalThis.fetch, signal } = {}
       const { area, tolerance, radius, propertyType } = query;
       const data = await get("/api/live/combined", {
         location: resolved.name, teryt: resolved.teryt, simc: resolved.simc, area, tolerance, radius, propertyType,
+        // Z powiatem usługa ufa kodom i nie pyta GUS o miejscowość.
+        ...(resolved.powiat && { powiat: resolved.powiat, gmina: resolved.gmina }),
       }, request);
       if (!Array.isArray(data?.offers)) throw new Error("W odpowiedzi zabrakło listy ofert.");
       return data;
