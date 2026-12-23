@@ -1111,7 +1111,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
     const streets = [...byStreet.entries()].map(([street, vals]) => ({ street, ...forGroup(vals) }))
       .filter(entry => entry.avg_price_m2 != null)
-      .sort((a,b) => b.count - a.count).slice(0, 50);
+      .sort((a,b) => b.count - a.count);
 
     const dated = records.map(r => ({ ...r, price_m2: unitPriceValue(r) }))
       .filter(r => typeof r.date === "string" && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(r.date) && r.price_m2 != null)
