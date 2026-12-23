@@ -31,6 +31,13 @@ test("własny zakres dotyczy powierzchni wybranej jednostki", () => {
   assert.equal(filterByArea(rows, { mode: "range", min: "", max: "", unit: "converted" }), rows);
 });
 
+test("dom czekający na kondygnacje zostaje na liście tylko przy filtrze według jednostki", () => {
+  const awaiting = row => row.rate_area == null, own = { mode: "tolerance", tolerance: "20", unit: "converted", awaiting };
+  assert.deepEqual(ids({ ...own, unitArea: 192 }), ["ten sam dom", "bez kondygnacji"]);
+  assert.deepEqual(ids({ ...own, mode: "range", min: "150", max: "250" }), ["ten sam dom", "bez kondygnacji"]);
+  assert.deepEqual(ids({ ...own, subjectArea: "1200", unitArea: null }), ["ten sam dom"]);
+});
+
 test("granice tolerancji są włączone, a „wszystkie” nic nie odrzuca", () => {
   const edge = [79.9, 80, 120, 120.1].map(area => ({ area }));
   assert.deepEqual(filterByArea(edge, { mode: "tolerance", tolerance: "20", subjectArea: "100", unit: "" }).map(row => row.area), [80, 120]);

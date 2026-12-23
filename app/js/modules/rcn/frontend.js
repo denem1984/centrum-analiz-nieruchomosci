@@ -6,7 +6,7 @@ import { createFloorsQueue, transactionFloors } from "./building-floors.js";
 import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
 import { areaFilterMode, filterByArea } from "./similar-filter.js";
-import { rankSimilar, similarityWeights } from "./similarity.js";
+import { rankSimilar, serviceWeights, similarityWeights } from "./similarity.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
@@ -1026,7 +1026,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     // tolerancje, wagi podobieństwa) dotyczą wyłącznie „Znajdź podobne” — ogólne
     // wyszukiwanie („Szukaj”) ich celowo nie wysyła i nie jest przez nie ograniczane.
     if (similarMode) {
-      for (const id of ["subject_area", "subject_value", "subject_area_filter_mode", "subject_area_min", "subject_area_max", "area_tolerance", "price_m2_min", "price_m2_max", "w_area", "w_location", "w_market"]) {
+      for (const id of ["subject_area", "subject_value", "subject_area_filter_mode", "subject_area_min", "subject_area_max", "area_tolerance", "price_m2_min", "price_m2_max", "w_area", "w_location"]) {
         const el = $(id);
         if (!el) continue;
         const val = el.value.trim();
@@ -1192,11 +1192,14 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       .filter(r => Number.isFinite(r.distance_m) && r.distance_m <= radius);
   }
 
+  // Kondygnacje jeszcze się pobierają albo usługa nie odpowiedziała. Ustalony brak danych już tu nie należy.
+  const awaitsFloors = row => row.rate_reason === "floors_unknown" && !floorsQueue.found.has(transactionKey(row));
+
   function applySubjectAreaFilter(records, unit) {
     const unitArea = builtSubject(unit).area;
     return filterByArea(records, {
       mode: areaFilterMode(chosenAreaMode, unitArea), min: $("subject_area_min")?.value, max: $("subject_area_max")?.value,
-      tolerance: $("area_tolerance")?.value, subjectArea: $("subject_area")?.value, unit, unitArea,
+      tolerance: $("area_tolerance")?.value, subjectArea: $("subject_area")?.value, unit, unitArea, awaiting: awaitsFloors,
     });
   }
 
@@ -1231,7 +1234,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (min == null && max == null) return matches;
     return matches.filter((record) => {
       const rate = unitPriceValue(record);
-      return rate != null && (min == null || rate >= min) && (max == null || rate <= max);
+      return awaitsFloors(record) || rate != null && (min == null || rate >= min) && (max == null || rate <= max);
     });
   }
 
@@ -1248,7 +1251,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const value = current.get(key);
       if (value && (!applied.has(key) || isNarrower(value, applied.get(key)))) applied.set(key, value);
     }
-    for (const key of ["subject_area", "subject_value", "w_area", "w_location", "w_market"]) {
+    for (const key of ["subject_area", "subject_value", "w_area", "w_location"]) {
       const value = $(key)?.value.trim();
       if (value) applied.set(key, value);
       else applied.delete(key);
@@ -2349,6 +2352,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if ($("subject_area_min")) $("subject_area_min").value = "";
     if ($("subject_area_max")) $("subject_area_max").value = "";
     $("area_tolerance").value = "20";
+    $("w_area").value = "60";
+    $("w_location").value = "40";
     updateSubjectAreaFilterMode();
     $("radius_m").value = "800";
     initDaySlider();
@@ -2754,7 +2759,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         const request = subjectLocationRequest(location, reportParams);
         const [res, scored] = await Promise.all([
           postWord({ records: request?.nearby ? withSubjectDistance(records, request.point) : records,
-            params: unitArea ? keepOrder(reportParams) : reportParams }),
+            params: unitArea ? keepOrder(reportParams) : serviceWeights(reportParams) }),
           request && postWord(request.body).then(res => res.ok ? res.blob() : null).catch(() => null),
         ]);
         if (request) subject = { ...request, blob: scored };
@@ -2814,7 +2819,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     el.addEventListener("input", refreshSubjectAreaFilter);
   });
 
-  ["w_area", "w_location", "w_market", "subject_value", "built_unit", "default_floors", "subject_building_area", "subject_footprint_area", "subject_floors"].forEach(id => {
+  ["w_area", "w_location", "subject_value", "built_unit", "default_floors", "subject_building_area", "subject_footprint_area", "subject_floors"].forEach(id => {
     const el = $(id);
     if (!el) return;
     const recalc = () => {

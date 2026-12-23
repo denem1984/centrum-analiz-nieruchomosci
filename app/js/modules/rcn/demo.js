@@ -47,7 +47,7 @@ function recordsForPlace(place, layer, built) {
       price_source: built || ambiguous ? "tran_cena_brutto" : land ? "dzi_cena_brutto" : tentative ? "nier_cena_brutto" : "lok_cena_brutto",
       area_unit: land ? "geometria_m2" : undefined,
       analysis_included: true,
-      market: index % 3 ? "wtorny" : "pierwotny",
+      market: index % 3 ? "rynekWtorny" : "rynekPierwotny",
       right: "wlasnosc", function: land ? "" : "mieszkalna",
       floor: land ? null : index % 6 + 1,
       land_use: land ? (index % 3 ? "gruntyZabudowaneIZurbanizowane" : "gruntyRolne") : "",
