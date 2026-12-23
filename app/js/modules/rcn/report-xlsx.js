@@ -20,8 +20,8 @@ export function rcnWorkbook(xlsx, analysis, streets, filters = [], { title = "Ś
     xlsx.utils.book_append_sheet(book, data, name);
   }
 
-  const widths = [12, 38, 21, 20, 25, 25, 25, 34, 65, 16, 20, 14, 14, 25, 25, 24, 12, 12, 16, 16, 16, 15, 23, 16, 22, 30, 32];
-  const formats = { 2: currency, 3: decimal, 4: currency, 5: decimal, 6: currency, 26: currency };
+  const widths = [12, 38, 21, 20, 25, 25, 25, 34, 65, 16, 20, 14, 14, 25, 25, 24, 12, 12, 16, 16, 16, 15, 23, 16, 22, 30, 34, 32];
+  const formats = { 2: currency, 3: decimal, 4: currency, 5: decimal, 6: currency, 27: currency };
   sheet("Transakcje", rcnTransactionHeaders(analysis), rcnTransactionRows(analysis, true), widths, formats);
   sheet("Statystyki", ["Miara", "Wartość"], qualificationFacts(analysis), [48, 77]);
   if (streets.length) sheet(title, [column, "Liczba", "Średnia", "Różnica względem średniej ogółem", "Udział rynku pierwotnego", "Mediana", "Min", "Max"],

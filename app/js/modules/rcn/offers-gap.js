@@ -6,7 +6,7 @@ const MIN_OFFERS = 3;
 
 // Oferty dotyczą całej miejscowości i nie podają rynku ani przeznaczenia,
 // więc przy takich zawężeniach transakcji nie ma ich z czym porównać.
-const NARROWED = ["street", "market", "land_use", "plan_use"];
+const NARROWED = ["street", "market", "land_use", "plan_use", "plan_group"];
 
 // Miejscowość i rodzaj ofert odpowiadające transakcjom albo null.
 export function offersTarget(location, params, unit) {

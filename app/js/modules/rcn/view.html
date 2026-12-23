@@ -105,6 +105,16 @@
         <label id="planUseWrap" class="hidden-control">Przeznaczenie w planie
           <select id="plan_use">
             <option value="">Wszystkie</option>
+            <optgroup label="Wpis w rejestrze lub strefa planu ogólnego">
+              <option value="group:single">zabudowa jednorodzinna</option>
+              <option value="group:multi">zabudowa wielorodzinna</option>
+              <option value="group:farmstead">zabudowa zagrodowa</option>
+              <option value="group:services">usługi i handel</option>
+              <option value="group:industry">produkcja, składy, magazyny</option>
+              <option value="group:open">tereny rolne i leśne</option>
+              <option value="group:green">zieleń i rekreacja</option>
+            </optgroup>
+            <optgroup label="Tylko wpis w rejestrze">
             <option value="budownictwoMieszkanioweJednorodzinne">mieszkaniowe jednorodzinne</option>
             <option value="budownictwoMieszkanioweWielorodzinne">mieszkaniowe wielorodzinne</option>
             <option value="terenZabudowyUslugowej">usługi</option>
@@ -117,6 +127,7 @@
             <option value="brakMPZPLubWZ">brak planu i warunków</option>
             <option value="innyNiewymieniony">inne</option>
             <option value="brak">bez wpisu w rejestrze</option>
+            </optgroup>
           </select>
         </label>
         <label id="buildingTypeWrap" class="hidden-control">Rodzaj budynku
@@ -275,6 +286,7 @@
               <button id="similarHousesBtn" class="light" type="button" title="Domy użyte do wyliczenia wartości" hidden></button>
               <button id="pairsBtn" class="light" type="button" hidden></button>
               <button id="skippedBtn" class="light" type="button" hidden></button>
+              <span id="planZoneStatus" class="mini-hint" role="status"></span>
             </div>
             <div class="table-wrap">
           <table id="resultsTable">

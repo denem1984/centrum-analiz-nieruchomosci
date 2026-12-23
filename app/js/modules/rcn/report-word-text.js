@@ -58,7 +58,7 @@ function describeSurroundings(all, place, found, near, far) {
     + (close.length && further.length ? " Dodatkowo w promieniu 1200 m: " + list(further) + "." : "");
 }
 
-function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, similarity = true, weights, byUnit = true, location, nearby, update }) {
+function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, similarity = true, weights, byUnit = true, location, nearby, update, purpose }) {
   const trimmedText = trimmed ? " Pominięto transakcje z cenami skrajnymi: " + trimmed + "." : "";
   const list = [
     [/Rynekpierwotny/g, "Rynek pierwotny"],
@@ -102,6 +102,7 @@ function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, simil
       ". Gdy akt obejmuje kilka działek, cenę całego aktu podzielono przez ich łączną powierzchnię."],
     [/^Analizę oparto na transakcjach .*$/s, all => all + trimmedText],
   );
+  if (purpose) list.push([/^Analizę oparto na transakcjach .*$/s, all => all + " Uwzględniono działki o przeznaczeniu: " + purpose + "."]);
   if (update) list.push(
     [/^(Analizę nieruchomości .*?)(?= (?:Średnia|Mediana) cen)/s, all => all + " Ceny zaktualizowano " + updateText(update) + "."],
     [/^Analizę oparto na transakcjach .*$/s, all => all + updateMethod(update,

@@ -1,5 +1,6 @@
 import { gapFact } from "./offers-gap.js";
 import { BUILT_UNITS } from "./built-unit.js";
+import { zoneLabel } from "./plan-zone.js";
 import { updateText } from "./price-update.js";
 import { asFiniteNumber, planLabel, RATE_CLASSES, rateExtrema, rateLabel, rateReason, RATE_REASONS } from "./records.js";
 
@@ -53,6 +54,7 @@ export function qualificationFacts(analysis) {
   rows.push(["Stawki w statystykach", active.count]);
   if (active.median != null) rows.push(["Mediana transakcyjna", active.median], ["Średnia transakcyjna", active.average]);
   if (analysis.update) rows.push(["Aktualizacja cen", updateText(analysis.update)], ["Mediana przed aktualizacją", rate(analysis.update.median)]);
+  if (analysis.purpose) rows.push(["Przeznaczenie działek", analysis.purpose]);
   if (analysis.offers) rows.push(["Oferty a transakcje", gapFact(analysis.offers)]);
   rows.push(["Zakres analizy", analysis.includeTentative ? "Potwierdzone i niepotwierdzone" : "Potwierdzone"]);
   rows.push(["Tylko potwierdzone", "n=" + main.count + " · mediana " + rate(main.median)]);
@@ -77,7 +79,7 @@ export function rcnTransactionRows(analysis, activeOnly = false) {
     row.local_id ?? "", row.transaction_id ?? "", row.price_source ?? "",
     row.building_count ?? null, row.parcel_count ?? null,
     row.lat, row.lon, row.similarity_score ?? null, row.right ?? "", row.building_area ?? null,
-    row.building_footprint_area ?? null, row.building_floors ?? null, planLabel(row.plan_use),
+    row.building_footprint_area ?? null, row.building_floors ?? null, planLabel(row.plan_use), zoneLabel(row.plan_zone),
     ...(analysis.update ? [!active.has(row) ? null : wholePrices(analysis) ? row.rate_price : row.original_rate] : []),
   ]);
 }
@@ -90,7 +92,7 @@ export const RCN_TRANSACTION_HEADERS = [
   "Cena w podstawie stawki (zł)", "Pow. w podstawie stawki (m²)", "Stawka w analizie (zł/m²)", "Klasa", "Powód",
   "Rynek", "Funkcja", "Kondygnacja", "Nr lokalu", "ID obiektu", "ID transakcji", "Źródło ceny",
   "Budynki", "Działki", "Szerokość geogr.", "Długość geogr.", "Podobieństwo", "Prawo", "Pow. użytk. budynków",
-  "Pow. zabudowy", "Kondygnacje nadziemne", "Przeznaczenie w planie",
+  "Pow. zabudowy", "Kondygnacje nadziemne", "Przeznaczenie w planie", "Strefa planu ogólnego",
 ];
 
 // Powierzchnia działek z aktu jest tylko informacją o domu, nie wchodzi do żadnego przeliczenia.
