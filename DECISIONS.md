@@ -755,3 +755,7 @@ Miejscowość wybrana w Start nadal obowiązuje w zakładce i nie da się jej ta
 Zaznaczone oferty trafiają do raportu zbiorczego także wtedy, gdy w Start wybrano miasto jako gminę, bez miejscowości. Raport Word z Analizy RCN przyjmuje takie oferty, gdy analiza obejmuje całą gminę miejską. W gminie miejsko-wiejskiej transakcje obejmują też wsie, więc do Worda potrzebna jest miejscowość.
 
 Oferty dla innej miejscowości niż wybrana w Start są widoczne w zakładce, ale nie trafiają do raportów.
+
+## D143 — Lokale przy numerze działki w jednym opisie
+
+Opis punktu pod mapą w raporcie zbiorczym łączy numery lokali także wtedy, gdy budynek jest podany z działką, np. „Alfa, dz. 14/1, bud. 1, lok. 5, 69, 107”. Powyżej 8 lokali zostaje sam budynek, jak w D119. Numery samych działek nadal nie są łączone.

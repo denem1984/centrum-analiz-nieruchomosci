@@ -165,6 +165,9 @@ test("adresy z jednego punktu mapy mają wspólną ulicę i kolejne numery", () 
     [["Alfa, ul. Długa, 1a,b"], "Alfa, ul. Długa 1a,b"],
     [["Alfa, bud. 300, lok. 20", "Alfa, bud. 300, lok. 8", "Alfa, bud. 301, lok. 1"], "Alfa, bud. 300, lok. 8, 20 · Alfa, bud. 301, lok. 1"],
     [["Alfa, bud. 300"], "Alfa, bud. 300"],
+    [["Alfa, dz. 14/1, bud. 1, lok. 129", "Alfa, dz. 14/1, bud. 1, lok. 5", "Alfa, dz. 14/1, bud. 2, lok. 5"],
+      "Alfa, dz. 14/1, bud. 1, lok. 5, 129 · Alfa, dz. 14/1, bud. 2, lok. 5"],
+    [["Alfa, dz. 14/1", "Alfa, dz. 14/2, 15"], "Alfa, dz. 14/1 · Alfa, dz. 14/2, 15"],
     [Array.from({ length: 9 }, (_, i) => "Alfa, bud. 300, lok. " + (i + 1)), "Alfa, bud. 300"],
     [["Beta, dz. 302/4, 302/7", "Beta, dz. 5"], "Beta, dz. 302/4, 302/7 · Beta, dz. 5"],
   ];
