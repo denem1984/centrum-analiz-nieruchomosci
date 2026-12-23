@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { offersModule } from "../app/js/modules/oferty/index.js";
+import { combinedReport } from "../app/js/location/combined-report.js";
 
 function mountOffers(context, values = {}) {
   const { document } = createFakeDom();
@@ -66,7 +67,9 @@ test("miejscowość spoza Startu pochodzi z listy Centrum, a usługa dostaje jej
     if (name === "units.json") return Response.json(units);
     if (name.startsWith("places-")) return Response.json(name === "places-28.json" ? places : []);
     asked.push(url);
-    return Response.json({ location: "Testowo", offers: [], sources: [] });
+    const locality = url.searchParams.get("location");
+    return Response.json({ location: locality, sources: [{ portal: "Morizon", fetched: true, httpStatus: 200, filtered: 1 }],
+      offers: [{ source: "Morizon", locality, price: 500000, area: 50, priceM2: 10000, url: "https://www.morizon.pl/oferta/test-1" }] });
   };
   try {
     const typed = mountOffers({ sharedSearch: true, location: null }, { location: "testowo" });
@@ -89,8 +92,30 @@ test("miejscowość spoza Startu pochodzi z listy Centrum, a usługa dostaje jej
     assert.equal(asked[1].searchParams.get("simc"), "9999904");
     typed.stop();
 
-    const city = mountOffers({ sharedSearch: true, location: { gmina: { terc7: "2801011", name: "Testowo" } } }, { location: "" });
+    const location = { version: "2", source: "start", kind: "gmina", match: "exact", voivodeship: { code: "28", name: "przykładowe" },
+      powiat: { code: "2801", name: "alfowy" }, gmina: { terc7: "2801011", name: "Testowo", kind: 1 } };
+    combinedReport.useLocation(location);
+    const section = () => combinedReport.read(location).sections.find(({ id }) => id === "oferty");
+    const city = mountOffers({ sharedSearch: true, location }, { location: "", radius: "0" });
+    const pick = () => {
+      const target = city.part("offers").querySelector("[data-offer]");
+      target.checked = true;
+      city.part("offers").dispatch("change", { target });
+    };
     await until(() => city.part("location").value === "Testowo");
+    city.part("form").dispatch("submit");
+    await until(() => city.part("offers").children.length === 1);
+    assert.equal(section(), undefined);
+    pick();
+    assert.match(section().facts[0][1], /^Testowo · dom/);
+
+    // Inna miejscowość niż miasto ze Startu nie trafia do raportu i usuwa z niego poprzednie oferty.
+    city.part("location").value = "Łąka";
+    city.part("location").dispatch("input");
+    city.part("form").dispatch("submit");
+    await until(() => /Łąka/.test(city.part("query").textContent));
+    pick();
+    assert.equal(section(), undefined);
     city.stop();
   } finally {
     globalThis.fetch = realFetch;

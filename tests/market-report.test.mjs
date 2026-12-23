@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchOffersReport, offersPlace, saveOffersReport, saveSelectedOffersReport, summarizeOffers } from "../app/js/location/market-report.js";
+import { isStartCity, matchOffersReport, offersPlace, saveOffersReport, saveSelectedOffersReport, summarizeOffers } from "../app/js/location/market-report.js";
 import { offerReportContent } from "../app/js/modules/rcn/report-word-offers.js";
 
 const location = {
@@ -51,6 +51,24 @@ test("zgodność raportu zależy od wyszukania RCN, SIMC, TERC, typu i trybu dan
   const homes = { ...built, building_type: "only:mieszkalny+gospodarczy+transportuILacznosci+pozostaleNiemieszkalne" };
   assert.ok(matchOffersReport({ ...scope, params: homes, offers: { ...summary, propertyType: "dom" } }).offers);
   assert.match(matchOffersReport({ ...scope, params: { ...built, building_type: "mieszkalny" } }).reason, /wyłącznie/);
+});
+
+test("miasto wybrane w Start jako cała gmina łączy oferty miasta z transakcjami całej gminy", () => {
+  const cityLocation = { ...location, place: undefined, gmina: { terc7: "0201011", name: "Testowo" } };
+  const cityPlace = { name: "Testowo", simc: "0000001", teryt: "0201011" };
+  const scope = { location: cityLocation, params: { ...params, city: "", teryt: "", area_admin_level: "gmina", gmina_teryt6: "020101" },
+    records: 2, demo: false, offers: { ...summary, place: cityPlace } };
+  assert.ok(matchOffersReport(scope).offers);
+  assert.match(matchOffersReport({ ...scope, offers: { ...summary, place: { ...cityPlace, name: "Inne" } } }).reason, /innej miejscowości/);
+  assert.match(matchOffersReport({ ...scope, params: { ...scope.params, gmina_teryt6: "020102" } }).reason, /dla miasta/);
+  const mixed = { ...cityLocation, gmina: { terc7: "0201043", name: "Testowo" } };
+  assert.match(matchOffersReport({ ...scope, location: mixed }).reason, /Ustal miejscowość/);
+
+  assert.equal(isStartCity(cityLocation, cityPlace), true);
+  assert.equal(isStartCity({ gmina: { terc7: "0201044", name: "Testowo" } }, { ...cityPlace, teryt: "0201044" }), true);
+  assert.equal(isStartCity({ gmina: { terc7: "0201022", name: "Testowo" } }, { ...cityPlace, teryt: "0201022" }), false);
+  assert.equal(isStartCity(location, cityPlace), false);
+  assert.equal(isStartCity(null, cityPlace), false);
 });
 
 test("tekst dodatku rozdziela ceny, zasięg, filtry i liczebności", () => {
