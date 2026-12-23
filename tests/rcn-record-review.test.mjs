@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { prepareRcnRecords, recordKey, reviewRcnRows, skipKey, streetNames } from "../app/js/modules/rcn/records.js";
+import { areaGroups, prepareRcnRecords, recordKey, reviewRcnRows, skipKey } from "../app/js/modules/rcn/records.js";
 import { rcnSample, qualificationFacts, selectRcnRates, wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "../app/js/modules/rcn/report-xlsx.js";
 import { omitWordTemplateNotices } from "../app/js/modules/rcn/report-word.js";
@@ -10,7 +10,19 @@ import { transactionReport } from "../app/js/location/combined-report.js";
 
 test("ulice o tej samej nazwie z różnych miejscowości są rozdzielone", () => {
   const rows = [{ street: "Polna", city: "Alfa" }, { street: "Polna", city: "Beta" }, { street: "Leśna", city: "Alfa" }, { street: "Leśna" }, { street: "", city: "Alfa" }];
-  assert.deepEqual(rows.map(streetNames(rows)), ["Polna, Alfa", "Polna, Beta", "Leśna", "Leśna", "brak ulicy"]);
+  assert.deepEqual(rows.map(areaGroups(rows).nameOf), ["Polna, Alfa", "Polna, Beta", "Leśna", "Leśna", "brak ulicy"]);
+});
+
+test("bez ulic transakcje dzielą się na obręby z numeru działki", () => {
+  const ids = ["999901_2.0001.1/2", "999901_2.0001.7, 999901_2.0002.3", "999901_2.0002.5", "999901_5.0002.1", "bez numeru"];
+  const rows = ids.map(local_id => ({ local_id })), names = new Map([["999901_2.0001", "Alfa"], ["999901_2.0002", "2"]]);
+  const plain = areaGroups(rows), named = areaGroups(rows, names);
+  assert.deepEqual(rows.map(plain.nameOf), ["0001", "0001", "0002, 999901_2", "0002, 999901_5", "brak obrębu"]);
+  assert.deepEqual(rows.map(named.nameOf).slice(0, 3), ["Alfa (0001)", "Alfa (0001)", "0002, 999901_2"]);
+  assert.deepEqual([plain.column, plain.precincts.length], ["Obręb", 3]);
+  // Jeden obręb albo przewaga ulic zostawia podział na ulice.
+  assert.equal(areaGroups(rows.slice(0, 2)).column, "Ulica");
+  assert.equal(areaGroups(rows.map((row, i) => i < 3 ? { ...row, street: "Polna" } : row)).column, "Ulica");
 });
 
 const sourceParcel = {
@@ -253,6 +265,7 @@ test("skoroszyt ma wspólne liczebności, medianę, oznaczenie klas i zamrożone
     const street = { street: "Przykładowa", count: 3, avg_price_m2: 10, difference: 0.12, primary_share: 0.25, median_price_m2: 9, min_price_m2: 8, max_price_m2: 13 };
     const withStreets = rcnWorkbook(xlsx, analysis, [street]).Sheets["Średnie wg ulic"];
     assert.equal(JSON.stringify(xlsx.utils.sheet_to_json(withStreets, { header: 1 })[1]), JSON.stringify(Object.values(street)));
+    assert.equal(rcnWorkbook(xlsx, analysis, [street], [], areaGroups([{ local_id: "999901_2.0001.1" }, { local_id: "999901_2.0002.1" }])).Sheets["Średnie wg obrębów"].A1.v, "Obręb");
     assert.deepEqual([withStreets.D2.z, withStreets.E2.z], ["+0%;-0%;0%", "0%"]);
     const bytes = new Uint8Array(await rcnWorkbookBlob(xlsx, book).arrayBuffer());
     const zip = xlsx.CFB.read(bytes, { type: "array" });
