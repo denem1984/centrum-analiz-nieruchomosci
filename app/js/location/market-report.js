@@ -9,6 +9,7 @@ export function offersPlace(location) {
     name: location.place.name,
     simc: location.place.simc7,
     teryt: location.place.terc7 ?? location.gmina.terc7,
+    gmina: location.gmina.name,
     powiat: location.powiat.name,
     wojewodztwo: location.voivodeship.name,
   };
