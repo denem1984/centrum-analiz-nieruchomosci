@@ -30,11 +30,26 @@ test("wybrana ulica ma własną linię liczoną tą samą miarą co pozostałe",
   assert.deepEqual(own(many(12, 6, street)), [["Ulica: Testowa", "średnia", 5003, null]]);
   const markets = many(12, 12, (m, i) => ({ ...street(m, i), market: i % 2 ? "pierwotny" : "wtorny" }));
   assert.deepEqual(own(markets), [["Ulica: Testowa", "mediana", 5001, null]]);
-  assert.deepEqual(own(many(12, 6, (m, i) => ({ street: i ? "Inna" : "Testowa" }))), []);
+  assert.deepEqual(own(many(12, 6, (m, i) => ({ street: i ? "Inna" : "Testowa" }))), [["Ulica: Testowa", "średnia", null, null]]);
+  assert.deepEqual(own(many(12, 6)), []);
   const series = priceSeries(markets, { value, picked }), { data, options } = priceChartConfig(series, texts);
   assert.equal(data.datasets.at(-1).label, "Liczba transakcji");
   assert.equal(options.plugins.tooltip.callbacks.label({ dataset: data.datasets[2], datasetIndex: 2, dataIndex: 0, raw: 5001 }), "Ulica: Testowa (mediana): 5001 zł · transakcje: 3");
   assert.deepEqual(series.trend, priceSeries(markets, { value }).trend);
+});
+
+test("każda transakcja wybranej ulicy ma kropkę, a podpowiedź podaje ceny, gdy linia nie ma punktu", () => {
+  const picked = { label: "Ulica: Testowa", test: row => row.street === "Testowa" };
+  const rows = many(12, 6, (m, i) => m === 1 && i < 2 ? { street: "Testowa", date: "2021-02-" + (i ? "28" : "01"), rate: 3000 + i } : {});
+  const series = priceSeries(rows, { value, picked }), config = priceChartConfig(series, texts);
+  assert.deepEqual(series.dots.map(dot => [dot.period, dot.value]), [[1, 3000], [1, 3001]]);
+  assert.equal(series.dots[0].x, 0.5);
+  assert.ok(series.dots[1].x > 1.3 && series.dots[1].x < 1.5);
+  assert.deepEqual([config.options.scales.y.suggestedMin, config.options.scales.y.suggestedMax], [3000, 3001]);
+  const { afterBody } = config.options.plugins.tooltip.callbacks;
+  assert.deepEqual([afterBody([{ dataIndex: 1 }]), afterBody([{ dataIndex: 0 }]), afterBody([])], ["Ulica: Testowa: 3000 zł, 3001 zł", "", ""]);
+  assert.equal(config.plugins.length, 1);
+  assert.deepEqual(priceChartConfig(priceSeries(rows, { value }), texts).plugins, []);
 });
 
 test("przy małej liczbie transakcji okres jest dłuższy", () => {
