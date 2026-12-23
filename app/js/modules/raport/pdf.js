@@ -225,8 +225,10 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       if (layout.named > layout.labels.length) {
         body("Numery oznaczają " + layout.labels.length + " z " + layout.named + " punktów z opisem adresowym.", 8.5, muted);
       }
-      table(layout.labels.map(point => [point.number + "  " + point.address, reportNumber(point.count)]),
-        ["Numer i adres", "Transakcje"], 140);
+      const priced = layout.labels.some(({ average }) => average != null);
+      table(layout.labels.map(({ number, address, count, average }) => [number + "  " + address, reportNumber(count),
+        ...(priced ? [average == null ? "—" : reportNumber(average, " zł/m²")] : [])]),
+      ["Numer i adres", "Transakcje", ...(priced ? ["Śr. cena/m²"] : [])], priced ? 102 : 140);
     }
   }
 

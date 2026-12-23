@@ -163,6 +163,27 @@ test("adresy z jednego punktu mapy mają wspólną ulicę i kolejne numery", () 
   }
 });
 
+test("tabela pod mapą podaje średnią cenę za m² dla każdego punktu", async () => {
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  const written = rates => {
+    const text = [], store = createCombinedReportStore();
+    store.useLocation(location);
+    store.save(location, "rcn", transactionReport(location, { city: location.place.name, teryt: "020101" }, { count: 3, price_m2_count: 3 },
+      { property: "lokale", rateLabel: "Ceny", records: rates.map((comparable_rate, i) =>
+        ({ lat: i < 2 ? 53.1 : 53.2, lon: 21, address: i < 2 ? "Alfa, 1" : "Beta, 2", comparable_rate })) }));
+    createCombinedPdf(function (options) {
+      const doc = new jsPDF(options), write = doc.text;
+      doc.text = (...args) => { text.push(String(args[0])); return write.apply(doc, args); };
+      return doc;
+    }, font.toString("base64"), store.read(location));
+    return text.join("|").replace(/[\u00a0\u202f]/g, " ");
+  };
+  assert.match(written([7000, 8000, 9500]), /Transakcje\|Śr\. cena\/m²\|1 +Alfa 1\|2\|7500 zł\/m²\|2 +Beta 2\|1\|9500 zł\/m²/);
+  assert.match(written([7000, null, null]), /1 +Alfa 1\|2\|7000 zł\/m²\|2 +Beta 2\|1\|—/);
+  assert.doesNotMatch(written([null, null, null]), /Śr\. cena/);
+});
+
 test("numery na mapie dostają najpierw punkty z największą liczbą transakcji", () => {
   const points = Array.from({ length: 20 }, (_, i) => ({ lat: 53 + Math.floor(i / 5) * 0.03, lon: 21 + i % 5 * 0.05, count: i + 1, address: "Alfa " + (i + 1) }));
   const { labels, points: drawn } = transactionMapLayout([...points, { lat: 53.09, lon: 21.2001, count: 19, address: "Alfa obok" }]);

@@ -156,12 +156,14 @@ function transactionMap(records, describe) {
     if (!(y >= 48.8 && y <= 55.1 && x >= 13.8 && x <= 24.3)) continue;
     const key = y.toFixed(5) + "/" + x.toFixed(5);
     const label = String(describe(record) || "").trim();
-    if (!points.has(key)) points.set(key, { lat: y, lon: x, labels: new Set(), count: 0 });
+    if (!points.has(key)) points.set(key, { lat: y, lon: x, labels: new Set(), rates: [], count: 0 });
     const point = points.get(key);
     point.count += 1;
     if (label) point.labels.add(label);
+    if (record.comparable_rate > 0) point.rates.push(record.comparable_rate);
   }
-  return [...points.values()].map(({ labels, ...point }) => ({ ...point, address: joinAddresses(labels) }));
+  return [...points.values()].map(({ labels, rates, ...point }) => ({ ...point, address: joinAddresses(labels),
+    average: rates.length ? rates.reduce((sum, rate) => sum + rate, 0) / rates.length : null }));
 }
 
 export function transactionReport(location, params, stats, {

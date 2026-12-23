@@ -627,3 +627,7 @@ Adresy z jednego punktu mapy mają wspólną ulicę i listę numerów, np. „Al
 ## D119 — Opisy pod mapą od największej liczby transakcji
 
 Mapa w raporcie zbiorczym numeruje do 12 punktów, zaczynając od tych z największą liczbą transakcji. Punkt zbyt blisko już opisanego jest pomijany, żeby numery się nie nakładały. Przy równych liczbach decyduje kolejność danych. Gdy w jednym budynku bez adresu jest więcej niż 8 lokali, opis podaje sam budynek.
+
+## D120 — Średnia cena w tabeli pod mapą
+
+Tabela pod mapą w raporcie zbiorczym podaje średnią cenę za m² z transakcji w danym punkcie, liczoną z tych samych stawek co statystyki. Pokazuje ją także przy jednej lub dwóch transakcjach, bo liczba transakcji jest w kolumnie obok. Gdy żaden opisany punkt nie ma stawki, kolumny nie ma.
