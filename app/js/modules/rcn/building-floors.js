@@ -144,6 +144,15 @@ export async function transactionHouse(row, { fetchImpl = globalThis.fetch, sign
     : Math.round(buildings.reduce((sum, building, i) => sum + building.area * floors[i], 0) / area * 100) / 100 };
 }
 
+// Powierzchnia zabudowy budynku mieszkalnego, w którym leży lokal, albo null.
+export async function premisesBuilding({ lat, lon }, { fetchImpl = globalThis.fetch, signal, project } = {}) {
+  const [x, y] = (project ?? await loadPlanningProjection())([lon, lat]);
+  const around = { type: "Polygon", coordinates: [[[x - 1, y - 1], [x + 1, y - 1], [x + 1, y + 1], [x - 1, y + 1], [x - 1, y - 1]]] };
+  const building = parseBuildings(await read(buildingsUrl([around]), { fetchImpl, signal }))
+    .find(({ type, geometry }) => type === "m" && parcelContainsPoint(geometry, { lng: x, lat: y }));
+  return { building: building?.area ?? null };
+}
+
 // Raport Word i plik XLSX czekają na koniec uzupełniania, ale nie na usługę, która nie odpowiada.
 // Zwraca, czy trzeba było czekać, albo null, gdy w tym czasie zmieniły się dane.
 export async function waitForFloors(queue, { needed = () => true, isCurrent = () => true, onWait = () => {}, stepMs = 250 } = {}) {
