@@ -3,12 +3,14 @@ import { asFiniteNumber, classify, yearGroups } from "./records.js";
 
 // Wspólna jednostka porównawcza dla gruntu zabudowanego.
 export const WALL_FACTOR = 0.8;
+// Dom z jedną kondygnacją: 100% powierzchni zabudowy. Wyższy: powierzchnia zabudowy × kondygnacje × 0,8.
+export const storeyFactor = floors => Math.max(1, floors * WALL_FACTOR);
 
 export const BUILT_UNITS = Object.freeze({
   none: { label: "bez jednostki porównawczej", short: "" },
   usable: { label: "powierzchnia użytkowa", short: "pow. użytkowej" },
   footprint: { label: "powierzchnia zabudowy", short: "pow. zabudowy" },
-  converted: { label: "powierzchnia zabudowy × kondygnacje × 0,8", short: "pow. przeliczonej" },
+  converted: { label: "powierzchnia zabudowy, powyżej 1 kondygnacji × kondygnacje × 0,8", short: "pow. przeliczonej" },
 });
 
 const positive = (value) => {
@@ -80,7 +82,7 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map
     else if (unit !== "usable" && !row.building_floors) classify(row, "unconfirmed", "floors_unknown");
     else if (!price) classify(row, "excluded", "invalid_price");
     else {
-      const area = unit === "converted" ? base * row.building_floors * WALL_FACTOR : base;
+      const area = unit === "converted" ? base * storeyFactor(row.building_floors) : base;
       classify(row, "confirmed", "", price / area, { price, area, act: !row.premises_home });
     }
   }
@@ -116,6 +118,6 @@ export function subjectUnit(unit, { usable, footprint, floors }) {
   const multiStorey = unit === "footprint" && positive(floors) > 1;
   if (unit === "none" || missing.length || multiStorey) return { area: null, missing, multiStorey };
   const area = unit === "usable" ? Number(usable) : unit === "footprint" ? Number(footprint)
-    : Number(footprint) * Number(floors) * WALL_FACTOR;
+    : Number(footprint) * storeyFactor(Number(floors));
   return { area, missing, multiStorey };
 }

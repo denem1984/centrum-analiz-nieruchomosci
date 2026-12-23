@@ -144,11 +144,33 @@ export async function transactionHouse(row, { fetchImpl = globalThis.fetch, sign
     : Math.round(buildings.reduce((sum, building, i) => sum + building.area * floors[i], 0) / area * 100) / 100 };
 }
 
+const square = (x, y, half) => ({ type: "Polygon", coordinates: [[[x - half, y - half], [x + half, y - half], [x + half, y + half], [x - half, y + half], [x - half, y - half]]] });
+
+// Dom analizowany: jedyny budynek mieszkalny na działce albo budynek w punkcie adresowym. Gdy nie ma pewności, zwraca null.
+// Dane pochodzą z tych samych źródeł co dane transakcji, więc obie strony porównania są liczone jednakowo.
+export async function subjectHouse({ parcel, point }, { fetchImpl = globalThis.fetch, signal, project } = {}) {
+  const options = { fetchImpl, signal };
+  let houses;
+  if (point?.role === "parcel") {
+    const url = parcelUrl(parcel?.id), geometry = url && parcelGeometry(await read(url, options));
+    if (!geometry) return null;
+    houses = placedBuildings(parseBuildings(await read(buildingsUrl([geometry]), options)))
+      .filter(building => building.type === "m" && insideAny([geometry], building.point));
+  } else if (point?.role === "address") {
+    const [x, y] = (project ?? await loadPlanningProjection())([point.lon, point.lat]);
+    const around = placedBuildings(parseBuildings(await read(buildingsUrl([square(x, y, 12)]), options))).filter(({ type }) => type === "m");
+    const hit = around.filter(({ geometry }) => parcelContainsPoint(geometry, { lng: x, lat: y }));
+    houses = hit.length ? hit : around;
+  }
+  if (houses?.length !== 1) return null;
+  const [house] = houses;
+  return { footprint: Math.round(house.area * 100) / 100, floors: house.floors ?? parseTopoFloors(await read(floorsUrl(house.point), options)) };
+}
+
 // Powierzchnia zabudowy budynku mieszkalnego, w którym leży lokal, albo null.
 export async function premisesBuilding({ lat, lon }, { fetchImpl = globalThis.fetch, signal, project } = {}) {
   const [x, y] = (project ?? await loadPlanningProjection())([lon, lat]);
-  const around = { type: "Polygon", coordinates: [[[x - 1, y - 1], [x + 1, y - 1], [x + 1, y + 1], [x - 1, y + 1], [x - 1, y - 1]]] };
-  const building = parseBuildings(await read(buildingsUrl([around]), { fetchImpl, signal }))
+  const building = parseBuildings(await read(buildingsUrl([square(x, y, 1)]), { fetchImpl, signal }))
     .find(({ type, geometry }) => type === "m" && parcelContainsPoint(geometry, { lng: x, lat: y }));
   return { building: building?.area ?? null };
 }
