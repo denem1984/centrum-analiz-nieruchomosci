@@ -1,3 +1,4 @@
+import { updateMethod, updateText } from "./price-update.js";
 import { trendParagraph } from "./report-word-chart.js";
 
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -20,8 +21,8 @@ function amount(value, unit) {
 }
 
 // Podpis i opis powstają z tych samych danych co wykres.
-export function priceChartText(series, { unit, homes = false }) {
-  const price = unit === "zł" ? "ceny transakcji" : "ceny m²";
+export function priceChartText(series, { unit, homes = false, updated = false }) {
+  const price = (unit === "zł" ? "ceny transakcji" : "ceny m²") + (updated ? " z aktów" : "");
   const markets = series.trend.some(({ label }) => label);
   const caption = (markets ? "Mediana " + price + " na rynku wtórnym i pierwotnym"
     : (unit === "zł" ? "Mediana " : "Średnia i mediana ") + price + " w czasie") + (homes ? " – budynki mieszkalne" : "");
@@ -56,7 +57,7 @@ function describeSurroundings(all, place, found, near, far) {
     + (close.length && further.length ? " Dodatkowo w promieniu 1200 m: " + list(further) + "." : "");
 }
 
-function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, similarity = true, weights, byUnit = true, location, nearby }) {
+function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, similarity = true, weights, byUnit = true, location, nearby, update }) {
   const trimmedText = trimmed ? " Pominięto transakcje z cenami skrajnymi: " + trimmed + "." : "";
   const list = [
     [/Rynekpierwotny/g, "Rynek pierwotny"],
@@ -100,6 +101,10 @@ function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, simil
       ". Gdy akt obejmuje kilka działek, cenę całego aktu podzielono przez ich łączną powierzchnię."],
     [/^Analizę oparto na transakcjach .*$/s, all => all + trimmedText],
   );
+  if (update) list.push(
+    [/^(Analizę nieruchomości .*?)(?= (?:Średnia|Mediana) cen)/s, all => all + " Ceny zaktualizowano " + updateText(update) + "."],
+    [/^Analizę oparto na transakcjach .*$/s, all => all + updateMethod(update,
+    update.median && amount(update.median, unit === "none" ? "zł" : "zł/m²"))]);
   if (kind !== "built") return list;
 
   // Bez jednostki porównawczej raport nie podaje żadnej ceny za m².

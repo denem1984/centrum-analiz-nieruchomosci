@@ -713,3 +713,11 @@ Przy jednostkach z powierzchnią zabudowy tabela zaczyna się od domów, którym
 ## D136 — Wzór z kondygnacjami także wymaga powierzchni samego domu
 
 Gdy dom sprzedano z garażem lub innym budynkiem i nie udało się ustalić powierzchni samego domu, transakcja nie wchodzi do statystyk także przy wzorze z kondygnacjami. Wpisanie kondygnacji tego nie zmienia, bo wzór objąłby wszystkie budynki. Dotąd zasada obowiązywała tylko przy samej powierzchni zabudowy (D133).
+
+## D137 — Aktualizacja cen na datę analizy
+
+We wszystkich trzech modułach Analizy RCN można podać roczną zmianę cen w procentach i dzień, na który ceny mają być przeliczone. Domyślnie pole jest puste i liczą się ceny z aktów. Wzór: cena z aktu × (1 + zmiana roczna × liczba dni od transakcji / 365).
+
+Aplikacja wylicza zmianę z linii trendu cen transakcji w statystykach, razem z przedziałem 95%. Rynek pierwotny i wtórny mają w tym wyliczeniu osobne poziomy cen, żeby zmiana ich udziału nie udawała zmiany cen. Wynik pojawia się od 10 transakcji i pół roku danych. Sam niczego nie zmienia: użytkownik go przyjmuje, wpisuje własną wartość albo zostawia ceny z aktów.
+
+Po aktualizacji przeliczone są statystyki, średnie według ulic, kolory na mapie, wartość według podobnych domów i raporty. Cena z aktu zostaje widoczna obok w tabeli, w plikach i przy adresach w raportach. Wykres cen w czasie, filtry ceny i odrzucanie skrajnych cen używają cen z aktów. Zmiana modułu i „Wyczyść” kasują wpisaną wartość.

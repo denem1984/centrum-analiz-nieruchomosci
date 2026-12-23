@@ -1,4 +1,5 @@
 import { BUILT_UNITS } from "./built-unit.js";
+import { updateText } from "./price-update.js";
 import { asFiniteNumber, planLabel, RATE_CLASSES, rateExtrema, rateLabel, rateReason, RATE_REASONS } from "./records.js";
 
 const number = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 });
@@ -50,6 +51,7 @@ export function qualificationFacts(analysis) {
   if (analysis.unit) rows.unshift(["Jednostka porównawcza", BUILT_UNITS[analysis.unit].label]);
   rows.push(["Stawki w statystykach", active.count]);
   if (active.median != null) rows.push(["Mediana transakcyjna", active.median], ["Średnia transakcyjna", active.average]);
+  if (analysis.update) rows.push(["Aktualizacja cen", updateText(analysis.update)], ["Mediana przed aktualizacją", rate(analysis.update.median)]);
   rows.push(["Zakres analizy", analysis.includeTentative ? "Potwierdzone i niepotwierdzone" : "Potwierdzone"]);
   rows.push(["Tylko potwierdzone", "n=" + main.count + " · mediana " + rate(main.median)]);
   const delta = withTentative.median != null && main.median > 0 ? (withTentative.median / main.median - 1) * 100 : null;
@@ -67,15 +69,19 @@ export function rcnTransactionRows(analysis, activeOnly = false) {
   const active = new Set(analysis.records);
   const rows = activeOnly ? analysis.records : analysis.rows;
   return rows.map(row => [
-    row.date ?? "", row.address || row.local_id || "", row.price, row.area, row.rate_price, row.rate_area,
+    row.date ?? "", row.address || row.local_id || "", row.price, row.area, row.original_price ?? row.rate_price, row.rate_area,
     active.has(row) && !wholePrices(analysis) ? row.comparable_rate : null, rateLabel(row), rateReason(row),
     row.market ?? "", row.function ?? "", row.floor ?? null, row.unit_number ?? "",
     row.local_id ?? "", row.transaction_id ?? "", row.price_source ?? "",
     row.building_count ?? null, row.parcel_count ?? null,
     row.lat, row.lon, row.similarity_score ?? null, row.right ?? "", row.building_area ?? null,
     row.building_footprint_area ?? null, row.building_floors ?? null, planLabel(row.plan_use),
+    ...(analysis.update ? [!active.has(row) ? null : wholePrices(analysis) ? row.rate_price : row.original_rate] : []),
   ]);
 }
+
+export const rcnTransactionHeaders = analysis => !analysis.update ? RCN_TRANSACTION_HEADERS
+  : [...RCN_TRANSACTION_HEADERS, wholePrices(analysis) ? "Cena po aktualizacji (zł)" : "Stawka przed aktualizacją (zł/m²)"];
 
 export const RCN_TRANSACTION_HEADERS = [
   "Data", "Adres / działka", "Cena w rekordzie (zł)", "Pow. rekordu (m²)",

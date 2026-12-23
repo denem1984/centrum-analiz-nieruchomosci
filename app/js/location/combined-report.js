@@ -1,4 +1,5 @@
 import { landArea, qualificationNotices, rateSuffix, wholePrices } from "../modules/rcn/rates.js";
+import { actPriceText } from "../modules/rcn/price-update.js";
 import { asFiniteNumber, haversine, joinAddresses } from "../modules/rcn/records.js";
 import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
@@ -158,6 +159,8 @@ function recordPoint({ lat, lon }) {
 }
 
 export const distanceText = meters => meters < 1000 ? reportNumber(Math.round(meters), " m") : reportNumber(Math.round(meters / 100) / 10, " km");
+// Po aktualizacji cen tabele podają przy adresie także cenę z aktu.
+const addressCell = (row, describe, extra = "") => joinAddresses([String(describe(row) || "brak adresu").trim()]) + extra + actPriceText(row);
 const wholeAmount = (value, unit) => reportNumber(value >= 1000 ? Math.round(value) : value, unit);
 
 // Punkt samej ulicy nie wskazuje nieruchomości, więc odległości od niego nie podajemy.
@@ -186,7 +189,7 @@ function nearestTable(location, records, describe, built, mean, unit) {
   return nearest.length ? {
     title: "Najbliższe transakcje",
     headings: ["Adres", "Odległość", "Data", land ? "Pow. gruntu" : "Powierzchnia", perMeter ? "Cena/m²" : "Cena"],
-    rows: nearest.map(({ row, distance }) => [joinAddresses([String(describe(row) || "brak adresu").trim()]), distanceText(distance),
+    rows: nearest.map(({ row, distance }) => [addressCell(row, describe), distanceText(distance),
       row.date || "brak daty", wholeAmount(asFiniteNumber(land ? landArea(row) : row.rate_area ?? row.area), " m²"),
       wholeAmount(value(row), perMeter ? " zł/m²" : " zł")]),
     ...(average && { summary: "Średnia z tych transakcji: " + wholeAmount(average, unit) + " ("
@@ -202,10 +205,10 @@ function similarHousesTable(location, { rows, area, rate, value }, describe) {
     : [...rows].sort((a, b) => Math.abs(a.rate_area - area) - Math.abs(b.rate_area - area)).slice(0, SIMILAR_LIMIT);
   const cells = row => {
     const distance = distanceOf?.(row), land = asFiniteNumber(landArea(row));
-    return [joinAddresses([String(describe(row) || "brak adresu").trim()]) + (land > 0 ? ", grunt " + reportNumber(Math.round(land), " m²") : ""),
+    return [addressCell(row, describe, land > 0 ? ", grunt " + reportNumber(Math.round(land), " m²") : ""),
       ...(distanceOf ? [distance == null ? "—" : distanceText(distance)] : []),
       row.date || "brak daty", wholeAmount(row.rate_area, " m²"),
-      wholeAmount(asFiniteNumber(row.price), " zł"), wholeAmount(row.comparable_rate, " zł/m²")];
+      wholeAmount(asFiniteNumber(row.original_price ? row.rate_price : row.price), " zł"), wholeAmount(row.comparable_rate, " zł/m²")];
   };
   return {
     title: "Podobne domy użyte do wyliczenia wartości" + (rows.length > shown.length ? " · " + shown.length + " z " + rows.length : ""),

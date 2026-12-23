@@ -33,6 +33,7 @@ export const RATE_REASONS = Object.freeze({
   multi_storey: "Dom ma więcej niż jedną kondygnację.",
   house_unknown: "Nie ustalono powierzchni samego domu.",
   floors_unknown: "Wpisz liczbę kondygnacji.",
+  update_unknown: "Nie da się zaktualizować ceny.",
   scope_mismatch: "Podstawa stawki nie pasuje do wybranego typu nieruchomości.",
 });
 

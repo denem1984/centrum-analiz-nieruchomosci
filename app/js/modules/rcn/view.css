@@ -105,6 +105,7 @@ button:disabled { opacity: .55; cursor: default; }
 #gminaPickerWrap, #basicRangeFiltersWrap { display: contents; }
 .rcn-built { margin-top: .8rem; }
 .built-subject-title { grid-column: 1 / -1; margin: .25rem 0 0; font-size: .95rem; }
+.rcn-trend { grid-column: span 2; align-self: center; }
 .rcn-more { margin-top: .85rem; }
 .rcn-more > summary { width: fit-content; color: var(--accent); font-weight: 650; cursor: pointer; }
 .rcn-more[open] > summary { margin-bottom: .75rem; }
