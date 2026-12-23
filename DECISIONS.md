@@ -705,3 +705,7 @@ Po wyszukaniu działają same ceny transakcji: statystyki, wykresy, mapa i rapor
 Sama powierzchnia zabudowy porównuje tylko domy z jedną kondygnacją (100% zabudowy), po stronie transakcji i nieruchomości analizowanej. To także zmiana wobec D133. Wzór z kondygnacjami obejmuje domy o każdej znanej ich liczbie. Kondygnacje, których brakuje, można wpisać w tabeli z pomocą linku do Street View.
 
 Powierzchnię użytkową, powierzchnię zabudowy i kondygnacje swojego domu wpisuje się raz, a wybrana jednostka bierze z nich potrzebne dane. Dane domów z ewidencji pobierają się także przed wyborem jednostki, bo bez nich nie da się podać liczb na przyciskach. Raporty czekają tylko na dane potrzebne wybranej jednostce.
+
+## D135 — Domy bez liczby kondygnacji na górze tabeli
+
+Przy jednostkach z powierzchnią zabudowy tabela zaczyna się od domów, którym brakuje kondygnacji. Po wpisaniu liczby dom wraca na swoje miejsce, a na górze jest następny do uzupełnienia. Pominięte transakcje nie trafiają na górę. Sortowanie według innej kolumny działa jak dotąd.
