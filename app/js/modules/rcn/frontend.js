@@ -5,7 +5,7 @@ import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUni
 import { createFloorsQueue, transactionFloors } from "./building-floors.js";
 import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
-import { filterByArea } from "./similar-filter.js";
+import { areaFilterMode, filterByArea } from "./similar-filter.js";
 import { rankSimilar, similarityWeights } from "./similarity.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
@@ -381,6 +381,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false;
   const manualFloors = new Map();
   let floorRows = [];
+  let chosenAreaMode = null;
   const floorsQueue = createFloorsQueue({ keyOf: transactionKey, load: row => transactionFloors(row, { signal }), signal,
     onProgress: () => renderUnitStatus(), onDone: showFoundFloors });
 
@@ -810,7 +811,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
 
   function updateSubjectAreaFilterMode() {
-    const mode = $("subject_area_filter_mode")?.value || "tolerance";
+    const mode = $("subject_area_filter_mode").value = areaFilterMode(chosenAreaMode, builtSubject().area);
     const tol = $("areaToleranceBox");
     const range = $("subjectAreaRangeBox");
     if (tol) tol.classList.toggle("hidden", mode !== "tolerance");
@@ -1192,9 +1193,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function applySubjectAreaFilter(records, unit) {
+    const unitArea = builtSubject(unit).area;
     return filterByArea(records, {
-      mode: $("subject_area_filter_mode")?.value, min: $("subject_area_min")?.value, max: $("subject_area_max")?.value,
-      tolerance: $("area_tolerance")?.value, subjectArea: $("subject_area")?.value, unit, unitArea: builtSubject(unit).area,
+      mode: areaFilterMode(chosenAreaMode, unitArea), min: $("subject_area_min")?.value, max: $("subject_area_max")?.value,
+      tolerance: $("area_tolerance")?.value, subjectArea: $("subject_area")?.value, unit, unitArea,
     });
   }
 
@@ -2343,7 +2345,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if ($("teryt")) $("teryt").value = "";
     $("right").value = "";
     $("market").value = "";
-    if ($("subject_area_filter_mode")) $("subject_area_filter_mode").value = "all";
+    chosenAreaMode = null;
     if ($("subject_area_min")) $("subject_area_min").value = "";
     if ($("subject_area_max")) $("subject_area_max").value = "";
     $("area_tolerance").value = "20";
@@ -2799,6 +2801,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     el.addEventListener("change", markChanged);
     el.addEventListener("input", markChanged);
   });
+
+  // Lista wysyła „input” przed „change”, więc wybór trzeba zapamiętać już przy pierwszym zdarzeniu.
+  for (const type of ["input", "change"]) {
+    $("subject_area_filter_mode").addEventListener(type, () => { chosenAreaMode = $("subject_area_filter_mode").value; });
+  }
 
   ["subject_area", "subject_area_filter_mode", "subject_area_min", "subject_area_max", "area_tolerance", "price_m2_min", "price_m2_max"].forEach(id => {
     const el = $(id);

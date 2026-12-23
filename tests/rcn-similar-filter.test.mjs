@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterByArea } from "../app/js/modules/rcn/similar-filter.js";
+import { areaFilterMode, filterByArea } from "../app/js/modules/rcn/similar-filter.js";
 
 const rows = [
   { id: "ta sama działka", area: 600, rate_area: 384 },
@@ -16,6 +16,12 @@ test("po wybraniu jednostki tolerancja porównuje powierzchnię porównawczą", 
   // Bez danych własnej nieruchomości zostaje porównanie działek.
   assert.deepEqual(ids({ ...own, unitArea: null }), ["ta sama działka", "bez kondygnacji"]);
   assert.deepEqual(ids({ ...own, subjectArea: "", unitArea: null }), rows.map(row => row.id));
+});
+
+test("domy z danymi własnej nieruchomości mają domyślnie tolerancję, a wybór użytkownika ma pierwszeństwo", () => {
+  assert.equal(areaFilterMode(null, 192), "tolerance");
+  assert.equal(areaFilterMode(null, null), "all");
+  for (const chosen of ["all", "range"]) assert.equal(areaFilterMode(chosen, 192), chosen);
 });
 
 test("własny zakres dotyczy powierzchni wybranej jednostki", () => {
