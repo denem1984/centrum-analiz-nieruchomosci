@@ -160,22 +160,27 @@ const distanceText = meters => meters < 1000 ? reportNumber(Math.round(meters), 
 const wholeAmount = (value, unit) => reportNumber(value >= 1000 ? Math.round(value) : value, unit);
 
 // Punkt samej ulicy nie wskazuje nieruchomości, więc odległości od niego nie podajemy.
-function nearestTable(location, records, describe, built) {
+function nearestTable(location, records, describe, built, mean) {
   const subject = location.point?.role !== "street" && sharedSubject(location);
   if (!subject) return null;
   const priced = records.some(({ comparable_rate: rate }) => rate > 0);
   const value = row => asFiniteNumber(priced ? row.comparable_rate : row.price);
-  const nearest = records.flatMap(row => {
+  const located = records.flatMap(row => {
     const point = recordPoint(row);
     return point && row.rate_class !== "excluded" && value(row) > 0 ? [{ row, distance: haversine(...subject.point, ...point) }] : [];
-  }).sort((a, b) => Math.round(a.distance) - Math.round(b.distance) || String(b.row.date ?? "").localeCompare(String(a.row.date ?? "")))
-    .slice(0, NEAREST_LIMIT);
+  }).sort((a, b) => Math.round(a.distance) - Math.round(b.distance) || String(b.row.date ?? "").localeCompare(String(a.row.date ?? "")));
+  const nearest = located.slice(0, NEAREST_LIMIT);
+  // Gdy tabela mieści wszystkie transakcje, ich średnia jest już w podsumowaniu analizy.
+  const average = priced && mean > 0 && located.length > nearest.length
+    ? nearest.reduce((sum, { row }) => sum + value(row), 0) / nearest.length : null;
   return nearest.length ? {
     title: "Najbliższe transakcje",
     headings: ["Adres", "Odległość", "Data", built && !priced ? "Pow. gruntu" : "Powierzchnia", priced ? "Cena/m²" : "Cena"],
     rows: nearest.map(({ row, distance }) => [joinAddresses([String(describe(row) || "brak adresu").trim()]), distanceText(distance),
       row.date || "brak daty", wholeAmount(asFiniteNumber(priced ? row.rate_area ?? row.area : reportArea(row, built)), " m²"),
       wholeAmount(value(row), priced ? " zł/m²" : " zł")]),
+    ...(average && { summary: "Średnia z tych transakcji: " + reportNumber(average, " zł/m²") + " ("
+      + percentDifference(average / mean - 1) + " od średniej z całej analizy)" }),
   } : null;
 }
 
@@ -243,7 +248,7 @@ export function transactionReport(location, params, stats, {
     chart: bandChart("Rozkład stawek transakcyjnych", rateBands(records.map(row => row.comparable_rate))),
     averages: averages?.entries.length ? averagesTable(averages) : null, priceTrend, pending,
     map: points.length ? { points, demo: Boolean(demo) } : null,
-    nearest: nearestTable(location, records, describe, built),
+    nearest: nearestTable(location, records, describe, built, mean),
   };
 }
 
