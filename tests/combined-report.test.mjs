@@ -208,3 +208,18 @@ test("pełny załącznik działki jest po części rynkowej i nie drukuje ograni
   assert.match(text.join(" "), /Średnia cena transakcji.*Wybrane ogłoszenie.*Raport o nieruchomości.*020101_2\.0001\.99.*Lokal mieszkalny.*Powódź 2\/5.*SCHE\/TEST/);
   assert.doesNotMatch(text.join(" "), /Treść kontrolna|Rozkład nieruchomości podobnych|Podobieństwo gmin/);
 });
+
+test("raport podaje postęp uzupełniania danych, dopóki moduł nie skończy", () => {
+  const store = createCombinedReportStore();
+  let progress = "Uzupełniam kondygnacje: 1 z 2.";
+  store.useLocation(location);
+  assert.equal(store.pending(), "");
+  store.save(location, "oferty", { state: "ready", source: "Test" });
+  store.save(location, "rcn", { state: "partial", source: "Test", pending: () => progress });
+  assert.equal(store.pending(), progress);
+  progress = "";
+  assert.equal(store.pending(), "");
+  progress = "Uzupełniam kondygnacje: 0 z 5.";
+  store.useLocation(null);
+  assert.equal(store.pending(), "");
+});

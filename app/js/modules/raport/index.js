@@ -4,6 +4,8 @@ import { propertyVerification } from "../../location/property-verification.js";
 import { downloadCombinedPdf, reportLocationDetails } from "./pdf.js";
 import { addDashboardIcon } from "../../dashboard-icons.js";
 
+const WAIT_STEP_MS = 250;
+
 function mountCombinedReport(container, ctx) {
   const document = container.ownerDocument;
   const controller = new AbortController();
@@ -83,6 +85,13 @@ function mountCombinedReport(container, ctx) {
       scale.setAttribute("aria-valuetext", display);
     }
   }
+  // Moduł RCN pracuje dalej w tle, a po uzupełnieniu danych zapisuje nowy wynik i odświeża kartę.
+  function showProgress(note, pending) {
+    const progress = controller.signal.aborted ? "" : pending();
+    if (!progress) return note.remove();
+    note.textContent = progress;
+    setTimeout(showProgress, WAIT_STEP_MS, note, pending);
+  }
   function renderSection(card, section) {
     card.replaceChildren();
     card.dataset.reportSection = section.id;
@@ -91,6 +100,7 @@ function mountCombinedReport(container, ctx) {
     addDashboardIcon(add(cardHeading, "h3", section.label, "dashboard-section-title"), section.route ?? section.id);
     add(cardHeading, "p", REPORT_STATES[section.state], "combined-result-state");
     if (section.source) add(card, "p", section.source, "combined-detail");
+    if (section.pending) showProgress(add(card, "p", "", "combined-detail"), section.pending);
     if (section.facts.length) renderTable(card, section.facts);
     if (section.rows.length) {
       const rows = add(card, "ul");
@@ -152,12 +162,17 @@ function mountCombinedReport(container, ctx) {
   });
   download.addEventListener("click", async () => {
     if (download.disabled) return;
-    const report = combinedReport.read(ctx.location);
-    if (!report?.sections.length) return;
+    if (!combinedReport.read(ctx.location)?.sections.length) return;
     exporting = true;
     download.disabled = true;
-    status.textContent = "Przygotowywanie raportu PDF…";
     try {
+      while (combinedReport.pending()) {
+        status.textContent = "Raport PDF powstanie po uzupełnieniu kondygnacji.";
+        await new Promise(resolve => setTimeout(resolve, WAIT_STEP_MS));
+        controller.signal.throwIfAborted();
+      }
+      const report = combinedReport.read(ctx.location);
+      status.textContent = "Przygotowywanie raportu PDF…";
       await downloadCombinedPdf({ ...report, unitNumber: propertyVerification.get().state?.unitNumber }, controller.signal);
       status.textContent = "Raport PDF jest gotowy.";
     } catch (error) {
