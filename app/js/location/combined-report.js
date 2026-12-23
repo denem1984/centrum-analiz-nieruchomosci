@@ -1,4 +1,4 @@
-import { qualificationNotices, reportArea } from "../modules/rcn/rates.js";
+import { landArea, qualificationNotices } from "../modules/rcn/rates.js";
 import { asFiniteNumber, haversine, joinAddresses } from "../modules/rcn/records.js";
 import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
@@ -186,7 +186,7 @@ function nearestTable(location, records, describe, built, mean) {
     title: "Najbliższe transakcje",
     headings: ["Adres", "Odległość", "Data", built && !priced ? "Pow. gruntu" : "Powierzchnia", priced ? "Cena/m²" : "Cena"],
     rows: nearest.map(({ row, distance }) => [joinAddresses([String(describe(row) || "brak adresu").trim()]), distanceText(distance),
-      row.date || "brak daty", wholeAmount(asFiniteNumber(priced ? row.rate_area ?? row.area : reportArea(row, built)), " m²"),
+      row.date || "brak daty", wholeAmount(asFiniteNumber(built && !priced ? landArea(row) : row.rate_area ?? row.area), " m²"),
       wholeAmount(value(row), priced ? " zł/m²" : " zł")]),
     ...(average && { summary: "Średnia z tych transakcji: " + reportNumber(average, " zł/m²") + " ("
       + percentDifference(average / mean - 1) + " od średniej z całej analizy)" }),
@@ -200,8 +200,8 @@ function similarHousesTable(location, { rows, area, rate, value }, describe) {
   const shown = rows.length <= SIMILAR_LIMIT ? rows
     : [...rows].sort((a, b) => Math.abs(a.rate_area - area) - Math.abs(b.rate_area - area)).slice(0, SIMILAR_LIMIT);
   const cells = row => {
-    const distance = distanceOf?.(row);
-    return [joinAddresses([String(describe(row) || "brak adresu").trim()]),
+    const distance = distanceOf?.(row), land = asFiniteNumber(landArea(row));
+    return [joinAddresses([String(describe(row) || "brak adresu").trim()]) + (land > 0 ? ", grunt " + reportNumber(Math.round(land), " m²") : ""),
       ...(distanceOf ? [distance == null ? "—" : distanceText(distance)] : []),
       row.date || "brak daty", wholeAmount(row.rate_area, " m²"),
       wholeAmount(asFiniteNumber(row.price), " zł"), wholeAmount(row.comparable_rate, " zł/m²")];
@@ -266,8 +266,9 @@ export function transactionReport(location, params, stats, {
       ["Przedział stawek", range(stats.min_price_m2, stats.max_price_m2, " zł/m²")],
       ["Średnia cena transakcji", reportNumber(stats.avg_transaction_value, " zł")],
       ["Przedział cen transakcji", range(stats.min_transaction_value, stats.max_transaction_value, " zł")],
-      built ? ["Średnia powierzchnia porównawcza", reportNumber(stats.avg_unit_area, " m²")]
-        : ["Średnia powierzchnia", reportNumber(stats.avg_area, " m²")]);
+      ...(built ? [["Średnia powierzchnia porównawcza", reportNumber(stats.avg_unit_area, " m²")],
+        ...(stats.avg_area > 0 ? [["Średnia powierzchnia gruntu", reportNumber(stats.avg_area, " m²")]] : [])]
+        : [["Średnia powierzchnia", reportNumber(stats.avg_area, " m²")]]));
   }
   if (fallback) notices.push("API rozszerzyło zakres miejscowości na całą gminę.");
   if (limited) notices.push("Wynik ograniczony limitem liczby rekordów.");

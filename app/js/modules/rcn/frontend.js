@@ -1,5 +1,5 @@
 import { areaGroups, asFiniteNumber, codeLabel, hasAddress, haversine, marketKind, parcelLabel, planLabel, precinctOf, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey } from "./records.js";
-import { rcnSample, selectRcnRates, statisticsCount, wordExportRecords } from "./rates.js";
+import { landArea, rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, hasOtherBuildings, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { createSearchApi } from "../dzialki/search.js";
@@ -25,6 +25,7 @@ import { chartImage } from "./report-word-chart.js";
 import { subjectLocationRequest, withSubjectDistance } from "./report-word-location.js";
 import { compareSubject, similarText } from "./report-word-subject.js";
 import { priceChartText } from "./report-word-text.js";
+import { streetViewUrl } from "../dzialki/map-tools.js";
 import { groupByPoint, mountPointMenu, pointColors, recordPlace, similarItem } from "./map-points.js";
 import { similarQueue } from "../../location/similar-queue.js";
 
@@ -250,16 +251,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function builtUnit() {
-    return isBuiltLandModule() ? $("built_unit")?.value || "none" : "";
-  }
-
-  // Bez jednostki porównawczej liczą się tylko ceny całych transakcji.
-  function priceOnly() {
-    return builtUnit() === "none";
+    return isBuiltLandModule() ? $("built_unit")?.value || "converted" : "";
   }
 
   function builtSubject(unit = builtUnit()) {
-    return subjectUnit(unit || "none", {
+    return subjectUnit(unit, {
       usable: $("subject_building_area")?.value, footprint: $("subject_footprint_area")?.value, floors: $("subject_floors")?.value,
     });
   }
@@ -272,11 +268,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const unit = builtUnit(), built = Boolean(unit);
     $("builtUnitModule").classList.toggle("hidden", !built);
     $("includeTentativeWrap").classList.toggle("hidden", built);
-    root.querySelector(".built-subject-title")?.classList.toggle("hidden", !built || unit === "none");
     const subject = builtSubject();
     $("premises_homes").closest("label")?.classList.toggle("hidden", unit !== "usable");
     const fields = { subject_building_area: ["usable"],
-      subject_footprint_area: ["footprint", "converted"], subject_floors: ["footprint", "converted"] };
+      subject_footprint_area: ["footprint", "converted"], subject_floors: ["converted"] };
     const names = { subject_building_area: "usable", subject_footprint_area: "footprint", subject_floors: "floors" };
     for (const [id, units] of Object.entries(fields)) {
       const input = $(id), visible = units.includes(unit);
@@ -287,7 +282,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     renderUnitStatus(subject);
     loadSubjectHouse(unit);
     updateSubjectAreaFilterMode();
-    $("rateDetails").classList.toggle("hidden", priceOnly());
   }
 
   // Dane mojego domu z ewidencji, raz dla wybranej lokalizacji i tylko w puste pola. Można je zmienić ręcznie.
@@ -311,7 +305,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   // Wartość z podobnych domów w tej samej jednostce. Kondygnacje dzielą domy na dwie grupy tam, gdzie wchodzą do wzoru.
   function similarValue(records) {
     const unit = builtUnit();
-    if (!unit || unit === "none") return null;
+    if (!unit) return null;
     return similarHouseValue(records, { area: builtSubject().area, floors: unit === "converted" ? Number($("subject_floors").value) : null, distanceOf });
   }
 
@@ -329,8 +323,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function renderUnitStatus(subject = builtSubject()) {
     $("builtUnitStatus").textContent = [
-      subject.multiStorey ? "Przy kilku kondygnacjach wybierz przelicznik × 0,8."
-        : subject.area ? "Powierzchnia porównawcza: " + fmtNum(subject.area) + " m²." : "",
+      subject.area ? "Powierzchnia porównawcza: " + fmtNum(subject.area) + " m²." : "",
       floorRows.length && floorsQueue.stopped ? "Nie udało się pobrać danych domów" + (floorsQueue.retrying ? ", ponowię za minutę." : ".")
         : floorsProgress(),
       homesWanted() && homes.failed ? "Nie udało się pobrać domów sprzedanych jako lokale." : "",
@@ -371,7 +364,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const setText = (id, value) => { const element = $(id); if (element) element.textContent = value; };
     setText("histChartTitle", unbuilt ? "Histogram ceny gruntu za m²" : "Histogram ceny/m²");
     setText("transactionsTitle", built ? "Transakcje grunt + budynki" : "Transakcje");
-    setText("subjectAreaFieldLabel", built ? "Powierzchnia gruntu m²" : (unbuilt ? "Powierzchnia działki m²" : "Powierzchnia m²"));
+    setText("subjectAreaFieldLabel", unbuilt ? "Powierzchnia działki m²" : "Powierzchnia m²");
     setText("subjectValueFieldLabel", built ? "Cena mojej nieruchomości" : "Wartość nieruchomości");
     renderBuiltUnit();
   }
@@ -476,7 +469,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (analysedRecords(unit) !== baseRecords) for (const row of applyDateFilter(homes.rows)) rows.set(transactionKey(row), row);
     for (const row of byFootprint ? candidates : []) {
       const key = transactionKey(row);
-      if (!rows.has(key) && (hasOtherBuildings(row) || !manualFloors.has(key) && row.building_estimated_area_complete !== true)) rows.set(key, row);
+      if (!rows.has(key) && (hasOtherBuildings(row) || unit === "converted" && !manualFloors.has(key) && row.building_estimated_area_complete !== true)) rows.set(key, row);
     }
     return [...rows.values()];
   }
@@ -900,7 +893,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const range = $("subjectAreaRangeBox");
     if (tol) tol.classList.toggle("hidden", mode !== "tolerance");
     if (range) range.classList.toggle("hidden", mode !== "range");
-    const unitRange = !["", "none"].includes(builtUnit());
+    const unitRange = Boolean(builtUnit());
     $("areaToleranceLabel").textContent = "Tolerancja " + (builtSubject().area ? "pow. porównawczej" : "powierzchni");
     for (const [id, end] of [["subjectAreaMinLabel", "min."], ["subjectAreaMaxLabel", "max."]]) {
       $(id).textContent = (unitRange ? "Pow. porównawcza " : "Powierzchnia ") + end + " m²";
@@ -1057,6 +1050,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     show("buildingTypeWrap", module === "grunt_zabudowany");
     if (module !== "grunt_niezabudowany") $("land_use").value = $("plan_use").value = "";
     if (module !== "grunt_zabudowany") $("building_type").value = HOME_BUILDINGS;
+    // Cenę domu dzielimy przez jego powierzchnię, więc działka nie jest tu ani filtrem, ani kryterium podobieństwa.
+    const house = module === "grunt_zabudowany";
+    show("areaRangeWrap", !house);
+    $("subject_area").closest("label")?.classList.toggle("hidden", house);
+    if (house) $("area_min").value = $("area_max").value = $("subject_area").value = "";
 
     // W obu modułach gruntowych dostępne są tylko prawa do gruntu:
     // własność gruntu i użytkowanie wieczyste. Prawa lokalu/budynku nie pasują
@@ -1238,7 +1236,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const subjectDiffToEstimated = (subjectValue != null && referenceValue) ? subjectValue - referenceValue : null;
     const subjectDiffToEstimatedPct = (subjectDiffToEstimated != null && referenceValue) ? subjectDiffToEstimated / referenceValue * 100 : null;
 
-    const areas = records.map(r => asFiniteNumber(builtLand ? r.act_parcels_area_total_m2 ?? r.area : r.layer === "lokale" ? r.area : r.rate_area)).filter(v => v != null && v > 0);
+    const areas = records.map(r => asFiniteNumber(builtLand ? landArea(r) : r.layer === "lokale" ? r.area : r.rate_area)).filter(v => v != null && v > 0);
     const areaExtrema = sample.count >= 3 ? rateExtrema(areas) : { min: null, max: null };
     const unitAreas = records.map(r => asFiniteNumber(r.rate_area)).filter(v => v > 0);
     const medianTransactionValue = sample.count >= 3 ? medianOf(prices) : null;
@@ -1281,8 +1279,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       .filter(r => Number.isFinite(r.distance_m) && r.distance_m <= radius);
   }
 
-  // Kondygnacje jeszcze się pobierają albo usługa nie odpowiedziała. Ustalony brak danych już tu nie należy.
-  const awaitsFloors = row => row.rate_reason === "floors_unknown" && !floorsQueue.found.has(transactionKey(row));
+  // Dane domu jeszcze się pobierają albo usługa nie odpowiedziała. Ustalony brak danych już tu nie należy.
+  const awaitsFloors = row => ["floors_unknown", "house_unknown"].includes(row.rate_reason) && !floorsQueue.found.has(transactionKey(row));
 
   function applySubjectAreaFilter(records, unit) {
     const unitArea = builtSubject(unit).area;
@@ -1352,7 +1350,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function reviewedRecords(unit, candidates = candidateRecords(unit)) {
     const rows = similarRecords(candidates, unit);
     if ($("layer").value === "dzialki" && $("exclude_outliers").checked) {
-      excludeExtremes(rows, unit === "none" ? row => asFiniteNumber(row.price) : row => row.comparable_rate);
+      excludeExtremes(rows, row => row.comparable_rate);
     }
     return rows;
   }
@@ -1368,10 +1366,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     for (const { option, label } of unitOptions) {
       const unit = option.value, candidates = counted ? candidateRecords(unit) : [];
       const rows = counted ? withoutSkipped(reviewedRecords(unit, candidates)) : [];
-      const awaited = unit === "none" || !counted ? [] : rowsToFill(unit, candidates).filter(row => unit !== "usable" || row.premises_home);
+      const awaited = !counted ? [] : rowsToFill(unit, candidates).filter(row => unit !== "usable" || row.premises_home);
       const ready = counted && !(unit === "usable" && homesLoading())
         && withoutSkipped(awaited).every(row => floorsQueue.known(transactionKey(row)));
-      option.textContent = label + (ready ? " (" + fmtNum(statisticsCount(rows, unit, $("includeTentative").checked), 0) + ")" : "");
+      option.textContent = label + (ready ? " (" + fmtNum(selectRcnRates(rows, $("includeTentative").checked).records.length, 0) + ")" : "");
     }
   }
 
@@ -1386,10 +1384,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (similarMode) visibleRecords = rankSimilar(visibleRecords, displayedReportParams(), location, isBuiltLandModule(), builtSubject().area);
     lastAnalysis = selectRcnRates(withoutSkipped(visibleRecords),
       $("includeTentative").checked);
-    const onlyPrices = priceOnly();
-    lastRecords = onlyPrices ? lastAnalysis.rows : lastAnalysis.records;
-    const stats = onlyPrices ? transactionPriceStats(lastRecords) : calcClientStats(lastRecords, lastAnalysis.active);
-    stats.similar = onlyPrices ? null : similarValue(lastRecords);
+    lastRecords = lastAnalysis.records;
+    const stats = calcClientStats(lastRecords, lastAnalysis.active);
+    stats.similar = similarValue(lastRecords);
     similarKeys = new Set(stats.similar?.rows.map(recordKey));
     loadFloors(rowsToFill(builtUnit(), candidates));
     renderBuiltUnit();
@@ -1415,11 +1412,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       demo,
       fallback: d.used_teryt_gmina_fallback === true,
       limited: d.wynik_ograniczony_limitem === true,
-      analysis: onlyPrices ? undefined : lastAnalysis,
-      extraFacts: !built ? [] : [...(includedHomes() ? [["Domy sprzedane jako lokale", includedHomes()]] : []), ...(onlyPrices ? [["Mediana ceny transakcji", fmtMoney(stats.median_transaction_value)], ["Średnia cena transakcji", fmtMoney(stats.avg_transaction_value)]]
-        : [["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label], ...(subjectRateArea > 0 && getSubjectValue() > 0
+      analysis: lastAnalysis,
+      extraFacts: !built ? [] : [...(includedHomes() ? [["Domy sprzedane jako lokale", includedHomes()]] : []),
+        ["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label], ...(subjectRateArea > 0 && getSubjectValue() > 0
           ? [["Analizowana nieruchomość", fmtMoney(getSubjectValue()) + " ÷ " + fmtNum(subjectRateArea) + " m² = " + fmtMoney(getSubjectValue() / subjectRateArea) + "/m²"]] : []),
-          ...(stats.similar ? [["Wartość wg podobnych domów", similarText(stats.similar)]] : [])])],
+          ...(stats.similar ? [["Wartość wg podobnych domów", similarText(stats.similar)]] : [])],
       records: lastRecords,
       describe: addressOf,
       averages: onlyUnnamed(stats.streets) ? null : { title: areas.title, column: areas.column, entries: stats.streets },
@@ -1440,26 +1437,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     warning.textContent = warning.hidden ? "" : "Wyniki obejmują całą gminę.";
   }
 
-  function transactionPriceStats(records) {
-    const usable = records.filter(r => r.rate_class !== "excluded");
-    const prices = usable.map(r => asFiniteNumber(r.price)).filter(v => v > 0);
-    const areas = usable.map(r => asFiniteNumber(r.area)).filter(v => v > 0);
-    const mean = values => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
-    const { min, max } = rateExtrema(prices);
-    return { count: prices.length, price_m2_count: prices.length, price_only: true, streets: [],
-      median_transaction_value: medianOf(prices), avg_transaction_value: mean(prices),
-      min_transaction_value: min, max_transaction_value: max, avg_area: mean(areas) };
-  }
-
   function renderStats(s) {
-    if (s.price_only) {
-      $("stats").innerHTML = statCards([
-        ["Liczba transakcji", s.count, "key"], ["Mediana ceny transakcji", fmtMoney(s.median_transaction_value), "key"],
-        ["Średnia cena transakcji", fmtMoney(s.avg_transaction_value), "key"], ["Średnia pow. gruntu", fmtArea(s.avg_area), "key"],
-        ["Min cena", fmtMoney(s.min_transaction_value)], ["Max cena", fmtMoney(s.max_transaction_value)],
-      ]);
-      return;
-    }
     if (s.price_m2_count < 3) {
       $("stats").innerHTML = "";
       return;
@@ -1576,9 +1554,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     { key: "local_id", type: "text", label: "ID działki" },
   ];
 
-  // Bez jednostki porównawczej te kolumny są puste, a liczba kondygnacji na nic nie wpływa.
-  const comparisonColumns = new Set(["building_price_m2", "rate_area", "building_floors"]);
-
   const streetColumns = [
     { key: "street", label: "Ulica" }, { key: "count", label: "Liczba" }, { key: "avg_price_m2", label: "Śr. cena/m²" },
     { key: "difference", label: "Różnica" }, { key: "primary_share", label: "Pierwotny" },
@@ -1590,7 +1565,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function currentTableColumns() {
     const columns = $("layer")?.value !== "dzialki" ? lokalTableColumns
       : !isBuiltLandModule() ? dzialkiTableColumns
-      : priceOnly() ? dzialkiBuiltTableColumns.filter(({ key }) => !comparisonColumns.has(key)) : dzialkiBuiltTableColumns;
+      // Kondygnacje wchodzą tylko do wzoru z powierzchni zabudowy.
+      : dzialkiBuiltTableColumns.filter(({ key }) => key !== "building_floors" || builtUnit() === "converted");
     return columns.toSpliced(2, 0,
       ...(similarMode ? [{ key: "similarity_score", type: "number", label: "Podobieństwo" }] : []),
       ...(distanceOf ? [{ key: "subject_distance", type: "number", label: "Odległość" }] : []));
@@ -1618,13 +1594,14 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
           : "";
       return `<span${title}>${fmtNum(r.area)}</span>`;
     }
-    if (key === "rate_note") return unitPriceValue(r) == null && (r.rate_class === "excluded" || !priceOnly()) ? escapeHtml(rateReason(r)) : "";
+    if (key === "rate_note") return unitPriceValue(r) == null ? escapeHtml(rateReason(r)) : "";
     if (key === "building_area") return fmtNum(usableArea(r));
     if (key === "building_footprint_area") return fmtNum(footprintArea(r));
     if (key === "rate_area") return fmtNum(unitPriceValue(r) == null ? null : r.rate_area);
     if (key === "building_floors") {
       if (r.premises_home) return "—";
-      return `<input type="number" class="rcn-floors" min="1" step="0.5" value="${escapeHtml(r.building_floors ?? "")}" data-key="${escapeHtml(transactionKey(r))}" aria-label="Liczba kondygnacji nadziemnych" />`;
+      return `<input type="number" class="rcn-floors" min="1" step="0.5" value="${escapeHtml(r.building_floors ?? "")}" data-key="${escapeHtml(transactionKey(r))}" aria-label="Liczba kondygnacji nadziemnych" />`
+        + (r.building_floors == null && isValidPolandPoint(r.lat, r.lon) ? `<a class="rcn-street-view" href="${escapeHtml(streetViewUrl({ lat: Number(r.lat), lng: Number(r.lon) }))}" target="_blank" rel="noopener noreferrer">Street View</a>` : "");
     }
     if (key === "building_price_m2" || key === "price_m2") return fmtMoney(unitPriceValue(r));
     if (key === "building_count" || key === "parcel_count") return escapeHtml(r[key] ?? "—");
@@ -1811,6 +1788,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         refreshFromBaseRecords({ keepView: true });
       });
     });
+    body.querySelectorAll("a.rcn-street-view").forEach(link => link.addEventListener("click", event => event.stopPropagation()));
     body.querySelectorAll("input.rcn-floors").forEach(input => {
       input.addEventListener("click", event => event.stopPropagation());
       input.addEventListener("change", () => {
@@ -1948,7 +1926,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function renderLegend(min, max, hasUnpriced) {
     const el = $("mapLegend");
     const buckets = min == null || max == null ? 0 : (max === min ? 1 : 5);
-    const legendTitle = priceOnly() ? "Cena transakcji" : currentUnitPriceLabel().replace(/^Średnia /, "");
+    const legendTitle = currentUnitPriceLabel().replace(/^Średnia /, "");
     let html = buckets ? `<div class="legend-title">${legendTitle}</div>` : "";
     for (let i = 0; i < buckets; i++) {
       const lo = min + (max - min) * i / buckets;
@@ -2004,9 +1982,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     markersLayer.clearLayers();
     radiusLayer.clearLayers();
     if (analysisMarkerLayer) analysisMarkerLayer.clearLayers();
-    const onlyPrices = priceOnly();
     const pts = records.filter(r => isValidPolandPoint(r.lat, r.lon)).map(r => ({...r, lat: Number(r.lat), lon: Number(r.lon),
-      price_m2: onlyPrices ? (r.rate_class === "excluded" ? null : asFiniteNumber(r.price)) : unitPriceValue(r), price: asFiniteNumber(r.price), area: asFiniteNumber(r.area)}));
+      price_m2: unitPriceValue(r), price: asFiniteNumber(r.price), area: asFiniteNumber(r.area)}));
     // Limit dotyczy punktów, więc w pokazanym miejscu nie brakuje żadnej transakcji.
     const groups = groupByPoint(pts), shownGroups = groups.slice(0, 1500), visible = shownGroups.flat();
     mapHits = visible;
@@ -2059,7 +2036,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const [r] = group, many = group.length > 1;
       const rates = group.map(item => item.price_m2).filter(Number.isFinite), range = rateExtrema(rates);
       const html = "<b>" + escapeHtml(placeOf(r) || "—") + "</b><br>" + (many
-        ? "Transakcje: <b>" + group.length + "</b>" + (rates.length ? (onlyPrices ? "<br>Cena: <b>" : "<br>Cena/m²: <b>") + fmtMoney(range.min) + (range.max > range.min ? " – " + fmtMoney(range.max) : "") + "</b>" : "")
+        ? "Transakcje: <b>" + group.length + "</b>" + (rates.length ? "<br>Cena/m²: <b>" + fmtMoney(range.min) + (range.max > range.min ? " – " + fmtMoney(range.max) : "") + "</b>" : "")
         : recordDetails(r));
       const color = many ? "#334155" : priceColor(r.price_m2, min, max);
       const shapes = group.filter(item => /Polygon$/.test(item.geometry?.type) && item.geometry.coordinates?.length);
@@ -2114,19 +2091,18 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function priceChartData(records, street = null) {
-    const onlyPrices = priceOnly(), built = isBuiltLandModule(), land = $("layer").value === "dzialki";
+    const built = isBuiltLandModule(), land = $("layer").value === "dzialki";
     const counted = records.filter(record => record.rate_class !== "excluded");
     // Bez wybranego rodzaju budynku garaże zniekształcałyby ceny domów.
     const homes = built && !new URLSearchParams(resultQuery).get("building_type") ? homesOnly(counted) : null;
     const range = new URLSearchParams(renderedQuery);
     const series = priceSeries(homes ?? counted, {
-      value: onlyPrices ? record => asFiniteNumber(record.price) : unitPriceValue,
-      land, average: !onlyPrices, dateFrom: range.get("date_from") ?? "", dateTo: range.get("date_to") ?? "",
+      value: unitPriceValue, land, dateFrom: range.get("date_from") ?? "", dateTo: range.get("date_to") ?? "",
       picked: street === null ? null : { label: streetLabel(street), test: record => streetOf(record) === street },
     });
-    const unit = onlyPrices ? "zł" : "zł/m²";
-    return { onlyPrices, built, land, homes: Boolean(homes), series, unit,
-      config: priceChartConfig(series, { money: fmtMoney, number: value => fmtNum(value, 0), unit, average: !onlyPrices }) };
+    const unit = "zł/m²";
+    return { built, land, homes: Boolean(homes), series, unit,
+      config: priceChartConfig(series, { money: fmtMoney, number: value => fmtNum(value, 0), unit, average: true }) };
   }
 
   // Obraz wykresu powstaje dopiero przy pobieraniu raportu.
@@ -2138,10 +2114,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function renderPriceChart(records) {
-    const { onlyPrices, built, land, homes, config } = priceChartData(records, onlyStreet);
+    const { built, land, homes, config } = priceChartData(records, onlyStreet);
     chartRecords = records;
     chartStreet = onlyStreet;
-    $("priceChartTitle").textContent = (onlyPrices ? "Mediana ceny transakcji w czasie" : land && !built ? "Dynamika cen gruntu za m² w czasie" : "Dynamika cen/m² w czasie")
+    $("priceChartTitle").textContent = (land && !built ? "Dynamika cen gruntu za m² w czasie" : "Dynamika cen/m² w czasie")
       + (homes ? " — budynki mieszkalne" : "");
     if (priceChart) priceChart.destroy();
     priceChart = new Chart($("priceChart"), config);
@@ -2602,7 +2578,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     similarMode = false;
     manualFloors.clear();
     subjectAsked = false;
-    $("built_unit").value = "none";
+    $("built_unit").value = "converted";
     $("building_type").value = HOME_BUILDINGS;
     if ($("teryt")) $("teryt").value = "";
     $("right").value = "";
@@ -2938,7 +2914,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   async function createWorkbook() {
-    const analysis = priceOnly() ? { ...lastAnalysis, records: lastAnalysis.rows } : lastAnalysis;
+    const analysis = lastAnalysis;
     if (!analysis.rows.length) {
       $("status").textContent = "Brak rekordów do eksportu XLSX.";
       return;
@@ -2997,13 +2973,13 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function wordReportDetails(analysis, count, ranked, byUnit) {
     const subject = comparison => comparison && { ...comparison, similar: similarValue(analysis.records) };
-    const { built, land, homes, series, unit, config } = priceChartData(priceOnly() ? analysis.rows : analysis.records);
+    const { built, land, homes, series, unit, config } = priceChartData(analysis.records);
     const { caption, trend } = priceChartText(series, { unit, homes });
     return {
       kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0, premisesHomes: includedHomes(),
       similarity: byUnit || Number(displayedReportParams().subject_area) > 0,
       ranked, byUnit, weights: ranked && similarityWeights(displayedReportParams()),
-      comparison: built && !priceOnly() ? subject(compareSubject({ unit: builtUnit(), value: getSubjectValue(), unitArea: builtSubject().area,
+      comparison: built ? subject(compareSubject({ unit: builtUnit(), value: getSubjectValue(), unitArea: builtSubject().area,
         footprint: Number($("subject_footprint_area").value), floors: Number($("subject_floors").value),
         rates: analysis.records.map(row => row.comparable_rate), average: analysis.active.average, median: analysis.active.median })) : null,
       chart: { caption, image: chartImage(Chart, config, root.ownerDocument) },
@@ -3018,7 +2994,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   async function createWordReport() {
     const analysis = lastAnalysis;
-    let records = wordExportRecords(analysis, isBuiltLandModule(), priceOnly()).map(row => ({ ...row, address: addressOf(row) }));
+    let records = wordExportRecords(analysis, isBuiltLandModule()).map(row => ({ ...row, address: addressOf(row) }));
     if (!analysis.rows.length) {
       $("status").textContent = "Brak rekordów do raportu Word.";
       return;
@@ -3027,7 +3003,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("status").textContent = "Raport Word mieści do " + fmtNum(WORD_MAX_RECORDS, 0) + " transakcji. Zawęź okres, obszar albo powierzchnię.";
       return;
     }
-    if (isBuiltLandModule() && !priceOnly() && getSubjectValue() > 0 && !builtSubject().area) {
+    if (isBuiltLandModule() && getSubjectValue() > 0 && !builtSubject().area) {
       $("status").textContent = "Uzupełnij dane mojej nieruchomości potrzebne do jednostki porównawczej.";
       return;
     }
@@ -3039,9 +3015,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
     $("status").textContent = "Przygotowuję raport Word...";
     const reportParams = displayedReportParams();
-    const compact = demo || (priceOnly() ? records : analysis.records).length < 3;
+    const compact = demo || analysis.records.length < 3;
     // Przy jednostce porównawczej kolejność ustala Centrum, bo do wierszy raportu dopisuje powierzchnię porównawczą.
-    const ranked = !compact && isBuiltLandModule() && !priceOnly(), unitArea = ranked && builtSubject().area || null;
+    const ranked = !compact && isBuiltLandModule(), unitArea = ranked && builtSubject().area || null;
     if (ranked) records = rankSimilar(records, reportParams, location, true, unitArea);
     const details = compact ? undefined : wordReportDetails(analysis, records.length, ranked ? records : undefined, Boolean(unitArea));
     const cfb = (await loadXlsx(root.ownerDocument)).CFB;

@@ -7,7 +7,6 @@ export const WALL_FACTOR = 0.8;
 export const storeyFactor = floors => Math.max(1, floors * WALL_FACTOR);
 
 export const BUILT_UNITS = Object.freeze({
-  none: { label: "bez jednostki porównawczej", short: "" },
   usable: { label: "powierzchnia użytkowa", short: "pow. użytkowej" },
   footprint: { label: "powierzchnia zabudowy", short: "pow. zabudowy" },
   converted: { label: "powierzchnia zabudowy, powyżej 1 kondygnacji × kondygnacje × 0,8", short: "pow. przeliczonej" },
@@ -66,18 +65,14 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map
     // Kondygnacje pochodzą tylko z wpisu użytkownika, Rejestru albo ewidencji. Bez danych pole zostaje puste.
     row.building_floors = positive(floors.get(transactionKey(row))) ?? (mixed ? null : sourceFloors(row, footprint))
       ?? positive(house?.floors);
-    if (unit === "none") {
-      if (row.rate_class !== "excluded") classify(row, "unconfirmed");
-      result.push(row);
-      continue;
-    }
     const base = unit === "usable" ? usableArea(row) : footprint;
     if (!base) continue;
     result.push(row);
     if (row.rate_class === "excluded") continue;
     const price = positive(row.act_price_total_pln) ?? positive(row.price);
-    if (unit === "footprint" && row.building_floors > 1) classify(row, "excluded", "multi_storey");
-    else if (unit !== "usable" && !row.building_floors) classify(row, "unconfirmed", "floors_unknown");
+    // Zabudowa razem z garażem nie jest tą samą jednostką co zabudowa samego domu.
+    if (unit === "footprint" && mixed && !house?.footprint) classify(row, "unconfirmed", "house_unknown");
+    else if (unit === "converted" && !row.building_floors) classify(row, "unconfirmed", "floors_unknown");
     else if (!price) classify(row, "excluded", "invalid_price");
     else {
       const area = unit === "converted" ? base * storeyFactor(row.building_floors) : base;
@@ -111,11 +106,10 @@ export function excludeExtremes(rows, value) {
 
 // Ta sama jednostka dla nieruchomości analizowanej. missing wskazuje wymagane, puste pola.
 export function subjectUnit(unit, { usable, footprint, floors }) {
-  const needed = { usable: { usable }, footprint: { footprint, floors }, converted: { footprint, floors } }[unit] ?? {};
+  const needed = { usable: { usable }, footprint: { footprint }, converted: { footprint, floors } }[unit] ?? {};
   const missing = Object.keys(needed).filter(key => !positive(needed[key]));
-  const multiStorey = unit === "footprint" && positive(floors) > 1;
-  if (unit === "none" || missing.length || multiStorey) return { area: null, missing, multiStorey };
+  if (!unit || missing.length) return { area: null, missing };
   const area = unit === "usable" ? Number(usable) : unit === "footprint" ? Number(footprint)
     : Number(footprint) * storeyFactor(Number(floors));
-  return { area, missing, multiStorey };
+  return { area, missing };
 }

@@ -50,11 +50,10 @@ test("po wybraniu jednostki domy porównuje się powierzchnią porównawczą, a 
   const expected = [["ten sam dom", 100], ["bez jednostki", 79], ["ta sama działka", 40]];
   assert.deepEqual(unit({ subject_area: "600" }), expected);
   assert.deepEqual(unit({}), expected);
-  assert.deepEqual(scores(rows, { subject_area: "600" }, address, true), [["ta sama działka", 100], ["bez jednostki", 100], ["ten sam dom", 40]]);
+  assert.deepEqual(scores(rows, { subject_area: "600" }, address, true), [["ta sama działka", 79], ["ten sam dom", 79], ["bez jednostki", 79]]);
 });
 
-test("grunt zabudowany porównuje powierzchnię działek z aktu", () => {
-  const row = { id: 1, area: 100, rate_area: 80, act_parcels_area_total_m2: 500, lat: 53, lon: 20 };
-  assert.deepEqual(scores([row], { subject_area: "500" }, address, true), [[1, 100]]);
-  assert.deepEqual(scores([{ ...row, rate_area: null }], { subject_area: "100" }, address), [[1, 100]]);
+test("poza domami bez stawki liczy się powierzchnia z rekordu", () => {
+  const row = { id: 1, area: 100, rate_area: null, lat: 53, lon: 20 };
+  assert.deepEqual(scores([row], { subject_area: "100" }, address), [[1, 100]]);
 });

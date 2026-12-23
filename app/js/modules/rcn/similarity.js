@@ -1,5 +1,4 @@
 import { asFiniteNumber } from "./records.js";
-import { reportArea } from "./rates.js";
 import { subjectLocationRequest, withSubjectDistance } from "./report-word-location.js";
 
 const DEFAULT_WEIGHTS = { w_area: 60, w_location: 40 };
@@ -32,10 +31,10 @@ function similarity(row, area, subjectArea, params, [areaWeight, locationWeight]
 // Python zaokrągla dokładną połowę do parzystej cyfry, a toFixed zawsze w górę.
 const oneDecimal = value => Number((value * 4 % 4 === 1 ? value - 0.05 : value).toFixed(1));
 
-// Po wybraniu jednostki porównawczej unitArea zastępuje powierzchnię gruntu, tak samo dla obu stron porównania.
+// Domy porównuje wyłącznie powierzchnia porównawcza, tak samo po obu stronach. Działka nie wpływa na podobieństwo.
 export function rankSimilar(rows, params, location, built, unitArea = null) {
-  const subjectArea = unitArea ?? asFiniteNumber(params.subject_area);
-  const area = row => asFiniteNumber(unitArea ? row.rate_area : reportArea(row, built));
+  const subjectArea = built ? unitArea : asFiniteNumber(params.subject_area);
+  const area = row => asFiniteNumber(built ? row.rate_area : row.rate_area ?? row.area);
   const weights = similarityWeights(params), request = subjectLocationRequest(location, params);
   const measured = request?.nearby ? withSubjectDistance(rows, request.point) : rows;
   return rows.map((row, index) => [row, similarity(measured[index], area(row), subjectArea, params, weights)])

@@ -186,6 +186,7 @@ th .sort-button:hover:enabled { background: transparent; color: var(--accent); }
 :is(.rcn-show-on-map, .street-button):hover:enabled { background: var(--accent-soft); }
 .street-button[aria-pressed="true"] { font-weight: 700; }
 .rcn-floors { width: 68px; min-height: 2rem; margin: 0; }
+.rcn-street-view { display: block; margin-top: .2rem; color: var(--accent); white-space: nowrap; }
 
 /* Podpowiedź, punkty i menu na mapie */
 .rcn-tooltip { position: fixed; z-index: 99999; max-width: 340px; padding: .65rem .85rem; border-radius: var(--radius); background: #fff; font-size: 13px; line-height: 1.55; box-shadow: var(--shadow-float); pointer-events: none; white-space: normal; overflow-wrap: anywhere; }

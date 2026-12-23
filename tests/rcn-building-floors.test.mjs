@@ -90,7 +90,6 @@ test("ręczny wpis ma pierwszeństwo przed pobraną liczbą, a bez danych pole z
   assert.equal(floors({ found, floors: new Map([["T", 3]]) }), 3);
   assert.equal(floors({ found }), 2);
   assert.equal(floors({ found: new Map([["T", null]]) }), null);
-  assert.equal(applyBuiltUnit([source], "footprint", { found })[0].rate_reason, "multi_storey");
 });
 
 const queue = (load, options = {}) => new Promise(resolve => {
