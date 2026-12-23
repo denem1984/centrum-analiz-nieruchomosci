@@ -1,0 +1,23 @@
+import { asFiniteNumber } from "./records.js";
+
+const positive = value => {
+  const number = asFiniteNumber(value);
+  return number > 0 ? number : null;
+};
+
+// Po wybraniu jednostki porównawczej filtr dotyczy jej powierzchni, a nie działki.
+// Tolerancja potrzebuje tej samej powierzchni po obu stronach, więc bez danych własnej nieruchomości porównuje działki.
+export function filterByArea(rows, { mode, min, max, tolerance, subjectArea, unit, unitArea }) {
+  let from = null, to = null, byUnit = false;
+  if (mode === "range") {
+    [from, to, byUnit] = [positive(min), positive(max), Boolean(unit) && unit !== "none"];
+  } else if (mode === "tolerance") {
+    const subject = positive(unitArea) ?? positive(subjectArea), share = (positive(tolerance) ?? 20) / 100;
+    if (subject) [from, to, byUnit] = [subject * (1 - share), subject * (1 + share), positive(unitArea) != null];
+  }
+  if (from == null && to == null) return rows;
+  return rows.filter(row => {
+    const area = positive(byUnit ? row.rate_area : row.area);
+    return area != null && (from == null || area >= from) && (to == null || area <= to);
+  });
+}

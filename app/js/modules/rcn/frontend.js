@@ -5,6 +5,7 @@ import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUni
 import { createFloorsQueue, transactionFloors } from "./building-floors.js";
 import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
+import { filterByArea } from "./similar-filter.js";
 import { rankSimilar, similarityWeights } from "./similarity.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
@@ -256,8 +257,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     return builtUnit() === "none";
   }
 
-  function builtSubject() {
-    return subjectUnit(builtUnit() || "none", {
+  function builtSubject(unit = builtUnit()) {
+    return subjectUnit(unit || "none", {
       usable: $("subject_building_area")?.value, footprint: $("subject_footprint_area")?.value, floors: $("subject_floors")?.value,
     });
   }
@@ -283,6 +284,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       input.classList.toggle("missing-value", visible && subject.missing.includes(names[id]));
     }
     renderUnitStatus(subject);
+    updateSubjectAreaFilterMode();
     $("rateDetails").classList.toggle("hidden", priceOnly());
   }
 
@@ -813,6 +815,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const range = $("subjectAreaRangeBox");
     if (tol) tol.classList.toggle("hidden", mode !== "tolerance");
     if (range) range.classList.toggle("hidden", mode !== "range");
+    const unitRange = !["", "none"].includes(builtUnit());
+    $("areaToleranceLabel").textContent = "Tolerancja " + (builtSubject().area ? "pow. porównawczej" : "powierzchni");
+    for (const [id, end] of [["subjectAreaMinLabel", "min."], ["subjectAreaMaxLabel", "max."]]) {
+      $(id).textContent = (unitRange ? "Pow. porównawcza " : "Powierzchnia ") + end + " m²";
+    }
   }
 
 
@@ -1184,33 +1191,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       .filter(r => Number.isFinite(r.distance_m) && r.distance_m <= radius);
   }
 
-  function applySubjectAreaFilter(records) {
-    const mode = $("subject_area_filter_mode")?.value || "all";
-    if (mode === "all") return records;
-    if (mode === "range") {
-      const amin = Number($("subject_area_min")?.value || NaN);
-      const amax = Number($("subject_area_max")?.value || NaN);
-      if (!Number.isFinite(amin) && !Number.isFinite(amax)) return records;
-      return records.filter(r => {
-        const a = asFiniteNumber(r.area);
-        if (!(a > 0)) return false;
-        if (Number.isFinite(amin) && a < amin) return false;
-        if (Number.isFinite(amax) && a > amax) return false;
-        return true;
-      });
-    }
-
-    const subjectArea = Number($("subject_area")?.value || NaN);
-    const tolerance = Number($("area_tolerance")?.value || 20) / 100;
-    if (!Number.isFinite(subjectArea) || subjectArea <= 0 || !Number.isFinite(tolerance)) return records;
-    const amin = subjectArea * (1 - tolerance);
-    const amax = subjectArea * (1 + tolerance);
-    return records.filter(r => {
-      const a = asFiniteNumber(r.area);
-      return a > 0 && a >= amin && a <= amax;
+  function applySubjectAreaFilter(records, unit) {
+    return filterByArea(records, {
+      mode: $("subject_area_filter_mode")?.value, min: $("subject_area_min")?.value, max: $("subject_area_max")?.value,
+      tolerance: $("area_tolerance")?.value, subjectArea: $("subject_area")?.value, unit, unitArea: builtSubject(unit).area,
     });
   }
-
 
   function refreshSubjectAreaFilter() {
     updateSubjectAreaFilterMode();
@@ -1226,13 +1212,18 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
 
-  function activeCandidateRecords(unit) {
+  // Wszystkie transakcje z okresu i obszaru. Kondygnacje uzupełniamy dla nich wszystkich,
+  // bo dopiero po ich poznaniu wiadomo, czy dom mieści się w filtrach „Znajdź podobne”.
+  function candidateRecords(unit) {
     // Próg skrajnych cen liczy się dla wybranego okresu, więc zawężenie dat daje to samo, co nowe wyszukiwanie.
     const dated = applyDateFilter(withBuiltUnit(baseRecords, unit));
     const trimmed = new URLSearchParams(resultQuery).get("exclude_outliers") === "true" ? withoutOutliers(dated) : dated;
-    const records = applyPolygonFilter(applyRadiusFilter(trimmed));
+    return reviewRcnRows(applyPolygonFilter(applyRadiusFilter(trimmed)), activeModuleFromInputs());
+  }
+
+  function similarRecords(records, unit) {
     if (!similarMode) return records;
-    const matches = applySubjectAreaFilter(records);
+    const matches = applySubjectAreaFilter(records, unit);
     const min = asFiniteNumber($("price_m2_min")?.value);
     const max = asFiniteNumber($("price_m2_max")?.value);
     if (min == null && max == null) return matches;
@@ -1264,8 +1255,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
 
-  function reviewedRecords(unit) {
-    const rows = reviewRcnRows(activeCandidateRecords(unit), activeModuleFromInputs());
+  function reviewedRecords(unit, candidates = candidateRecords(unit)) {
+    const rows = similarRecords(candidates, unit);
     if ($("layer").value === "dzialki" && $("exclude_outliers").checked) {
       excludeExtremes(rows, unit === "none" ? row => asFiniteNumber(row.price) : row => row.comparable_rate);
     }
@@ -1281,15 +1272,17 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function renderUnitCounts(records = baseRecords) {
     const counted = isBuiltLandModule() && records.length > 0;
     for (const { option, label } of unitOptions) {
-      const unit = option.value, rows = counted ? withoutSkipped(reviewedRecords(unit)) : [];
+      const unit = option.value, candidates = counted ? candidateRecords(unit) : [];
+      const rows = counted ? withoutSkipped(reviewedRecords(unit, candidates)) : [];
       const ready = counted && (["none", "usable"].includes(unit) || (unit === "converted" && Number($("default_floors").value) > 0)
-        || missingFloors(rows).every(row => floorsQueue.known(transactionKey(row))));
+        || missingFloors(withoutSkipped(candidates)).every(row => floorsQueue.known(transactionKey(row))));
       option.textContent = label + (ready ? " (" + fmtNum(statisticsCount(rows, unit, $("includeTentative").checked), 0) + ")" : "");
     }
   }
 
   function refreshFromBaseRecords({ keepView = false } = {}) {
-    let visibleRecords = reviewedRecords(builtUnit());
+    const candidates = candidateRecords(builtUnit());
+    let visibleRecords = reviewedRecords(builtUnit(), candidates);
     renderedQuery = parametersForDisplayedResults();
     if (similarMode) visibleRecords = rankSimilar(visibleRecords, displayedReportParams(), location, isBuiltLandModule(), builtSubject().area);
     lastAnalysis = selectRcnRates(withoutSkipped(visibleRecords),
@@ -1297,7 +1290,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const onlyPrices = priceOnly();
     lastRecords = onlyPrices ? lastAnalysis.rows : lastAnalysis.records;
     const stats = onlyPrices ? transactionPriceStats(lastRecords) : calcClientStats(lastRecords, lastAnalysis.active);
-    loadFloors(visibleRecords);
+    loadFloors(candidates);
     renderBuiltUnit();
     renderUnitCounts();
     renderStats(stats);
