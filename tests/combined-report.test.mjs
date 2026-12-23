@@ -142,6 +142,19 @@ test("mapa i wykres korzystają z tej samej próby RCN, a porównanie wymaga rze
   assert.doesNotMatch(JSON.stringify(result.facts), /Potwierdzona|Niepotwierdzona|Wykluczona|Stawki w statystykach|Zakres analizy|n=\d/);
 });
 
+test("kilka skrajnych stawek nie rozciąga przedziałów wykresu", () => {
+  const bars = rates => transactionReport(location, { city: location.place.name, teryt: "020101" },
+    { count: rates.length, price_m2_count: rates.length }, { property: "działki", rateLabel: "Ceny",
+      records: rates.map(comparable_rate => ({ comparable_rate })) }).chart.rows.map(({ label, value }) => [label.replace(/\s/g, " "), value]);
+  const usual = Array.from({ length: 60 }, (_, i) => 1001 + i * 6.5);
+  const wide = bars([10, ...usual, 1450, 9000]);
+  assert.deepEqual([wide[0], wide.at(-1)], [["poniżej 1000 zł/m²", 1], ["1400 zł/m² i więcej", 2]]);
+  assert.deepEqual(wide.slice(1, -1).map(([label]) => label).slice(0, 2), ["1000 – 1050 zł/m²", "1050 – 1100 zł/m²"]);
+  assert.equal(wide.reduce((sum, [, value]) => sum + value, 0), 63);
+  assert.equal(bars(usual).some(([label]) => /poniżej|więcej/.test(label)), false);
+  assert.deepEqual(bars([100, 100, 100]), [["100 zł/m²", 3]]);
+});
+
 test("pełny załącznik działki jest po części rynkowej i nie drukuje ograniczeń", async () => {
   const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
   const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));

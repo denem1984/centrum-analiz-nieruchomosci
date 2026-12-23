@@ -90,15 +90,18 @@ export function parcelReport(location, selection, demo) {
   return { state: complete ? "ready" : "partial", source: demo ? "Obrys przykładowy" : "GUGiK ULDK i EGiB/KIEG", notices, facts };
 }
 
+function bandLabel({ lower, upper }) {
+  if (lower == null) return "poniżej " + reportNumber(upper, " zł/m²");
+  if (upper == null) return reportNumber(lower, " zł/m²") + " i więcej";
+  return reportNumber(lower) + (lower === upper ? "" : " – " + reportNumber(upper)) + " zł/m²";
+}
+
 function bandChart(title, bands) {
   if (!bands.length) return null;
   return {
     title,
     max: bands.reduce((largest, band) => Math.max(largest, band.count), 1),
-    rows: bands.map(({ lower, upper, count }) => ({
-      label: reportNumber(lower) + (lower === upper ? "" : " – " + reportNumber(upper)) + " zł/m²",
-      value: count, display: reportNumber(count),
-    })),
+    rows: bands.map(band => ({ label: bandLabel(band), value: band.count, display: reportNumber(band.count) })),
   };
 }
 

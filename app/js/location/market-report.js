@@ -29,23 +29,29 @@ function distribution(sorted) {
   };
 }
 
-function priceBands(sorted) {
+// `tail` to część wartości z każdego końca, która nie wpływa na szerokość przedziałów.
+function priceBands(sorted, { limit = 4, tail = 0 } = {}) {
   if (!sorted.length) return [];
-  const low = sorted[0], high = sorted.at(-1);
-  const rawStep = Math.max((high - low) / Math.min(4, Math.ceil(Math.sqrt(sorted.length))), 0.01);
+  const min = sorted[0], max = sorted.at(-1), cut = Math.floor(sorted.length * tail);
+  const low = sorted[cut], high = sorted.at(-1 - cut);
+  const rawStep = Math.max((high - low) / Math.min(limit, Math.ceil(Math.sqrt(sorted.length))), 0.01);
   const unit = 10 ** Math.floor(Math.log10(rawStep));
   const step = ([1, 2, 5, 10].find(scale => scale * unit >= rawStep) ?? 10) * unit;
   const first = Math.floor(low / step) * step;
   const size = Math.max(1, Math.ceil((high - first) / step));
   if (low === high || !Number.isFinite(first + size * step)) {
-    return [{ lower: low, upper: high, count: sorted.length }];
+    return [{ lower: min, upper: max, count: sorted.length }];
   }
   const bands = Array.from({ length: size }, (_, i) => ({
     lower: first + i * step, upper: first + (i + 1) * step, count: 0,
   }));
+  // Dalsze wartości mieszczą się w jednym zwykłym przedziale albo trafiają do otwartego.
+  const last = first + size * step;
+  if (min < first) bands.unshift({ lower: min < first - step ? null : first - step, upper: first, count: 0 });
+  if (max > last) bands.push({ lower: last, upper: max > last + step ? null : last + step, count: 0 });
   let index = 0;
   for (const value of sorted) {
-    while (index < size - 1 && value >= bands[index].upper) index += 1;
+    while (index < bands.length - 1 && value >= bands[index].upper) index += 1;
     bands[index].count += 1;
   }
   return bands;
@@ -67,7 +73,7 @@ export function selectedOfferRows(offers) {
 }
 
 export function rateBands(values) {
-  return priceBands(priced(values));
+  return priceBands(priced(values), { limit: 8, tail: 0.05 });
 }
 
 export function summarizeOffers(result, query, place, { demo, now = new Date() }) {
