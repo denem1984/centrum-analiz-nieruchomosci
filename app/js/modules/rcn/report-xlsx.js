@@ -4,7 +4,7 @@ const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 const currency = "#,##0.00";
 const decimal = "0.00";
 
-export function rcnWorkbook(xlsx, analysis, streets, filters = []) {
+export function rcnWorkbook(xlsx, analysis, streets, filters = [], { title = "Średnie wg ulic", column = "Ulica" } = {}) {
   const book = xlsx.utils.book_new();
   function sheet(name, headers, rows, widths, formats = {}) {
     const data = xlsx.utils.aoa_to_sheet([headers, ...rows]);
@@ -23,7 +23,7 @@ export function rcnWorkbook(xlsx, analysis, streets, filters = []) {
   const formats = { 2: currency, 3: decimal, 4: currency, 5: decimal, 6: currency };
   sheet("Transakcje", RCN_TRANSACTION_HEADERS, rcnTransactionRows(analysis, true), widths, formats);
   sheet("Statystyki", ["Miara", "Wartość"], qualificationFacts(analysis), [48, 77]);
-  if (streets.length) sheet("Średnie wg ulic", ["Ulica", "Liczba", "Średnia", "Różnica względem średniej ogółem", "Udział rynku pierwotnego", "Mediana", "Min", "Max"],
+  if (streets.length) sheet(title, [column, "Liczba", "Średnia", "Różnica względem średniej ogółem", "Udział rynku pierwotnego", "Mediana", "Min", "Max"],
     streets.map(entry => [entry.street, entry.count, entry.avg_price_m2, entry.difference, entry.primary_share,
       entry.median_price_m2, entry.min_price_m2, entry.max_price_m2]), [30, 12, 18, 34, 27, 18, 18, 18],
     { 2: currency, 3: "+0%;-0%;0%", 4: "0%", 5: currency, 6: currency, 7: currency });

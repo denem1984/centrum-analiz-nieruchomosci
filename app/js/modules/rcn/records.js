@@ -72,15 +72,35 @@ export function marketKind(value) {
   return /pierwotny$/i.test(value ?? "") ? "pierwotny" : /wtorny$/i.test(value ?? "") ? "wtorny" : "other";
 }
 
-export const NO_STREET = "brak ulicy";
+const STREETS = { title: "Średnie wg ulic", column: "Ulica", none: "brak ulicy", noneLabel: "Bez ulicy", hint: "Pokaż transakcje z tej ulicy" };
+const PRECINCTS = { title: "Średnie wg obrębów", column: "Obręb", none: "brak obrębu", noneLabel: "Bez obrębu", hint: "Pokaż transakcje z tego obrębu" };
 
 // Ulica o nazwie powtarzającej się w kilku miejscowościach dostaje w nazwie miejscowość.
-export function streetNames(rows) {
+function streetNames(rows) {
   const cities = new Map();
   for (const { street, city } of rows) {
     if (street && city) cities.set(street, (cities.get(street) ?? new Set()).add(city));
   }
-  return ({ street, city }) => !street ? NO_STREET : city && cities.get(street)?.size > 1 ? street + ", " + city : street;
+  return ({ street, city }) => !street ? STREETS.none : city && cities.get(street)?.size > 1 ? street + ", " + city : street;
+}
+
+// Przy kilku działkach w akcie liczy się obręb pierwszej.
+const precinctOf = ({ local_id: id }) => String(id ?? "").match(/^\d{6}_\d\.\d{4}(?=\.)/)?.[0] ?? "";
+
+// Transakcje dzielimy na ulice, a gdy większość ich nie ma, na obręby z numerów działek.
+export function areaGroups(rows, precinctNames = new Map()) {
+  const precincts = [...new Set(rows.map(precinctOf).filter(Boolean))];
+  if (precincts.length < 2 || rows.filter(({ street }) => street).length >= rows.length / 2) {
+    return { ...STREETS, precincts: [], nameOf: streetNames(rows) };
+  }
+  const short = id => {
+    const number = id.slice(-4), name = precinctNames.get(id);
+    return name && Number(name) !== Number(number) ? name + " (" + number + ")" : number;
+  };
+  const used = precincts.map(short);
+  const labels = new Map(precincts.map((id, i) =>
+    [id, used.indexOf(used[i]) === used.lastIndexOf(used[i]) ? used[i] : used[i] + ", " + id.slice(0, 8)]));
+  return { ...PRECINCTS, precincts, nameOf: row => labels.get(precinctOf(row)) ?? PRECINCTS.none };
 }
 
 export function asFiniteNumber(value) {

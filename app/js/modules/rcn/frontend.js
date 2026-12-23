@@ -1,7 +1,8 @@
-import { asFiniteNumber, codeLabel, haversine, marketKind, NO_STREET, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey, streetNames } from "./records.js";
+import { areaGroups, asFiniteNumber, codeLabel, haversine, marketKind, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey } from "./records.js";
 import { rcnSample, selectRcnRates, statisticsCount, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
+import { createSearchApi } from "../dzialki/search.js";
 import { createFloorsQueue, transactionFloors, waitForFloors } from "./building-floors.js";
 import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
@@ -1290,7 +1291,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function refreshFromBaseRecords({ keepView = false } = {}) {
-    streetOf = streetNames(baseRecords);
+    updateAreas();
     const candidates = candidateRecords(builtUnit());
     let visibleRecords = reviewedRecords(builtUnit(), candidates);
     renderedQuery = parametersForDisplayedResults();
@@ -1572,8 +1573,39 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     th.replaceChildren(button);
   }
 
-  let streetOf = streetNames([]);
-  const streetLabel = street => street === NO_STREET ? "Bez ulicy" : "Ulica: " + street;
+  let areas = areaGroups([]);
+  const streetOf = row => areas.nameOf(row);
+  const streetLabel = street => street === areas.none ? areas.noneLabel : areas.column + ": " + street;
+  const precinctNames = new Map(), askedUnits = new Set();
+  const searchApi = createSearchApi({ timeoutMs: 15_000, retries: 0 });
+
+  function updateAreas() {
+    const chosen = onlyStreet === null ? null : allRows.find(row => streetOf(row) === onlyStreet);
+    areas = areaGroups(baseRecords, precinctNames);
+    if (chosen) onlyStreet = streetOf(chosen);
+    loadPrecinctNames();
+  }
+
+  // Nazwy obrębów podaje ULDK, jednym zapytaniem na gminę. Bez odpowiedzi zostają numery.
+  async function loadPrecinctNames() {
+    const units = [...new Set(areas.precincts.map(id => id.slice(0, 8)))].filter(unit => !askedUnits.has(unit));
+    if (!units.length) return;
+    units.forEach(unit => askedUnits.add(unit));
+    const lists = await Promise.allSettled(units.map(unit => searchApi.regions(unit.replace("_", ""), { signal })));
+    if (signal.aborted) return;
+    lists.forEach(({ value }, i) => {
+      if (!value) askedUnits.delete(units[i]);
+      value?.forEach(({ code, name }) => precinctNames.set(code, name));
+    });
+    if (lists.some(({ value }) => value?.length)) showPrecinctNames();
+  }
+
+  function showPrecinctNames() {
+    if (signal.aborted || !areas.precincts.length) return;
+    if (root.activeElement?.classList?.contains("rcn-floors")) setTimeout(showPrecinctNames, 1000);
+    else refreshFromBaseRecords({ keepView: true });
+  }
+
 
   // Wybór ulicy zawęża tabelę transakcji, przybliża mapę i dodaje linię z kropkami na wykresie cen; statystyki i raporty się nie zmieniają.
   function showStreet(street) {
@@ -1738,15 +1770,16 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     return (percent > 0 ? "+" : percent < 0 ? "−" : "") + Math.abs(percent) + "%";
   }
 
-  // Tabela pokazuje tylko ulice, dla których da się policzyć średnią. Samo „brak ulicy” powtarzałoby statystyki.
+  // Tabela pokazuje tylko ulice albo obręby, dla których da się policzyć średnią. Samo „brak ulicy” powtarzałoby statystyki.
   function renderStreets(streets) {
-    $("streetsPanel").classList.toggle("hidden", streets.every(({ street }) => street === NO_STREET));
+    $("streetsPanel").classList.toggle("hidden", streets.every(({ street }) => street === areas.none));
+    $("streetsTitle").textContent = areas.title;
     const { key, dir } = streetSort;
     const sorted = [...streets].sort((a, b) => key === "street" ? dir * textOrder.compare(a.street, b.street)
       : Number(a[key] == null) - Number(b[key] == null) || dir * (a[key] - b[key]));
     // Pierwsze kliknięcie: ulice od A, liczby od największej.
     $("streetsTable").querySelectorAll("thead th").forEach((th, index) => {
-      const column = streetColumns[index];
+      const column = index ? streetColumns[index] : { ...streetColumns[0], label: areas.column };
       addSortButton(th, column, streetSort, selected => {
         streetSort = { key: column.key, dir: selected ? -streetSort.dir : column.key === "street" ? 1 : -1 };
         renderStreets(streets);
@@ -1756,7 +1789,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     });
     const body = $("streetsTable").querySelector("tbody");
     body.innerHTML = sorted.map(r => `
-      <tr><td><button type="button" class="street-button" data-street="${escapeHtml(r.street)}" title="Pokaż transakcje z tej ulicy">${escapeHtml(r.street)}</button></td><td>${escapeHtml(r.count)}</td><td>${fmtMoney(r.avg_price_m2)}</td><td>${percentDifference(r.difference)}</td><td>${r.primary_share == null ? "—" : Math.round(r.primary_share * 100) + "%"}</td><td>${fmtMoney(r.median_price_m2)}</td><td>${fmtMoney(r.min_price_m2)}</td><td>${fmtMoney(r.max_price_m2)}</td></tr>`).join("");
+      <tr><td><button type="button" class="street-button" data-street="${escapeHtml(r.street)}" title="${areas.hint}">${escapeHtml(r.street)}</button></td><td>${escapeHtml(r.count)}</td><td>${fmtMoney(r.avg_price_m2)}</td><td>${percentDifference(r.difference)}</td><td>${r.primary_share == null ? "—" : Math.round(r.primary_share * 100) + "%"}</td><td>${fmtMoney(r.median_price_m2)}</td><td>${fmtMoney(r.min_price_m2)}</td><td>${fmtMoney(r.max_price_m2)}</td></tr>`).join("");
     body.querySelectorAll("[data-street]").forEach(button => button.addEventListener("click", () => {
       const { street } = button.dataset;
       pickStreet(street === onlyStreet ? null : street);
@@ -2773,7 +2806,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("status").textContent = "Przygotowuję eksport XLSX z aktualnej analizy...";
     const xlsx = await loadXlsx(root.ownerDocument);
     signal.throwIfAborted();
-    saveDownload(rcnWorkbookBlob(xlsx, rcnWorkbook(xlsx, analysis, streets, stages)), "rcn_wyniki.xlsx");
+    saveDownload(rcnWorkbookBlob(xlsx, rcnWorkbook(xlsx, analysis, streets, stages, areas)), "rcn_wyniki.xlsx");
     $("status").textContent = "Wyeksportowano XLSX: " + analysis.records.length + " transakcji.";
   }
 
