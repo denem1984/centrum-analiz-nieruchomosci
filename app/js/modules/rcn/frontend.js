@@ -345,7 +345,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   let resultQuery = "";
-  let exportingWord = false;
+  let exporting = false;
   let renderedQuery = "";
   let baseRecords = [];
   let similarMode = false;
@@ -2162,8 +2162,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     wait.hidden = !waiting;
     $("searchBtn").disabled = waiting;
     $("similarBtn").disabled = waiting;
-    $("exportBtn").disabled = waiting;
-    $("pdfBtn").disabled = waiting || exportingWord;
+    $("exportBtn").disabled = $("pdfBtn").disabled = waiting || exporting;
     $("stopFillBtn").hidden = true;
     fillProgress = "";
     if (!waiting) return;
@@ -2636,7 +2635,41 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     tentativeRatesByMode[activeModuleFromInputs()] = $("includeTentative").checked;
     refreshCalculatedOnly();
   });
-  $("exportBtn").addEventListener("click", async () => {
+  $("exportBtn").addEventListener("click", () => exportFile("Plik XLSX", "Błąd eksportu XLSX", createWorkbook));
+  $("pdfBtn").addEventListener("click", () => exportFile("Raport Word", "Błąd raportu Word", createWordReport));
+
+  // Bez uzupełnionych kondygnacji plik objąłby tylko część domów.
+  async function floorsReady(name) {
+    const source = baseRecords;
+    const waited = await waitForFloors(floorsQueue, {
+      needed: () => floorRows.length > 0,
+      isCurrent: () => !signal.aborted && baseRecords === source,
+      onWait: () => { $("status").textContent = name + " powstanie po uzupełnieniu kondygnacji."; },
+    });
+    if (waited) refreshFromBaseRecords({ keepView: true });
+    return waited !== null;
+  }
+
+  function setExporting(value) {
+    exporting = value;
+    $("exportBtn").disabled = $("pdfBtn").disabled = exporting || Boolean(currentSearch);
+    refreshOffersReport();
+  }
+
+  async function exportFile(name, failure, create) {
+    if (exporting || signal.aborted) return;
+    setExporting(true);
+    try {
+      if (await floorsReady(name)) await create();
+    } catch (err) {
+      if (!signal.aborted) $("status").textContent = failure + ": " + (err?.message || err);
+    } finally {
+      if (signal.aborted) exporting = false;
+      else setExporting(false);
+    }
+  }
+
+  async function createWorkbook() {
     const analysis = priceOnly() ? { ...lastAnalysis, records: lastAnalysis.rows } : lastAnalysis;
     if (!analysis.rows.length) {
       $("status").textContent = "Brak rekordów do eksportu XLSX.";
@@ -2644,16 +2677,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
     const streets = calcClientStats(analysis.records, analysis.active).streets;
     const stages = lastDiagnostics?.audit_stages ?? [];
-    try {
-      $("status").textContent = "Przygotowuję eksport XLSX z aktualnej analizy...";
-      const xlsx = await loadXlsx(root.ownerDocument);
-      signal.throwIfAborted();
-      saveDownload(rcnWorkbookBlob(xlsx, rcnWorkbook(xlsx, analysis, streets, stages)), "rcn_wyniki.xlsx");
-      $("status").textContent = "Wyeksportowano XLSX: " + analysis.records.length + " transakcji.";
-    } catch (err) {
-      if (!signal.aborted) $("status").textContent = "Błąd eksportu XLSX: " + (err?.message || err);
-    }
-  });
+    $("status").textContent = "Przygotowuję eksport XLSX z aktualnej analizy...";
+    const xlsx = await loadXlsx(root.ownerDocument);
+    signal.throwIfAborted();
+    saveDownload(rcnWorkbookBlob(xlsx, rcnWorkbook(xlsx, analysis, streets, stages)), "rcn_wyniki.xlsx");
+    $("status").textContent = "Wyeksportowano XLSX: " + analysis.records.length + " transakcji.";
+  }
 
   function saveDownload(blob, filename) {
     const url = URL.createObjectURL(blob);
@@ -2677,10 +2706,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     });
     const include = $("includeOffers");
     const scope = $("reportOffersScope");
-    include.disabled = !offers || exportingWord;
+    include.disabled = !offers || exporting;
     if (!offers) include.checked = false;
     $("reportOffersScopeLabel").hidden = !include.checked;
-    scope.disabled = !include.checked || exportingWord;
+    scope.disabled = !include.checked || exporting;
     if (offers) {
       const [allOption, selectedOption] = scope.options;
       allOption.textContent = "Wszystkie wyniki (" + fmtNum(offers.count, 0) + ")";
@@ -2716,36 +2745,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  });
-
-  // Bez uzupełnionych kondygnacji raport objąłby tylko część domów.
-  async function floorsReadyForReport() {
-    const source = baseRecords;
-    const waited = await waitForFloors(floorsQueue, {
-      needed: () => floorRows.length > 0,
-      isCurrent: () => !signal.aborted && baseRecords === source,
-      onWait: () => { $("status").textContent = "Raport Word powstanie po uzupełnieniu kondygnacji."; },
-    });
-    if (waited) refreshFromBaseRecords({ keepView: true });
-    return waited !== null;
-  }
-
-  $("pdfBtn").addEventListener("click", async () => {
-    if (exportingWord || signal.aborted) return;
-    exportingWord = true;
-    $("pdfBtn").disabled = true;
-    refreshOffersReport();
-    try {
-      if (await floorsReadyForReport()) await createWordReport();
-    } catch (err) {
-      if (!signal.aborted) $("status").textContent = "Błąd raportu Word: " + (err?.message || err);
-    } finally {
-      exportingWord = false;
-      if (!signal.aborted) {
-        $("pdfBtn").disabled = Boolean(currentSearch);
-        refreshOffersReport();
-      }
-    }
   });
 
   async function createWordReport() {
