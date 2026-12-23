@@ -22,6 +22,21 @@ test("rynek pierwotny i wtórny mają osobne linie, a liczba transakcji obejmuje
   assert.deepEqual(priceSeries(many(12, 10), { value }).lines.map(({ label }) => label), ["Średnia", "Mediana"]);
 });
 
+test("wybrana ulica ma własną linię liczoną tą samą miarą co pozostałe", () => {
+  const picked = { label: "Ulica: Testowa", test: row => row.street === "Testowa" };
+  const own = (rows) => priceSeries(rows, { value, picked }).lines.map(line => [line.label, line.measure, line.values[0], line.values[1]]).slice(2);
+  // Trzy transakcje na miesiąc: 5000, 5001 i 5008; w drugim miesiącu tylko dwie.
+  const street = (m, i) => ({ street: i < (m === 1 ? 2 : 3) ? "Testowa" : "Inna", rate: i === 2 ? 5008 : 5000 + i });
+  assert.deepEqual(own(many(12, 6, street)), [["Ulica: Testowa", "średnia", 5003, null]]);
+  const markets = many(12, 12, (m, i) => ({ ...street(m, i), market: i % 2 ? "pierwotny" : "wtorny" }));
+  assert.deepEqual(own(markets), [["Ulica: Testowa", "mediana", 5001, null]]);
+  assert.deepEqual(own(many(12, 6, (m, i) => ({ street: i ? "Inna" : "Testowa" }))), []);
+  const series = priceSeries(markets, { value, picked }), { data, options } = priceChartConfig(series, texts);
+  assert.equal(data.datasets.at(-1).label, "Liczba transakcji");
+  assert.equal(options.plugins.tooltip.callbacks.label({ dataset: data.datasets[2], datasetIndex: 2, dataIndex: 0, raw: 5001 }), "Ulica: Testowa (mediana): 5001 zł · transakcje: 3");
+  assert.deepEqual(series.trend, priceSeries(markets, { value }).trend);
+});
+
 test("przy małej liczbie transakcji okres jest dłuższy", () => {
   assert.equal(priceSeries(many(48, 1), { value }).unit, "year");
   assert.equal(priceSeries(many(48, 2), { value }).unit, "quarter");
