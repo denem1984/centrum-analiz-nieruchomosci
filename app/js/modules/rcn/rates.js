@@ -1,3 +1,4 @@
+import { gapFact } from "./offers-gap.js";
 import { BUILT_UNITS } from "./built-unit.js";
 import { updateText } from "./price-update.js";
 import { asFiniteNumber, planLabel, RATE_CLASSES, rateExtrema, rateLabel, rateReason, RATE_REASONS } from "./records.js";
@@ -52,6 +53,7 @@ export function qualificationFacts(analysis) {
   rows.push(["Stawki w statystykach", active.count]);
   if (active.median != null) rows.push(["Mediana transakcyjna", active.median], ["Średnia transakcyjna", active.average]);
   if (analysis.update) rows.push(["Aktualizacja cen", updateText(analysis.update)], ["Mediana przed aktualizacją", rate(analysis.update.median)]);
+  if (analysis.offers) rows.push(["Oferty a transakcje", gapFact(analysis.offers)]);
   rows.push(["Zakres analizy", analysis.includeTentative ? "Potwierdzone i niepotwierdzone" : "Potwierdzone"]);
   rows.push(["Tylko potwierdzone", "n=" + main.count + " · mediana " + rate(main.median)]);
   const delta = withTentative.median != null && main.median > 0 ? (withTentative.median / main.median - 1) * 100 : null;

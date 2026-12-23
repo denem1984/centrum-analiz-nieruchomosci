@@ -729,3 +729,11 @@ We wszystkich trzech modułach Analizy RCN można zaznaczyć w tabeli od 3 do 5 
 Zakres cechy to waga × (cena maksymalna − cena minimalna). Poprawka to różnica ocen w stosunku do całej skali × zakres cechy. Cena minimalna i maksymalna pochodzą z transakcji w analizie, można je zmienić. Średnia cen po poprawkach pomnożona przez powierzchnię porównawczą daje wartość; przy samych cenach transakcji wartością jest sama średnia. Ceny są w tej samej jednostce i po tej samej aktualizacji (D137) co reszta analizy. Każdy krok jest zaokrąglany, żeby działania w raporcie dało się sprawdzić na kalkulatorze.
 
 Tabele trafiają do raportu PDF, do Worda przed rozdziałem 7 i do osobnego arkusza XLSX. „Wyczyść” kasuje porównanie, a zmiana modułu zachowuje je osobno dla każdego modułu.
+
+## D139 — Ceny ofertowe obok transakcyjnych
+
+Analiza RCN pokazuje, o ile procent mediana cen ofertowych różni się od mediany cen transakcji. Oferty pobierają się same po wyniku RCN, raz dla miejscowości i rodzaju nieruchomości, z tej samej usługi co zakładka Analiza cen ofertowych. Porównanie używa ofert z zakresu powierzchni transakcji przyjętych do analizy i tej samej jednostki: cena za m² albo cena całego domu. Wymaga co najmniej trzech ofert.
+
+Porównania nie ma, gdy transakcje są zawężone do ulicy, promienia, obszaru z mapy, rynku lub przeznaczenia, gdy obejmują gminę z wieloma miejscowościami oraz przy powierzchni zabudowy, bo ofert nie da się zawęzić tak samo. Liczba trafia do PDF, Worda i arkusza Statystyki.
+
+Stan na 2026-12-23: GUS odrzuca zapytania usługi Ofert o kody miejscowości. Usługa odpowiada tylko dla miast ze swojej listy awaryjnej (Olsztyn, Ełk, Pisz), także w zakładce ofert. Poprawka wymaga zmiany w repozytorium Analizator-cen-ofertowych i osobnej zgody właściciela.

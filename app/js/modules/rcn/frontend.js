@@ -22,6 +22,9 @@ import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.
 import { fitOpenMapPopup, mapPopupOptions } from "../../location/map-popup.js";
 import { loadXlsx } from "../oferty/export.js";
 import { offerCount } from "../oferty/results.js";
+import { createOffersClient } from "../oferty/client.js";
+import { createOffersDemoFetch } from "../oferty/demo.js";
+import { fetchOffers, gapFact, gapMedians, offersGap, offersTarget } from "./offers-gap.js";
 import { demoRcnWord, prepareRcnWord } from "./report-word.js";
 import { chartImage } from "./report-word-chart.js";
 import { subjectLocationRequest, withSubjectDistance } from "./report-word-location.js";
@@ -1406,6 +1409,44 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     refreshFromBaseRecords({ keepView: true });
   });
 
+  // Oferty z tej samej miejscowości pobieramy raz dla każdego rodzaju nieruchomości, po wyniku RCN.
+  const offersClient = createOffersClient({ signal, ...(demo && { fetchImpl: createOffersDemoFetch() }) });
+  const offerSamples = new Map();
+  let lastStats = null;
+
+  function offerSample() {
+    const target = shared && lastAnalysis.active.median != null && offersTarget(location, displayedReportParams(), builtUnit());
+    if (!target) return null;
+    const key = JSON.stringify(target);
+    if (!offerSamples.has(key)) {
+      const sample = { state: "loading" };
+      offerSamples.set(key, sample);
+      fetchOffers(offersClient, target, signal).then(offers => ({ state: "ready", offers }), () => ({ state: "failed" })).then(loaded => {
+        Object.assign(sample, loaded);
+        if (signal.aborted || !(lastStats?.price_m2_count >= 3)) return;
+        updateOffersGap(lastStats);
+        renderStats(lastStats);
+        saveReport();
+      });
+    }
+    return offerSamples.get(key);
+  }
+
+  function updateOffersGap(stats) {
+    const sample = offerSample();
+    lastAnalysis.offers = sample?.state === "ready"
+      ? offersGap(sample.offers, lastAnalysis, row => asFiniteNumber(row.rate_area ?? landArea(row))) : null;
+    stats.offers = sample?.state;
+  }
+
+  function offerItems(state) {
+    const gap = lastAnalysis.offers;
+    if (!state) return [];
+    if (!gap) return [["Oferty a transakcje", { loading: "pobieram…", failed: "oferty niedostępne", ready: "za mało ofert" }[state]]];
+    return [["Oferty a transakcje (" + offerCount(gap.count) + ")", percentDifference(gap.difference), "key"],
+      ["Mediana ofert / transakcji", gapMedians(gap)]];
+  }
+
   // Porównanie parami: zaznaczone transakcje, cechy z wagami i oceny, osobno dla każdego modułu.
   const pairStates = new Map();
   let pairShape = "", pairKeys = new Set(), nextFeature = 0, saveReport = () => {};
@@ -1560,6 +1601,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     loadFloors(builtUnit(), candidates);
     renderBuiltUnit();
     renderUnitCounts();
+    updateOffersGap(stats);
     renderStats(stats);
     renderRows(visibleRecords, keepView);
     renderPairs();
@@ -1583,7 +1625,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       fallback: d.used_teryt_gmina_fallback === true,
       limited: d.wynik_ograniczony_limitem === true,
       analysis: lastAnalysis,
-      extraFacts: [...(update ? [["Aktualizacja cen", updateText(update)],
+      extraFacts: [...(lastAnalysis.offers ? [["Oferty a transakcje", gapFact(lastAnalysis.offers)]] : []), ...(update ? [["Aktualizacja cen", updateText(update)],
         ["Mediana przed aktualizacją", fmtMoney(lastAnalysis.update.median) + rateSuffix(lastAnalysis).replace(" zł", "")]] : []), ...!built ? [] : [...(includedHomes() ? [["Domy sprzedane jako lokale", includedHomes()]] : []),
         ["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label], ...((whole || subjectRateArea > 0) && getSubjectValue() > 0
           ? [["Analizowana nieruchomość", whole ? fmtMoney(getSubjectValue()) : fmtMoney(getSubjectValue()) + " ÷ " + fmtNum(subjectRateArea) + " m² = " + fmtMoney(getSubjectValue() / subjectRateArea) + "/m²"]] : []),
@@ -1611,6 +1653,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function renderStats(s) {
+    lastStats = s;
     if (s.price_m2_count < 3) {
       $("stats").innerHTML = "";
       return;
@@ -1673,7 +1716,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         ["Odchylenie od średniej", s.subject_diff_to_avg_transaction != null ? `${fmtMoney(s.subject_diff_to_avg_transaction)} (${fmtPct(s.subject_diff_to_avg_transaction_pct)})` : "—"],
       ];
     }
-    $("stats").innerHTML = statCards(items);
+    $("stats").innerHTML = statCards(items.concat(offerItems(s.offers)));
   }
 
   function statCards(items) {
@@ -2673,6 +2716,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       homes = NO_HOMES;
       renderMap([]);
       renderStats({ count: 0, price_m2_count: 0, price_m2_quality_counts: {}, market_distribution: {} });
+      // Nieudane pobranie ofert ponawiamy przy następnym wyszukiwaniu.
+      for (const [key, { state }] of offerSamples) if (state === "failed") offerSamples.delete(key);
       const requestedParams = params();
       const activeCity = $("city").value.trim();
       const activeStreet = new URLSearchParams(requestedParams).get("street");
@@ -3189,7 +3234,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const { built, land, homes, series, unit, config } = priceChartData(analysis.records);
     const { caption, trend } = priceChartText(series, { unit, homes, updated: Boolean(analysis.update) });
     return {
-      pairs: analysis.pairs && pairReport(analysis.pairs, addressOf),
+      pairs: analysis.pairs && pairReport(analysis.pairs, addressOf), offers: analysis.offers,
       update: analysis.update, kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0, premisesHomes: includedHomes(),
       similarity: byUnit || Number(displayedReportParams().subject_area) > 0,
       ranked, byUnit, weights: ranked && similarityWeights(displayedReportParams()),
