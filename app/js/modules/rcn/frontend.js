@@ -4,7 +4,7 @@ import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { createSearchApi } from "../dzialki/search.js";
 import { createFloorsQueue, transactionFloors, waitForFloors } from "./building-floors.js";
-import { HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
+import { hasPrices, HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
 import { areaFilterMode, filterByArea } from "./similar-filter.js";
 import { rankSimilar, serviceWeights, similarityWeights } from "./similarity.js";
@@ -1332,6 +1332,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       records: lastRecords,
       describe: addressOf,
       averages: onlyUnnamed(stats.streets) ? null : { title: areas.title, column: areas.column, entries: stats.streets },
+      priceTrend: reportPriceTrend(lastRecords),
       subjectRate: subjectRateArea > 0 ? getSubjectValue() / subjectRateArea : null,
       built,
     }));
@@ -2009,6 +2010,14 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const unit = onlyPrices ? "zł" : "zł/m²";
     return { onlyPrices, built, land, homes: Boolean(homes), series, unit,
       config: priceChartConfig(series, { money: fmtMoney, number: value => fmtNum(value, 0), unit, average: !onlyPrices }) };
+  }
+
+  // Obraz wykresu powstaje dopiero przy pobieraniu raportu.
+  function reportPriceTrend(records) {
+    const { homes, series, unit, config } = priceChartData(records);
+    if (!hasPrices(series)) return null;
+    const { caption, trend } = priceChartText(series, { unit, homes });
+    return { title: caption, text: trend, image: () => chartImage(Chart, config, root.ownerDocument) };
   }
 
   function renderPriceChart(records) {

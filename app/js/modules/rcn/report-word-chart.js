@@ -1,14 +1,15 @@
 import { relationships, word } from "./report-word-footer.js";
 import { addPng, removeWithImages } from "./report-word-images.js";
+import { CHART_HEIGHT, CHART_WIDTH } from "./price-chart.js";
 
 const EMU = 360_000;
-const WIDTH = 640, HEIGHT = 280, SCALE = 3;
+const SCALE = 3;
 const oldCaption = /^Rys\. \d+\. Zmiana średniej ceny jednostkowej/;
 export const trendParagraph = /^(W pierwszej części badanego okresu|Liczba transakcji w czasie jest niewystarczająca|Dynamika cen w badanym okresie nie została).*$/s;
 
 // Ten sam wykres co na ekranie, narysowany w rozmiarze strony raportu.
 export function chartImage(Chart, config, document) {
-  const canvas = Object.assign(document.createElement("canvas"), { width: WIDTH, height: HEIGHT });
+  const canvas = Object.assign(document.createElement("canvas"), { width: CHART_WIDTH, height: CHART_HEIGHT });
   const chart = new Chart(canvas, {
     ...config,
     options: { ...config.options, responsive: false, animation: false, devicePixelRatio: SCALE },
@@ -25,7 +26,7 @@ export function chartImage(Chart, config, document) {
 }
 
 function pictureNodes(xml, window, id, caption) {
-  const cx = 16 * EMU, cy = Math.round(cx * HEIGHT / WIDTH);
+  const cx = 16 * EMU, cy = Math.round(cx * CHART_HEIGHT / CHART_WIDTH);
   const drawing = "http://schemas.openxmlformats.org/drawingml/2006/";
   const parsed = new window.DOMParser().parseFromString(
     `<w:body xmlns:w="${word}" xmlns:r="${relationships}" xmlns:wp="${drawing}wordprocessingDrawing" xmlns:a="${drawing}main" xmlns:pic="${drawing}picture">`

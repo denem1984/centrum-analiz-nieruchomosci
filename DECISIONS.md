@@ -603,3 +603,7 @@ Wykres „Rozkład stawek transakcyjnych” w raporcie zbiorczym ma około 8 prz
 ## D113 — Średnie wg ulic lub obrębów w raporcie zbiorczym
 
 Raport zbiorczy ma pod wykresem stawek tabelę średnich wg ulic albo obrębów, tę samą co na ekranie RCN. Mieści do 10 pozycji z największą liczbą transakcji i podaje ich liczbę, średnią cenę za m² oraz różnicę od średniej wszystkich transakcji. Tabeli nie ma, gdy nie widać jej na ekranie RCN. Pełna lista jest w pliku XLSX.
+
+## D114 — Wykres cen w czasie w raporcie zbiorczym
+
+Raport zbiorczy ma pod tabelą średnich ten sam wykres cen w czasie co raport Word, z takim samym podpisem i zdaniem o zmianie mediany. Wykres obejmuje wszystkie transakcje ze statystyk, bez linii ulicy wybranej na ekranie. Obraz powstaje dopiero przy pobieraniu PDF. Bez okresu z co najmniej 3 transakcjami wykresu nie ma.

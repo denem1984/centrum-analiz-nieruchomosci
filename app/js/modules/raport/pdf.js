@@ -1,6 +1,7 @@
 import { locationLine } from "../../location/shared.js";
 import { loadPdfResources, writeParcelPdf } from "../dzialki/report-pdf.js";
 import { reportComparisonRows, reportNumber } from "../../location/combined-report.js";
+import { CHART_HEIGHT, CHART_WIDTH } from "../rcn/price-chart.js";
 import { loadTransactionBasemap, transactionMapLayout } from "./transaction-map.js";
 
 const ink = "#173641";
@@ -166,6 +167,18 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     table(rows, headings, 74);
   }
 
+  function priceTrendChart({ title, text: summary, image }) {
+    const height = width * CHART_HEIGHT / CHART_WIDTH;
+    y += 3;
+    ensureSpace(height + 9 + lines(summary, 9.5, width).length * lineHeight);
+    body(title, 11, accent);
+    y += 1;
+    doc.addImage(image(), "PNG", x, y, width, height);
+    y += height + 2;
+    if (summary) body(summary);
+    y += 3;
+  }
+
   function priceComparison(comparison) {
     const entries = reportComparisonRows(comparison);
     ensureSpace(44);
@@ -249,6 +262,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       chart(section.chart);
     }
     if (section.averages) averagesTable(section.averages);
+    if (section.priceTrend) priceTrendChart(section.priceTrend);
     if (section.comparison) priceComparison(section.comparison);
     if (section.map) transactionMap(section.map);
     if (section.offers?.length) table(section.offers.map(row => [
