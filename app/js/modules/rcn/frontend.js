@@ -419,7 +419,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let sortState = { key: null, dir: 1 };
   let streetSort = { key: "count", dir: -1 };
   let selectedKeys = new Set();
-  let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false, onlyStreet = null, mapHits = [], pointLayers = [], chartRecords = [], chartStreet = null;
+  let tableRecords = [], tableStart = 0, allRows = [], tableView = null, similarKeys = new Set(), onlyStreet = null, mapHits = [], pointLayers = [], chartRecords = [], chartStreet = null;
   const manualFloors = new Map();
   let floorRows = [];
   let chosenAreaMode = null;
@@ -1391,6 +1391,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     lastRecords = onlyPrices ? lastAnalysis.rows : lastAnalysis.records;
     const stats = onlyPrices ? transactionPriceStats(lastRecords) : calcClientStats(lastRecords, lastAnalysis.active);
     stats.similar = onlyPrices ? null : similarValue(lastRecords);
+    similarKeys = new Set(stats.similar?.rows.map(recordKey));
     loadFloors(rowsToFill(builtUnit(), candidates));
     renderBuiltUnit();
     renderUnitCounts();
@@ -1731,7 +1732,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   // Wybór ulicy zawęża tabelę transakcji, przybliża mapę i dodaje linię z kropkami na wykresie cen; statystyki i raporty się nie zmieniają.
   function showStreet(street) {
     onlyStreet = street;
-    onlySkipped = false;
+    tableView = null;
     renderRows(allRows);
     $("resultsTable").closest(".table-wrap").scrollTop = 0;
   }
@@ -1758,18 +1759,26 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
   }
 
+  // Przyciski nad tabelą zostawiają w niej tylko domy użyte do wyliczenia wartości albo pominięte transakcje.
+  const TABLE_VIEWS = [["similar", "similarHousesBtn", "Podobne domy"], ["skipped", "skippedBtn", "Pominięte"]];
+
   function renderRows(records, keepPage = false) {
     refreshOffersReport();
     renderTableHeader();
     allRows = records;
-    const skipped = records.filter(row => excludedTransactionKeys.has(skipKey(row)));
-    onlySkipped &&= skipped.length > 0;
-    $("skippedBtn").hidden = !skipped.length;
-    $("skippedBtn").textContent = onlySkipped ? "Pokaż wszystkie" : "Pominięte: " + fmtNum(skipped.length, 0);
+    const views = {
+      similar: records.filter(row => similarKeys.has(recordKey(row))),
+      skipped: records.filter(row => excludedTransactionKeys.has(skipKey(row))),
+    };
+    if (!views[tableView]?.length) tableView = null;
+    for (const [view, id, label] of TABLE_VIEWS) {
+      $(id).hidden = !views[view].length;
+      $(id).textContent = tableView === view ? "Pokaż wszystkie" : label + ": " + fmtNum(views[view].length, 0);
+    }
     const ofStreet = records.filter(row => streetOf(row) === onlyStreet);
     if (!ofStreet.length) onlyStreet = null;
     markStreet();
-    tableRecords = sortRecords(onlySkipped ? skipped : onlyStreet === null ? records : ofStreet);
+    tableRecords = sortRecords(tableView ? views[tableView] : onlyStreet === null ? records : ofStreet);
     setupTableSorting(records);
     showTablePage(keepPage ? tableStart : 0);
   }
@@ -1958,7 +1967,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     selectedKeys = new Set(records.map(recordKey));
     const findIndex = () => tableRecords.findIndex(record => selectedKeys.has(recordKey(record)));
     let index = findIndex();
-    if (index < 0 && (onlySkipped || onlyStreet !== null)) {
+    if (index < 0 && (tableView || onlyStreet !== null)) {
       // Punkt wskazany na mapie jest poza zawężoną listą, więc wracamy do pełnej listy.
       showStreet(null);
       index = findIndex();
@@ -2879,13 +2888,16 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("resultsTable").closest(".table-wrap").scrollTop = 0;
     });
   }
-  $("skippedBtn").addEventListener("click", () => {
-    const hadStreet = onlyStreet !== null;
-    onlySkipped = !onlySkipped;
-    onlyStreet = null;
-    renderRows(allRows);
-    if (hadStreet) fitMap();
-  });
+  for (const [view, id] of TABLE_VIEWS) {
+    $(id).addEventListener("click", () => {
+      const hadStreet = onlyStreet !== null;
+      tableView = tableView === view ? null : view;
+      onlyStreet = null;
+      renderRows(allRows);
+      $("resultsTable").closest(".table-wrap").scrollTop = 0;
+      if (hadStreet) fitMap();
+    });
+  }
   $("streetBtn").addEventListener("click", () => pickStreet(null));
   $("includeTentative").addEventListener("change", () => {
     tentativeRatesByMode[activeModuleFromInputs()] = $("includeTentative").checked;

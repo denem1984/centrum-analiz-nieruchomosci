@@ -11,6 +11,7 @@ test("wartość wynika z domów tej samej grupy kondygnacji i zbliżonej powierz
   const other = [house(9000, 150, 1), house(9100, 150, 1), house(3000, 400, 2), house(null, 150, 2), house(7000, 150, null)];
   const result = similarHouseValue([...other, ...two], { area: 160, floors: 2 });
   assert.deepEqual([result.count, result.rate, result.value], [5, 5400, 864_000]);
+  assert.deepEqual(result.rows, two);
   assert.deepEqual([result.low, result.high].map(Math.round), [832_000, 896_000]);
   assert.equal(similarHouseValue([...other, ...two], { area: 100, floors: 1 }), null);
   assert.equal(similarHouseValue(two, { area: null, floors: 2 }), null);
@@ -22,6 +23,7 @@ test("przy znanym położeniu liczy się 15 najbliższych domów", () => {
   const rows = Array.from({ length: 30 }, (_, i) => house(i < 15 ? 5000 : 9000, 150, 2, i));
   const near = similarHouseValue(rows, { area: 150, floors: 2, distanceOf: row => row.far });
   assert.deepEqual([near.count, near.rate], [15, 5000]);
+  assert.deepEqual(near.rows, rows.slice(0, 15));
   assert.equal(similarHouseValue(rows, { area: 150, floors: 2, distanceOf: () => null }), null);
   assert.equal(similarHouseValue(rows, { area: 150, floors: 2 }).count, 30);
 });
