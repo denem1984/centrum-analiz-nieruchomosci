@@ -2,6 +2,7 @@ import { interiorPoint } from "../dzialki/egib.js";
 import { planningCommune } from "../dzialki/mpzp-local-sources.js";
 import { isCancelled, polishToday, ruAct } from "../dzialki/pog-acts.js";
 import { loadRuPlanInfo } from "../dzialki/planning-services.js";
+import { parcelPolygons } from "./plot-size.js";
 
 // Strefa obowiązującego planu ogólnego dla działek, przy których rejestr cen nie podaje przeznaczenia.
 const ZONES = Object.freeze({
@@ -35,10 +36,9 @@ export function inPlanGroup(row, group) {
 }
 
 // Punkt wewnątrz każdej działki z aktu. Bez obrysów wszystkich działek nie ustalamy strefy całej transakcji.
-export function parcelPoints({ geometry, parcel_count: count, lat, lon }) {
-  const amount = Number(count) || 1;
-  const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.type === "MultiPolygon" ? geometry.coordinates : [];
-  if (polygons.length < amount) return amount === 1 && lat != null && lon != null ? [{ lat: Number(lat), lng: Number(lon) }] : [];
+export function parcelPoints(row) {
+  const { parcel_count: count, lat, lon } = row, polygons = parcelPolygons(row);
+  if (!polygons.length) return (Number(count) || 1) === 1 && lat != null && lon != null ? [{ lat: Number(lat), lng: Number(lon) }] : [];
   const points = polygons.map(coordinates => interiorPoint({ type: "Polygon", coordinates }));
   return points.every(Boolean) ? points.map(([lng, lat]) => ({ lat, lng })) : [];
 }

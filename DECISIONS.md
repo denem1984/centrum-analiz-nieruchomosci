@@ -767,3 +767,11 @@ Przy transakcjach gruntów niezabudowanych, dla których rejestr cen nie podaje 
 Strefę odczytujemy w jednym punkcie wewnątrz każdej działki z aktu. Bez obrysów wszystkich działek strefy nie ma. Plan przed datą wejścia w życie albo z nieważną uchwałą nie daje strefy. Plan ogólny obejmuje całą gminę, więc po trzech pustych odpowiedziach nie pytamy o jej kolejne działki.
 
 Filtr „Wpis w rejestrze lub strefa planu ogólnego” działa na pobranych transakcjach, bez nowego wyszukiwania. Wybrane przeznaczenie jest opisane w raporcie zbiorczym, Wordzie i XLSX. Pomiar w 24 gminach (23.12.2026): użyteczny wpis miało 52% z 2960 transakcji, a strefę podało 10 gmin. Plany miejscowe dały przeznaczenie dla 15 ze 115 działek bez wpisu, dlatego ich tu nie używamy.
+
+## D145 — Szerokość i długość działek w transakcjach
+
+Przy gruntach niezabudowanych Centrum podaje przybliżone wymiary działki z obrysu, który przychodzi razem z transakcją. Są to boki najmniejszego prostokąta opisanego na działce. Nie ma dodatkowych zapytań. Wymiary są w tabeli (sortowanie według szerokości), w okienku na mapie i w XLSX, gdzie szerokość i długość mają też osobne kolumny liczbowe.
+
+Działka wypełniająca mniej niż 70% prostokąta jest oznaczona jako nieregularna. Kilka działek z jednego aktu, które razem wypełniają co najmniej 70% wspólnego prostokąta, dostaje jeden wymiar z dopiskiem „razem”. W innym akcie podajemy wymiary trzech największych działek. W obu przypadkach nieregularnych kolumny liczbowe zostają puste. Bez obrysów wszystkich działek z aktu wymiarów nie ma.
+
+Pomiar w 5 gminach (23.12.2026): połowa z 383 pojedynczych działek wypełnia prostokąt w co najmniej 90–99%, zależnie od gminy, a poniżej 70% jest 45. Powierzchnia obrysu bywa mniejsza od powierzchni transakcji, bo ta obejmuje także udział we wspólnej działce, zwykle w drodze.
