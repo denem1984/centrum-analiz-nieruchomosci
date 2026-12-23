@@ -69,6 +69,8 @@ export function qualificationNotices({ active }) {
   return active.notice ? [active.notice] : [];
 }
 
+const tenths = value => value == null ? null : Math.round(value * 10) / 10;
+
 export function rcnTransactionRows(analysis, activeOnly = false) {
   const active = new Set(analysis.records);
   const rows = activeOnly ? analysis.records : analysis.rows;
@@ -80,6 +82,7 @@ export function rcnTransactionRows(analysis, activeOnly = false) {
     row.building_count ?? null, row.parcel_count ?? null,
     row.lat, row.lon, row.similarity_score ?? null, row.right ?? "", row.building_area ?? null,
     row.building_footprint_area ?? null, row.building_floors ?? null, planLabel(row.plan_use), zoneLabel(row.plan_zone),
+    row.plot?.text ?? "", tenths(row.plot?.width), tenths(row.plot?.length),
     ...(analysis.update ? [!active.has(row) ? null : wholePrices(analysis) ? row.rate_price : row.original_rate] : []),
   ]);
 }
@@ -93,6 +96,7 @@ export const RCN_TRANSACTION_HEADERS = [
   "Rynek", "Funkcja", "Kondygnacja", "Nr lokalu", "ID obiektu", "ID transakcji", "Źródło ceny",
   "Budynki", "Działki", "Szerokość geogr.", "Długość geogr.", "Podobieństwo", "Prawo", "Pow. użytk. budynków",
   "Pow. zabudowy", "Kondygnacje nadziemne", "Przeznaczenie w planie", "Strefa planu ogólnego",
+  "Wymiary działki", "Szerokość działki (m)", "Długość działki (m)",
 ];
 
 // Powierzchnia działek z aktu jest tylko informacją o domu, nie wchodzi do żadnego przeliczenia.

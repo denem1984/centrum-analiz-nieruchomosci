@@ -5,6 +5,7 @@ import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, hasOtherBu
 import { createSearchApi } from "../dzialki/search.js";
 import { createFloorsQueue, premisesBuilding, subjectHouse, transactionHouse, waitForFloors } from "./building-floors.js";
 import { createPlanZones, inPlanGroup, needsPlanZone, PLAN_GROUPS, planGroupOf, zoneLabel } from "./plan-zone.js";
+import { plotSize } from "./plot-size.js";
 import { similarHouseValue } from "./house-value.js";
 import { homeCandidates, PREMISES_HOME, premisesQuery } from "./premises-homes.js";
 import { comparePairs, MAX_PAIRS, pairAmount, pairCorrection, PAIR_FEATURES, PAIR_RATINGS, pairReport, pairSummary } from "./pairs.js";
@@ -442,8 +443,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   const zonesQueue = createFloorsQueue({ keyOf: transactionKey, signal, load: createPlanZones({ signal }), onProgress: renderZoneStatus, onDone: showFoundZones });
   const isUnbuiltLandModule = () => $("layer")?.value === "dzialki" && !isBuiltLandModule();
   const awaitsZone = row => zoneRows.length > 0 && needsPlanZone(row) && !zonesQueue.known(transactionKey(row));
-  const withPlanZones = rows => !isUnbuiltLandModule() ? rows
-    : rows.map(row => needsPlanZone(row) ? { ...row, plan_zone: zonesQueue.found.get(transactionKey(row)) ?? "" } : row);
+  const withPlotFacts = rows => !isUnbuiltLandModule() ? rows : rows.map(row => ({ ...row, plot: plotSize(row),
+    ...(needsPlanZone(row) ? { plan_zone: zonesQueue.found.get(transactionKey(row)) ?? "" } : {}) }));
 
   function zonesProgress() {
     const done = zoneRows.filter(row => zonesQueue.known(transactionKey(row))).length;
@@ -1386,7 +1387,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     // Próg skrajnych cen liczy się dla wybranego okresu, więc zawężenie dat daje to samo, co nowe wyszukiwanie.
     const dated = applyDateFilter(withBuiltUnit(analysedRecords(unit), unit));
     const trimmed = new URLSearchParams(resultQuery).get("exclude_outliers") === "true" ? withoutOutliers(dated) : dated;
-    return reviewRcnRows(withPlanZones(applyPolygonFilter(applyRadiusFilter(trimmed))), activeModuleFromInputs());
+    return reviewRcnRows(withPlotFacts(applyPolygonFilter(applyRadiusFilter(trimmed))), activeModuleFromInputs());
   }
 
   function similarRecords(records, unit) {
@@ -1797,6 +1798,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     { key: "area", type: "number", label: "Pow. gruntu m²" },
     { key: "price_m2", type: "number", label: "Cena/m² gruntu" },
     { key: "parcel_count", type: "number", label: "Działki" },
+    { key: "plot", type: "number", label: "Wymiary działki" },
     { key: "plan_use", type: "text", label: "Przeznaczenie w planie" },
     { key: "rate_note", type: "text", label: "Uwagi" },
     { key: "address", type: "text", label: "Adres / ID działki" },
@@ -1892,6 +1894,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (key === "rate_price" || key === "original_rate") return fmtMoney(unitPriceValue(r) == null ? null : r[key]);
     if (key === "building_count" || key === "parcel_count") return escapeHtml(r[key] ?? "—");
     if (key === "building_types") return escapeHtml(buildingTypes(r) || "—");
+    if (key === "plot") return escapeHtml(r.plot?.text ?? "—");
     if (key === "plan_use") return escapeHtml(planText(r) || (awaitsZone(r) ? "…" : "—"));
     if (key === "price") return fmtMoney(r[key]);
     if (key === "subject_distance") {
@@ -1917,6 +1920,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         if (col.key === "price_m2" || col.key === "building_price_m2") return unitPriceValue(row);
         if (col.key === "address") return addressOf(row) || null;
         if (col.key === "plan_use") return planText(row) || null;
+        if (col.key === "plot") return row.plot?.width ?? null;
         if (col.key === "subject_distance") return distanceOf(row);
         return col.type === "number" ? asFiniteNumber(row[col.key]) : row[col.key] || null;
       };
@@ -2130,6 +2134,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       ["Kondygnacja", r.floor],
       [land ? "Pow. gruntu" : "Pow. użytkowa", asFiniteNumber(r.area) == null ? "" : fmtNum(r.area) + " m²"],
       ["Działki", land && r.parcel_count > 1 ? r.parcel_count : ""],
+      [r.parcel_count > 1 ? "Wymiary działek" : "Wymiary działki", r.plot?.text],
       ["Przeznaczenie", planLabel(r.plan_use)],
       ["Strefa planu ogólnego", zoneLabel(r.plan_zone)],
       ["Cena", fmtMoney(r.price)],
