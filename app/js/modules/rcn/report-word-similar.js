@@ -10,22 +10,27 @@ const number = (value, digits) => value.toLocaleString("pl-PL",
 export function similarCells(ranked, position, date) {
   const row = ranked[position - 1];
   if (!row || date !== (row.date || "—")) throw new Error("Nie udało się dopasować podobieństwa do transakcji.");
-  return { score: number(row.similarity_score, 1) + "%", area: number(row.rate_area, 0) };
+  return { score: number(row.similarity_score, 1) + "%", area: number(row.rate_area, 0), exactArea: number(row.rate_area, 2) };
 }
 
-export function placeSimilarity(body, ranked) {
+// Tabela najbardziej zbliżonych pokazuje powierzchnię, którą porównano, a załącznik zawsze tę, przez którą podzielono cenę.
+export function similarColumns(names, byUnit) {
+  const attachment = !names.includes("Budynki"), area = names.indexOf("Pow. gruntu m²");
+  return names[0] !== "Lp." || area < 0 ? null
+    : { score: names.indexOf("Podob."), area: attachment || byUnit ? area : -1, exact: attachment };
+}
+
+export function placeSimilarity(body, ranked, byUnit = true) {
   for (const table of children(body, "tbl")) {
     const [header, ...rows] = children(table, "tr").map(row => children(row, "tc"));
-    const names = header?.map(textOf) ?? [];
-    const score = names.indexOf("Podob.");
-    if (names[0] !== "Lp." || score < 0) continue;
-    // Tabela najbardziej zbliżonych pokazuje powierzchnię, którą porównano. Powierzchnia gruntu jest w załączniku.
-    const area = names.includes("Budynki") ? names.indexOf("Pow. gruntu m²") : -1;
+    const columns = similarColumns(header?.map(textOf) ?? [], byUnit);
+    if (!columns) continue;
+    const { score, area, exact } = columns;
     if (area >= 0) write(header[area], "Pow. porówn. m²");
     for (const cells of rows) {
       const values = similarCells(ranked, Number(textOf(cells[0])), textOf(cells[1]));
-      write(cells[score], values.score);
-      if (area >= 0) write(cells[area], values.area);
+      if (score >= 0) write(cells[score], values.score);
+      if (area >= 0) write(cells[area], exact ? values.exactArea : values.area);
     }
   }
 }

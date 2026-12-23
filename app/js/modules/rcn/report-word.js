@@ -168,7 +168,7 @@ export async function prepareRcnWord(base, offers, rcn, cfb, window, records, { 
     placePriceChart(body, details.chart, cfb, archive, window);
     updateReportText(body, { ...details, location, nearby: subject?.nearby });
     if (details.kind === "built" && details.unit !== "none") placeUnitGroups(body, records);
-    if (details.ranked) placeSimilarity(body, details.ranked);
+    if (details.ranked) placeSimilarity(body, details.ranked, details.byUnit);
     if (details.comparison) placeSubjectComparison(body, details.comparison);
   }
   const marked = details && subject && await markSubjectOnMap(body, records, rcn.polygon, subject.point, cfb, archive, window).catch(() => false);
