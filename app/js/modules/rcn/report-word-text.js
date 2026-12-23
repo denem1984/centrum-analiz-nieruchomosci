@@ -1,4 +1,5 @@
 import { updateMethod, updateText } from "./price-update.js";
+import { gapSentence } from "./offers-gap.js";
 import { trendParagraph } from "./report-word-chart.js";
 
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -144,7 +145,8 @@ function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, simil
 }
 
 export function reportTextEditor(details) {
-  const list = rules(details);
+  const list = rules(details), { offers } = details;
+  if (offers) list.push([/^Analizę nieruchomości .*$/s, all => all + gapSentence(offers)]);
   return text => list.reduce((value, [from, to]) => value.replace(from, to), text);
 }
 

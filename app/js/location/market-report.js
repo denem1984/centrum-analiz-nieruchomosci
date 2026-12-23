@@ -113,7 +113,7 @@ export function subscribeOffersReport(listener) {
   return () => listeners.delete(listener);
 }
 
-function offerType(params) {
+export function offerType(params) {
   if (params.layer === "lokale" && params.function === "mieszkalna") return "mieszkanie";
   if (params.layer === "dzialki" && params.land_record_mode === "unbuilt_land") return "działka";
   if (params.layer === "dzialki" && params.land_record_mode === "built_land"
