@@ -160,7 +160,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     }
   }
 
-  function averagesTable({ title, headings, rows }) {
+  function titledTable({ title, headings, rows }) {
     y += 3;
     ensureSpace(13 + rows.length * (lineHeight + 2.6));
     body(title, 11, accent);
@@ -277,10 +277,11 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       y += 3;
       chart(section.chart);
     }
-    if (section.averages) averagesTable(section.averages);
+    if (section.averages) titledTable(section.averages);
     if (section.priceTrend) priceTrendChart(section.priceTrend);
     if (section.comparison) priceComparison(section.comparison);
     if (section.map) transactionMap(section.map);
+    if (section.nearest) titledTable(section.nearest);
     if (section.offers?.length) table(section.offers.map(row => [
       [row.location, row.source].filter(Boolean).join(" · ") || "Oferta",
       [reportNumber(row.area, " m²"), reportNumber(row.price, " zł"), reportNumber(row.priceM2, " zł/m²")].join(" · "),

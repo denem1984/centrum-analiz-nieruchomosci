@@ -635,3 +635,7 @@ Tabela pod mapą w raporcie zbiorczym podaje średnią cenę za m² z transakcji
 ## D121 — Analizowana nieruchomość na mapie w raporcie zbiorczym
 
 Czerwony kwadrat pokazuje na mapie transakcji działkę lub adres wybrany w Starcie, a opis pod mapą podaje, co oznacza. Przy samej ulicy opis mówi o punkcie orientacyjnym ulicy. Przy wyborze samego obszaru znaku nie ma. Mapa obejmuje też tę nieruchomość, a numery transakcji nie zachodzą na jej znak.
+
+## D122 — Najbliższe transakcje w raporcie zbiorczym
+
+Pod mapą jest tabela do 10 transakcji leżących najbliżej adresu lub działki ze Startu: adres, odległość w linii prostej, data, powierzchnia i cena za m². Korzysta z tych samych transakcji co statystyki, a powierzchnia to ta, przez którą podzielono cenę. Przy domach bez jednostki porównawczej tabela podaje powierzchnię gruntu i całą cenę. Przy równej odległości pierwsza jest nowsza transakcja. Dla samej ulicy lub obszaru tabeli nie ma.

@@ -1,8 +1,9 @@
-import { qualificationNotices } from "../modules/rcn/rates.js";
-import { joinAddresses } from "../modules/rcn/records.js";
+import { qualificationNotices, reportArea } from "../modules/rcn/rates.js";
+import { asFiniteNumber, haversine, joinAddresses } from "../modules/rcn/records.js";
 import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
 import { rateBands } from "./market-report.js";
+import { sharedSubject } from "./shared.js";
 
 export const REPORT_MODULES = Object.freeze([
   { id: "verification", route: "start", label: "Weryfikacja nieruchomości" },
@@ -20,6 +21,7 @@ export const REPORT_STATES = Object.freeze({
 });
 
 const AVERAGES_LIMIT = 10;
+const NEAREST_LIMIT = 10;
 const modulesById = new Set(REPORT_MODULES.map(({ id }) => id));
 const number = new Intl.NumberFormat("pl", { maximumFractionDigits: 2 });
 export const reportNumber = (value, unit = "") => Number.isFinite(value) ? number.format(value) + unit : "brak danych";
@@ -28,7 +30,7 @@ function locationKey(location) {
   return location?.version === "2" ? encodeContext(location).encoded : null;
 }
 
-function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, averages, priceTrend, comparison, map, offers, appendix, pending }) {
+function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, averages, priceTrend, comparison, map, nearest, offers, appendix, pending }) {
   return {
     state, source, rows: [...rows], facts: facts.map(pair => [...pair]), notices: [...notices],
     ...(chart && { chart: { ...chart, rows: chart.rows.map(row => ({ ...row })) } }),
@@ -36,6 +38,7 @@ function copyReportSection({ state, source, rows = [], facts = [], notices = [],
     ...(priceTrend && { priceTrend: { ...priceTrend } }),
     ...(comparison && { comparison: { ...comparison } }),
     ...(map && { map: structuredClone(map) }),
+    ...(nearest && { nearest: structuredClone(nearest) }),
     ...(offers && { offers: offers.map(row => ({ ...row })) }),
     ...(appendix && { appendix: structuredClone(appendix) }),
     ...(pending && { pending }),
@@ -148,19 +151,47 @@ function averagesTable({ title, column, entries }) {
   };
 }
 
+function recordPoint({ lat, lon }) {
+  const y = Number(lat), x = Number(lon);
+  return y >= 48.8 && y <= 55.1 && x >= 13.8 && x <= 24.3 ? [y, x] : null;
+}
+
+const distanceText = meters => meters < 1000 ? reportNumber(Math.round(meters), " m") : reportNumber(Math.round(meters / 100) / 10, " km");
+const wholeAmount = (value, unit) => reportNumber(value >= 1000 ? Math.round(value) : value, unit);
+
+// Punkt samej ulicy nie wskazuje nieruchomości, więc odległości od niego nie podajemy.
+function nearestTable(location, records, describe, built) {
+  const subject = location.point?.role !== "street" && sharedSubject(location);
+  if (!subject) return null;
+  const priced = records.some(({ comparable_rate: rate }) => rate > 0);
+  const value = row => asFiniteNumber(priced ? row.comparable_rate : row.price);
+  const nearest = records.flatMap(row => {
+    const point = recordPoint(row);
+    return point && row.rate_class !== "excluded" && value(row) > 0 ? [{ row, distance: haversine(...subject.point, ...point) }] : [];
+  }).sort((a, b) => Math.round(a.distance) - Math.round(b.distance) || String(b.row.date ?? "").localeCompare(String(a.row.date ?? "")))
+    .slice(0, NEAREST_LIMIT);
+  return nearest.length ? {
+    title: "Najbliższe transakcje",
+    headings: ["Adres", "Odległość", "Data", built && !priced ? "Pow. gruntu" : "Powierzchnia", priced ? "Cena/m²" : "Cena"],
+    rows: nearest.map(({ row, distance }) => [joinAddresses([String(describe(row) || "brak adresu").trim()]), distanceText(distance),
+      row.date || "brak daty", wholeAmount(asFiniteNumber(priced ? row.rate_area ?? row.area : reportArea(row, built)), " m²"),
+      wholeAmount(value(row), priced ? " zł/m²" : " zł")]),
+  } : null;
+}
+
 function transactionMap(records, describe) {
   const points = new Map();
   for (const record of records) {
-    const { lat, lon } = record;
-    const y = Number(lat), x = Number(lon);
-    if (!(y >= 48.8 && y <= 55.1 && x >= 13.8 && x <= 24.3)) continue;
+    const point = recordPoint(record);
+    if (!point) continue;
+    const [y, x] = point;
     const key = y.toFixed(5) + "/" + x.toFixed(5);
     const label = String(describe(record) || "").trim();
     if (!points.has(key)) points.set(key, { lat: y, lon: x, labels: new Set(), rates: [], count: 0 });
-    const point = points.get(key);
-    point.count += 1;
-    if (label) point.labels.add(label);
-    if (record.comparable_rate > 0) point.rates.push(record.comparable_rate);
+    const group = points.get(key);
+    group.count += 1;
+    if (label) group.labels.add(label);
+    if (record.comparable_rate > 0) group.rates.push(record.comparable_rate);
   }
   return [...points.values()].map(({ labels, rates, ...point }) => ({ ...point, address: joinAddresses(labels),
     average: rates.length ? rates.reduce((sum, rate) => sum + rate, 0) / rates.length : null }));
@@ -212,6 +243,7 @@ export function transactionReport(location, params, stats, {
     chart: bandChart("Rozkład stawek transakcyjnych", rateBands(records.map(row => row.comparable_rate))),
     averages: averages?.entries.length ? averagesTable(averages) : null, priceTrend, pending,
     map: points.length ? { points, demo: Boolean(demo) } : null,
+    nearest: nearestTable(location, records, describe, built),
   };
 }
 
