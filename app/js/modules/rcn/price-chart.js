@@ -3,6 +3,8 @@ import { marketKind, rateExtrema } from "./records.js";
 
 // Wykres cen w czasie: linie cen u góry, liczba transakcji w osobnym pasku pod nimi.
 const BLUE = "#1557ff", ORANGE = "#f58220", PICKED = "#c2185b", COUNT = "#b8c4d6";
+// Rozmiar obrazu wykresu w raportach Word i PDF.
+export const CHART_WIDTH = 640, CHART_HEIGHT = 280;
 const UNITS = {
   month: { size: 1, label: (year, part) => year + "-" + String(part + 1).padStart(2, "0") },
   quarter: { size: 3, label: (year, part) => ["I", "II", "III", "IV"][part] + " kw. " + year },
@@ -116,10 +118,12 @@ function dotsPlugin(dots, index) {
   };
 }
 
+export const hasPrices = ({ lines }) => lines.some(({ values }) => values.some(value => value != null));
+
 export function priceChartConfig(series, { money, number, unit, average = true }) {
   const { labels, counts, partial, dots } = series;
   const lines = average ? series.lines : series.lines.filter(({ label }) => label !== "Średnia");
-  const empty = !lines.some(({ values }) => values.some(value => value != null));
+  const empty = !hasPrices(series);
   // Linia wybranych transakcji jest zawsze ostatnia.
   const own = dots.length ? lines.at(-1) : null;
   const extent = dots.length ? rateExtrema(dots.map(dot => dot.value)) : null;

@@ -27,11 +27,12 @@ function locationKey(location) {
   return location?.version === "2" ? encodeContext(location).encoded : null;
 }
 
-function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, averages, comparison, map, offers, appendix }) {
+function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, averages, priceTrend, comparison, map, offers, appendix }) {
   return {
     state, source, rows: [...rows], facts: facts.map(pair => [...pair]), notices: [...notices],
     ...(chart && { chart: { ...chart, rows: chart.rows.map(row => ({ ...row })) } }),
     ...(averages && { averages: structuredClone(averages) }),
+    ...(priceTrend && { priceTrend: { ...priceTrend } }),
     ...(comparison && { comparison: { ...comparison } }),
     ...(map && { map: structuredClone(map) }),
     ...(offers && { offers: offers.map(row => ({ ...row })) }),
@@ -155,7 +156,7 @@ function transactionMap(records, describe) {
 
 export function transactionReport(location, params, stats, {
   property, rateLabel, source, demo, fallback, limited, analysis, records = [], subjectRate, built = false, extraFacts = [],
-  describe = ({ address, local_id: parcel }) => address || parcel, averages,
+  describe = ({ address, local_id: parcel }) => address || parcel, averages, priceTrend,
 }) {
   if (!location) return null;
   const gmina = location.canonicalGmina ?? location.gmina;
@@ -197,7 +198,7 @@ export function transactionReport(location, params, stats, {
   return { state, source: demo ? "Transakcje przykładowe" : source, rows, facts, notices,
     comparison: rateComparison(mean, subjectRate),
     chart: bandChart("Rozkład stawek transakcyjnych", rateBands(records.map(row => row.comparable_rate))),
-    averages: averages?.entries.length ? averagesTable(averages) : null,
+    averages: averages?.entries.length ? averagesTable(averages) : null, priceTrend,
     map: points.length ? { points, demo: Boolean(demo) } : null,
   };
 }

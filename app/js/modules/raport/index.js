@@ -118,6 +118,7 @@ function mountCombinedReport(container, ctx) {
       add(card, "h4", "Wybrane ogłoszenia");
       renderTable(card, section.offers.map(row => [row.location || row.source || "Oferta", reportNumber(row.priceM2, " zł/m²")]));
     }
+    if (section.priceTrend) add(card, "p", "Wykres cen w czasie pojawi się w PDF.", "combined-detail");
     if (section.map) add(card, "p", "Mapa adresów transakcji pojawi się w PDF.", "combined-detail");
     if (section.appendix) add(card, "p", "Pełny raport Analizy działki znajdzie się na końcu PDF.", "combined-detail");
     link(card, section.route ?? section.id, section.route ? "Otwórz weryfikację w Starcie" : "Otwórz moduł " + section.label);
