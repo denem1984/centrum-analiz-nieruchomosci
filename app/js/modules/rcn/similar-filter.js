@@ -5,6 +5,9 @@ const positive = value => {
   return number > 0 ? number : null;
 };
 
+// Dopóki użytkownik sam nie wybierze sposobu, domy o znanej powierzchni porównawczej są zawężane tolerancją (domyślnie ±20%).
+export const areaFilterMode = (chosen, unitArea) => chosen ?? (unitArea > 0 ? "tolerance" : "all");
+
 // Po wybraniu jednostki porównawczej filtr dotyczy jej powierzchni, a nie działki.
 // Tolerancja potrzebuje tej samej powierzchni po obu stronach, więc bez danych własnej nieruchomości porównuje działki.
 export function filterByArea(rows, { mode, min, max, tolerance, subjectArea, unit, unitArea }) {
