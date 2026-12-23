@@ -265,7 +265,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function withBuiltUnit(records, unit) {
-    return unit ? applyBuiltUnit(records, unit, { floors: manualFloors, found: floorsQueue.found, defaultFloors: $("default_floors")?.value }) : records;
+    return unit ? applyBuiltUnit(records, unit, { floors: manualFloors, found: floorsQueue.found }) : records;
   }
 
   function renderBuiltUnit() {
@@ -275,13 +275,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     root.querySelector(".built-subject-title")?.classList.toggle("hidden", !built || unit === "none");
     const subject = builtSubject();
     $("premises_homes").closest("label")?.classList.toggle("hidden", unit !== "usable");
-    const fields = { default_floors: ["converted"], subject_building_area: ["usable"],
+    const fields = { subject_building_area: ["usable"],
       subject_footprint_area: ["footprint", "converted"], subject_floors: ["footprint", "converted"] };
     const names = { subject_building_area: "usable", subject_footprint_area: "footprint", subject_floors: "floors" };
     for (const [id, units] of Object.entries(fields)) {
       const input = $(id), visible = units.includes(unit);
       input.closest("label")?.classList.toggle("hidden", !visible);
-      if (id === "default_floors") continue;
       input.required = visible;
       input.classList.toggle("missing-value", visible && subject.missing.includes(names[id]));
     }
@@ -3105,7 +3104,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     el.addEventListener("input", refreshSubjectAreaFilter);
   });
 
-  ["w_area", "w_location", "subject_value", "built_unit", "premises_homes", "default_floors", "subject_building_area", "subject_footprint_area", "subject_floors"].forEach(id => {
+  ["w_area", "w_location", "subject_value", "built_unit", "premises_homes", "subject_building_area", "subject_footprint_area", "subject_floors"].forEach(id => {
     const el = $(id);
     if (!el) return;
     const recalc = () => {

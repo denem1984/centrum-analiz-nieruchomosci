@@ -681,3 +681,7 @@ Przycisk „Podobne domy” nad tabelą transakcji zostawia w niej tylko domy, z
 ## D131 — Podobne domy w raporcie PDF
 
 Gdy policzono „Wartość wg podobnych domów”, raport PDF zamiast „Najbliższych transakcji” pokazuje domy, z których ją policzono: adres, odległość, datę, powierzchnię porównawczą, cenę i cenę za m², a pod tabelą wyliczenie (mediana × powierzchnia porównawcza). Tabela ma najwyżej 15 wierszy; więcej pasujących domów może być tylko bez punktu nieruchomości i wtedy zostają te o najbliższej powierzchni. Pominięte transakcje do niej nie trafiają.
+
+## D132 — Bez przyjmowania kondygnacji
+
+Aplikacja nie przyjmuje liczby kondygnacji, której nie zna. Pochodzi ona wyłącznie z ewidencji, BDOT10k, Rejestru albo z ręcznego wpisu użytkownika, tak jak w operacie szacunkowym. Usunięto pole „Domyślne kondygnacje” oraz przyjmowanie jednej kondygnacji dla małych garaży i budynków gospodarczych. Transakcja bez danych nie wchodzi do statystyk, dopóki użytkownik nie wpisze kondygnacji w tabeli.

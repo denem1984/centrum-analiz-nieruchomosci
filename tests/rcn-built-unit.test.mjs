@@ -37,7 +37,7 @@ test("przelicznik bierze 100% zabudowy przy jednej kondygnacji, a wyżej mnoży 
   const empty = run("converted");
   assert.deepEqual(rates(empty), {});
   assert.equal(empty.rows[0].rate_reason, "floors_unknown");
-  const analysis = run("converted", { floors: new Map([["A", 2]]), defaultFloors: "1" });
+  const analysis = run("converted", { floors: new Map([["A", 2], ["B", 1]]) });
   assert.deepEqual(rates(analysis), { A: 5000, B: 6400 });
   const [word] = wordExportRecords(analysis, true);
   assert.equal(word.building_estimated_area, 160);
@@ -53,9 +53,8 @@ test("dom z garażem dzieli cenę przez powierzchnię samego domu", () => {
   assert.equal(apply("converted", { found }).comparable_rate, 5000);
   assert.equal(apply("converted", { found }).building_footprint_area, 100);
   assert.equal(apply("none", { found }).building_footprint_area, 125);
-  // Dopóki dom nie jest wydzielony, domyślna liczba kondygnacji nie obejmuje garażu.
-  assert.equal(apply("converted", { defaultFloors: "2" }).rate_reason, "floors_unknown");
-  assert.equal(apply("converted", { defaultFloors: "2", found: new Map([["G", { footprint: 100, floors: null }]]) }).comparable_rate, 5000);
+  assert.equal(apply("converted").rate_reason, "floors_unknown");
+  assert.equal(apply("converted", { found: new Map([["G", { footprint: 100, floors: null }]]) }).rate_reason, "floors_unknown");
 });
 
 test("transakcja bez zabudowy i położenia korzysta z danych ewidencji", () => {
@@ -77,7 +76,7 @@ test("liczba przy jednostce to liczba transakcji w statystykach", () => {
   assert.equal(count("usable"), run("usable").records.length);
   assert.deepEqual(["none", "usable", "footprint", "converted"].map(unit => count(unit)), [3, 1, 0, 0]);
   assert.equal(count("footprint", { floors: new Map([["A", 1], ["B", 2]]) }), 1);
-  assert.equal(count("converted", { defaultFloors: "2" }), 2);
+  assert.equal(count("converted", { floors: new Map([["A", 2], ["B", 2]]) }), 2);
   assert.equal(statisticsCount([{ rate_class: "unconfirmed", price: 0 }, { rate_class: "excluded", price: 5 }], "none"), 0);
 });
 

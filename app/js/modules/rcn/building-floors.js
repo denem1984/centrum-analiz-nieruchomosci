@@ -82,9 +82,6 @@ export function parseTopoFloors(html) {
   return count(html.replace(/<[^>]+>/g, " ").match(/(?:^|\s)liczbaKondygnacji\s+(\d+)/)?.[1]);
 }
 
-// Małe garaże i budynki gospodarcze nie mają własnego wpisu w BDOT10k.
-const isOutbuilding = ({ type, area }) => ["t", "i", "g", "s"].includes(type) && area < 100;
-
 const insideAny = (parcels, [x, y]) => parcels.some(parcel => parcelContainsPoint(parcel, { lng: x, lat: y }));
 const placedBuildings = buildings => buildings.map(building => ({ ...building, point: interiorPoint(building.geometry) }))
   .filter(({ point }) => point);
@@ -139,7 +136,7 @@ export async function transactionHouse(row, { fetchImpl = globalThis.fetch, sign
   if (!buildings?.length) return { ...place, footprint: null, floors: null };
   const area = buildings.reduce((sum, building) => sum + building.area, 0);
   const floors = await Promise.all(buildings.map(async building => building.floors
-    ?? (isOutbuilding(building) ? 1 : parseTopoFloors(await read(floorsUrl(building.point), options)))));
+    ?? parseTopoFloors(await read(floorsUrl(building.point), options))));
   return { ...place, footprint: Math.round(area * 100) / 100, floors: floors.some(value => !value) ? null
     : Math.round(buildings.reduce((sum, building, i) => sum + building.area * floors[i], 0) / area * 100) / 100 };
 }
