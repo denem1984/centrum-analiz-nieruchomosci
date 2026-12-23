@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comparePairs, pairReport, pairSheet, pairSummary, PAIR_FEATURES } from "../app/js/modules/rcn/pairs.js";
+import { comparePairs, pairReport, pairSheet, pairSummary, PAIR_FEATURES, plotFacts } from "../app/js/modules/rcn/pairs.js";
 
 const plain = text => text.replace(/[\u00a0\u202f]/g, " ");
 const item = (key, rate, more = {}) => ({ key, rate, row: { date: "2026-01-0" + key, address: "Alfa, ul. Długa " + key, comparable_rate: rate, ...more } });
@@ -60,4 +60,23 @@ test("raport i arkusz podają te same liczby", () => {
   assert.equal(sheet.headers.length, 10);
   assert.deepEqual(sheet.rows.find(([label]) => label === "Cena po poprawkach").filter(value => typeof value === "number"), [5200, 5600, 5600]);
   assert.deepEqual(sheet.rows.at(-1), ["Wartość", null, 273_350]);
+});
+
+test("dane działek trafiają do raportu i arkusza, a nie zmieniają wyniku", () => {
+  const rows = [item(1, 5000, { plot: { text: "22 × 48 m" }, plan_use: "las", plan_zone: "SO" }), item(2, 4400, { plan_zone: "SJ" }), item(3, 5600)];
+  const plain = comparePairs(input({ rows })), describe = ({ address }) => address;
+  const facts = plotFacts({ plot: { text: "16 × 29 m" }, plan_zone: "SW" }, rows.map(({ row }) => row)), result = { ...plain, facts };
+  const { plots, ...report } = pairReport(result, describe);
+  assert.deepEqual(plots.headings, ["Działka", "Wymiary działki", "Przeznaczenie i strefa"]);
+  assert.equal(plots.widths.length, 2);
+  assert.deepEqual(plots.rows, [["Analizowana", "16 × 29 m", "strefa: zabudowa wielorodzinna (SW)"], ["Transakcja 1", "22 × 48 m", "las · strefa: otwarta (SO)"],
+    ["Transakcja 2", "—", "strefa: zabudowa jednorodzinna (SJ)"], ["Transakcja 3", "—", "—"]]);
+  const { plots: none, ...before } = pairReport(plain, describe);
+  assert.equal(none, null);
+  assert.deepEqual(report, before);
+  assert.equal(pairReport({ ...plain, facts: plotFacts(undefined, rows.map(({ row }) => row)) }, describe).plots.rows.length, 3);
+  const sheet = pairSheet(result, describe), line = sheet.rows.find(([label]) => label === "Wymiary działki");
+  assert.equal(line.length, sheet.headers.length);
+  assert.deepEqual([line[3], line[4]], ["16 × 29 m", "22 × 48 m"]);
+  assert.equal(pairSheet(plain, describe).rows.length, sheet.rows.length - 2);
 });

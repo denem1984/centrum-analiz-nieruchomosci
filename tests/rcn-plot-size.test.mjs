@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { plotSize } from "../app/js/modules/rcn/plot-size.js";
+import { plotSize as measure } from "../app/js/modules/rcn/plot-size.js";
 import { rcnTransactionHeaders, rcnTransactionRows, selectRcnRates } from "../app/js/modules/rcn/rates.js";
 
 // Obrys w metrach obrócony o podany kąt i przeliczony na stopnie w okolicy 52° N.
@@ -13,6 +13,10 @@ const ring = (points, angle = 0) => [...points, points[0]].map(([x, y]) => {
 const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 const one = (points, angle) => ({ parcel_count: 1, geometry: { type: "Polygon", coordinates: [ring(points, angle)] } });
 const many = (count, ...parcels) => ({ parcel_count: count, geometry: { type: "MultiPolygon", coordinates: parcels.map(points => [ring(points, 0.4)]) } });
+const plotSize = row => {
+  const size = measure(row);
+  return size && { ...size, text: size.text.replaceAll("\u00a0", " ") };
+};
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.05, actual + " ≠ " + expected);
 
 test("wymiary działki nie zależą od jej obrotu ani kierunku obrysu", () => {
@@ -23,6 +27,10 @@ test("wymiary działki nie zależą od jej obrotu ani kierunku obrysu", () => {
     assert.equal(size.text, "22 × 48 m");
   }
   assert.equal(plotSize(one(box(0, 0, 4.5, 60), 0.7)).text, "4,5 × 60 m");
+});
+
+test("wymiar nie rozrywa się przy zawijaniu wiersza", () => {
+  assert.equal(measure(one(box(0, 0, 48, 22))).text, "22\u00a0×\u00a048\u00a0m");
 });
 
 test("działka nieregularna jest oznaczona i nie dostaje liczb do porównań", () => {

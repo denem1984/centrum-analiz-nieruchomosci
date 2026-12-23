@@ -779,3 +779,7 @@ Pomiar w 5 gminach (23.12.2026): połowa z 383 pojedynczych działek wypełnia p
 ## D146 — Wymiary i strefa działki analizowanej nad tabelą
 
 Gdy w Start wybrano działkę, nad tabelą transakcji gruntów niezabudowanych Centrum pokazuje jej wymiary i strefę planu ogólnego. Obrys pochodzi na żywo z ULDK, a wymiary i strefę liczy ten sam kod co przy transakcjach (D144, D145), więc wartości można porównywać wprost. Po błędzie usługi kolejna próba następuje po minucie, najwyżej pięć razy. Gdy Rejestr Urbanistyczny nie podaje strefy, widać same wymiary.
+
+## D147 — Wymiary i strefa w porównaniu parami
+
+W gruntach niezabudowanych porównanie parami podaje dla działki analizowanej i każdej wybranej transakcji wymiary oraz przeznaczenie z rejestru i strefę planu ogólnego. To informacja przy ustalaniu ocen, która nie zmienia wag, poprawek ani wartości. Strefę pobieramy tu także dla transakcji z wpisem w rejestrze, bo dla działki analizowanej znamy tylko strefę. Te same dane są w arkuszu XLSX, raporcie Word i raporcie zbiorczym PDF.

@@ -171,8 +171,9 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     if (summary) body(summary);
   }
 
-  function pairComparison({ title, prices, corrections, method, summary }) {
+  function pairComparison({ title, prices, plots, corrections, method, summary }) {
     titledTable({ title, ...prices });
+    if (plots) table(plots.rows, plots.headings, plots.widths);
     table(corrections.rows, corrections.headings, corrections.widths);
     body(summary);
     y += 1;
