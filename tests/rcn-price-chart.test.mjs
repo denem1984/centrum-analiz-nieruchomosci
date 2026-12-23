@@ -32,6 +32,7 @@ test("wybrana ulica ma własną linię liczoną tą samą miarą co pozostałe",
   assert.deepEqual(own(markets), [["Ulica: Testowa", "mediana", 5001, null]]);
   assert.deepEqual(own(many(12, 6, (m, i) => ({ street: i ? "Inna" : "Testowa" }))), [["Ulica: Testowa", "średnia", null, null]]);
   assert.deepEqual(own(many(12, 6)), []);
+  assert.equal(priceSeries(many(12, 6, street), { value, picked, average: false }).lines.at(-1).measure, "mediana");
   const series = priceSeries(markets, { value, picked }), { data, options } = priceChartConfig(series, texts);
   assert.equal(data.datasets.at(-1).label, "Liczba transakcji");
   assert.equal(options.plugins.tooltip.callbacks.label({ dataset: data.datasets[2], datasetIndex: 2, dataIndex: 0, raw: 5001 }), "Ulica: Testowa (mediana): 5001 zł · transakcje: 3");

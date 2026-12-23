@@ -1,4 +1,4 @@
-import { asFiniteNumber, codeLabel, haversine, marketKind, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey } from "./records.js";
+import { asFiniteNumber, codeLabel, haversine, marketKind, NO_STREET, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey, streetNames } from "./records.js";
 import { rcnSample, selectRcnRates, statisticsCount, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
@@ -1290,6 +1290,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function refreshFromBaseRecords({ keepView = false } = {}) {
+    streetOf = streetNames(baseRecords);
     const candidates = candidateRecords(builtUnit());
     let visibleRecords = reviewedRecords(builtUnit(), candidates);
     renderedQuery = parametersForDisplayedResults();
@@ -1571,7 +1572,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     th.replaceChildren(button);
   }
 
-  const streetOf = row => row.street || "brak ulicy";
+  let streetOf = streetNames([]);
+  const streetLabel = street => street === NO_STREET ? "Bez ulicy" : "Ulica: " + street;
 
   // Wybór ulicy zawęża tabelę transakcji, przybliża mapę i dodaje linię z kropkami na wykresie cen; statystyki i raporty się nie zmieniają.
   function showStreet(street) {
@@ -1588,7 +1590,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function markStreet() {
     $("streetBtn").hidden = onlyStreet === null;
-    $("streetBtn").textContent = "Ulica: " + onlyStreet + " ✕";
+    $("streetBtn").textContent = streetLabel(onlyStreet) + " ✕";
     for (const button of $("streetsTable").querySelectorAll("[data-street]")) {
       button.setAttribute("aria-pressed", String(button.dataset.street === onlyStreet));
     }
@@ -1736,9 +1738,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     return (percent > 0 ? "+" : percent < 0 ? "−" : "") + Math.abs(percent) + "%";
   }
 
-  // Tabela dotyczy lokali i pokazuje tylko ulice, dla których da się policzyć średnią.
+  // Tabela pokazuje tylko ulice, dla których da się policzyć średnią. Samo „brak ulicy” powtarzałoby statystyki.
   function renderStreets(streets) {
-    $("streetsPanel").classList.toggle("hidden", !streets.length || activeModuleFromInputs() !== "lokale");
+    $("streetsPanel").classList.toggle("hidden", streets.every(({ street }) => street === NO_STREET));
     const { key, dir } = streetSort;
     const sorted = [...streets].sort((a, b) => key === "street" ? dir * textOrder.compare(a.street, b.street)
       : Number(a[key] == null) - Number(b[key] == null) || dir * (a[key] - b[key]));
@@ -1960,8 +1962,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const range = new URLSearchParams(renderedQuery);
     const series = priceSeries(homes ?? counted, {
       value: onlyPrices ? record => asFiniteNumber(record.price) : unitPriceValue,
-      land, dateFrom: range.get("date_from") ?? "", dateTo: range.get("date_to") ?? "",
-      picked: street === null ? null : { label: "Ulica: " + street, test: record => streetOf(record) === street },
+      land, average: !onlyPrices, dateFrom: range.get("date_from") ?? "", dateTo: range.get("date_to") ?? "",
+      picked: street === null ? null : { label: streetLabel(street), test: record => streetOf(record) === street },
     });
     const unit = onlyPrices ? "zł" : "zł/m²";
     return { onlyPrices, built, land, homes: Boolean(homes), series, unit,

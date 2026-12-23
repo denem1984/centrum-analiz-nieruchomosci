@@ -72,6 +72,17 @@ export function marketKind(value) {
   return /pierwotny$/i.test(value ?? "") ? "pierwotny" : /wtorny$/i.test(value ?? "") ? "wtorny" : "other";
 }
 
+export const NO_STREET = "brak ulicy";
+
+// Ulica o nazwie powtarzającej się w kilku miejscowościach dostaje w nazwie miejscowość.
+export function streetNames(rows) {
+  const cities = new Map();
+  for (const { street, city } of rows) {
+    if (street && city) cities.set(street, (cities.get(street) ?? new Set()).add(city));
+  }
+  return ({ street, city }) => !street ? NO_STREET : city && cities.get(street)?.size > 1 ? street + ", " + city : street;
+}
+
 export function asFiniteNumber(value) {
   if (typeof value !== "number" && !(typeof value === "string" && value.trim())) return null;
   const number = Number(value);
