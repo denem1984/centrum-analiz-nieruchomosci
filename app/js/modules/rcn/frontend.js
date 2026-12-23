@@ -1,7 +1,7 @@
 import { areaGroups, asFiniteNumber, codeLabel, hasAddress, haversine, marketKind, parcelLabel, planLabel, precinctOf, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey } from "./records.js";
 import { landArea, rcnSample, selectRcnRates, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
-import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, hasOtherBuildings, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
+import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, hasOtherBuildings, missingFloorsFirst, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { createSearchApi } from "../dzialki/search.js";
 import { createFloorsQueue, premisesBuilding, subjectHouse, transactionHouse, waitForFloors } from "./building-floors.js";
 import { similarHouseValue } from "./house-value.js";
@@ -1658,8 +1658,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   function sortRecords(records) {
     const col = currentTableColumns().find((item) => item.key === sortState.key);
-    if (!col) return records;
-    return [...records].sort((a, b) => {
+    const floorsFirst = rows => missingFloorsFirst(rows, row => excludedTransactionKeys.has(skipKey(row)));
+    if (!col) return floorsFirst(records);
+    const sorted = [...records].sort((a, b) => {
       const sortable = (row) => {
         if (col.key === "price_m2" || col.key === "building_price_m2") return unitPriceValue(row);
         if (col.key === "address") return addressOf(row) || null;
@@ -1672,6 +1673,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         : textOrder.compare(String(av), String(bv));
       return delta * sortState.dir;
     });
+    // Sortowanie według innej kolumny wybiera użytkownik, więc go nie zmieniamy.
+    return col.key === "building_floors" ? floorsFirst(sorted) : sorted;
   }
 
   function setupTableSorting(records) {

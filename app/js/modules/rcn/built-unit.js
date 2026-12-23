@@ -90,6 +90,12 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map
   return result;
 }
 
+// Domy, którym trzeba dopisać kondygnacje, stoją na początku listy. Kolejność pozostałych się nie zmienia.
+export function missingFloorsFirst(rows, skipped = () => false) {
+  const missing = row => row.rate_reason === "floors_unknown" && !skipped(row);
+  return [...rows.filter(missing), ...rows.filter(row => !missing(row))];
+}
+
 // Skrajne ceny (np. 1 zł) są wyłączane ze statystyk; skala logarytmiczna, bo ceny różnią się wielokrotnie.
 export function excludeExtremes(rows, value) {
   const measured = rows.filter(row => row.rate_class !== "excluded" && value(row) > 0);

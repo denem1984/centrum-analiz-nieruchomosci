@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyBuiltUnit, excludeExtremes, subjectUnit } from "../app/js/modules/rcn/built-unit.js";
+import { applyBuiltUnit, excludeExtremes, subjectUnit, missingFloorsFirst } from "../app/js/modules/rcn/built-unit.js";
 import { prepareRcnRecords, reviewRcnRows } from "../app/js/modules/rcn/records.js";
 import { qualificationFacts, rcnTransactionRows, selectRcnRates, wordExportRecords } from "../app/js/modules/rcn/rates.js";
 
@@ -29,6 +29,14 @@ test("powierzchnia zabudowy porównuje tylko domy z jedną kondygnacją", () => 
   assert.deepEqual(rates(run("footprint", { floors: new Map([["A", 1], ["B", 1]]) })), { A: 8000, B: 6400 });
   const analysis = run("footprint", { floors: new Map([["A", 2], ["B", 1]]) });
   assert.deepEqual([rates(analysis), analysis.rows[0].rate_reason], [{ B: 6400 }, "multi_storey"]);
+});
+
+test("domy bez liczby kondygnacji są na początku listy, a pominięte zostają na swoim miejscu", () => {
+  const rows = [["1", ""], ["2", "floors_unknown"], ["3", "multi_storey"], ["4", "floors_unknown"], ["5", "floors_unknown"]]
+    .map(([id, rate_reason]) => ({ id, rate_reason }));
+  const order = missingFloorsFirst(rows, row => row.id === "4").map(row => row.id).join("");
+  assert.equal(order, "25134");
+  assert.equal(rows.map(row => row.id).join(""), "12345");
 });
 
 test("same ceny obejmują wszystkie domy i nie podają ceny za m²", () => {
