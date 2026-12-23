@@ -215,6 +215,35 @@ test("mapa zaznacza analizowaną nieruchomość tylko dla działki, ulicy lub ad
   assert.equal(transactionMapLayout(points).subject, null);
 });
 
+test("najbliższe transakcje mają odległość od adresu lub działki", () => {
+  const at = role => ({ ...location, point: { role, crs: "EPSG:4326", lat: 53, lon: 21 }, street: { name: "ul. Testowa", number: "5" } });
+  const table = (records, { role = "address", built = false } = {}) => {
+    const store = createCombinedReportStore();
+    const result = transactionReport(at(role), { city: location.place.name, teryt: "020101" },
+      { count: records.length, price_m2_count: records.length }, { property: "lokale", rateLabel: "Ceny", records, built });
+    store.useLocation(location);
+    assert.equal(store.save(location, "rcn", result), true);
+    return store.read(location).sections[0].nearest ?? null;
+  };
+  const flat = (step, extra) => ({ lat: 53 + step / 1000, lon: 21, address: "Alfa, ul. Długa, " + step, date: "2026-01-01",
+    rate_area: 50, area: 60, price: 400000, comparable_rate: 8000.4, rate_class: "confirmed", ...extra });
+  const plain = value => value.replace(/[\u00a0\u202f]/g, " ");
+  const flats = table([flat(20), flat(3), flat(3, { date: "2026-05-01", comparable_rate: 142.79 }), flat(1, { rate_class: "excluded" }),
+    flat(2, { comparable_rate: null }), flat(1, { lat: null })]);
+  assert.deepEqual(flats.headings, ["Adres", "Odległość", "Data", "Powierzchnia", "Cena/m²"]);
+  assert.deepEqual(flats.rows.map(row => row.map(plain)), [
+    ["Alfa, ul. Długa 3", "334 m", "2026-05-01", "50 m²", "142,79 zł/m²"],
+    ["Alfa, ul. Długa 3", "334 m", "2026-01-01", "50 m²", "8000 zł/m²"],
+    ["Alfa, ul. Długa 20", "2,2 km", "2026-01-01", "50 m²", "8000 zł/m²"],
+  ]);
+  assert.equal(table(Array.from({ length: 15 }, (_, i) => flat(i + 1))).rows.length, 10);
+  const houses = table([flat(3, { comparable_rate: null, rate_class: "unconfirmed", act_parcels_area_total_m2: 900 })], { role: "parcel", built: true });
+  assert.deepEqual([houses.headings.slice(3), houses.rows[0].slice(3).map(plain)], [["Pow. gruntu", "Cena"], ["900 m²", "400 000 zł"]]);
+  assert.equal(table([flat(3)], { role: "street" }), null);
+  assert.equal(table([flat(3)], { role: "area" }), null);
+  assert.equal(table([]), null);
+});
+
 test("numery na mapie dostają najpierw punkty z największą liczbą transakcji", () => {
   const points = Array.from({ length: 20 }, (_, i) => ({ lat: 53 + Math.floor(i / 5) * 0.03, lon: 21 + i % 5 * 0.05, count: i + 1, address: "Alfa " + (i + 1) }));
   const { labels, points: drawn } = transactionMapLayout([...points, { lat: 53.09, lon: 21.2001, count: 19, address: "Alfa obok" }]);
