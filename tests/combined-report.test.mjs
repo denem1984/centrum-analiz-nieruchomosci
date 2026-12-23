@@ -153,6 +153,7 @@ test("adresy z jednego punktu mapy mają wspólną ulicę i kolejne numery", () 
     [["Alfa, ul. Długa, 1a,b"], "Alfa, ul. Długa 1a,b"],
     [["Alfa, bud. 300, lok. 20", "Alfa, bud. 300, lok. 8", "Alfa, bud. 301, lok. 1"], "Alfa, bud. 300, lok. 8, 20 · Alfa, bud. 301, lok. 1"],
     [["Alfa, bud. 300"], "Alfa, bud. 300"],
+    [Array.from({ length: 9 }, (_, i) => "Alfa, bud. 300, lok. " + (i + 1)), "Alfa, bud. 300"],
     [["Beta, dz. 302/4, 302/7", "Beta, dz. 5"], "Beta, dz. 302/4, 302/7 · Beta, dz. 5"],
   ];
   for (const [addresses, expected] of cases) {
@@ -160,6 +161,16 @@ test("adresy z jednego punktu mapy mają wspólną ulicę i kolejne numery", () 
       { property: "lokale", rateLabel: "Ceny", records: addresses.map(address => ({ lat: 53.1, lon: 21, address })) });
     assert.deepEqual(map.points.map(({ address }) => address), [expected]);
   }
+});
+
+test("numery na mapie dostają najpierw punkty z największą liczbą transakcji", () => {
+  const points = Array.from({ length: 20 }, (_, i) => ({ lat: 53 + Math.floor(i / 5) * 0.03, lon: 21 + i % 5 * 0.05, count: i + 1, address: "Alfa " + (i + 1) }));
+  const { labels, points: drawn } = transactionMapLayout([...points, { lat: 53.09, lon: 21.2001, count: 19, address: "Alfa obok" }]);
+  assert.deepEqual(labels.map(({ number, count }) => [number, count]), Array.from({ length: 12 }, (_, i) => [i + 1, 20 - i]));
+  assert.ok(labels.every(({ address }) => address !== "Alfa obok"));
+  assert.equal(drawn.length, 21);
+  const equal = transactionMapLayout(points.slice(0, 3).map(point => ({ ...point, count: 1 })));
+  assert.deepEqual(equal.labels.map(({ address }) => address), ["Alfa 1", "Alfa 2", "Alfa 3"]);
 });
 
 test("kilka skrajnych stawek nie rozciąga przedziałów wykresu", () => {
