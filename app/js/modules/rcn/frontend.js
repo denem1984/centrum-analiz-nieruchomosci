@@ -123,7 +123,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       if (!$("function").value) $("function").value = "mieszkalna";
       setModuleSpecificFilters("lokale");
       if ($("exclude_outliers")) $("exclude_outliers").checked = true;
-      $("streetsPanel")?.classList.remove("hidden");
       $("outliersWrap")?.classList.remove("hidden");
       $("cityFieldWrap")?.classList.add("hidden");
       $("gminaPickerWrap")?.classList.remove("hidden");
@@ -144,7 +143,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       $("function").disabled = true;
       $("function").value = "";
       setModuleSpecificFilters(built ? "grunt_zabudowany" : "grunt_niezabudowany");
-      $("streetsPanel")?.classList.add("hidden");
       $("outliersWrap")?.classList.remove("hidden");
       $("exclude_outliers").checked = true;
       $("cityFieldWrap")?.classList.add("hidden");
@@ -1112,6 +1110,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       };
     }
     const streets = [...byStreet.entries()].map(([street, vals]) => ({ street, ...forGroup(vals) }))
+      .filter(entry => entry.avg_price_m2 != null)
       .sort((a,b) => b.count - a.count).slice(0, 50);
 
     const dated = records.map(r => ({ ...r, price_m2: unitPriceValue(r) }))
@@ -1682,7 +1681,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     L.popup(mapPopupOptions(map)).setLatLng([first.lat, first.lon]).setContent(content).openOn(map);
   }
 
+  // Tabela dotyczy lokali i pokazuje tylko ulice, dla których da się policzyć średnią.
   function renderStreets(streets) {
+    $("streetsPanel").classList.toggle("hidden", !streets.length || activeModuleFromInputs() !== "lokale");
     const body = $("streetsTable").querySelector("tbody");
     body.innerHTML = streets.map(r => `
       <tr><td>${escapeHtml(r.street)}</td><td>${escapeHtml(r.count)}</td><td>${fmtMoney(r.avg_price_m2)}</td><td>${fmtMoney(r.median_price_m2)}</td><td>${fmtMoney(r.min_price_m2)}</td><td>${fmtMoney(r.max_price_m2)}</td></tr>`).join("");

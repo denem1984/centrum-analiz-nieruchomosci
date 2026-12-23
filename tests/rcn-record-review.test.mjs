@@ -237,6 +237,7 @@ test("skoroszyt ma wspólne liczebności, medianę, oznaczenie klas i zamrożone
     const mixed = review([{ ...sourceFlat, ...contract(), act_price_scope: "mixed", act_has_mixed_components: true }])[0];
     const analysis = selectRcnRates([...rows, mixed]);
     const book = rcnWorkbook(xlsx, analysis, []);
+    assert.equal(book.SheetNames.includes("Średnie wg ulic"), false);
     const stats = book.Sheets.Statystyki;
     const values = xlsx.utils.sheet_to_json(stats, { header: 1 });
     assert.ok(values.some(([label, count]) => label === "Stawki w statystykach" && count === n));
@@ -244,6 +245,9 @@ test("skoroszyt ma wspólne liczebności, medianę, oznaczenie klas i zamrożone
     assert.equal(xlsx.utils.sheet_to_json(book.Sheets.Transakcje).length, n);
     assert.equal(xlsx.utils.sheet_to_json(book.Sheets.AUDYT_RCN).at(-1).Klasa, "Wykluczona");
     if (n !== 3) continue;
+    const street = { street: "Przykładowa", count: 3, avg_price_m2: 10, median_price_m2: 9, min_price_m2: 8, max_price_m2: 13 };
+    const withStreets = rcnWorkbook(xlsx, analysis, [street]).Sheets["Średnie wg ulic"];
+    assert.equal(JSON.stringify(xlsx.utils.sheet_to_json(withStreets, { header: 1 })[1]), JSON.stringify(Object.values(street)));
     const bytes = new Uint8Array(await rcnWorkbookBlob(xlsx, book).arrayBuffer());
     const zip = xlsx.CFB.read(bytes, { type: "array" });
     const xml = new TextDecoder().decode(xlsx.CFB.find(zip, "/xl/worksheets/sheet1.xml").content);
