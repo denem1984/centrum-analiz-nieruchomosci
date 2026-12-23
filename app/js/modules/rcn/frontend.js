@@ -375,6 +375,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let cityChangedManually = false;
   let markerClickInProgress = false;
   let sortState = { key: null, dir: 1 };
+  let streetSort = { key: "count", dir: -1 };
   let selectedKeys = new Set();
   let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false;
   const manualFloors = new Map();
@@ -1472,6 +1473,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   // Bez jednostki porównawczej te kolumny są puste, a liczba kondygnacji na nic nie wpływa.
   const comparisonColumns = new Set(["building_price_m2", "rate_area", "building_floors"]);
 
+  const streetColumns = [
+    { key: "street", label: "Ulica" }, { key: "count", label: "Liczba" }, { key: "avg_price_m2", label: "Śr. cena/m²" },
+    { key: "median_price_m2", label: "Mediana" }, { key: "min_price_m2", label: "Min" }, { key: "max_price_m2", label: "Max" },
+  ];
+
   function currentTableColumns() {
     const columns = $("layer")?.value !== "dzialki" ? lokalTableColumns
       : !isBuiltLandModule() ? dzialkiTableColumns
@@ -1541,19 +1547,23 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("resultsTable").querySelectorAll("thead th").forEach((th, index) => {
       const column = columns[index];
       if (!column || column.type === "none") return;
-      const button = root.ownerDocument.createElement("button");
-      const selected = sortState.key === column.key;
-      button.type = "button";
-      button.className = "sort-button";
-      button.textContent = column.label + (selected ? (sortState.dir === 1 ? " ▲" : " ▼") : "");
-      th.setAttribute("aria-sort", selected ? (sortState.dir === 1 ? "ascending" : "descending") : "none");
-      button.addEventListener("click", () => {
+      addSortButton(th, column, sortState, selected => {
         sortState = { key: column.key, dir: selected ? -sortState.dir : 1 };
         renderRows(records);
         $("resultsTable").querySelectorAll("thead th")[index]?.firstElementChild?.focus();
       });
-      th.replaceChildren(button);
     });
+  }
+
+  function addSortButton(th, column, state, onSort) {
+    const button = root.ownerDocument.createElement("button");
+    const selected = state.key === column.key;
+    button.type = "button";
+    button.className = "sort-button";
+    button.textContent = column.label + (selected ? (state.dir === 1 ? " ▲" : " ▼") : "");
+    th.setAttribute("aria-sort", selected ? (state.dir === 1 ? "ascending" : "descending") : "none");
+    button.addEventListener("click", () => onSort(selected));
+    th.replaceChildren(button);
   }
 
   function renderRows(records, keepPage = false) {
@@ -1684,8 +1694,20 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   // Tabela dotyczy lokali i pokazuje tylko ulice, dla których da się policzyć średnią.
   function renderStreets(streets) {
     $("streetsPanel").classList.toggle("hidden", !streets.length || activeModuleFromInputs() !== "lokale");
+    const { key, dir } = streetSort;
+    const sorted = [...streets].sort((a, b) => dir * (key === "street" ? textOrder.compare(a.street, b.street) : a[key] - b[key]));
+    // Pierwsze kliknięcie: ulice od A, liczby od największej.
+    $("streetsTable").querySelectorAll("thead th").forEach((th, index) => {
+      const column = streetColumns[index];
+      addSortButton(th, column, streetSort, selected => {
+        streetSort = { key: column.key, dir: selected ? -streetSort.dir : column.key === "street" ? 1 : -1 };
+        renderStreets(streets);
+        $("streetsTable").closest(".table-wrap").scrollTop = 0;
+        th.firstElementChild.focus();
+      });
+    });
     const body = $("streetsTable").querySelector("tbody");
-    body.innerHTML = streets.map(r => `
+    body.innerHTML = sorted.map(r => `
       <tr><td>${escapeHtml(r.street)}</td><td>${escapeHtml(r.count)}</td><td>${fmtMoney(r.avg_price_m2)}</td><td>${fmtMoney(r.median_price_m2)}</td><td>${fmtMoney(r.min_price_m2)}</td><td>${fmtMoney(r.max_price_m2)}</td></tr>`).join("");
   }
 
