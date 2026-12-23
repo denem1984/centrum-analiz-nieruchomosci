@@ -142,6 +142,26 @@ test("mapa i wykres korzystają z tej samej próby RCN, a porównanie wymaga rze
   assert.doesNotMatch(JSON.stringify(result.facts), /Potwierdzona|Niepotwierdzona|Wykluczona|Stawki w statystykach|Zakres analizy|n=\d/);
 });
 
+test("adresy z jednego punktu mapy mają wspólną ulicę i kolejne numery", () => {
+  const cases = [
+    [["Alfa, ul. Aleja Lipowa, 26", "Alfa, ul. Aleja Lipowa, 8", "Alfa, ul. Aleja Lipowa, 18-26"], "Alfa, Aleja Lipowa 8, 18-26, 26"],
+    [["Alfa, ul. Długa, 2A", "Alfa, ul. Krótka, 1", "Alfa, ul. Długa, 2"], "Alfa, ul. Długa 2, 2A · Alfa, ul. Krótka 1"],
+    [["Alfa, ul. Długa"], "Alfa, ul. Długa"],
+    [["Alfa, 12"], "Alfa 12"],
+    [["ul. Placowa, 3"], "ul. Placowa 3"],
+    [["Alfa, ul. Długa, 13,13A", "Alfa, ul. Długa, 13"], "Alfa, ul. Długa 13, 13A"],
+    [["Alfa, ul. Długa, 1a,b"], "Alfa, ul. Długa 1a,b"],
+    [["Alfa, bud. 300, lok. 20", "Alfa, bud. 300, lok. 8", "Alfa, bud. 301, lok. 1"], "Alfa, bud. 300, lok. 8, 20 · Alfa, bud. 301, lok. 1"],
+    [["Alfa, bud. 300"], "Alfa, bud. 300"],
+    [["Beta, dz. 302/4, 302/7", "Beta, dz. 5"], "Beta, dz. 302/4, 302/7 · Beta, dz. 5"],
+  ];
+  for (const [addresses, expected] of cases) {
+    const { map } = transactionReport(location, { city: location.place.name, teryt: "020101" }, { count: 1, price_m2_count: 1 },
+      { property: "lokale", rateLabel: "Ceny", records: addresses.map(address => ({ lat: 53.1, lon: 21, address })) });
+    assert.deepEqual(map.points.map(({ address }) => address), [expected]);
+  }
+});
+
 test("kilka skrajnych stawek nie rozciąga przedziałów wykresu", () => {
   const bars = rates => transactionReport(location, { city: location.place.name, teryt: "020101" },
     { count: rates.length, price_m2_count: rates.length }, { property: "działki", rateLabel: "Ceny",
