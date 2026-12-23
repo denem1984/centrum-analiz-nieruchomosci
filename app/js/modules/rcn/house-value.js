@@ -19,6 +19,6 @@ export function similarHouseValue(rows, { area, floors = null, distanceOf = null
   }
   if (chosen.length < ENOUGH) return null;
   const rates = chosen.map(row => row.comparable_rate).sort((a, b) => a - b);
-  return { rows: chosen, count: rates.length, rate: quantile(rates, 0.5), value: quantile(rates, 0.5) * area,
+  return { rows: chosen, area, count: rates.length, rate: quantile(rates, 0.5), value: quantile(rates, 0.5) * area,
     low: quantile(rates, 0.25) * area, high: quantile(rates, 0.75) * area };
 }

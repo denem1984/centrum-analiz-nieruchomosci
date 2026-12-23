@@ -83,13 +83,15 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     y += 2;
   }
 
-  // Pierwsza kolumna ma podaną szerokość, a pozostałe dzielą resztę po równo.
-  function table(facts, headings = ["Pozycja", "Wartość"], labelWidth = 66) {
+  // Pierwsza kolumna ma podaną szerokość, a pozostałe dzielą resztę po równo. Lista podaje szerokości
+  // kolumn od drugiej, a pierwsza dostaje resztę.
+  function table(facts, headings = ["Pozycja", "Wartość"], sizes = 66) {
     const padding = 3;
     const rowInset = 2.6;
-    const valueWidth = (width - labelWidth) / (headings.length - 1);
-    const columnX = index => x + padding + (index ? labelWidth + (index - 1) * valueWidth : 0);
-    const cellLines = row => row.map((value, index) => lines(value, 9.5, (index ? valueWidth : labelWidth) - 2 * padding));
+    const rest = Array.isArray(sizes) ? sizes : Array(headings.length - 1).fill((width - sizes) / (headings.length - 1));
+    const widths = [width - rest.reduce((sum, size) => sum + size, 0), ...rest];
+    const columnX = index => x + padding + widths.slice(0, index).reduce((sum, size) => sum + size, 0);
+    const cellLines = row => row.map((value, index) => lines(value, 9.5, widths[index] - 2 * padding));
     const lineCount = cells => Math.max(...cells.map(cell => cell.length));
     function tableHeader() {
       doc.setFillColor("#e7f2f4");
@@ -160,12 +162,12 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     }
   }
 
-  function titledTable({ title, headings, rows, summary }) {
+  function titledTable({ title, headings, rows, summary, widths = 74 }) {
     y += 3;
     ensureSpace(13 + rows.length * (lineHeight + 2.6) + (summary ? 2 * lineHeight : 0));
     body(title, 11, accent);
     y += 1;
-    table(rows, headings, 74);
+    table(rows, headings, widths);
     if (summary) body(summary);
   }
 

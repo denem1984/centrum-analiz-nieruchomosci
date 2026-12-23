@@ -677,3 +677,7 @@ Dane mojego domu (powierzchnia zabudowy, kondygnacje) aplikacja wpisuje sama z t
 ## D130 — Podgląd domów użytych do wyliczenia wartości
 
 Przycisk „Podobne domy” nad tabelą transakcji zostawia w niej tylko domy, z których policzono „Wartość wg podobnych domów”. Pominięcie domu od razu przelicza wartość i dobiera następny pasujący dom. Podgląd nie zmienia statystyk ani raportów.
+
+## D131 — Podobne domy w raporcie PDF
+
+Gdy policzono „Wartość wg podobnych domów”, raport PDF zamiast „Najbliższych transakcji” pokazuje domy, z których ją policzono: adres, odległość, datę, powierzchnię porównawczą, cenę i cenę za m², a pod tabelą wyliczenie (mediana × powierzchnia porównawcza). Tabela ma najwyżej 15 wierszy; więcej pasujących domów może być tylko bez punktu nieruchomości i wtedy zostają te o najbliższej powierzchni. Pominięte transakcje do niej nie trafiają.

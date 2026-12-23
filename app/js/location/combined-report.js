@@ -22,6 +22,7 @@ export const REPORT_STATES = Object.freeze({
 
 const AVERAGES_LIMIT = 10;
 const NEAREST_LIMIT = 10;
+const SIMILAR_LIMIT = 15;
 const modulesById = new Set(REPORT_MODULES.map(({ id }) => id));
 const number = new Intl.NumberFormat("pl", { maximumFractionDigits: 2 });
 export const reportNumber = (value, unit = "") => Number.isFinite(value) ? number.format(value) + unit : "brak danych";
@@ -192,6 +193,28 @@ function nearestTable(location, records, describe, built, mean) {
   } : null;
 }
 
+// Domy, z których policzono wartość analizowanej nieruchomości. Zastępują najbliższe transakcje.
+// Bez punktu nieruchomości pasujących domów może być więcej niż wierszy, wtedy zostają te o najbliższej powierzchni.
+function similarHousesTable(location, { rows, area, rate, value }, describe) {
+  const distanceOf = subjectDistance(location);
+  const shown = rows.length <= SIMILAR_LIMIT ? rows
+    : [...rows].sort((a, b) => Math.abs(a.rate_area - area) - Math.abs(b.rate_area - area)).slice(0, SIMILAR_LIMIT);
+  const cells = row => {
+    const distance = distanceOf?.(row);
+    return [joinAddresses([String(describe(row) || "brak adresu").trim()]),
+      ...(distanceOf ? [distance == null ? "—" : distanceText(distance)] : []),
+      row.date || "brak daty", wholeAmount(row.rate_area, " m²"),
+      wholeAmount(asFiniteNumber(row.price), " zł"), wholeAmount(row.comparable_rate, " zł/m²")];
+  };
+  return {
+    title: "Podobne domy użyte do wyliczenia wartości" + (rows.length > shown.length ? " · " + shown.length + " z " + rows.length : ""),
+    headings: ["Adres", ...(distanceOf ? ["Odległość"] : []), "Data", "Pow. porówn.", "Cena", "Cena/m²"],
+    widths: [...(distanceOf ? [20] : []), 25.5, 25, 25, 26],
+    rows: shown.map(cells),
+    summary: "Mediana " + reportNumber(rate, " zł/m²") + " × " + reportNumber(area, " m²") + " = " + reportNumber(Math.round(value), " zł"),
+  };
+}
+
 function transactionMap(records, describe) {
   const points = new Map();
   for (const record of records) {
@@ -257,7 +280,7 @@ export function transactionReport(location, params, stats, {
     chart: bandChart("Rozkład stawek transakcyjnych", rateBands(records.map(row => row.comparable_rate))),
     averages: averages?.entries.length ? averagesTable(averages) : null, priceTrend, pending,
     map: points.length ? { points, demo: Boolean(demo) } : null,
-    nearest: nearestTable(location, records, describe, built, mean),
+    nearest: stats.similar ? similarHousesTable(location, stats.similar, describe) : nearestTable(location, records, describe, built, mean),
   };
 }
 

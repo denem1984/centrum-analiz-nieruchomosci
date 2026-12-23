@@ -253,6 +253,27 @@ test("najbliższe transakcje mają odległość od adresu lub działki", () => {
   assert.equal(table([]), null);
 });
 
+test("tabela podobnych domów zastępuje najbliższe transakcje i pokazuje wyliczenie wartości", () => {
+  const plain = value => value.replace(/[\u00a0\u202f]/g, " ");
+  const house = (step, extra) => ({ lat: 53 + step / 1000, lon: 21, address: "Alfa, ul. Długa, " + step, date: "2026-01-01",
+    rate_area: 149.74, price: 1_100_000, comparable_rate: 7346, rate_class: "confirmed", ...extra });
+  const table = (role, rows) => transactionReport({ ...location, point: { role, crs: "EPSG:4326", lat: 53, lon: 21 }, street: { name: "ul. Testowa", number: "5" } },
+    { city: location.place.name, teryt: "020101" }, { count: 40, price_m2_count: 40, avg_price_m2: 7500, similar: { rows, area: 150, rate: 9000.5, value: 1_350_075 } },
+    { property: "grunt zabudowany", rateLabel: "Ceny", records: rows, built: true }).nearest;
+  const near = table("address", [house(3), house(20, { lat: null })]);
+  assert.deepEqual(near.headings, ["Adres", "Odległość", "Data", "Pow. porówn.", "Cena", "Cena/m²"]);
+  assert.deepEqual(near.rows.map(row => row.map(plain)), [
+    ["Alfa, ul. Długa 3", "334 m", "2026-01-01", "149,74 m²", "1 100 000 zł", "7346 zł/m²"],
+    ["Alfa, ul. Długa 20", "—", "2026-01-01", "149,74 m²", "1 100 000 zł", "7346 zł/m²"],
+  ]);
+  assert.equal(near.widths.length, near.headings.length - 1);
+  assert.equal(plain(near.summary), "Mediana 9000,5 zł/m² × 150 m² = 1 350 075 zł");
+  const area = table("area", Array.from({ length: 20 }, (_, i) => house(i, { rate_area: 180 - i })));
+  assert.equal(area.title, "Podobne domy użyte do wyliczenia wartości · 15 z 20");
+  assert.equal(plain(area.rows[0][2]), "161 m²");
+  assert.deepEqual([area.headings.length, area.widths.length, area.rows.length], [5, 4, 15]);
+});
+
 test("odległość w tabeli RCN liczy się tylko od adresu lub działki", () => {
   const at = role => ({ ...location, point: { role, crs: "EPSG:4326", lat: 53, lon: 21 }, street: { name: "ul. Testowa", number: "5" } });
   for (const role of ["address", "parcel"]) {
