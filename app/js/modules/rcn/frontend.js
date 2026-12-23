@@ -1,4 +1,4 @@
-import { areaGroups, asFiniteNumber, codeLabel, haversine, marketKind, planLabel, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey } from "./records.js";
+import { areaGroups, asFiniteNumber, codeLabel, hasAddress, haversine, marketKind, parcelLabel, planLabel, precinctOf, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey } from "./records.js";
 import { rcnSample, selectRcnRates, statisticsCount, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
@@ -845,7 +845,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       },
       onSimilar(records) {
         const added = similarQueue.add(records.map(r => similarItem(r, JSON.stringify([r.transaction_id ?? r.id ?? "", r.local_id ?? "", r.date, r.price]))));
-        $("status").textContent = added ? "Dodano do rozkładu nieruchomości podobnych: " + recordPlace(records[0]) + (added > 1 ? " (" + added + ")" : "") + "."
+        $("status").textContent = added ? "Dodano do rozkładu nieruchomości podobnych: " + placeOf(records[0]) + (added > 1 ? " (" + added + ")" : "") + "."
           : "Ta transakcja jest już w rozkładzie nieruchomości podobnych.";
       },
     });
@@ -1526,8 +1526,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (key === "price") return fmtMoney(r[key]);
     if (key === "similarity_score") return r[key] != null ? r[key].toFixed(1).replace(".", ",") + "%" : "—";
     if (key === "address" && isValidPolandPoint(r.lat, r.lon)) {
-      const address = escapeHtml(r.address || r.local_id || "Pokaż na mapie");
-      return `<button type="button" class="rcn-show-on-map" data-rcn-show-on-map aria-label="Pokaż na mapie: ${address}">${address}</button>`;
+      const address = escapeHtml(hasAddress(r) ? r.address : placeOf(r) || "Pokaż na mapie");
+      const id = hasAddress(r) ? "" : ` title="${escapeHtml(r.local_id ?? "")}"`;
+      return `<button type="button" class="rcn-show-on-map" data-rcn-show-on-map${id} aria-label="Pokaż na mapie: ${address}">${address}</button>`;
     }
     return escapeHtml(codeLabel(r[key]));
   }
@@ -1539,6 +1540,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     return [...records].sort((a, b) => {
       const sortable = (row) => {
         if (col.key === "price_m2" || col.key === "building_price_m2") return unitPriceValue(row);
+        if (col.key === "address") return hasAddress(row) ? row.address : placeOf(row) || null;
         return col.type === "number" ? asFiniteNumber(row[col.key]) : row[col.key] || null;
       };
       const av = sortable(a), bv = sortable(b);
@@ -1579,6 +1581,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   const precinctNames = new Map(), askedUnits = new Set();
   const searchApi = createSearchApi({ timeoutMs: 15_000, retries: 0 });
 
+  const placeOf = row => hasAddress(row) || row.street && row.number ? recordPlace(row) : parcelLabel(row, precinctNames) || recordPlace(row);
+
   function updateAreas() {
     const chosen = onlyStreet === null ? null : allRows.find(row => streetOf(row) === onlyStreet);
     areas = areaGroups(baseRecords, precinctNames);
@@ -1588,7 +1592,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   // Nazwy obrębów podaje ULDK, jednym zapytaniem na gminę. Bez odpowiedzi zostają numery.
   async function loadPrecinctNames() {
-    const units = [...new Set(areas.precincts.map(id => id.slice(0, 8)))].filter(unit => !askedUnits.has(unit));
+    const precincts = [...areas.precincts, ...baseRecords.filter(row => !hasAddress(row)).map(precinctOf)];
+    const units = [...new Set(precincts.filter(Boolean).map(id => id.slice(0, 8)))].filter(unit => !askedUnits.has(unit));
     if (!units.length) return;
     units.forEach(unit => askedUnits.add(unit));
     const lists = await Promise.allSettled(units.map(unit => searchApi.regions(unit.replace("_", ""), { signal })));
@@ -1601,9 +1606,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function showPrecinctNames() {
-    if (signal.aborted || !areas.precincts.length) return;
-    if (root.activeElement?.classList?.contains("rcn-floors")) setTimeout(showPrecinctNames, 1000);
-    else refreshFromBaseRecords({ keepView: true });
+    if (signal.aborted || !baseRecords.length) return;
+    if (root.activeElement?.classList?.contains("rcn-floors")) { setTimeout(showPrecinctNames, 1000); return; }
+    const message = $("status").textContent;
+    refreshFromBaseRecords({ keepView: true });
+    $("status").textContent = message;
   }
 
 
@@ -1746,7 +1753,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const document = root.ownerDocument;
     const content = document.createElement("div");
     const title = document.createElement("strong");
-    title.textContent = recordPlace(first) + (records.length > 1 ? " · transakcje: " + records.length : "");
+    title.textContent = placeOf(first) + (records.length > 1 ? " · transakcje: " + records.length : "");
     content.append(title);
     for (const r of records) {
       const entry = document.createElement(records.length > 1 ? "button" : "div");
@@ -1932,7 +1939,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     shownGroups.forEach(group => {
       const [r] = group, many = group.length > 1;
       const rates = group.map(item => item.price_m2).filter(Number.isFinite), range = rateExtrema(rates);
-      const html = "<b>" + escapeHtml(recordPlace(r) || "—") + "</b><br>" + (many
+      const html = "<b>" + escapeHtml(placeOf(r) || "—") + "</b><br>" + (many
         ? "Transakcje: <b>" + group.length + "</b>" + (rates.length ? (onlyPrices ? "<br>Cena: <b>" : "<br>Cena/m²: <b>") + fmtMoney(range.min) + (range.max > range.min ? " – " + fmtMoney(range.max) : "") + "</b>" : "")
         : recordDetails(r));
       const color = many ? "#334155" : priceColor(r.price_m2, min, max);
@@ -1945,7 +1952,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       if (many) {
         const icon = L.divIcon({ className: "rcn-multi-point", iconSize: [26, 26], iconAnchor: [13, 13],
           html: '<span style="background:' + pointColors(group.map(item => item.price_m2), value => priceColor(value, min, max)) + '"><b>' + group.length + "</b></span>" });
-        bindPoint(L.marker([r.lat, r.lon], { icon, alt: recordPlace(r) + ", transakcje: " + group.length }).addTo(markersLayer), group, html);
+        bindPoint(L.marker([r.lat, r.lon], { icon, alt: placeOf(r) + ", transakcje: " + group.length }).addTo(markersLayer), group, html);
       } else if (!shapes.length) {
         bindPoint(L.circleMarker([r.lat, r.lon], { radius: 6, color, fillColor: color, fillOpacity: 0.78, weight: 1.5 }).addTo(markersLayer), group, html);
       }

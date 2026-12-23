@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { areaGroups, prepareRcnRecords, recordKey, reviewRcnRows, skipKey } from "../app/js/modules/rcn/records.js";
+import { areaGroups, hasAddress, parcelLabel, prepareRcnRecords, recordKey, reviewRcnRows, skipKey } from "../app/js/modules/rcn/records.js";
 import { rcnSample, qualificationFacts, selectRcnRates, wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "../app/js/modules/rcn/report-xlsx.js";
 import { omitWordTemplateNotices } from "../app/js/modules/rcn/report-word.js";
@@ -23,6 +23,19 @@ test("bez ulic transakcje dzielą się na obręby z numeru działki", () => {
   // Jeden obręb albo przewaga ulic zostawia podział na ulice.
   assert.equal(areaGroups(rows.slice(0, 2)).column, "Ulica");
   assert.equal(areaGroups(rows.map((row, i) => i < 3 ? { ...row, street: "Polna" } : row)).column, "Ulica");
+});
+
+test("pozycja bez adresu ma nazwę obrębu i numer działki", () => {
+  const names = new Map([["999901_2.0001", "Alfa"], ["999901_2.0002", "11"]]);
+  const label = local_id => parcelLabel({ local_id }, names);
+  assert.equal(label("999901_2.0001.111/5"), "Alfa, dz. 111/5");
+  assert.equal(label("999901_2.0002.7"), "obręb 11, dz. 7");
+  assert.equal(label("999901_2.0001.1, 999901_2.0001.2, 999901_2.0001.3, 999901_2.0001.4"), "Alfa, dz. 1, 2, 3 (+1)");
+  assert.equal(label("999901_2.0001.1, 999901_2.0002.2"), "Alfa, dz. 1 (+1)");
+  assert.equal(label("999901_2.0001.AR_4.12/1"), "Alfa, ark. 4, dz. 12/1");
+  assert.equal(label("999901_2.0001.22_BUD.14_LOK"), "Alfa, bud. 22, lok. 14");
+  assert.deepEqual(["Alfa, ul. Polna, 5", "999901_2.0001.111/5", ""].map(address => hasAddress({ address })), [true, false, false]);
+  assert.deepEqual([label("999901_2.0003.1"), label("DEMO-1"), label(null)], ["", "", ""]);
 });
 
 const sourceParcel = {
