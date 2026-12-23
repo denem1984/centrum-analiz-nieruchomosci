@@ -5,7 +5,7 @@ import { wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { subjectLocationRequest, withSubjectDistance } from "../app/js/modules/rcn/report-word-location.js";
 import { mapPixel } from "../app/js/modules/rcn/report-word-map-marker.js";
 import { groupTextEditor, unitGroups } from "../app/js/modules/rcn/report-word-groups.js";
-import { keepOrder, similarCells } from "../app/js/modules/rcn/report-word-similar.js";
+import { keepOrder, similarCells, similarColumns } from "../app/js/modules/rcn/report-word-similar.js";
 import { compareSubject, subjectFacts, subjectRow, subjectTextEditor } from "../app/js/modules/rcn/report-word-subject.js";
 import { priceChartText, reportTextEditor } from "../app/js/modules/rcn/report-word-text.js";
 
@@ -102,11 +102,21 @@ test("Word dzieli wartość nieruchomości analizowanej przez jednostkę porówn
 
 test("Word podaje podobieństwo według powierzchni porównawczej", () => {
   const ranked = [{ date: "2025-01-03", similarity_score: 100, rate_area: 191.6 }, { date: "", similarity_score: 64.2, rate_area: 1200 }];
-  assert.deepEqual(similarCells(ranked, 1, "2025-01-03"), { score: "100,0%", area: "192" });
+  assert.deepEqual(similarCells(ranked, 1, "2025-01-03"), { score: "100,0%", area: "192", exactArea: "191,60" });
   assert.equal(similarCells(ranked, 2, "—").score, "64,2%");
   assert.throws(() => similarCells(ranked, 1, "2025-01-04"), /dopasować/);
   assert.throws(() => similarCells(ranked, 3, "—"), /dopasować/);
   assert.deepEqual(keepOrder({ market: "wtorny", w_area: "70" }), { market: "wtorny", w_area: "0", w_location: "0", w_market: "0" });
+  const nearest = ["Lp.", "Data", "Adres / działki", "Pow. gruntu m²", "Budynki", "Cena", "Cena/m²", "Podob."];
+  const attachment = ["Lp.", "Data", "Adres", "Pow. gruntu m²", "Cena", "Cena/m²"];
+  assert.deepEqual(similarColumns(nearest, true), { score: 7, area: 3, exact: false });
+  assert.deepEqual(similarColumns(nearest, false), { score: 7, area: -1, exact: false });
+  assert.deepEqual(similarColumns([...attachment, "Podob."], true), { score: 6, area: 3, exact: true });
+  assert.deepEqual(similarColumns(attachment, false), { score: -1, area: 3, exact: true });
+  assert.equal(similarColumns(["Grupa", "Liczba transakcji"], true), null);
+  const land = reportTextEditor({ kind: "built", unit: "converted", trend: "", count: 9, weights: [60, 40], byUnit: false });
+  assert.equal(land("Wagi: powierzchnia - 0%, Lokalizacja - 0%, Rynek - 0%."), "Wagi: powierzchnia - 60%, Lokalizacja - 40%.");
+  assert.doesNotMatch(land("Podob. oznacza ocenę na podstawie powierzchni, lokalizacji i rodzaju rynku."), /porównawczej/);
   const edit = reportTextEditor({ kind: "built", unit: "converted", trend: "", count: 9, nearby: true, weights: [60, 40] });
   assert.equal(edit("Wagi podobieństwa zastosowane przy ocenie transakcji porównawczych: powierzchnia - 0%, Lokalizacja - 0%, Rynek - 0%."),
     "Wagi podobieństwa zastosowane przy ocenie transakcji porównawczych: powierzchnia porównawcza - 60%, odległość od nieruchomości analizowanej - 40%.");

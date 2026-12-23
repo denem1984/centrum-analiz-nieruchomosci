@@ -2949,13 +2949,13 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("reportOffersScope").addEventListener("change", refreshOffersReport);
   }
 
-  function wordReportDetails(analysis, count, ranked) {
+  function wordReportDetails(analysis, count, ranked, byUnit) {
     const { built, land, homes, series, unit, config } = priceChartData(priceOnly() ? analysis.rows : analysis.records);
     const { caption, trend } = priceChartText(series, { unit, homes });
     return {
       kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0, premisesHomes: includedHomes(),
-      similarity: Boolean(ranked) || Number(displayedReportParams().subject_area) > 0,
-      ranked, weights: ranked && similarityWeights(displayedReportParams()),
+      similarity: byUnit || Number(displayedReportParams().subject_area) > 0,
+      ranked, byUnit, weights: ranked && similarityWeights(displayedReportParams()),
       comparison: built && !priceOnly() ? compareSubject({ unit: builtUnit(), value: getSubjectValue(), unitArea: builtSubject().area,
         footprint: Number($("subject_footprint_area").value), floors: Number($("subject_floors").value),
         rates: analysis.records.map(row => row.comparable_rate), average: analysis.active.average, median: analysis.active.median }) : null,
@@ -2993,9 +2993,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("status").textContent = "Przygotowuję raport Word...";
     const reportParams = displayedReportParams();
     const compact = demo || (priceOnly() ? records : analysis.records).length < 3;
-    const unitArea = compact ? null : builtSubject().area;
-    if (unitArea) records = rankSimilar(records, reportParams, location, true, unitArea);
-    const details = compact ? undefined : wordReportDetails(analysis, records.length, unitArea ? records : undefined);
+    // Przy jednostce porównawczej kolejność ustala Centrum, bo do wierszy raportu dopisuje powierzchnię porównawczą.
+    const ranked = !compact && isBuiltLandModule() && !priceOnly(), unitArea = ranked && builtSubject().area || null;
+    if (ranked) records = rankSimilar(records, reportParams, location, true, unitArea);
+    const details = compact ? undefined : wordReportDetails(analysis, records.length, ranked ? records : undefined, Boolean(unitArea));
     const cfb = (await loadXlsx(root.ownerDocument)).CFB;
     signal.throwIfAborted();
     let blob, subject;
@@ -3005,7 +3006,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const request = subjectLocationRequest(location, reportParams);
       const [res, scored] = await Promise.all([
         postWord({ records: request?.nearby ? withSubjectDistance(records, request.point) : records,
-          params: unitArea ? keepOrder(reportParams) : serviceWeights(reportParams) }),
+          params: ranked ? keepOrder(reportParams) : serviceWeights(reportParams) }),
         request && postWord(request.body).then(res => res.ok ? res.blob() : null).catch(() => null),
       ]);
       if (request) subject = { ...request, blob: scored };
