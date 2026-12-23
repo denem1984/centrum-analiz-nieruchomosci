@@ -607,3 +607,7 @@ Raport zbiorczy ma pod wykresem stawek tabelę średnich wg ulic albo obrębów,
 ## D114 — Wykres cen w czasie w raporcie zbiorczym
 
 Raport zbiorczy ma pod tabelą średnich ten sam wykres cen w czasie co raport Word, z takim samym podpisem i zdaniem o zmianie mediany. Wykres obejmuje wszystkie transakcje ze statystyk, bez linii ulicy wybranej na ekranie. Obraz powstaje dopiero przy pobieraniu PDF. Bez okresu z co najmniej 3 transakcjami wykresu nie ma.
+
+## D115 — Raport PDF czeka na kondygnacje
+
+Po przejściu do raportu moduł RCN dalej uzupełnia kondygnacje w tle. Karta RCN w raporcie pokazuje postęp, a PDF powstaje dopiero po zakończeniu, tak jak raport Word i plik XLSX. Gdy usługa kondygnacji nie odpowiada, raport nie czeka.

@@ -287,13 +287,18 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("rateDetails").classList.toggle("hidden", priceOnly());
   }
 
-  function renderUnitStatus(subject = builtSubject()) {
+  function floorsProgress() {
+    if (!floorRows.length || !floorsQueue.running || floorsQueue.stopped) return "";
     const done = floorRows.filter(row => floorsQueue.known(transactionKey(row))).length;
+    return "Uzupełniam kondygnacje: " + done + " z " + floorRows.length + ".";
+  }
+
+  function renderUnitStatus(subject = builtSubject()) {
     $("builtUnitStatus").textContent = [
       subject.multiStorey ? "Przy kilku kondygnacjach wybierz przelicznik × 0,8."
         : subject.area ? "Powierzchnia porównawcza: " + fmtNum(subject.area) + " m²." : "",
-      !floorRows.length ? "" : floorsQueue.stopped ? "Nie udało się pobrać kondygnacji" + (floorsQueue.retrying ? ", ponowię za minutę." : ".")
-        : floorsQueue.running ? "Uzupełniam kondygnacje: " + done + " z " + floorRows.length + "." : "",
+      floorRows.length && floorsQueue.stopped ? "Nie udało się pobrać kondygnacji" + (floorsQueue.retrying ? ", ponowię za minutę." : ".")
+        : floorsProgress(),
     ].filter(Boolean).join(" ");
   }
 
@@ -1333,6 +1338,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       describe: addressOf,
       averages: onlyUnnamed(stats.streets) ? null : { title: areas.title, column: areas.column, entries: stats.streets },
       priceTrend: reportPriceTrend(lastRecords),
+      pending: floorsProgress,
       subjectRate: subjectRateArea > 0 ? getSubjectValue() / subjectRateArea : null,
       built,
     }));
