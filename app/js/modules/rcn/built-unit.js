@@ -78,7 +78,7 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map
       continue;
     }
     // Zabudowa razem z garażem nie jest tą samą jednostką co zabudowa samego domu.
-    if (unit === "footprint" && mixed && !house?.footprint) classify(row, "unconfirmed", "house_unknown");
+    if (unit !== "usable" && mixed && !house?.footprint) classify(row, "unconfirmed", "house_unknown");
     else if (unit !== "usable" && !row.building_floors) classify(row, "unconfirmed", "floors_unknown");
     else if (unit === "footprint" && row.building_floors > 1) classify(row, "excluded", "multi_storey");
     else if (!price) classify(row, "excluded", "invalid_price");
