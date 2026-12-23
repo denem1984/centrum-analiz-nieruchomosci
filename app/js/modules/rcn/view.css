@@ -190,6 +190,7 @@ th .sort-button:hover:enabled { background: transparent; color: var(--accent); }
 /* Podpowiedź, punkty i menu na mapie */
 .rcn-tooltip { position: fixed; z-index: 99999; max-width: 340px; padding: .65rem .85rem; border-radius: var(--radius); background: #fff; font-size: 13px; line-height: 1.55; box-shadow: var(--shadow-float); pointer-events: none; white-space: normal; overflow-wrap: anywhere; }
 /* Kilka transakcji w jednym punkcie: kolory wycinków odpowiadają cenom. */
+.rcn-dimmed { opacity: .22; }
 .rcn-multi-point span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 0 0 1px #334155, 0 2px 5px rgba(0,0,0,.35); }
 .rcn-multi-point b { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #fff; color: #10151d; font: 700 10px/1 system-ui, sans-serif; }
 .rcn-popup-record { display: block; width: 100%; min-height: 0; margin: .45rem 0 0; padding: .45rem .35rem 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; color: inherit; font: inherit; line-height: 1.45; text-align: left; }

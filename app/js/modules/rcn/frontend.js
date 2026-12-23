@@ -377,7 +377,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let sortState = { key: null, dir: 1 };
   let streetSort = { key: "count", dir: -1 };
   let selectedKeys = new Set();
-  let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false, onlyStreet = null, mapHits = [];
+  let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false, onlyStreet = null, mapHits = [], pointLayers = [];
   const manualFloors = new Map();
   let floorRows = [];
   let chosenAreaMode = null;
@@ -1568,7 +1568,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   const streetOf = row => row.street || "brak ulicy";
 
-  // Wybór ulicy zawęża tabelę transakcji i przybliża mapę; statystyki, punkty na mapie i raporty się nie zmieniają.
+  // Wybór ulicy zawęża tabelę transakcji i przybliża mapę; statystyki i raporty się nie zmieniają.
   function showStreet(street) {
     onlyStreet = street;
     onlySkipped = false;
@@ -1586,6 +1586,14 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("streetBtn").textContent = "Ulica: " + onlyStreet + " ✕";
     for (const button of $("streetsTable").querySelectorAll("[data-street]")) {
       button.setAttribute("aria-pressed", String(button.dataset.street === onlyStreet));
+    }
+    dimPoints();
+  }
+
+  // Po wyborze ulicy punkty bez jej transakcji są przygaszone, ale nadal można je kliknąć.
+  function dimPoints() {
+    for (const { layer, group } of pointLayers) {
+      layer.getElement()?.classList.toggle("rcn-dimmed", onlyStreet !== null && !group.some(row => streetOf(row) === onlyStreet));
     }
   }
 
@@ -1865,7 +1873,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     function hideTooltip() { tooltip.style.display = "none"; }
 
     hideTooltip();
+    pointLayers = [];
     const bindPoint = (layer, group, html) => {
+      pointLayers.push({ layer, group });
       layer.on("mouseover", (e) => { markerClickInProgress = true; showTooltip(e, html); });
       layer.on("mousemove", moveTooltip);
       layer.on("mouseout", () => { markerClickInProgress = false; hideTooltip(); });
@@ -1894,6 +1904,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       }
     });
 
+    dimPoints();
     drawSpatialOverlay();
     if (markersLayer && markersLayer.bringToFront) markersLayer.bringToFront();
     if (pts.length) {
