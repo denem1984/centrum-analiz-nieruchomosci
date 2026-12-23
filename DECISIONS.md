@@ -643,3 +643,7 @@ Pod mapą jest tabela do 10 transakcji leżących najbliżej adresu lub działki
 ## D123 — Średnia z najbliższych transakcji
 
 Pod tabelą najbliższych transakcji jest ich średnia cena za m² i różnica od średniej z całej analizy. Linia nie pojawia się, gdy tabela obejmuje wszystkie transakcje z położeniem, bo powtarzałaby średnią z podsumowania, ani przy domach bez jednostki porównawczej.
+
+## D124 — Kolumna „Odległość” w tabeli transakcji RCN
+
+Gdy w Starcie wybrano adres lub działkę, tabela transakcji ma za datą kolumnę „Odległość” w linii prostej, z sortowaniem. Liczy ją ta sama funkcja co tabelę „Najbliższe transakcje” w raporcie PDF. Domyślna kolejność tabeli, statystyki, eksport XLSX i raport Word się nie zmieniają.

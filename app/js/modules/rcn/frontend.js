@@ -11,7 +11,7 @@ import { rankSimilar, serviceWeights, similarityWeights } from "./similarity.js"
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
-import { combinedReport, percentDifference, transactionReport } from "../../location/combined-report.js";
+import { combinedReport, distanceText, percentDifference, subjectDistance, transactionReport } from "../../location/combined-report.js";
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "../../location/map-view.js";
 import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.js";
@@ -1497,11 +1497,15 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     { key: "median_price_m2", label: "Mediana" }, { key: "min_price_m2", label: "Min" }, { key: "max_price_m2", label: "Max" },
   ];
 
+  const distanceOf = subjectDistance(location);
+
   function currentTableColumns() {
     const columns = $("layer")?.value !== "dzialki" ? lokalTableColumns
       : !isBuiltLandModule() ? dzialkiTableColumns
       : priceOnly() ? dzialkiBuiltTableColumns.filter(({ key }) => !comparisonColumns.has(key)) : dzialkiBuiltTableColumns;
-    return similarMode ? columns.toSpliced(2, 0, { key: "similarity_score", type: "number", label: "Podobieństwo" }) : columns;
+    return columns.toSpliced(2, 0,
+      ...(similarMode ? [{ key: "similarity_score", type: "number", label: "Podobieństwo" }] : []),
+      ...(distanceOf ? [{ key: "subject_distance", type: "number", label: "Odległość" }] : []));
   }
 
   function renderTableHeader() {
@@ -1536,6 +1540,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (key === "building_types") return escapeHtml(r.building_types || "—");
     if (key === "plan_use") return escapeHtml(planLabel(r.plan_use) || "—");
     if (key === "price") return fmtMoney(r[key]);
+    if (key === "subject_distance") {
+      const distance = distanceOf(r);
+      return distance == null ? "—" : distanceText(distance);
+    }
     if (key === "similarity_score") return r[key] != null ? r[key].toFixed(1).replace(".", ",") + "%" : "—";
     if (key === "address" && isValidPolandPoint(r.lat, r.lon)) {
       const address = escapeHtml(addressOf(r) || "Pokaż na mapie");
@@ -1553,6 +1561,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const sortable = (row) => {
         if (col.key === "price_m2" || col.key === "building_price_m2") return unitPriceValue(row);
         if (col.key === "address") return addressOf(row) || null;
+        if (col.key === "subject_distance") return distanceOf(row);
         return col.type === "number" ? asFiniteNumber(row[col.key]) : row[col.key] || null;
       };
       const av = sortable(a), bv = sortable(b);
