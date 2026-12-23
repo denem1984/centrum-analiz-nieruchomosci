@@ -182,8 +182,9 @@ th .sort-button:hover:enabled { background: transparent; color: var(--accent); }
 #resultsTable tbody tr.selected td { background: #cfdcff; }
 #resultsTable tbody tr.selected td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
 #resultsTable tbody tr.excluded td { background: #fff7ed; text-decoration: line-through; opacity: .55; }
-.rcn-show-on-map { min-height: 0; padding: .15em; border: 0; background: transparent; color: var(--accent); font: inherit; text-align: start; text-decoration: underline; text-underline-offset: .14em; white-space: normal; overflow-wrap: anywhere; }
-.rcn-show-on-map:hover:enabled { background: var(--accent-soft); }
+:is(.rcn-show-on-map, .street-button) { min-height: 0; padding: .15em; border: 0; background: transparent; color: var(--accent); font: inherit; text-align: start; text-decoration: underline; text-underline-offset: .14em; white-space: normal; overflow-wrap: anywhere; }
+:is(.rcn-show-on-map, .street-button):hover:enabled { background: var(--accent-soft); }
+.street-button[aria-pressed="true"] { font-weight: 700; }
 .rcn-floors { width: 68px; min-height: 2rem; margin: 0; }
 
 /* Podpowiedź, punkty i menu na mapie */
