@@ -49,7 +49,7 @@ export function homesOnly(records) {
 }
 
 // `picked` ({ label, test }) dodaje linię wybranych transakcji, liczoną tą samą miarą co pozostałe, i kropkę dla każdej z nich.
-export function priceSeries(records, { value, land = false, dateFrom = "", dateTo = "", picked = null }) {
+export function priceSeries(records, { value, land = false, dateFrom = "", dateTo = "", average = true, picked = null }) {
   const points = records.map(record => ({ date: record.date, value: value(record), market: marketKind(record.market), picked: Boolean(picked?.test(record)) }))
     .filter(point => typeof point.date === "string" && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(point.date) && point.value > 0)
     .map(point => ({ ...point, month: monthOf(point.date) }))
@@ -77,7 +77,7 @@ export function priceSeries(records, { value, land = false, dateFrom = "", dateT
   const dots = points.filter(point => point.picked).map(({ month, date, value: rate }) =>
     ({ x: (month - periods[0].start + (Number(date.slice(8)) - 1) / 31) / size - 0.5, period: Math.floor((month - periods[0].start) / size), value: rate }));
   if (dots.length) {
-    const key = groups.length > 1 ? "median" : "average";
+    const key = groups.length > 1 || !average ? "median" : "average";
     const own = line(picked.label, PICKED, samples(point => point.picked), key, key === "median" ? "mediana" : "średnia");
     lines = [...lines, own];
   }

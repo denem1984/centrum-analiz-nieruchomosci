@@ -2,11 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { prepareRcnRecords, recordKey, reviewRcnRows, skipKey } from "../app/js/modules/rcn/records.js";
+import { prepareRcnRecords, recordKey, reviewRcnRows, skipKey, streetNames } from "../app/js/modules/rcn/records.js";
 import { rcnSample, qualificationFacts, selectRcnRates, wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "../app/js/modules/rcn/report-xlsx.js";
 import { omitWordTemplateNotices } from "../app/js/modules/rcn/report-word.js";
 import { transactionReport } from "../app/js/location/combined-report.js";
+
+test("ulice o tej samej nazwie z różnych miejscowości są rozdzielone", () => {
+  const rows = [{ street: "Polna", city: "Alfa" }, { street: "Polna", city: "Beta" }, { street: "Leśna", city: "Alfa" }, { street: "Leśna" }, { street: "", city: "Alfa" }];
+  assert.deepEqual(rows.map(streetNames(rows)), ["Polna, Alfa", "Polna, Beta", "Leśna", "Leśna", "brak ulicy"]);
+});
 
 const sourceParcel = {
   transaction_id: "TX-U", local_id: "PARCEL-A", price: 20_000,
