@@ -81,27 +81,27 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     y += 2;
   }
 
+  // Pierwsza kolumna ma podaną szerokość, a pozostałe dzielą resztę po równo.
   function table(facts, headings = ["Pozycja", "Wartość"], labelWidth = 66) {
     const padding = 3;
     const rowInset = 2.6;
+    const valueWidth = (width - labelWidth) / (headings.length - 1);
+    const columnX = index => x + padding + (index ? labelWidth + (index - 1) * valueWidth : 0);
+    const cellLines = row => row.map((value, index) => lines(value, 9.5, (index ? valueWidth : labelWidth) - 2 * padding));
+    const lineCount = cells => Math.max(...cells.map(cell => cell.length));
     function tableHeader() {
       doc.setFillColor("#e7f2f4");
       doc.rect(x, y, width, 7, "F");
       style(9, accent);
-      doc.text(headings[0], x + padding, y + 4.8);
-      doc.text(headings[1], x + labelWidth + padding, y + 4.8);
+      headings.forEach((heading, index) => doc.text(heading, columnX(index), y + 4.8));
       y += 7;
     }
-    const firstHeight = Math.max(
-      lines(facts[0][0], 9.5, labelWidth - 2 * padding).length,
-      lines(facts[0][1], 9.5, width - labelWidth - 2 * padding).length,
-    ) * lineHeight + rowInset;
+    const firstHeight = lineCount(cellLines(facts[0])) * lineHeight + rowInset;
     ensureSpace(7 + Math.min(firstHeight, bottom - 50));
     tableHeader();
-    facts.forEach(([label, value], index) => {
-      const left = lines(label, 9.5, labelWidth - 2 * padding);
-      const right = lines(value, 9.5, width - labelWidth - 2 * padding);
-      const count = Math.max(left.length, right.length);
+    facts.forEach((row, index) => {
+      const cells = cellLines(row);
+      const count = lineCount(cells);
       const fullHeight = count * lineHeight + rowInset;
       if (y + fullHeight > bottom && fullHeight <= bottom - 50) {
         newPage();
@@ -120,8 +120,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
         style(9.5, ink);
         for (let i = first; i < end; i += 1) {
           const rowY = y + 4.6 + (i - first) * lineHeight;
-          if (left[i]) doc.text(left[i], x + padding, rowY);
-          if (right[i]) doc.text(right[i], x + labelWidth + padding, rowY);
+          cells.forEach((cell, column) => { if (cell[i]) doc.text(cell[i], columnX(column), rowY); });
         }
         y += height;
         first = end;
@@ -159,6 +158,14 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     }
   }
 
+  function averagesTable({ title, headings, rows }) {
+    y += 3;
+    ensureSpace(13 + rows.length * (lineHeight + 2.6));
+    body(title, 11, accent);
+    y += 1;
+    table(rows, headings, 74);
+  }
+
   function priceComparison(comparison) {
     const entries = reportComparisonRows(comparison);
     ensureSpace(44);
@@ -172,7 +179,8 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     const layout = transactionMapLayout(map.points);
     if (!layout) return;
     const scale = width / layout.width, mapHeight = layout.height * scale;
-    ensureSpace(mapHeight + 24);
+    // Mapa i lista jej numerów zostają na jednej stronie.
+    ensureSpace(Math.min(mapHeight + 24 + layout.labels.length * (lineHeight + 2.6), bottom - 43));
     body("Rozmieszczenie adresów transakcji", 12, accent);
     y += 2;
     if (basemap) doc.addImage(basemap, "PNG", x, y, width, mapHeight);
@@ -240,6 +248,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       y += 3;
       chart(section.chart);
     }
+    if (section.averages) averagesTable(section.averages);
     if (section.comparison) priceComparison(section.comparison);
     if (section.map) transactionMap(section.map);
     if (section.offers?.length) table(section.offers.map(row => [

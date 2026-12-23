@@ -155,6 +155,30 @@ test("kilka skrajnych stawek nie rozciąga przedziałów wykresu", () => {
   assert.deepEqual(bars([100, 100, 100]), [["100 zł/m²", 3]]);
 });
 
+test("średnie wg obrębów mają w raporcie najwyżej 10 pozycji", async () => {
+  const entries = Array.from({ length: 12 }, (_, i) => ({ street: "Obręb " + (i + 1), count: 30 - i, avg_price_m2: 100 + i, difference: (i - 1) / 10 }));
+  const report = averages => transactionReport(location, { city: location.place.name, teryt: "020101" },
+    { count: 3, price_m2_count: 3 }, { property: "działki", rateLabel: "Ceny", averages });
+  const section = report({ title: "Średnie wg obrębów", column: "Obręb", entries });
+  assert.equal(section.averages.title, "Średnie wg obrębów · 10 z 12");
+  assert.equal(section.averages.rows.length, 10);
+  assert.deepEqual(section.averages.rows.slice(0, 3).map(row => row[3]), ["−10%", "0%", "+10%"]);
+  assert.equal(report({ title: "T", column: "K", entries: entries.slice(0, 2) }).averages.title, "T");
+  assert.equal(report(null).averages, null);
+
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  const store = createCombinedReportStore(), text = [];
+  store.useLocation(location);
+  store.save(location, "rcn", section);
+  createCombinedPdf(function (options) {
+    const doc = new jsPDF(options), write = doc.text;
+    doc.text = (...args) => { text.push(String(args[0])); return write.apply(doc, args); };
+    return doc;
+  }, font.toString("base64"), store.read(location));
+  assert.match(text.join("|"), /10 z 12\|Obręb\|Transakcje\|Śr\. cena\/m²\|Różnica od średniej\|Obręb 1\|30\|100 zł\/m²\|−10%\|/);
+});
+
 test("pełny załącznik działki jest po części rynkowej i nie drukuje ograniczeń", async () => {
   const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
   const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));

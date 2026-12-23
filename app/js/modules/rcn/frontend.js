@@ -11,7 +11,7 @@ import { rankSimilar, serviceWeights, similarityWeights } from "./similarity.js"
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
-import { combinedReport, transactionReport } from "../../location/combined-report.js";
+import { combinedReport, percentDifference, transactionReport } from "../../location/combined-report.js";
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "../../location/map-view.js";
 import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.js";
@@ -1331,6 +1331,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
           ? [["Analizowana nieruchomość", fmtMoney(getSubjectValue()) + " ÷ " + fmtNum(subjectRateArea) + " m² = " + fmtMoney(getSubjectValue() / subjectRateArea) + "/m²"]] : [])],
       records: lastRecords,
       describe: addressOf,
+      averages: onlyUnnamed(stats.streets) ? null : { title: areas.title, column: areas.column, entries: stats.streets },
       subjectRate: subjectRateArea > 0 ? getSubjectValue() / subjectRateArea : null,
       built,
     }));
@@ -1775,14 +1776,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     L.popup(mapPopupOptions(map)).setLatLng([first.lat, first.lon]).setContent(content).openOn(map);
   }
 
-  function percentDifference(value) {
-    const percent = Math.round(value * 100);
-    return (percent > 0 ? "+" : percent < 0 ? "−" : "") + Math.abs(percent) + "%";
-  }
-
   // Tabela pokazuje tylko ulice albo obręby, dla których da się policzyć średnią. Samo „brak ulicy” powtarzałoby statystyki.
+  const onlyUnnamed = streets => streets.every(({ street }) => street === areas.none);
+
   function renderStreets(streets) {
-    $("streetsPanel").classList.toggle("hidden", streets.every(({ street }) => street === areas.none));
+    $("streetsPanel").classList.toggle("hidden", onlyUnnamed(streets));
     $("streetsTitle").textContent = areas.title;
     const { key, dir } = streetSort;
     const sorted = [...streets].sort((a, b) => key === "street" ? dir * textOrder.compare(a.street, b.street)
