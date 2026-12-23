@@ -594,4 +594,4 @@ Wartość każdej nieruchomości, transakcyjnej i analizowanej, dzielimy przez j
 
 ## D111 — Średnie wg ulic tylko z policzoną średnią
 
-Średnią dla ulicy liczymy od trzech transakcji. Ulic z mniejszą liczbą nie pokazujemy na ekranie ani w pliku XLSX, a pozostałe pokazujemy wszystkie, bez limitu. Tabelę na ekranie można sortować nagłówkami, domyślnie od ulic z największą liczbą transakcji. Kliknięcie ulicy zawęża do niej tabelę transakcji, bez wpływu na statystyki, mapę, raporty i plik XLSX. Gdy żadna ulica nie ma średniej, znika cała tabela i arkusz.
+Średnią dla ulicy liczymy od trzech transakcji. Ulic z mniejszą liczbą nie pokazujemy na ekranie ani w pliku XLSX, a pozostałe pokazujemy wszystkie, bez limitu. Tabelę na ekranie można sortować nagłówkami, domyślnie od ulic z największą liczbą transakcji. Kliknięcie ulicy zawęża do niej tabelę transakcji i przybliża mapę, bez wpływu na statystyki, punkty na mapie, raporty i plik XLSX. Powrót do wszystkich transakcji znów pokazuje na mapie całość. Gdy żadna ulica nie ma średniej, znika cała tabela i arkusz.

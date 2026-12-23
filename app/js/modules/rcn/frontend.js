@@ -377,7 +377,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let sortState = { key: null, dir: 1 };
   let streetSort = { key: "count", dir: -1 };
   let selectedKeys = new Set();
-  let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false, onlyStreet = null;
+  let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false, onlyStreet = null, mapHits = [];
   const manualFloors = new Map();
   let floorRows = [];
   let chosenAreaMode = null;
@@ -1568,12 +1568,17 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   const streetOf = row => row.street || "brak ulicy";
 
-  // Wybór ulicy zawęża tylko tabelę transakcji; statystyki, mapa i raporty się nie zmieniają.
+  // Wybór ulicy zawęża tabelę transakcji i przybliża mapę; statystyki, punkty na mapie i raporty się nie zmieniają.
   function showStreet(street) {
     onlyStreet = street;
     onlySkipped = false;
     renderRows(allRows);
     $("resultsTable").closest(".table-wrap").scrollTop = 0;
+  }
+
+  function pickStreet(street) {
+    showStreet(street);
+    fitMap();
   }
 
   function markStreet() {
@@ -1732,7 +1737,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       <tr><td><button type="button" class="street-button" data-street="${escapeHtml(r.street)}" title="Pokaż transakcje z tej ulicy">${escapeHtml(r.street)}</button></td><td>${escapeHtml(r.count)}</td><td>${fmtMoney(r.avg_price_m2)}</td><td>${fmtMoney(r.median_price_m2)}</td><td>${fmtMoney(r.min_price_m2)}</td><td>${fmtMoney(r.max_price_m2)}</td></tr>`).join("");
     body.querySelectorAll("[data-street]").forEach(button => button.addEventListener("click", () => {
       const { street } = button.dataset;
-      showStreet(street === onlyStreet ? null : street);
+      pickStreet(street === onlyStreet ? null : street);
       if (onlyStreet !== null) $("resultsTable").closest(".panel").scrollIntoView({ block: "nearest" });
     }));
     markStreet();
@@ -1806,6 +1811,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     map.fitBounds(bounds, { padding: [MAP_FIT_PADDING_PX, MAP_FIT_PADDING_PX], maxZoom: 18, animate: false });
   }
 
+  // Pokazuje wszystkie narysowane trafienia, a po wyborze ulicy tylko jej transakcje.
+  function fitMap() {
+    const hits = onlyStreet === null ? mapHits : mapHits.filter(r => streetOf(r) === onlyStreet);
+    if (hits.length) fitMapToHits(L.latLngBounds(hits.map(r => [r.lat, r.lon])));
+  }
+
   function renderMap(records, centerForCircle = null, showResultsWithoutRates = false, keepView = false) {
     if (!markersLayer || !radiusLayer) return;
     try { if (map) map.invalidateSize(true); } catch (e) {}
@@ -1817,6 +1828,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       price_m2: onlyPrices ? (r.rate_class === "excluded" ? null : asFiniteNumber(r.price)) : unitPriceValue(r), price: asFiniteNumber(r.price), area: asFiniteNumber(r.area)}));
     // Limit dotyczy punktów, więc w pokazanym miejscu nie brakuje żadnej transakcji.
     const groups = groupByPoint(pts), shownGroups = groups.slice(0, 1500), visible = shownGroups.flat();
+    mapHits = visible;
     const prices = showResultsWithoutRates ? [] : visible.map(r => r.price_m2).filter(v => Number.isFinite(v));
     const { min, max } = rateExtrema(prices);
     $("rcn-map-count").textContent = records.length
@@ -1905,7 +1917,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       try {
         // Zawsze dopasowanie do TRAFIEŃ (także przy promieniu / obszarze): mapa nie pokazuje
         // pustych fragmentów, w których nie ma żadnej transakcji. Pominięcie transakcji nie rusza widoku.
-        if (!keepView) fitMapToHits(bounds);
+        if (!keepView) fitMap();
       } catch (e) {
         console.warn("Nie udało się dopasować mapy:", e);
       }
@@ -2677,11 +2689,13 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     });
   }
   $("skippedBtn").addEventListener("click", () => {
+    const hadStreet = onlyStreet !== null;
     onlySkipped = !onlySkipped;
     onlyStreet = null;
     renderRows(allRows);
+    if (hadStreet) fitMap();
   });
-  $("streetBtn").addEventListener("click", () => showStreet(null));
+  $("streetBtn").addEventListener("click", () => pickStreet(null));
   $("includeTentative").addEventListener("change", () => {
     tentativeRatesByMode[activeModuleFromInputs()] = $("includeTentative").checked;
     refreshCalculatedOnly();
