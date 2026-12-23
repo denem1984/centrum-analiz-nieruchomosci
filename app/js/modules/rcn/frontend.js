@@ -1330,6 +1330,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         : [["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label], ...(subjectRateArea > 0 && getSubjectValue() > 0
           ? [["Analizowana nieruchomość", fmtMoney(getSubjectValue()) + " ÷ " + fmtNum(subjectRateArea) + " m² = " + fmtMoney(getSubjectValue() / subjectRateArea) + "/m²"]] : [])],
       records: lastRecords,
+      describe: addressOf,
       subjectRate: subjectRateArea > 0 ? getSubjectValue() / subjectRateArea : null,
       built,
     }));

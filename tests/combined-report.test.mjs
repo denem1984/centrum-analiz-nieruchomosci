@@ -129,6 +129,9 @@ test("mapa i wykres korzystają z tej samej próby RCN, a porównanie wymaga rze
   assert.equal(result.chart.rows.reduce((total, row) => total + row.value, 0), 4);
   assert.equal(result.map.points.length, 2);
   assert.deepEqual(result.map.points.map(({ address, count }) => [address, count]), [["ul. Testowa 4", 2], ["ul. Żółta 6", 1]]);
+  const described = transactionReport(location, { city: location.place.name, teryt: "020101" }, stats,
+    { property: "działki", rateLabel: "Ceny", records: rows, describe: () => "Alfa, dz. 1" });
+  assert.deepEqual(described.map.points.map(({ address }) => address), ["Alfa, dz. 1", "Alfa, dz. 1"]);
   const plan = transactionMapLayout(result.map.points);
   assert.equal(plan.labels.length, 2);
   assert.deepEqual(plan.tiles.map(tile => tile.url), [9146, 9147, 9148, 9149].flatMap(x => [5328, 5329]
