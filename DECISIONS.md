@@ -759,3 +759,11 @@ Oferty dla innej miejscowości niż wybrana w Start są widoczne w zakładce, al
 ## D143 — Lokale przy numerze działki w jednym opisie
 
 Opis punktu pod mapą w raporcie zbiorczym łączy numery lokali także wtedy, gdy budynek jest podany z działką, np. „Alfa, dz. 14/1, bud. 1, lok. 5, 69, 107”. Powyżej 8 lokali zostaje sam budynek, jak w D119. Numery samych działek nadal nie są łączone.
+
+## D144 — Strefa planu ogólnego przy działkach bez przeznaczenia
+
+Przy transakcjach gruntów niezabudowanych, dla których rejestr cen nie podaje przeznaczenia albo podaje „inne” lub „brak planu i warunków”, Centrum pobiera na żywo strefę obowiązującego planu ogólnego z Rejestru Urbanistycznego. Strefa jest podpisana osobno w tabeli i szczegółach, a w XLSX ma własną kolumnę. Nie zastępuje wpisu z rejestru.
+
+Strefę odczytujemy w jednym punkcie wewnątrz każdej działki z aktu. Bez obrysów wszystkich działek strefy nie ma. Plan przed datą wejścia w życie albo z nieważną uchwałą nie daje strefy. Plan ogólny obejmuje całą gminę, więc po trzech pustych odpowiedziach nie pytamy o jej kolejne działki.
+
+Filtr „Wpis w rejestrze lub strefa planu ogólnego” działa na pobranych transakcjach, bez nowego wyszukiwania. Wybrane przeznaczenie jest opisane w raporcie zbiorczym, Wordzie i XLSX. Pomiar w 24 gminach (23.12.2026): użyteczny wpis miało 52% z 2960 transakcji, a strefę podało 10 gmin. Plany miejscowe dały przeznaczenie dla 15 ze 115 działek bez wpisu, dlatego ich tu nie używamy.

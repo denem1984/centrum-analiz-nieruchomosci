@@ -4,6 +4,7 @@ import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, hasOtherBuildings, missingFloorsFirst, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { createSearchApi } from "../dzialki/search.js";
 import { createFloorsQueue, premisesBuilding, subjectHouse, transactionHouse, waitForFloors } from "./building-floors.js";
+import { createPlanZones, inPlanGroup, needsPlanZone, PLAN_GROUPS, planGroupOf, zoneLabel } from "./plan-zone.js";
 import { similarHouseValue } from "./house-value.js";
 import { homeCandidates, PREMISES_HOME, premisesQuery } from "./premises-homes.js";
 import { comparePairs, MAX_PAIRS, pairAmount, pairCorrection, PAIR_FEATURES, PAIR_RATINGS, pairReport, pairSummary } from "./pairs.js";
@@ -329,7 +330,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   // Raport PDF czeka na wszystkie transakcje, a potem na te dane domów, których potrzebuje wybrana jednostka.
   function dataProgress() {
-    return currentSearch ? (fillProgress || "Pobieram transakcje") + "." : floorsProgress(neededRows);
+    return currentSearch ? (fillProgress || "Pobieram transakcje") + "." : floorsProgress(neededRows) || (planGroup ? zonesProgress() : "");
   }
 
   function renderUnitStatus(subject = builtSubject()) {
@@ -436,6 +437,46 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     load: row => row.premises_home ? premisesBuilding(row, { signal }) : transactionHouse(row, { signal }),
     onProgress: showProgress, onDone: showFoundFloors });
 
+  // Strefy planu ogólnego dla działek bez przeznaczenia w rejestrze. Filtr „wpis lub strefa” działa na pobranych transakcjach.
+  let zoneRows = [], planGroup = "";
+  const zonesQueue = createFloorsQueue({ keyOf: transactionKey, signal, load: createPlanZones({ signal }), onProgress: renderZoneStatus, onDone: showFoundZones });
+  const isUnbuiltLandModule = () => $("layer")?.value === "dzialki" && !isBuiltLandModule();
+  const awaitsZone = row => zoneRows.length > 0 && needsPlanZone(row) && !zonesQueue.known(transactionKey(row));
+  const withPlanZones = rows => !isUnbuiltLandModule() ? rows
+    : rows.map(row => needsPlanZone(row) ? { ...row, plan_zone: zonesQueue.found.get(transactionKey(row)) ?? "" } : row);
+
+  function zonesProgress() {
+    const done = zoneRows.filter(row => zonesQueue.known(transactionKey(row))).length;
+    return done === zoneRows.length || !zonesQueue.running || zonesQueue.stopped ? "" : "Uzupełniam strefy planu ogólnego: " + done + " z " + zoneRows.length + ".";
+  }
+
+  function renderZoneStatus() {
+    $("planZoneStatus").textContent = zoneRows.length && zonesQueue.stopped
+      ? "Nie udało się pobrać stref planu ogólnego" + (zonesQueue.retrying ? ", ponowię za minutę." : ".") : zonesProgress();
+  }
+
+  function showFoundZones() {
+    renderZoneStatus();
+    if (signal.aborted || !resultQuery || !zoneRows.length) return;
+    const message = $("status").textContent;
+    refreshFromBaseRecords({ keepView: true });
+    // Same strefy nie zmieniają wyniku, a przy filtrze zmienia się liczba transakcji.
+    if (!planGroup) $("status").textContent = message;
+  }
+
+  // Wybór w filtrze pasuje do pobranych danych, gdy nie wymaga nowego pytania do rejestru cen.
+  function updatePlanGroup() {
+    const value = $("plan_use").value, group = planGroupOf(value);
+    const matches = (new URLSearchParams(resultQuery).get("plan_use") ?? "") === (group ? "" : value);
+    if (matches) planGroup = group;
+    return matches;
+  }
+
+  function purposeText() {
+    const { plan_use: use } = displayedReportParams();
+    return planGroup ? PLAN_GROUPS[planGroup].label + " (wpis w rejestrze lub strefa planu ogólnego)" : use === "brak" ? "bez wpisu w rejestrze" : planLabel(use);
+  }
+
   // Wyniki wybranej jednostki nie czekają na dane potrzebne tylko do policzenia pozostałych.
   function showProgress() {
     renderUnitStatus();
@@ -509,6 +550,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     floorRows = [...rows.values()];
     neededReady = neededKnown();
     floorsQueue.set(floorRows);
+    zoneRows = demo || !isUnbuiltLandModule() ? [] : candidates.filter(needsPlanZone);
+    zonesQueue.set(zoneRows);
+    renderZoneStatus();
   }
   let pointMenu;
   const dayList = [];
@@ -1123,7 +1167,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     p.set("act_mode", "true");
     if ($("layer")?.value === "dzialki") {
       if (landMode === "unbuilt_land" && $("land_use")?.value) p.set("land_use", $("land_use").value);
-      if (landMode === "unbuilt_land" && $("plan_use")?.value) p.set("plan_use", $("plan_use").value);
+      if (landMode === "unbuilt_land" && $("plan_use")?.value && !planGroupOf($("plan_use").value)) p.set("plan_use", $("plan_use").value);
       if (landMode === "built_land" && $("building_type")?.value) p.set("building_type", $("building_type").value);
     }
     // Pow./Cena od-do to pola współdzielone z modułem Grunty — dla Lokali są ukryte
@@ -1342,7 +1386,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     // Próg skrajnych cen liczy się dla wybranego okresu, więc zawężenie dat daje to samo, co nowe wyszukiwanie.
     const dated = applyDateFilter(withBuiltUnit(analysedRecords(unit), unit));
     const trimmed = new URLSearchParams(resultQuery).get("exclude_outliers") === "true" ? withoutOutliers(dated) : dated;
-    return reviewRcnRows(applyPolygonFilter(applyRadiusFilter(trimmed)), activeModuleFromInputs());
+    return reviewRcnRows(withPlanZones(applyPolygonFilter(applyRadiusFilter(trimmed))), activeModuleFromInputs());
   }
 
   function similarRecords(records, unit) {
@@ -1375,12 +1419,13 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       if (value) applied.set(key, value);
       else applied.delete(key);
     }
+    if (planGroup) applied.set("plan_group", planGroup);
     return applied.toString();
   }
 
 
   function reviewedRecords(unit, candidates = candidateRecords(unit)) {
-    const rows = similarRecords(candidates, unit);
+    const rows = similarRecords(planGroup ? candidates.filter(row => inPlanGroup(row, planGroup)) : candidates, unit);
     if ($("layer").value === "dzialki" && $("exclude_outliers").checked) {
       excludeExtremes(rows, row => row.comparable_rate);
     }
@@ -1582,6 +1627,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function refreshFromBaseRecords({ keepView = false } = {}) {
     loadHomes();
     updateAreas();
+    updatePlanGroup();
     const candidates = candidateRecords(builtUnit());
     let visibleRecords = reviewedRecords(builtUnit(), candidates);
     renderedQuery = parametersForDisplayedResults();
@@ -1592,6 +1638,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     lastAnalysis = selectRcnRates(withoutSkipped(visibleRecords),
       $("includeTentative").checked);
     if (update) lastAnalysis.update = { ...update, median: rcnSample(lastAnalysis.records.map(originalRate)).median };
+    lastAnalysis.purpose = purposeText();
     renderPriceUpdate();
     lastRecords = lastAnalysis.records;
     updatePairKeys();
@@ -1625,7 +1672,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       fallback: d.used_teryt_gmina_fallback === true,
       limited: d.wynik_ograniczony_limitem === true,
       analysis: lastAnalysis,
-      extraFacts: [...(lastAnalysis.offers ? [["Oferty a transakcje", gapFact(lastAnalysis.offers)]] : []), ...(update ? [["Aktualizacja cen", updateText(update)],
+      extraFacts: [...(lastAnalysis.purpose ? [["Przeznaczenie działek", lastAnalysis.purpose]] : []), ...(lastAnalysis.offers ? [["Oferty a transakcje", gapFact(lastAnalysis.offers)]] : []), ...(update ? [["Aktualizacja cen", updateText(update)],
         ["Mediana przed aktualizacją", fmtMoney(lastAnalysis.update.median) + rateSuffix(lastAnalysis).replace(" zł", "")]] : []), ...!built ? [] : [...(includedHomes() ? [["Domy sprzedane jako lokale", includedHomes()]] : []),
         ["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label], ...((whole || subjectRateArea > 0) && getSubjectValue() > 0
           ? [["Analizowana nieruchomość", whole ? fmtMoney(getSubjectValue()) : fmtMoney(getSubjectValue()) + " ÷ " + fmtNum(subjectRateArea) + " m² = " + fmtMoney(getSubjectValue() / subjectRateArea) + "/m²"]] : []),
@@ -1810,6 +1857,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     headRow.innerHTML = currentTableColumns().map(c => `<th>${c.label}</th>`).join("");
   }
 
+  const planText = r => [planLabel(r.plan_use), r.plan_zone && "strefa: " + zoneLabel(r.plan_zone)].filter(Boolean).join(" · ");
   const buildingTypes = r => r.premises_home ? PREMISES_HOME : r.building_types;
 
   function tableCellValue(r, key) {
@@ -1844,7 +1892,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (key === "rate_price" || key === "original_rate") return fmtMoney(unitPriceValue(r) == null ? null : r[key]);
     if (key === "building_count" || key === "parcel_count") return escapeHtml(r[key] ?? "—");
     if (key === "building_types") return escapeHtml(buildingTypes(r) || "—");
-    if (key === "plan_use") return escapeHtml(planLabel(r.plan_use) || "—");
+    if (key === "plan_use") return escapeHtml(planText(r) || (awaitsZone(r) ? "…" : "—"));
     if (key === "price") return fmtMoney(r[key]);
     if (key === "subject_distance") {
       const distance = distanceOf(r);
@@ -1868,6 +1916,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const sortable = (row) => {
         if (col.key === "price_m2" || col.key === "building_price_m2") return unitPriceValue(row);
         if (col.key === "address") return addressOf(row) || null;
+        if (col.key === "plan_use") return planText(row) || null;
         if (col.key === "subject_distance") return distanceOf(row);
         return col.type === "number" ? asFiniteNumber(row[col.key]) : row[col.key] || null;
       };
@@ -2082,6 +2131,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       [land ? "Pow. gruntu" : "Pow. użytkowa", asFiniteNumber(r.area) == null ? "" : fmtNum(r.area) + " m²"],
       ["Działki", land && r.parcel_count > 1 ? r.parcel_count : ""],
       ["Przeznaczenie", planLabel(r.plan_use)],
+      ["Strefa planu ogólnego", zoneLabel(r.plan_zone)],
       ["Cena", fmtMoney(r.price)],
       ["Cena po aktualizacji", r.original_rate && value == null ? fmtMoney(r.rate_price) : ""],
       ["Cena/m²", value == null ? "" : fmtMoney(value)],
@@ -2712,6 +2762,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       renderUnitCounts([]);
       loadFloors("", []);
       floorsQueue.retry();
+      zonesQueue.retry();
       homes.request?.abort();
       homes = NO_HOMES;
       renderMap([]);
@@ -3139,14 +3190,14 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   $("exportBtn").addEventListener("click", () => exportFile("Plik XLSX", "Błąd eksportu XLSX", createWorkbook));
   $("pdfBtn").addEventListener("click", () => exportFile("Raport Word", "Błąd raportu Word", createWordReport));
 
-  // Bez uzupełnionych danych plik objąłby tylko część domów.
-  async function floorsReady(name) {
+  // Bez uzupełnionych danych plik objąłby tylko część domów. Strefy są kolumną XLSX, a w raporcie Word liczą się tylko przy filtrze.
+  async function dataReady(name, zones) {
     const source = baseRecords;
-    const work = { get running() { return homesLoading() || floorsQueue.running && !neededKnown(); }, get stopped() { return !homesLoading() && floorsQueue.stopped; } };
+    const work = !zones ? { get running() { return homesLoading() || floorsQueue.running && !neededKnown(); }, get stopped() { return !homesLoading() && floorsQueue.stopped; } } : zonesQueue;
     const waited = await waitForFloors(work, {
-      needed: () => homesLoading() || neededRows.length > 0,
+      needed: () => zones ? zoneRows.length > 0 : homesLoading() || neededRows.length > 0,
       isCurrent: () => !signal.aborted && baseRecords === source,
-      onWait: () => { $("status").textContent = name + " powstanie po uzupełnieniu danych domów."; },
+      onWait: () => { $("status").textContent = name + " powstanie po uzupełnieniu " + (zones ? "stref planu ogólnego." : "danych domów."); },
     });
     if (waited) refreshFromBaseRecords({ keepView: true });
     return waited !== null;
@@ -3162,7 +3213,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (exporting || signal.aborted) return;
     setExporting(true);
     try {
-      if (await floorsReady(name)) await create();
+      if (await dataReady(name, zoneRows.length > 0 && (create === createWorkbook || Boolean(planGroup)))) await create();
     } catch (err) {
       if (!signal.aborted) $("status").textContent = failure + ": " + (err?.message || err);
     } finally {
@@ -3235,7 +3286,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const { caption, trend } = priceChartText(series, { unit, homes, updated: Boolean(analysis.update) });
     return {
       pairs: analysis.pairs && pairReport(analysis.pairs, addressOf), offers: analysis.offers,
-      update: analysis.update, kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0, premisesHomes: includedHomes(),
+      purpose: analysis.purpose, update: analysis.update, kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0, premisesHomes: includedHomes(),
       similarity: byUnit || Number(displayedReportParams().subject_area) > 0,
       ranked, byUnit, weights: ranked && similarityWeights(displayedReportParams()),
       comparison: built ? subject(compareSubject({ unit: builtUnit(), value: getSubjectValue(), unitArea: builtSubject().area,
@@ -3365,6 +3416,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   $("exclude_outliers").addEventListener("change", () => {
     if (builtUnit() && baseRecords.length) refreshFromBaseRecords({ keepView: true });
+  });
+
+  $("plan_use").addEventListener("change", () => {
+    if (resultQuery && updatePlanGroup()) refreshFromBaseRecords();
   });
 
   $("radius_m").disabled = !$("use_radius").checked;
