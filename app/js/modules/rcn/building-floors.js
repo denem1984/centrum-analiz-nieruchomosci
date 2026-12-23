@@ -1,8 +1,10 @@
 import { buildEgibGeometryUrl, interiorPoint, parcelContainsPoint, parseEgibGeometryText } from "../dzialki/egib.js";
+import { loadPlanningProjection } from "../dzialki/planning-projection.js";
 import { parseWktGeometry } from "../dzialki/search.js";
-import { footprintArea } from "./built-unit.js";
+import { footprintArea, hasOtherBuildings, includesHome } from "./built-unit.js";
 
-// Kondygnacje budynków z transakcji: działka → budynki z ewidencji → liczba z ewidencji albo z BDOT10k.
+// Dane domu z transakcji: działka → budynki z ewidencji → powierzchnia zabudowy, położenie i kondygnacje
+// z ewidencji albo z BDOT10k.
 const BUILDINGS_URL = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/EGIB/WFS/UslugaZbiorcza";
 const TOPO_URL = "https://mapy.geoportal.gov.pl/wss/service/pub/guest/kompozycja_BDOT10k_WMS/MapServer/WMSServer";
 // Domy, budynki gospodarcze, usługowe i produkcyjne.
@@ -83,12 +85,16 @@ export function parseTopoFloors(html) {
 // Małe garaże i budynki gospodarcze nie mają własnego wpisu w BDOT10k.
 const isOutbuilding = ({ type, area }) => ["t", "i", "g", "s"].includes(type) && area < 100;
 
+const insideAny = (parcels, [x, y]) => parcels.some(parcel => parcelContainsPoint(parcel, { lng: x, lat: y }));
+const placedBuildings = buildings => buildings.map(building => ({ ...building, point: interiorPoint(building.geometry) }))
+  .filter(({ point }) => point);
+
 // Budynki transakcji: stojące na działce, a gdy powierzchnia się nie zgadza, także zachodzące na nią od sąsiada.
 // Dobieramy je tylko wtedy, gdy dokładnie jeden zestaw ma liczbę budynków i powierzchnię z transakcji.
 export function matchBuildings(buildings, parcels, expected, amount) {
-  const inside = ([x, y]) => parcels.some(parcel => parcelContainsPoint(parcel, { lng: x, lat: y }));
+  const inside = point => insideAny(parcels, point);
   const total = list => list.reduce((sum, { area }) => sum + area, 0);
-  const placed = buildings.map(building => ({ ...building, point: interiorPoint(building.geometry) })).filter(({ point }) => point);
+  const placed = placedBuildings(buildings);
   const own = placed.filter(({ point }) => inside(point));
   if (own.length && Math.abs(total(own) - expected) <= Math.max(1, expected * 0.01)) return own;
   const shared = placed.filter(({ point, geometry }) => !inside(point) && geometry.coordinates.some(([ring]) =>
@@ -99,21 +105,43 @@ export function matchBuildings(buildings, parcels, expected, amount) {
   return sets.length === 1 ? sets[0] : null;
 }
 
-// Zwraca null, gdy źródła nie podają liczby lub budynki nie zgadzają się z transakcją. Błąd usługi zgłasza wyjątkiem.
-export async function transactionFloors(row, { fetchImpl = globalThis.fetch, signal } = {}) {
-  const expected = footprintArea(row);
+// Budynki, które tworzą powierzchnię porównawczą. Przy domu z garażem lub budynkiem gospodarczym jest to sam dom.
+function comparedBuildings(row, buildings, parcels) {
+  const expected = footprintArea(row), amount = Number(row.building_count), mixed = hasOtherBuildings(row);
+  const matched = expected && matchBuildings(buildings, parcels, expected, amount);
+  if (expected && !mixed) return matched;
+  const own = matched || placedBuildings(buildings).filter(({ point }) => insideAny(parcels, point));
+  const complete = own.length === amount && (matched || !expected);
+  if (!includesHome(row)) return complete ? own : null;
+  const houses = own.filter(({ type }) => type === "m");
+  if (houses.length && complete) return houses;
+  // Garaż mógł przybyć lub zniknąć, ale jedyny budynek mieszkalny na działce to sprzedany dom.
+  return houses.length === 1 && (!expected || houses[0].area <= expected * 1.01) ? houses : null;
+}
+
+async function wgs84(point) {
+  try {
+    const [lon, lat] = (await loadPlanningProjection(undefined, undefined, { inverse: true }))(point);
+    return { lat, lon };
+  } catch { return {}; }
+}
+
+// Zwraca null, gdy ewidencja nie zna działki. Czego nie da się ustalić, zostaje puste. Błąd usługi zgłasza wyjątkiem.
+export async function transactionHouse(row, { fetchImpl = globalThis.fetch, signal, locate = wgs84 } = {}) {
   const urls = parcelIds(row).map(parcelUrl).filter(Boolean);
-  if (!expected || !urls.length) return null;
+  if (!urls.length) return null;
   const options = { fetchImpl, signal };
   const parcels = (await Promise.all(urls.map(url => read(url, options)))).map(parcelGeometry).filter(Boolean);
   if (!parcels.length) return null;
-  const buildings = matchBuildings(parseBuildings(await read(buildingsUrl(parcels), options)), parcels, expected, Number(row.building_count));
-  if (!buildings) return null;
+  const buildings = comparedBuildings(row, parseBuildings(await read(buildingsUrl(parcels), options)), parcels);
+  const point = buildings?.[0]?.point ?? interiorPoint(parcels[0]);
+  const place = row.lat == null && point ? await locate(point) : {};
+  if (!buildings?.length) return { ...place, footprint: null, floors: null };
   const area = buildings.reduce((sum, building) => sum + building.area, 0);
   const floors = await Promise.all(buildings.map(async building => building.floors
     ?? (isOutbuilding(building) ? 1 : parseTopoFloors(await read(floorsUrl(building.point), options)))));
-  if (floors.some(value => !value)) return null;
-  return Math.round(buildings.reduce((sum, building, i) => sum + building.area * floors[i], 0) / area * 100) / 100;
+  return { ...place, footprint: Math.round(area * 100) / 100, floors: floors.some(value => !value) ? null
+    : Math.round(buildings.reduce((sum, building, i) => sum + building.area * floors[i], 0) / area * 100) / 100 };
 }
 
 // Raport Word i plik XLSX czekają na koniec uzupełniania, ale nie na usługę, która nie odpowiada.

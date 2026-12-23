@@ -586,7 +586,7 @@ Lista jednostek porównawczych pokazuje, ile transakcji trafi do statystyk po wy
 
 ## D109 — Automatyczne kondygnacje domów w RCN
 
-Po wyborze jednostki zależnej od kondygnacji aplikacja uzupełnia je na bieżąco z usług publicznych. Budynek łączymy z transakcją przez numer działki i zgodność powierzchni zabudowy. Dom stojący częściowo na sąsiedniej działce dobieramy tylko przy zgodnej liczbie budynków i powierzchni. Liczbę bierzemy z ewidencji budynków, a gdy pole jest puste, z BDOT10k. Małym garażom i budynkom gospodarczym przypisujemy jedną kondygnację. Ręczny wpis ma pierwszeństwo, a brak danych zostawia pole puste. Domy o nieznanej liczbie kondygnacji są w tabeli, ale nie wchodzą do statystyk jednostki „pow. zabudowy, 1 kondygnacja”. Naraz sprawdzamy najwyżej cztery transakcje, a po serii błędów usługi pobieranie się zatrzymuje. Brakujące kondygnacje ponawiamy co minutę, najwyżej pięć razy na jedno wyszukiwanie. Raport Word i plik XLSX czekają na koniec uzupełniania, a gdy usługa nie odpowiada, powstają od razu z dostępnych danych.
+Po wyborze jednostki zależnej od kondygnacji aplikacja uzupełnia je na bieżąco z usług publicznych. Budynek łączymy z transakcją przez numer działki i zgodność powierzchni zabudowy. Dom stojący częściowo na sąsiedniej działce dobieramy tylko przy zgodnej liczbie budynków i powierzchni. Liczbę bierzemy z ewidencji budynków, a gdy pole jest puste, z BDOT10k. Do powierzchni porównawczej wchodzi sam dom (D125). Ręczny wpis ma pierwszeństwo, a brak danych zostawia pole puste. Domy o nieznanej liczbie kondygnacji są w tabeli, ale nie wchodzą do statystyk jednostki „pow. zabudowy, 1 kondygnacja”. Naraz sprawdzamy najwyżej cztery transakcje, a po serii błędów usługi pobieranie się zatrzymuje. Brakujące kondygnacje ponawiamy co minutę, najwyżej pięć razy na jedno wyszukiwanie. Raport Word i plik XLSX czekają na koniec uzupełniania, a gdy usługa nie odpowiada, powstają od razu z dostępnych danych.
 
 ## D110 — Jedna jednostka w całym porównaniu domu
 
@@ -647,3 +647,7 @@ Pod tabelą najbliższych transakcji jest ich średnia cena za m² i różnica o
 ## D124 — Kolumna „Odległość” w tabeli transakcji RCN
 
 Gdy w Starcie wybrano adres lub działkę, tabela transakcji ma za datą kolumnę „Odległość” w linii prostej, z sortowaniem. Liczy ją ta sama funkcja co tabelę „Najbliższe transakcje” w raporcie PDF. Domyślna kolejność tabeli, statystyki, eksport XLSX i raport Word się nie zmieniają.
+
+## D125 — Powierzchnia porównawcza to sam dom
+
+Gdy akt obejmuje dom razem z garażem lub budynkiem gospodarczym, powierzchnia zabudowy i kondygnacje dotyczą tylko budynku mieszkalnego z ewidencji. Tak samo należy podać powierzchnię nieruchomości analizowanej. Wzór się nie zmienia. Budynki dobieramy po działce i zgodności powierzchni z aktem. Gdy powierzchnia się nie zgadza, wystarczy, że na działkach stoi jeden budynek mieszkalny, nie większy niż zabudowa z aktu. Domu, którego nie da się wydzielić, nie liczymy bez ręcznego wpisu kondygnacji, a domyślna liczba go nie obejmuje. Transakcje bez powierzchni zabudowy lub położenia, zwykle najnowsze, dostają je z ewidencji po numerze działki. Położenie uzupełniamy także bez wybranej jednostki porównawczej. Akty bez budynku mieszkalnego liczymy jak dotąd, ze wszystkimi budynkami.

@@ -1,9 +1,9 @@
 import { areaGroups, asFiniteNumber, codeLabel, hasAddress, haversine, marketKind, parcelLabel, planLabel, precinctOf, prepareRcnRecords, rateExtrema, rateLabel, rateReason, recordKey, reviewRcnRows, skipKey } from "./records.js";
 import { rcnSample, selectRcnRates, statisticsCount, wordExportRecords } from "./rates.js";
 import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
-import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
+import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, hasOtherBuildings, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { createSearchApi } from "../dzialki/search.js";
-import { createFloorsQueue, transactionFloors, waitForFloors } from "./building-floors.js";
+import { createFloorsQueue, transactionHouse, waitForFloors } from "./building-floors.js";
 import { hasPrices, HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
 import { areaFilterMode, filterByArea } from "./similar-filter.js";
@@ -263,7 +263,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function withBuiltUnit(records, unit) {
-    return unit ? applyBuiltUnit(records, unit, { floors: manualFloors, foundFloors: floorsQueue.found, defaultFloors: $("default_floors")?.value }) : records;
+    return unit ? applyBuiltUnit(records, unit, { floors: manualFloors, found: floorsQueue.found, defaultFloors: $("default_floors")?.value }) : records;
   }
 
   function renderBuiltUnit() {
@@ -290,10 +290,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function floorsProgress() {
     if (!floorRows.length || !floorsQueue.running || floorsQueue.stopped) return "";
     const done = floorRows.filter(row => floorsQueue.known(transactionKey(row))).length;
-    return "Uzupełniam kondygnacje: " + done + " z " + floorRows.length + ".";
+    return "Uzupełniam dane domów: " + done + " z " + floorRows.length + ".";
   }
 
-  // Raport PDF czeka na wszystkie transakcje, a potem na kondygnacje domów.
+  // Raport PDF czeka na wszystkie transakcje, a potem na dane domów z ewidencji.
   function dataProgress() {
     return currentSearch ? (fillProgress || "Pobieram transakcje") + "." : floorsProgress();
   }
@@ -302,7 +302,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("builtUnitStatus").textContent = [
       subject.multiStorey ? "Przy kilku kondygnacjach wybierz przelicznik × 0,8."
         : subject.area ? "Powierzchnia porównawcza: " + fmtNum(subject.area) + " m²." : "",
-      floorRows.length && floorsQueue.stopped ? "Nie udało się pobrać kondygnacji" + (floorsQueue.retrying ? ", ponowię za minutę." : ".")
+      floorRows.length && floorsQueue.stopped ? "Nie udało się pobrać danych domów" + (floorsQueue.retrying ? ", ponowię za minutę." : ".")
         : floorsProgress(),
     ].filter(Boolean).join(" ");
   }
@@ -392,7 +392,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   const manualFloors = new Map();
   let floorRows = [];
   let chosenAreaMode = null;
-  const floorsQueue = createFloorsQueue({ keyOf: transactionKey, load: row => transactionFloors(row, { signal }), signal,
+  const floorsQueue = createFloorsQueue({ keyOf: transactionKey, load: row => transactionHouse(row, { signal }), signal,
     onProgress: () => renderUnitStatus(), onDone: showFoundFloors });
 
   // Wpisywanej właśnie liczby nie przerywamy odświeżeniem tabeli.
@@ -402,11 +402,23 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     else refreshFromBaseRecords({ keepView: true });
   }
 
-  const missingFloors = rows => demo ? [] : rows.filter(row => footprintArea(row) && !manualFloors.has(transactionKey(row))
-    && row.building_estimated_area_complete !== true);
+  // Domy do uzupełnienia z ewidencji. Te bez położenia lub zabudowy bierzemy z całego okresu,
+  // bo bez tych danych nie przechodzą do dalszych filtrów.
+  function rowsToFill(unit, candidates) {
+    if (demo || !unit) return [];
+    const byFootprint = ["footprint", "converted"].includes(unit), rows = new Map();
+    for (const row of applyDateFilter(baseRecords)) {
+      if (row.lat == null || row.lon == null || byFootprint && !footprintArea(row)) rows.set(transactionKey(row), row);
+    }
+    for (const row of byFootprint ? candidates : []) {
+      const key = transactionKey(row);
+      if (!rows.has(key) && (hasOtherBuildings(row) || !manualFloors.has(key) && row.building_estimated_area_complete !== true)) rows.set(key, row);
+    }
+    return [...rows.values()];
+  }
 
   function loadFloors(rows) {
-    floorRows = ["footprint", "converted"].includes(builtUnit()) ? missingFloors(rows) : [];
+    floorRows = rows;
     floorsQueue.set(floorRows);
   }
   let pointMenu;
@@ -1292,8 +1304,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     for (const { option, label } of unitOptions) {
       const unit = option.value, candidates = counted ? candidateRecords(unit) : [];
       const rows = counted ? withoutSkipped(reviewedRecords(unit, candidates)) : [];
-      const ready = counted && (["none", "usable"].includes(unit) || (unit === "converted" && Number($("default_floors").value) > 0)
-        || missingFloors(withoutSkipped(candidates)).every(row => floorsQueue.known(transactionKey(row))));
+      const ready = counted && (["none", "usable"].includes(unit)
+        || withoutSkipped(rowsToFill(unit, candidates)).every(row => floorsQueue.known(transactionKey(row))));
       option.textContent = label + (ready ? " (" + fmtNum(statisticsCount(rows, unit, $("includeTentative").checked), 0) + ")" : "");
     }
   }
@@ -1309,7 +1321,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const onlyPrices = priceOnly();
     lastRecords = onlyPrices ? lastAnalysis.rows : lastAnalysis.records;
     const stats = onlyPrices ? transactionPriceStats(lastRecords) : calcClientStats(lastRecords, lastAnalysis.active);
-    loadFloors(candidates);
+    loadFloors(rowsToFill(builtUnit(), candidates));
     renderBuiltUnit();
     renderUnitCounts();
     renderStats(stats);
@@ -2799,13 +2811,13 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   $("exportBtn").addEventListener("click", () => exportFile("Plik XLSX", "Błąd eksportu XLSX", createWorkbook));
   $("pdfBtn").addEventListener("click", () => exportFile("Raport Word", "Błąd raportu Word", createWordReport));
 
-  // Bez uzupełnionych kondygnacji plik objąłby tylko część domów.
+  // Bez uzupełnionych danych plik objąłby tylko część domów.
   async function floorsReady(name) {
     const source = baseRecords;
     const waited = await waitForFloors(floorsQueue, {
       needed: () => floorRows.length > 0,
       isCurrent: () => !signal.aborted && baseRecords === source,
-      onWait: () => { $("status").textContent = name + " powstanie po uzupełnieniu kondygnacji."; },
+      onWait: () => { $("status").textContent = name + " powstanie po uzupełnieniu danych domów."; },
     });
     if (waited) refreshFromBaseRecords({ keepView: true });
     return waited !== null;
