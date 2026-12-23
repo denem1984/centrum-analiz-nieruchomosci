@@ -775,3 +775,7 @@ Przy gruntach niezabudowanych Centrum podaje przybliżone wymiary działki z obr
 Działka wypełniająca mniej niż 70% prostokąta jest oznaczona jako nieregularna. Kilka działek z jednego aktu, które razem wypełniają co najmniej 70% wspólnego prostokąta, dostaje jeden wymiar z dopiskiem „razem”. W innym akcie podajemy wymiary trzech największych działek. W obu przypadkach nieregularnych kolumny liczbowe zostają puste. Bez obrysów wszystkich działek z aktu wymiarów nie ma.
 
 Pomiar w 5 gminach (23.12.2026): połowa z 383 pojedynczych działek wypełnia prostokąt w co najmniej 90–99%, zależnie od gminy, a poniżej 70% jest 45. Powierzchnia obrysu bywa mniejsza od powierzchni transakcji, bo ta obejmuje także udział we wspólnej działce, zwykle w drodze.
+
+## D146 — Wymiary i strefa działki analizowanej nad tabelą
+
+Gdy w Start wybrano działkę, nad tabelą transakcji gruntów niezabudowanych Centrum pokazuje jej wymiary i strefę planu ogólnego. Obrys pochodzi na żywo z ULDK, a wymiary i strefę liczy ten sam kod co przy transakcjach (D144, D145), więc wartości można porównywać wprost. Po błędzie usługi kolejna próba następuje po minucie, najwyżej pięć razy. Gdy Rejestr Urbanistyczny nie podaje strefy, widać same wymiary.
