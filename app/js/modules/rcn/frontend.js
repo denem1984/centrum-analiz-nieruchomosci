@@ -844,7 +844,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         refreshFromBaseRecords({ keepView: true });
       },
       onSimilar(records) {
-        const added = similarQueue.add(records.map(r => similarItem(r, JSON.stringify([r.transaction_id ?? r.id ?? "", r.local_id ?? "", r.date, r.price]))));
+        const added = similarQueue.add(records.map(r => similarItem(r, JSON.stringify([r.transaction_id ?? r.id ?? "", r.local_id ?? "", r.date, r.price]), placeOf(r))));
         $("status").textContent = added ? "Dodano do rozkładu nieruchomości podobnych: " + placeOf(records[0]) + (added > 1 ? " (" + added + ")" : "") + "."
           : "Ta transakcja jest już w rozkładzie nieruchomości podobnych.";
       },
@@ -1526,7 +1526,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (key === "price") return fmtMoney(r[key]);
     if (key === "similarity_score") return r[key] != null ? r[key].toFixed(1).replace(".", ",") + "%" : "—";
     if (key === "address" && isValidPolandPoint(r.lat, r.lon)) {
-      const address = escapeHtml(hasAddress(r) ? r.address : placeOf(r) || "Pokaż na mapie");
+      const address = escapeHtml(addressOf(r) || "Pokaż na mapie");
       const id = hasAddress(r) ? "" : ` title="${escapeHtml(r.local_id ?? "")}"`;
       return `<button type="button" class="rcn-show-on-map" data-rcn-show-on-map${id} aria-label="Pokaż na mapie: ${address}">${address}</button>`;
     }
@@ -1540,7 +1540,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     return [...records].sort((a, b) => {
       const sortable = (row) => {
         if (col.key === "price_m2" || col.key === "building_price_m2") return unitPriceValue(row);
-        if (col.key === "address") return hasAddress(row) ? row.address : placeOf(row) || null;
+        if (col.key === "address") return addressOf(row) || null;
         return col.type === "number" ? asFiniteNumber(row[col.key]) : row[col.key] || null;
       };
       const av = sortable(a), bv = sortable(b);
@@ -1582,6 +1582,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   const searchApi = createSearchApi({ timeoutMs: 15_000, retries: 0 });
 
   const placeOf = row => hasAddress(row) || row.street && row.number ? recordPlace(row) : parcelLabel(row, precinctNames) || recordPlace(row);
+
+  const addressOf = row => hasAddress(row) ? row.address : placeOf(row);
 
   function updateAreas() {
     const chosen = onlyStreet === null ? null : allRows.find(row => streetOf(row) === onlyStreet);
@@ -2882,7 +2884,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   async function createWordReport() {
     const analysis = lastAnalysis;
-    let records = wordExportRecords(analysis, isBuiltLandModule(), priceOnly());
+    let records = wordExportRecords(analysis, isBuiltLandModule(), priceOnly()).map(row => ({ ...row, address: addressOf(row) }));
     if (!analysis.rows.length) {
       $("status").textContent = "Brak rekordów do raportu Word.";
       return;
