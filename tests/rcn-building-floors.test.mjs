@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createFloorsQueue, parseTopoFloors, transactionHouse, waitForFloors } from "../app/js/modules/rcn/building-floors.js";
+import { createFloorsQueue, transactionHouse, waitForFloors } from "../app/js/modules/rcn/building-floors.js";
 import { applyBuiltUnit } from "../app/js/modules/rcn/built-unit.js";
 
 const parcel = "0\n286201_1.0001.12/3|SRID=2180;POLYGON((1000 2000,1050 2000,1050 2050,1000 2050,1000 2000))";
@@ -8,48 +8,46 @@ const parcel = "0\n286201_1.0001.12/3|SRID=2180;POLYGON((1000 2000,1050 2000,105
 const building = (type, x, y, width, height, floors = "") => `<ms:budynki gml:id="b"><ms:geom><gml:Polygon gml:id="p"><gml:exterior><gml:LinearRing>
   <gml:posList srsDimension="2">${[[x, y], [x + width, y], [x + width, y + height], [x, y + height], [x, y]].map(([e, n]) => n + " " + e).join(" ")}</gml:posList>
   </gml:LinearRing></gml:exterior></gml:Polygon></ms:geom><ms:RODZAJ>${type}</ms:RODZAJ><ms:KONDYGNACJE_NADZIEMNE>${floors}</ms:KONDYGNACJE_NADZIEMNE></ms:budynki>`;
-const topo = floors => `<tr><td>liczbaKondygnacji</td><td>${floors}</td></tr><tr><td>PowodbrakuwartosciwpoluliczbaKondygnacji</td><td>Null</td></tr>`;
 const row = (area, count = 1) => ({ transaction_id: "T", local_id: "286201_1.0001.12/3", building_count: count, building_footprint_count: count, building_footprint_area: area });
-const run = async (record, buildings, floors) => {
+const run = async (record, buildings) => {
   const urls = [];
   const fetchImpl = async url => {
     urls.push(new URL(url));
-    return new Response(url.includes("uldk") ? parcel : url.includes("EGIB") ? "<wfs:FeatureCollection>" + buildings.join("") + "</wfs:FeatureCollection>" : topo(floors));
+    return new Response(url.includes("uldk") ? parcel : "<wfs:FeatureCollection>" + buildings.join("") + "</wfs:FeatureCollection>");
   };
   const house = await transactionHouse(record, { fetchImpl, locate: ([x, y]) => ({ lat: y, lon: x }) });
   return { house, floors: house.floors, urls };
 };
 
-test("kondygnacje domu pochodzą z BDOT10k, gdy ewidencja ich nie podaje", async () => {
+test("kondygnacje domu pochodzą tylko z ewidencji", async () => {
   const neighbour = building("m", 1060, 2010, 10, 10);
-  const { floors, urls } = await run(row(100), [building("m", 1010, 2010, 10, 10), neighbour], 2);
+  const { floors, urls } = await run(row(100), [building("m", 1010, 2010, 10, 10, "2"), neighbour]);
   assert.equal(floors, 2);
-  assert.equal(urls.length, 3);
+  assert.deepEqual(urls.map(url => url.searchParams.get("REQUEST") ?? url.searchParams.get("request")), ["GetParcelById", "GetFeature"]);
   assert.equal(urls[1].searchParams.get("BBOX"), "2000.0,1000.0,2050.0,1050.0,urn:ogc:def:crs:EPSG::2180");
-  assert.equal(urls[2].searchParams.get("BBOX"), "2010.00,1010.00,2020.00,1020.00");
+  const missing = await run(row(100), [building("m", 1010, 2010, 10, 10), neighbour]);
+  assert.deepEqual([missing.floors, missing.urls.length], [null, 2]);
 });
 
-test("ewidencja ma pierwszeństwo, a brak kondygnacji garażu nie jest zastępowany jedynką", async () => {
-  const { floors, urls } = await run(row(125, 2), [building("m", 1010, 2010, 10, 10, "3"), building("t", 1030, 2010, 5, 5, "1")], 9);
+test("kondygnacje kilku budynków ważymy powierzchnią, a brak kondygnacji garażu nie jest zastępowany jedynką", async () => {
+  const { floors, urls } = await run(row(125, 2), [building("m", 1010, 2010, 10, 10, "3"), building("t", 1030, 2010, 5, 5, "1")]);
   assert.equal(floors, 2.6);
   assert.equal(urls.length, 2);
-  assert.equal((await run(row(125, 2), [building("m", 1010, 2010, 10, 10, "3"), building("t", 1030, 2010, 5, 5)], "Null")).floors, null);
+  assert.equal((await run(row(125, 2), [building("m", 1010, 2010, 10, 10, "3"), building("t", 1030, 2010, 5, 5)])).floors, null);
 });
 
 test("niezgodna powierzchnia lub brak liczby zostawia puste pole", async () => {
-  assert.equal((await run(row(140), [building("m", 1010, 2010, 10, 10)], 2)).floors, null);
-  assert.equal((await run(row(100), [building("m", 1010, 2010, 10, 10)], "Null")).floors, null);
-  assert.equal((await run(row(100), [], 2)).floors, null);
-  assert.equal(parseTopoFloors("<td>PowodbrakuwartosciwpoluliczbaKondygnacji</td><td>4</td>"), null);
+  assert.equal((await run(row(140), [building("m", 1010, 2010, 10, 10, "2")])).floors, null);
+  assert.equal((await run(row(100), [])).floors, null);
 });
 
 test("dom na granicy działek jest dobierany po powierzchni i liczbie budynków", async () => {
-  const own = building("m", 1010, 2010, 10, 10), across = building("m", 1044, 2010, 20, 5), next = building("m", 1050, 2030, 10, 10);
-  assert.equal((await run(row(100), [across, next], 2)).floors, 2);
-  assert.equal((await run(row(200, 2), [own, across, next], 2)).floors, 2);
-  assert.equal((await run(row(100), [next], 2)).floors, null);
-  assert.equal((await run(row(200, 1), [own, across], 2)).floors, null);
-  assert.equal((await run(row(100), [across, building("m", 1044, 2020, 20, 5)], 2)).floors, null);
+  const own = building("m", 1010, 2010, 10, 10, "2"), across = building("m", 1044, 2010, 20, 5, "2"), next = building("m", 1050, 2030, 10, 10, "2");
+  assert.equal((await run(row(100), [across, next])).floors, 2);
+  assert.equal((await run(row(200, 2), [own, across, next])).floors, 2);
+  assert.equal((await run(row(100), [next])).floors, null);
+  assert.equal((await run(row(200, 1), [own, across])).floors, null);
+  assert.equal((await run(row(100), [across, building("m", 1044, 2020, 20, 5, "2")])).floors, null);
 });
 
 const homeWith = (types, area, count) => ({ ...row(area, count), building_types: types, lat: 1, lon: 1 });
@@ -57,24 +55,24 @@ const homeWith = (types, area, count) => ({ ...row(area, count), building_types:
 test("przy domu z garażem liczy się tylko dom", async () => {
   const house = building("m", 1010, 2010, 10, 10, "2"), garage = building("t", 1030, 2010, 5, 5, "1");
   const both = homeWith("mieszkalny, transportu i łączności", 125, 2);
-  assert.deepEqual((await run(both, [house, garage], 9)).house, { footprint: 100, floors: 2 });
+  assert.deepEqual((await run(both, [house, garage])).house, { footprint: 100, floors: 2 });
   // Zmieniony garaż nie przeszkadza, dopóki na działce jest jeden dom mieszczący się w powierzchni z aktu.
-  assert.equal((await run(both, [house], 9)).house.footprint, 100);
-  assert.equal((await run(both, [house, building("m", 1025, 2030, 8, 8, "2")], 9)).house.footprint, null);
-  assert.equal((await run(both, [building("m", 1010, 2010, 20, 10, "2")], 9)).house.footprint, null);
-  assert.equal((await run(both, [garage], 9)).house.footprint, null);
+  assert.equal((await run(both, [house])).house.footprint, 100);
+  assert.equal((await run(both, [house, building("m", 1025, 2030, 8, 8, "2")])).house.footprint, null);
+  assert.equal((await run(both, [building("m", 1010, 2010, 20, 10, "2")])).house.footprint, null);
+  assert.equal((await run(both, [garage])).house.footprint, null);
   // Budynki usługowe bez domu liczą się w całości.
-  assert.equal((await run(homeWith("biurowy, transportu i łączności", 125, 2), [building("b", 1010, 2010, 10, 10, "2"), garage], 9)).house.footprint, 125);
+  assert.equal((await run(homeWith("biurowy, transportu i łączności", 125, 2), [building("b", 1010, 2010, 10, 10, "2"), garage])).house.footprint, 125);
 });
 
 test("brakująca zabudowa i położenie pochodzą z ewidencji", async () => {
   const house = building("m", 1010, 2010, 10, 10, "2"), shed = building("g", 1030, 2010, 5, 5, "1");
   const empty = (types, count) => ({ ...row(null, count), building_footprint_count: 0, building_types: types, lat: null, lon: null });
-  assert.deepEqual((await run(empty("mieszkalny", 1), [house], 9)).house, { lat: 2015, lon: 1015, footprint: 100, floors: 2 });
-  assert.equal((await run(empty("gospodarczy, mieszkalny", 2), [house, shed], 9)).house.footprint, 100);
-  assert.equal((await run(empty("mieszkalny", 1), [shed], 9)).house.footprint, null);
-  assert.deepEqual((await run(empty("mieszkalny", 1), [], 9)).house, { lat: 2025, lon: 1025, footprint: null, floors: null });
-  assert.equal((await run(empty("mieszkalny", 1), [house, building("m", 1030, 2030, 10, 10)], 9)).house.footprint, null);
+  assert.deepEqual((await run(empty("mieszkalny", 1), [house])).house, { lat: 2015, lon: 1015, footprint: 100, floors: 2 });
+  assert.equal((await run(empty("gospodarczy, mieszkalny", 2), [house, shed])).house.footprint, 100);
+  assert.equal((await run(empty("mieszkalny", 1), [shed])).house.footprint, null);
+  assert.deepEqual((await run(empty("mieszkalny", 1), [])).house, { lat: 2025, lon: 1025, footprint: null, floors: null });
+  assert.equal((await run(empty("mieszkalny", 1), [house, building("m", 1030, 2030, 10, 10)])).house.footprint, null);
 });
 
 test("błąd usługi jest zgłaszany po jednej ponownej próbie", async () => {

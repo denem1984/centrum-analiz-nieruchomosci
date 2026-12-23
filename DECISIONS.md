@@ -783,3 +783,11 @@ Gdy w Start wybrano działkę, nad tabelą transakcji gruntów niezabudowanych C
 ## D147 — Wymiary i strefa w porównaniu parami
 
 W gruntach niezabudowanych porównanie parami podaje dla działki analizowanej i każdej wybranej transakcji wymiary oraz przeznaczenie z rejestru i strefę planu ogólnego. To informacja przy ustalaniu ocen, która nie zmienia wag, poprawek ani wartości. Strefę pobieramy tu także dla transakcji z wpisem w rejestrze, bo dla działki analizowanej znamy tylko strefę. Te same dane są w arkuszu XLSX, raporcie Word i raporcie zbiorczym PDF.
+
+## D148 — Kondygnacje domów bez odczytu z BDOT10k
+
+Warunki usługi WMS BDOT10k wykluczają automatyczne pobieranie i kolekcjonowanie opisów przez GetFeatureInfo, dlatego Centrum nie odczytuje już z niej kondygnacji. Zmienia to D109. Liczba kondygnacji pochodzi z ewidencji (WFS EGiB, bez ograniczeń), z Rejestru albo z ręcznego wpisu, a brakującej nadal nie zastępujemy (D132).
+
+Mapa własności pozostaje bez zmian, także z uzupełnianiem brakujących grup z KIEG. Tak zdecydował właściciel 23.12.2026, znając podobny zapis w warunkach KIEG.
+
+Automatyczne ustalanie dostępu działki do drogi zbadano i zaniechano: użytek „dr” podaje w WFS 33 z 90 sprawdzonych powiatów, a brak styku z taką działką nie oznacza braku dojazdu.

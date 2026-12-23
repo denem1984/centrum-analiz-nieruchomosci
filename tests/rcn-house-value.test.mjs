@@ -38,9 +38,9 @@ test("raport podaje wartość według podobnych domów", () => {
 test("dane mojego domu pochodzą z jedynego budynku mieszkalnego przy adresie", async () => {
   const building = (type, x, floors) => `<ms:budynki gml:id="b"><gml:Polygon gml:id="p"><gml:posList>${[[x, 0], [x + 10, 0], [x + 10, 12], [x, 12], [x, 0]].map(([e, n]) => n + " " + e).join(" ")}</gml:posList></gml:Polygon><ms:RODZAJ>${type}</ms:RODZAJ><ms:KONDYGNACJE_NADZIEMNE>${floors}</ms:KONDYGNACJE_NADZIEMNE></ms:budynki>`;
   const find = (role, ...list) => subjectHouse({ point: { role, lat: 53, lon: 20 } }, { project: () => [5, 5],
-    fetchImpl: async url => new Response(url.includes("GetFeatureInfo") ? "<td>liczbaKondygnacji</td><td>1</td>" : list.join("")) });
+    fetchImpl: async () => new Response(list.join("")) });
   assert.deepEqual(await find("address", building("m", 0, 2), building("m", 12, 1), building("g", 0, 1)), { footprint: 120, floors: 2 });
-  assert.deepEqual(await find("address", building("m", 8, "")), { footprint: 120, floors: 1 });
+  assert.deepEqual(await find("address", building("m", 8, "")), { footprint: 120, floors: null });
   assert.equal(await find("address", building("m", 8, 2), building("m", -8, 2)), null);
   assert.equal(await find("address", building("g", 0, 1)), null);
   assert.equal(await find("street", building("m", 0, 2)), null);

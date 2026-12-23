@@ -3,12 +3,8 @@ import { loadPlanningProjection } from "../dzialki/planning-projection.js";
 import { parseWktGeometry } from "../dzialki/search.js";
 import { footprintArea, hasOtherBuildings, includesHome } from "./built-unit.js";
 
-// Dane domu z transakcji: działka → budynki z ewidencji → powierzchnia zabudowy, położenie i kondygnacje
-// z ewidencji albo z BDOT10k.
+// Dane domu z transakcji: działka → budynki z ewidencji → powierzchnia zabudowy, położenie i kondygnacje.
 const BUILDINGS_URL = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/EGIB/WFS/UslugaZbiorcza";
-const TOPO_URL = "https://mapy.geoportal.gov.pl/wss/service/pub/guest/kompozycja_BDOT10k_WMS/MapServer/WMSServer";
-// Domy, budynki gospodarcze, usługowe i produkcyjne.
-const TOPO_LAYERS = "BudMJ,BudMW,BudGo,BudU,BudP1,BudP2";
 const TIMEOUT_MS = 15_000;
 
 const withParams = (url, params) => url + "?" + new URLSearchParams(params);
@@ -46,13 +42,6 @@ function buildingsUrl(geometries) {
     COUNT: "500", BBOX: [...box, "urn:ogc:def:crs:EPSG::2180"].join(",") });
 }
 
-function floorsUrl([east, north]) {
-  const box = [north - 5, east - 5, north + 5, east + 5].map(value => value.toFixed(2)).join(",");
-  return withParams(TOPO_URL, { SERVICE: "WMS", VERSION: "1.3.0", REQUEST: "GetFeatureInfo", LAYERS: TOPO_LAYERS,
-    QUERY_LAYERS: TOPO_LAYERS, STYLES: ",".repeat(TOPO_LAYERS.split(",").length - 1), CRS: "EPSG:2180", BBOX: box, WIDTH: "101", HEIGHT: "101", I: "50", J: "50",
-    FORMAT: "image/png", INFO_FORMAT: "text/html" });
-}
-
 function ringArea(ring) {
   const [x0, y0] = ring[0];
   let twice = 0;
@@ -76,10 +65,6 @@ export function parseBuildings(xml) {
     return { type: field("RODZAJ"), floors: count(field("KONDYGNACJE_NADZIEMNE")), geometry: { type: "MultiPolygon", coordinates },
       area: coordinates.reduce((sum, [outer, ...holes]) => sum + ringArea(outer) - holes.reduce((total, hole) => total + ringArea(hole), 0), 0) };
   }).filter(({ area }) => area > 0);
-}
-
-export function parseTopoFloors(html) {
-  return count(html.replace(/<[^>]+>/g, " ").match(/(?:^|\s)liczbaKondygnacji\s+(\d+)/)?.[1]);
 }
 
 const insideAny = (parcels, [x, y]) => parcels.some(parcel => parcelContainsPoint(parcel, { lng: x, lat: y }));
@@ -135,10 +120,8 @@ export async function transactionHouse(row, { fetchImpl = globalThis.fetch, sign
   const place = row.lat == null && point ? await locate(point) : {};
   if (!buildings?.length) return { ...place, footprint: null, floors: null };
   const area = buildings.reduce((sum, building) => sum + building.area, 0);
-  const floors = await Promise.all(buildings.map(async building => building.floors
-    ?? parseTopoFloors(await read(floorsUrl(building.point), options))));
-  return { ...place, footprint: Math.round(area * 100) / 100, floors: floors.some(value => !value) ? null
-    : Math.round(buildings.reduce((sum, building, i) => sum + building.area * floors[i], 0) / area * 100) / 100 };
+  return { ...place, footprint: Math.round(area * 100) / 100, floors: buildings.some(({ floors }) => !floors) ? null
+    : Math.round(buildings.reduce((sum, building) => sum + building.area * building.floors, 0) / area * 100) / 100 };
 }
 
 const square = (x, y, half) => ({ type: "Polygon", coordinates: [[[x - half, y - half], [x + half, y - half], [x + half, y + half], [x - half, y + half], [x - half, y - half]]] });
@@ -161,7 +144,7 @@ export async function subjectHouse({ parcel, point }, { fetchImpl = globalThis.f
   }
   if (houses?.length !== 1) return null;
   const [house] = houses;
-  return { footprint: Math.round(house.area * 100) / 100, floors: house.floors ?? parseTopoFloors(await read(floorsUrl(house.point), options)) };
+  return { footprint: Math.round(house.area * 100) / 100, floors: house.floors };
 }
 
 // Powierzchnia zabudowy budynku mieszkalnego, w którym leży lokal, albo null.
