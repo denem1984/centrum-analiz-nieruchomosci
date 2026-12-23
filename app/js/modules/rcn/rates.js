@@ -1,7 +1,10 @@
+import { BUILT_UNITS } from "./built-unit.js";
 import { asFiniteNumber, planLabel, RATE_CLASSES, rateExtrema, rateLabel, rateReason, RATE_REASONS } from "./records.js";
 
 const number = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 });
-const rate = (value) => value == null ? "—" : number.format(value) + " zł/m²";
+// Bez jednostki porównawczej stawką jest cena całej transakcji.
+export const wholePrices = analysis => analysis?.unit === "none";
+export const rateSuffix = analysis => wholePrices(analysis) ? " zł" : " zł/m²";
 
 export function rcnSample(values) {
   const count = values.length;
@@ -36,13 +39,15 @@ export function selectRcnRates(rows, includeTentative = false) {
   }
   const main = rcnSample(confirmed);
   const withTentative = expanded.length === confirmed.length ? main : rcnSample(expanded);
-  return { rows, records, counts, reasons, includeTentative, oldSource, main, withTentative,
+  return { rows, records, unit: rows[0]?.built_unit ?? "", counts, reasons, includeTentative, oldSource, main, withTentative,
     active: includeTentative ? withTentative : main };
 }
 
 export function qualificationFacts(analysis) {
   const { counts, main, withTentative, active } = analysis;
+  const rate = value => value == null ? "—" : number.format(value) + rateSuffix(analysis);
   const rows = Object.entries(counts).map(([key, count]) => [RATE_CLASSES[key], count]);
+  if (analysis.unit) rows.unshift(["Jednostka porównawcza", BUILT_UNITS[analysis.unit].label]);
   rows.push(["Stawki w statystykach", active.count]);
   if (active.median != null) rows.push(["Mediana transakcyjna", active.median], ["Średnia transakcyjna", active.average]);
   rows.push(["Zakres analizy", analysis.includeTentative ? "Potwierdzone i niepotwierdzone" : "Potwierdzone"]);
@@ -63,7 +68,7 @@ export function rcnTransactionRows(analysis, activeOnly = false) {
   const rows = activeOnly ? analysis.records : analysis.rows;
   return rows.map(row => [
     row.date ?? "", row.address || row.local_id || "", row.price, row.area, row.rate_price, row.rate_area,
-    active.has(row) ? row.comparable_rate : null, rateLabel(row), rateReason(row),
+    active.has(row) && !wholePrices(analysis) ? row.comparable_rate : null, rateLabel(row), rateReason(row),
     row.market ?? "", row.function ?? "", row.floor ?? null, row.unit_number ?? "",
     row.local_id ?? "", row.transaction_id ?? "", row.price_source ?? "",
     row.building_count ?? null, row.parcel_count ?? null,
@@ -89,6 +94,9 @@ export function wordExportRecords(analysis, built) {
     const record = { ...row, price, price_m2: priceM2, analysis_included: true, price_m2_quality: rateLabel(row) };
     if (!built) return { ...record, area: rateArea };
     const count = row.act_buildings_count || row.building_count;
+    // Bez jednostki raport opisuje ceny całych nieruchomości, więc żadnej ceny za m² nie wysyłamy.
+    if (wholePrices(analysis)) return { ...record, price_m2: null, building_price_m2: null, comparable_rate: null, price_source: "tran_cena_brutto",
+      ownership_share: "1/1", building_count: count, area: landArea(row), building_area: null, building_area_basis: null };
     const estimated = ["footprint", "converted"].includes(row.built_unit);
     return {
       ...record, price_source: "tran_cena_brutto", building_price_m2: priceM2, ownership_share: "1/1",

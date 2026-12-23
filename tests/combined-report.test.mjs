@@ -129,6 +129,14 @@ test("mapa i wykres korzystają z tej samej próby RCN, a porównanie wymaga rze
   assert.equal(result.chart.rows.reduce((total, row) => total + row.value, 0), 4);
   assert.equal(result.map.points.length, 2);
   assert.deepEqual(result.map.points.map(({ address, count }) => [address, count]), [["ul. Testowa 4", 2], ["ul. Żółta 6", 1]]);
+  // Bez jednostki porównawczej raport podaje same ceny transakcji.
+  const analysis = { unit: "none", rows, records: rows, active: { average: 320000, median: 300000, notice: "" } };
+  const whole = transactionReport(location, { city: location.place.name, teryt: "020101" }, { ...stats, min_price_m2: 280000, max_price_m2: 380000 },
+    { property: "domy", rateLabel: "Ceny całych transakcji", analysis, built: true, records: rows.map(row => ({ ...row, comparable_rate: 300000 })), subjectRate: 400000,
+      averages: { title: "Średnie wg ulic", column: "Ulica", entries: [{ street: "Testowa", count: 4, avg_price_m2: 320000.4, difference: 0 }] } });
+  assert.equal(Object.fromEntries(whole.facts)["Mediana ceny transakcji"], (300000).toLocaleString("pl") + " zł");
+  assert.deepEqual([whole.comparison.title, whole.comparison.unit, whole.map.unit], ["Cena na tle średniej", " zł", " zł"]);
+  assert.doesNotMatch(JSON.stringify([whole.facts, whole.chart, whole.averages, whole.nearest]), /zł\/m²|[Cc]ena\/m²/);
   const described = transactionReport(location, { city: location.place.name, teryt: "020101" }, stats,
     { property: "działki", rateLabel: "Ceny", records: rows, describe: () => "Alfa, dz. 1" });
   assert.deepEqual(described.map.points.map(({ address }) => address), ["Alfa, dz. 1", "Alfa, dz. 1"]);

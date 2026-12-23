@@ -167,13 +167,13 @@ export async function prepareRcnWord(base, offers, rcn, cfb, window, records, { 
     const location = subject && await subjectLocation(subject, body, archive, cfb, window);
     placePriceChart(body, details.chart, cfb, archive, window);
     updateReportText(body, { ...details, location, nearby: subject?.nearby });
-    if (details.kind === "built") placeUnitGroups(body, records);
+    if (details.kind === "built" && details.unit !== "none") placeUnitGroups(body, records);
     if (details.ranked) placeSimilarity(body, details.ranked, details.byUnit);
     if (details.comparison) placeSubjectComparison(body, details.comparison);
   }
   const marked = details && subject && await markSubjectOnMap(body, records, rcn.polygon, subject.point, cfb, archive, window).catch(() => false);
   const legendAdded = appendRcnMapLegend(body, records, cfb, archive, window,
-    { marker: marked ? { color: MARKER_COLOR, label: subject.label } : undefined });
+    { prices: details?.unit !== "none", marker: marked ? { color: MARKER_COLOR, label: subject.label } : undefined });
   if (analysis) appendQualification(xml, body, analysis);
   if (offers) {
     const section = addOffersSection(body, cfb, archive, window);
@@ -203,7 +203,7 @@ export function demoRcnWord({ records, stats, params, demo = true }, cfb, window
     body.append(wordParagraph(xml, "Transakcje w analizie", "heading"));
     for (const row of records) {
       body.append(wordParagraph(xml, [row.date, row.address || row.local_id,
-        rateLabel(row), format(row.price_m2, " zł/m²")].filter(Boolean).join(" · ")));
+        ...(row.built_unit === "none" ? [format(row.price, " zł")] : [rateLabel(row), format(row.price_m2, " zł/m²")])].filter(Boolean).join(" · ")));
     }
   }
   add(documentPath, new window.XMLSerializer().serializeToString(xml));

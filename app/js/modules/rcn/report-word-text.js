@@ -10,7 +10,7 @@ const UNIT_AREA = {
 };
 const UNIT_METHOD = {
   usable: "powierzchnię użytkową budynków podaną w Rejestrze",
-  footprint: "powierzchnię zabudowy obliczoną z konturów budynków",
+  footprint: "powierzchnię zabudowy; uwzględniono tylko domy z jedną kondygnacją",
   converted: "powierzchnię zabudowy, a przy więcej niż jednej kondygnacji przez powierzchnię zabudowy pomnożoną przez liczbę kondygnacji i 0,8",
 };
 
@@ -102,6 +102,8 @@ function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, simil
   );
   if (kind !== "built") return list;
 
+  // Bez jednostki porównawczej raport nie podaje żadnej ceny za m².
+  const rated = unit !== "none";
   list.push(
     // Działki analizowanej nieruchomości nie podaje się w module, więc te wiersze byłyby puste.
     [/^Powierzchnia gruntu(?: analizowanej nieruchomości)?$/, ""],
@@ -123,14 +125,16 @@ function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, simil
     [/liczbę i rodzaj budynków, kompletność danych o powierzchni budynków oraz rodzaj rynku/, "liczbę i rodzaj budynków oraz rodzaj rynku"],
     [/, a zbiór porównawczy dobrano według zbliżonej powierzchni gruntu, lokalizacji i rodzaju rynku, dlatego porównanie ma charakter orientacyjny\./, "."],
     [/ Dodatkowo, dla transakcji, w których Rejestr podaje powierzchnię użytkową budynków, wyznaczono wskaźnik pomocniczy.*$/s,
-      " Cenę m² obliczono, dzieląc cenę całej nieruchomości przez " + UNIT_METHOD[unit] + "."],
+      rated ? " Cenę m² obliczono, dzieląc cenę całej nieruchomości przez " + UNIT_METHOD[unit] + "." : " Porównano ceny całych nieruchomości, bez jednostki porównawczej."],
     [/^Pomocniczy wskaźnik ceny łącznej .*?\(średnio ([^)]+)\).*$/s,
-      (_, average) => "Cena całej nieruchomości w przeliczeniu na 1 m² " + UNIT_AREA[unit] + " wynosi średnio " + average + "."],
-    [/^Poniższe wykresy dotyczą wskaźnika pomocniczego.*$/s,
-      "Wykresy pokazują cenę całej nieruchomości (gruntu wraz z budynkami) w przeliczeniu na 1 m² " + UNIT_AREA[unit] + "."],
+      (_, average) => rated ? "Cena całej nieruchomości w przeliczeniu na 1 m² " + UNIT_AREA[unit] + " wynosi średnio " + average + "." : ""],
+    [/^Poniższe wykresy dotyczą wskaźnika pomocniczego.*$/s, rated
+      ? "Wykresy pokazują cenę całej nieruchomości (gruntu wraz z budynkami) w przeliczeniu na 1 m² " + UNIT_AREA[unit] + "."
+      : "Wykres pokazuje ceny całych nieruchomości (gruntu wraz z budynkami)."],
     [/^(Średnia|Mediana) cen[ay] łączn(?:a|ej) \/ m² budynków \(pomocniczo\)$/, (_, name) =>
-      (name === "Średnia" ? "Średnia cena" : "Mediana ceny") + " za m² " + UNIT_AREA[unit]],
+      rated ? (name === "Średnia" ? "Średnia cena" : "Mediana ceny") + " za m² " + UNIT_AREA[unit] : ""],
   );
+  if (!rated) list.push([/^Rozkład cen jednostkowych pozwala ocenić.*$/s, ""]);
   return list;
 }
 
@@ -165,12 +169,12 @@ function dropColumn(table, index, target) {
 
 export function updateReportText(body, details) {
   const edit = reportTextEditor(details);
-  const { similarity = true } = details;
+  const { unit, similarity = true } = details;
   // Tabela o podstawie wskaźnika ma sens tylko przy mieszanych jednostkach, a tu jednostka jest jedna.
   // Bez powierzchni nieruchomości podobieństwo wszystkich transakcji jest prawie takie samo.
   const blocks = [["Podstawa wskaźnika pomocniczego", "Wskaźnik pomocniczy dzieli cenę"],
     ...(similarity ? [] : [["Transakcje najbardziej zbliżone", "Podob. oznacza ocenę"]])];
-  const dropped = [NOTES_COLUMN, ...(similarity ? [] : [SIMILARITY_COLUMN])];
+  const dropped = [NOTES_COLUMN, ...(unit === "none" ? [RATE_COLUMN] : []), ...(similarity ? [] : [SIMILARITY_COLUMN])];
   let end = "";
   for (const node of Array.from(body.children)) {
     const text = node.localName === "p" ? node.textContent.trim() : "";

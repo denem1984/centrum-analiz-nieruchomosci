@@ -55,6 +55,10 @@ test("grunt zabudowany nazywa wybraną jednostkę", () => {
     "Pominięto udziały. Uwzględniono budynki mieszkalne, także z garażem lub budynkami gospodarczymi, bez obiektów komercyjnych.");
   const scopeText = "Analizę oparto na transakcjach z obszaru.";
   assert.equal(reportTextEditor({ kind: "built", unit: "usable", trend: "", count: 9, premisesHomes: 4 })(scopeText), scopeText + " Dołączono domy sprzedane jako lokale: 4.");
+  const none = reportTextEditor({ kind: "built", unit: "none", trend: "", count: 598 });
+  for (const text of [indicator, "Średnia cena łączna / m² budynków (pomocniczo)", "Rozkład cen jednostkowych pozwala ocenić, czy zbiór jest skupiony."]) {
+    assert.equal(none(text), "");
+  }
   assert.equal(footprint("Średnia powierzchnia gruntu"), "Średnia powierzchnia gruntu");
   for (const name of ["Powierzchnia gruntu", "Powierzchnia gruntu analizowanej nieruchomości"]) {
     assert.equal(footprint(name), "");

@@ -1,4 +1,4 @@
-import { landArea, qualificationNotices } from "../modules/rcn/rates.js";
+import { landArea, qualificationNotices, rateSuffix, wholePrices } from "../modules/rcn/rates.js";
 import { asFiniteNumber, haversine, joinAddresses } from "../modules/rcn/records.js";
 import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
@@ -107,31 +107,31 @@ export function parcelReport(location, selection, demo) {
   return { state: complete ? "ready" : "partial", source: demo ? "Obrys przykładowy" : "GUGiK ULDK i EGiB/KIEG", notices, facts };
 }
 
-function bandLabel({ lower, upper }) {
-  if (lower == null) return "poniżej " + reportNumber(upper, " zł/m²");
-  if (upper == null) return reportNumber(lower, " zł/m²") + " i więcej";
-  return reportNumber(lower) + (lower === upper ? "" : " – " + reportNumber(upper)) + " zł/m²";
+function bandLabel({ lower, upper }, unit) {
+  if (lower == null) return "poniżej " + reportNumber(upper, unit);
+  if (upper == null) return reportNumber(lower, unit) + " i więcej";
+  return reportNumber(lower) + (lower === upper ? "" : " – " + reportNumber(upper)) + unit;
 }
 
-function bandChart(title, bands) {
+function bandChart(title, bands, unit = " zł/m²") {
   if (!bands.length) return null;
   return {
     title,
     max: bands.reduce((largest, band) => Math.max(largest, band.count), 1),
-    rows: bands.map(band => ({ label: bandLabel(band), value: band.count, display: reportNumber(band.count) })),
+    rows: bands.map(band => ({ label: bandLabel(band, unit), value: band.count, display: reportNumber(band.count) })),
   };
 }
 
-export function rateComparison(mean, rate) {
+export function rateComparison(mean, rate, unit = " zł/m²") {
   if (![mean, rate].every(value => Number.isFinite(value) && value > 0)) return null;
   const difference = (rate / mean - 1) * 100;
-  return Number.isFinite(difference) ? { mean, rate, difference } : null;
+  return Number.isFinite(difference) ? { title: unit === " zł" ? "Cena na tle średniej" : "Cena za m² na tle średniej", mean, rate, difference, unit } : null;
 }
 
-export function reportComparisonRows({ mean, rate, difference }) {
+export function reportComparisonRows({ mean, rate, difference, unit }) {
   return [
-    ["Średnia próby", mean, reportNumber(mean, " zł/m²")],
-    ["Analizowana nieruchomość", rate, reportNumber(rate, " zł/m²")],
+    ["Średnia próby", mean, reportNumber(unit === " zł" ? Math.round(mean) : mean, unit)],
+    ["Analizowana nieruchomość", rate, reportNumber(rate, unit)],
     ["Odchylenie od średniej", null, (difference > 0 ? "+" : "") + reportNumber(difference, "%")],
   ];
 }
@@ -142,12 +142,12 @@ export function percentDifference(value) {
 }
 
 // Raport mieści ulice albo obręby z największą liczbą transakcji.
-function averagesTable({ title, column, entries }) {
+function averagesTable({ title, column, entries }, unit) {
   const shown = entries.slice(0, AVERAGES_LIMIT);
   return {
     title: title + (entries.length > shown.length ? " · " + shown.length + " z " + entries.length : ""),
-    headings: [column, "Transakcje", "Śr. cena/m²", "Różnica od średniej"],
-    rows: shown.map(entry => [entry.street, reportNumber(entry.count), reportNumber(entry.avg_price_m2, " zł/m²"),
+    headings: [column, "Transakcje", unit === " zł" ? "Śr. cena" : "Śr. cena/m²", "Różnica od średniej"],
+    rows: shown.map(entry => [entry.street, reportNumber(entry.count), wholeAmount(entry.avg_price_m2, unit),
       percentDifference(entry.difference)]),
   };
 }
@@ -169,10 +169,11 @@ export function subjectDistance(location) {
   });
 }
 
-function nearestTable(location, records, describe, built, mean) {
+function nearestTable(location, records, describe, built, mean, unit) {
   const distanceOf = subjectDistance(location);
   if (!distanceOf) return null;
   const priced = records.some(({ comparable_rate: rate }) => rate > 0);
+  const perMeter = priced && unit !== " zł", land = built && !perMeter;
   const value = row => asFiniteNumber(priced ? row.comparable_rate : row.price);
   const located = records.flatMap(row => {
     const distance = distanceOf(row);
@@ -184,11 +185,11 @@ function nearestTable(location, records, describe, built, mean) {
     ? nearest.reduce((sum, { row }) => sum + value(row), 0) / nearest.length : null;
   return nearest.length ? {
     title: "Najbliższe transakcje",
-    headings: ["Adres", "Odległość", "Data", built && !priced ? "Pow. gruntu" : "Powierzchnia", priced ? "Cena/m²" : "Cena"],
+    headings: ["Adres", "Odległość", "Data", land ? "Pow. gruntu" : "Powierzchnia", perMeter ? "Cena/m²" : "Cena"],
     rows: nearest.map(({ row, distance }) => [joinAddresses([String(describe(row) || "brak adresu").trim()]), distanceText(distance),
-      row.date || "brak daty", wholeAmount(asFiniteNumber(built && !priced ? landArea(row) : row.rate_area ?? row.area), " m²"),
-      wholeAmount(value(row), priced ? " zł/m²" : " zł")]),
-    ...(average && { summary: "Średnia z tych transakcji: " + reportNumber(average, " zł/m²") + " ("
+      row.date || "brak daty", wholeAmount(asFiniteNumber(land ? landArea(row) : row.rate_area ?? row.area), " m²"),
+      wholeAmount(value(row), perMeter ? " zł/m²" : " zł")]),
+    ...(average && { summary: "Średnia z tych transakcji: " + wholeAmount(average, unit) + " ("
       + percentDifference(average / mean - 1) + " od średniej z całej analizy)" }),
   } : null;
 }
@@ -248,6 +249,7 @@ export function transactionReport(location, params, stats, {
     : params.use_radius === "true" ? " · promień " + params.radius_m + " m" : "";
   const rows = [];
   const notices = analysis ? qualificationNotices(analysis) : [];
+  const priceOnly = wholePrices(analysis), unit = rateSuffix(analysis);
   const facts = [
     ["Rodzaj", property],
     ["Zakres", scope + area],
@@ -261,7 +263,10 @@ export function transactionReport(location, params, stats, {
   const median = analysis ? analysis.active.median : stats.median_price_m2;
   if (mean != null) {
     rows.push(rateLabel);
-    facts.push(["Mediana transakcyjna", reportNumber(median, " zł/m²")],
+    if (priceOnly) facts.push(["Mediana ceny transakcji", wholeAmount(median, unit)], ["Średnia cena transakcji", wholeAmount(mean, unit)],
+      ["Przedział cen transakcji", range(stats.min_price_m2, stats.max_price_m2, unit)],
+      ...(stats.avg_area > 0 ? [["Średnia powierzchnia gruntu", reportNumber(stats.avg_area, " m²")]] : []));
+    else facts.push(["Mediana transakcyjna", reportNumber(median, " zł/m²")],
       ["Średnia transakcyjna", reportNumber(mean, " zł/m²")],
       ["Przedział stawek", range(stats.min_price_m2, stats.max_price_m2, " zł/m²")],
       ["Średnia cena transakcji", reportNumber(stats.avg_transaction_value, " zł")],
@@ -277,11 +282,11 @@ export function transactionReport(location, params, stats, {
     ? "partial" : "ready";
   const points = transactionMap(records, describe);
   return { state, source: demo ? "Transakcje przykładowe" : source, rows, facts, notices,
-    comparison: rateComparison(mean, subjectRate),
-    chart: bandChart("Rozkład stawek transakcyjnych", rateBands(records.map(row => row.comparable_rate))),
-    averages: averages?.entries.length ? averagesTable(averages) : null, priceTrend, pending,
-    map: points.length ? { points, demo: Boolean(demo) } : null,
-    nearest: stats.similar ? similarHousesTable(location, stats.similar, describe) : nearestTable(location, records, describe, built, mean),
+    comparison: rateComparison(mean, subjectRate, unit),
+    chart: bandChart(priceOnly ? "Rozkład cen transakcji" : "Rozkład stawek transakcyjnych", rateBands(records.map(row => row.comparable_rate)), unit),
+    averages: averages?.entries.length ? averagesTable(averages, unit) : null, priceTrend, pending,
+    map: points.length ? { points, demo: Boolean(demo), unit } : null,
+    nearest: stats.similar ? similarHousesTable(location, stats.similar, describe) : nearestTable(location, records, describe, built, mean, unit),
   };
 }
 
