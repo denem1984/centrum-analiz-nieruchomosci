@@ -3,6 +3,7 @@ import { planningCommune } from "../dzialki/mpzp-local-sources.js";
 import { isCancelled, polishToday, ruAct } from "../dzialki/pog-acts.js";
 import { loadRuPlanInfo } from "../dzialki/planning-services.js";
 import { parcelPolygons } from "./plot-size.js";
+import { planLabel } from "./records.js";
 
 // Strefa obowiązującego planu ogólnego dla działek, przy których rejestr cen nie podaje przeznaczenia.
 const ZONES = Object.freeze({
@@ -29,6 +30,9 @@ const listed = value => String(value ?? "").split(";").map(code => code.trim()).
 
 export const needsPlanZone = row => listed(row.plan_use).every(code => UNKNOWN.has(code));
 export const zoneLabel = value => listed(value).map(code => ZONES[code] + " (" + code + ")").join(", ");
+
+// Wpis z rejestru i strefa obok siebie, każde podpisane osobno.
+export const planText = row => [planLabel(row?.plan_use), row?.plan_zone && "strefa: " + zoneLabel(row.plan_zone)].filter(Boolean).join(" · ");
 
 export function inPlanGroup(row, group) {
   const { codes, zones } = PLAN_GROUPS[group];

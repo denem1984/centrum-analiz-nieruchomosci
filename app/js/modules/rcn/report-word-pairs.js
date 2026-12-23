@@ -7,7 +7,7 @@ const isHeading = node => node.getElementsByTagNameNS(word, "pStyle")[0]?.getAtt
 const PDF_WIDTH = 178;
 
 // Porównanie parami kończy rozdział o porównaniu z rynkiem, przed wynikiem z rozdziału 7.
-export function placePairs(body, { title, prices, corrections, summary, method }) {
+export function placePairs(body, { title, prices, plots, corrections, summary, method }) {
   const section = children(body, "sectPr").at(-1), width = pageWidth(section ?? body);
   const headings = children(body, "p").filter(isHeading);
   const anchor = headings.find(node => /^7\. /.test(textOf(node))) ?? headings.find(node => /^Załącznik/.test(textOf(node))) ?? section;
@@ -20,6 +20,7 @@ export function placePairs(body, { title, prices, corrections, summary, method }
   };
   paragraph(fragment, title, { style: "Heading2", size: 23, color: "1F4E79", bold: true });
   add(prices);
+  if (plots) add(plots);
   add(corrections);
   paragraph(fragment, summary, { bold: true });
   paragraph(fragment, method, { size: 18, color: "5B6577" });

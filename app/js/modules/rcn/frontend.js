@@ -4,12 +4,12 @@ import { collectAreas, serviceQueries, withoutOutliers } from "./collect.js";
 import { applyBuiltUnit, BUILT_UNITS, excludeExtremes, footprintArea, hasOtherBuildings, missingFloorsFirst, subjectUnit, transactionKey, usableArea } from "./built-unit.js";
 import { createSearchApi } from "../dzialki/search.js";
 import { createFloorsQueue, premisesBuilding, subjectHouse, transactionHouse, waitForFloors } from "./building-floors.js";
-import { createPlanZones, inPlanGroup, needsPlanZone, PLAN_GROUPS, planGroupOf, zoneLabel } from "./plan-zone.js";
+import { createPlanZones, inPlanGroup, needsPlanZone, PLAN_GROUPS, planGroupOf, planText, zoneLabel } from "./plan-zone.js";
 import { plotSize } from "./plot-size.js";
 import { subjectPlot, subjectPlotText } from "./subject-plot.js";
 import { similarHouseValue } from "./house-value.js";
 import { homeCandidates, PREMISES_HOME, premisesQuery } from "./premises-homes.js";
-import { comparePairs, MAX_PAIRS, pairAmount, pairCorrection, PAIR_FEATURES, PAIR_RATINGS, pairReport, pairSummary } from "./pairs.js";
+import { comparePairs, MAX_PAIRS, pairAmount, pairCorrection, PAIR_FEATURES, PAIR_RATINGS, pairReport, pairSummary, PLOT_FACTS, plotFacts } from "./pairs.js";
 import { actPriceText, originalRate, priceTrend, readUpdate, signedPercent, trendText, updateRates, updateText } from "./price-update.js";
 import { hasPrices, HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
@@ -459,8 +459,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       myPlot ??= await subjectPlot(location.parcel?.id, { signal });
       if (signal.aborted || !myPlot) return;
       renderMyPlot();
+      updatePairFacts();
       myPlot.plan_zone = await loadZone(myPlot);
-      if (!signal.aborted) renderMyPlot();
+      if (signal.aborted) return;
+      renderMyPlot();
+      updatePairFacts();
     } catch {
       // Usługa nie odpowiedziała: kolejna próba za minutę, najwyżej 5 razy.
       if (!signal.aborted && myPlotRetries++ < 5) later(() => { myPlotAsked = false; loadMyPlot(); }, 60_000);
@@ -1530,6 +1533,17 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   // Zaznaczona transakcja, która wypadła z analizy, wraca do porównania razem z ocenami, gdy znów w niej będzie.
   const pairRows = () => pairState().picks.map(key => lastAnalysis.records.find(row => skipKey(row) === key)).filter(Boolean).slice(0, MAX_PAIRS);
 
+  // Do porównania z moją działką strefa jest potrzebna także tam, gdzie rejestr podaje przeznaczenie.
+  const pairZones = createFloorsQueue({ keyOf: transactionKey, signal, load: async row => zonesQueue.found.get(transactionKey(row)) ?? loadZone(row), onDone: updatePairFacts });
+  const pairPlotFacts = rows => !isUnbuiltLandModule() ? []
+    : plotFacts(myPlot, rows.map(row => ({ ...row, plan_zone: row.plan_zone || pairZones.found.get(transactionKey(row)) })));
+
+  function updatePairFacts() {
+    if (signal.aborted || !pairRows().length) return;
+    showPairs();
+    saveReport();
+  }
+
   function updatePairKeys() {
     pairKeys = new Set(pairRows().map(skipKey));
   }
@@ -1550,6 +1564,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function renderPairs() {
     const rows = pairRows(), state = pairState();
     $("pairsPanel").classList.toggle("hidden", !rows.length);
+    pairZones.set(demo || !isUnbuiltLandModule() ? [] : rows);
     const shape = rows.length ? JSON.stringify([activeModuleFromInputs(), rows.map(row => [skipKey(row), addressOf(row)]), state.features.map(({ id }) => id)]) : "";
     if (shape !== pairShape) {
       pairShape = shape;
@@ -1563,7 +1578,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
           + escapeHtml([row.date, area > 0 && fmtNum(area) + " m²"].filter(Boolean).join(" · "))
           + (point ? '<br><a href="' + escapeHtml(streetViewUrl({ lat: Number(row.lat), lng: Number(row.lon) })) + '" target="_blank" rel="noopener noreferrer">Street View</a>' : "") + "</th>";
       }).join("") + "</tr>";
-      body.innerHTML = state.features.map(feature => "<tr>"
+      body.innerHTML = (!isUnbuiltLandModule() ? [] : PLOT_FACTS).map(([name], f) => '<tr class="pair-fact"><td>' + name + '</td><td></td><td data-out="fact:' + f + ':subject"></td>'
+        + rows.map((_, i) => '<td data-out="fact:' + f + ":" + i + '"></td>').join("") + "</tr>").join("") + state.features.map(feature => "<tr>"
         + '<td><div class="pair-cell"><input data-feature="' + feature.id + '" data-field="name" value="' + escapeHtml(feature.name) + '" aria-label="Nazwa cechy" />'
         + '<button type="button" data-remove-feature="' + feature.id + '" title="Usuń cechę" aria-label="Usuń cechę">✕</button></div></td>'
         + '<td><input type="number" min="0" max="100" step="1" data-feature="' + feature.id + '" data-field="weight" value="' + escapeHtml(feature.weight) + '" aria-label="Waga cechy w procentach" /></td>'
@@ -1589,6 +1605,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     // Puste pola biorą najniższą i najwyższą cenę z analizy.
     for (const [id, value] of [["pair_low", min], ["pair_high", max]]) $(id).placeholder = value == null ? "" : fmtNum(value, result.digits);
     const table = $("pairsTable"), out = (key, text) => { const cell = table.querySelector('[data-out="' + key + '"]'); if (cell) cell.textContent = text; };
+    result.facts = pairPlotFacts(rows);
+    result.facts.forEach(({ subject, values }, f) => {
+      out("fact:" + f + ":subject", subject || "—");
+      values.forEach((value, i) => out("fact:" + f + ":" + i, value || "—"));
+    });
     for (const { id } of state.features) rows.forEach((_, i) => out(id + ":" + i, ""));
     result.items.forEach(({ rate, corrections, sum, corrected }, i) => {
       corrections.forEach((value, f) => out(result.features[f].id + ":" + i, value == null ? "" : pairCorrection(result, value)));
@@ -1881,7 +1902,6 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     headRow.innerHTML = currentTableColumns().map(c => `<th>${c.label}</th>`).join("");
   }
 
-  const planText = r => [planLabel(r.plan_use), r.plan_zone && "strefa: " + zoneLabel(r.plan_zone)].filter(Boolean).join(" · ");
   const buildingTypes = r => r.premises_home ? PREMISES_HOME : r.building_types;
 
   function tableCellValue(r, key) {
@@ -2790,6 +2810,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       loadFloors("", []);
       floorsQueue.retry();
       zonesQueue.retry();
+      pairZones.retry();
       homes.request?.abort();
       homes = NO_HOMES;
       renderMap([]);

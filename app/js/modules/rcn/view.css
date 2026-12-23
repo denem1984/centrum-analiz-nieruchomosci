@@ -213,6 +213,7 @@ th .sort-button:hover:enabled { background: transparent; color: var(--accent); }
 #pairsTable td:has(output) .pair-cell { display: block; }
 #pairsTable output { display: block; min-height: 1.3rem; padding: .2rem .5rem 0; font-variant-numeric: tabular-nums; }
 #pairsTable tfoot td { font-weight: 700; }
+#pairsTable .pair-fact td { vertical-align: top; white-space: normal; font-size: .85rem; }
 #pairsTable button { min-height: 0; padding: 0 .35rem; border: 0; background: transparent; color: var(--muted); }
 #pairsTable button:hover:enabled { color: var(--accent); }
 .rcn-pair-range { margin-top: .9rem; }

@@ -5,7 +5,8 @@ const REGULAR = 0.7;
 const LISTED = 3;
 
 const metres = value => value.toLocaleString("pl-PL", { maximumFractionDigits: value < 10 ? 1 : 0 });
-const sizeText = ({ width, length }) => metres(width) + " × " + metres(length) + " m";
+// Twarde spacje, żeby zawijanie w tabeli nie rozrywało wymiaru.
+const sizeText = ({ width, length }) => metres(width) + "\u00a0×\u00a0" + metres(length) + "\u00a0m";
 const ringArea = points => Math.abs(points.reduce((sum, [x, y], i) => {
   const [nextX, nextY] = points[(i + 1) % points.length];
   return sum + x * nextY - nextX * y;
