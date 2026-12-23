@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { priceSeries } from "../app/js/modules/rcn/price-chart.js";
-import { wordExportRecords } from "../app/js/modules/rcn/rates.js";
 import { subjectLocationRequest, withSubjectDistance } from "../app/js/modules/rcn/report-word-location.js";
 import { mapPixel } from "../app/js/modules/rcn/report-word-map-marker.js";
 import { groupTextEditor, unitGroups } from "../app/js/modules/rcn/report-word-groups.js";
@@ -27,15 +26,6 @@ test("opis zmian w Wordzie powstaje z danych wykresu", () => {
   assert.equal(priceChartText(series([]), { unit: "zł" }).trend, "");
 });
 
-test("grunt zabudowany bez jednostki trafia do Worda z ceną całej nieruchomości", () => {
-  const row = { rate_class: "unconfirmed", price: "800000", price_m2: 5, act_buildings_count: 0, building_count: 2, act_parcels_area_total_m2: 900, area: 100 };
-  const records = wordExportRecords({ rows: [row, { ...row, rate_class: "excluded" }, { ...row, price: null }], records: [] }, true, true);
-  assert.equal(records.length, 1);
-  const { price, price_m2, building_count, area, price_source } = records[0];
-  assert.deepEqual({ price, price_m2, building_count, area, price_source },
-    { price: 800_000, price_m2: null, building_count: 2, area: 900, price_source: "tran_cena_brutto" });
-});
-
 const scope = "Analizę oparto na transakcjach zarejestrowanych w Rejestrze. Cenę obliczono jako iloraz ceny i powierzchni; "
   + "cenę całej transakcji wykorzystano tylko wtedy, gdy obejmowała ona dokładnie jedną działkę.";
 const indicator = "Pomocniczy wskaźnik ceny łącznej (grunt wraz z budynkami) na 1 m² powierzchni użytkowej budynków udało się wyznaczyć "
@@ -55,7 +45,7 @@ test("opis metody w Wordzie odpowiada obecnym obliczeniom", () => {
   assert.doesNotMatch(reportTextEditor({ kind: "land", unit: "", trend: "", count: 1 })(scope), /skrajnymi/);
 });
 
-test("grunt zabudowany nazywa wybraną jednostkę, a bez niej nie wspomina o cenie m²", () => {
+test("grunt zabudowany nazywa wybraną jednostkę", () => {
   const footprint = reportTextEditor({ kind: "built", unit: "footprint", trend: "", count: 602 });
   assert.equal(footprint(indicator), "Cena całej nieruchomości w przeliczeniu na 1 m² powierzchni zabudowy wynosi średnio 6 788 zł/m².");
   assert.equal(footprint("Średnia cena łączna / m² budynków (pomocniczo)"), "Średnia cena za m² powierzchni zabudowy");
@@ -65,13 +55,16 @@ test("grunt zabudowany nazywa wybraną jednostkę, a bez niej nie wspomina o cen
     "Pominięto udziały. Uwzględniono budynki mieszkalne, także z garażem lub budynkami gospodarczymi, bez obiektów komercyjnych.");
   const scopeText = "Analizę oparto na transakcjach z obszaru.";
   assert.equal(reportTextEditor({ kind: "built", unit: "usable", trend: "", count: 9, premisesHomes: 4 })(scopeText), scopeText + " Dołączono domy sprzedane jako lokale: 4.");
-  const none = reportTextEditor({ kind: "built", unit: "none", trend: "", count: 598 });
-  for (const text of [indicator, "Średnia cena łączna / m² budynków (pomocniczo)", "Wskaźnik pomocniczy – liczba transakcji",
-    "Rozkład cen jednostkowych pozwala ocenić, czy zbiór jest skupiony."]) assert.equal(none(text), "");
-  assert.equal(none("3. Wskaźnik pomocniczy i przebieg cen"), "3. Przebieg cen");
+  assert.equal(footprint("Średnia powierzchnia gruntu"), "Średnia powierzchnia gruntu");
+  for (const name of ["Powierzchnia gruntu", "Powierzchnia gruntu analizowanej nieruchomości"]) {
+    assert.equal(footprint(name), "");
+    assert.equal(reportTextEditor({ kind: "land", unit: "", trend: "", count: 1 })(name), name);
+  }
+  assert.equal(footprint("Wskaźnik pomocniczy – liczba transakcji"), "");
+  assert.equal(footprint("3. Wskaźnik pomocniczy i przebieg cen"), "3. Przebieg cen");
   const weights = "Wagi podobieństwa zastosowane przy ocenie transakcji porównawczych: powierzchnia - 50%.";
-  assert.equal(none(weights), weights);
-  assert.equal(reportTextEditor({ kind: "built", unit: "none", trend: "", count: 598, similarity: false })(weights), "");
+  assert.equal(footprint(weights), weights);
+  assert.equal(reportTextEditor({ kind: "built", unit: "usable", trend: "", count: 598, similarity: false })(weights), "");
 });
 
 test("Word dzieli wartość nieruchomości analizowanej przez jednostkę porównawczą", () => {
@@ -97,12 +90,14 @@ test("Word dzieli wartość nieruchomości analizowanej przez jednostkę porówn
   const footprint = compareSubject({ ...input, unit: "footprint", unitArea: 120, median: 7500 });
   assert.deepEqual([footprint.own, footprint.formula], [7500, ""]);
   assert.match(subjectTextEditor(footprint)("Wartość nieruchomości analizowanej (1 zł) jest wyższa od mediany cen o 1%."), /jest równa medianie transakcji\.$/);
-  for (const missing of [{ unit: "none" }, { value: null }, { unitArea: null }, { rates: [] }]) assert.equal(compareSubject({ ...input, ...missing }), null);
+  for (const missing of [{ unit: "" }, { value: null }, { unitArea: null }, { rates: [] }]) assert.equal(compareSubject({ ...input, ...missing }), null);
 });
 
 test("Word podaje podobieństwo według powierzchni porównawczej", () => {
-  const ranked = [{ date: "2025-01-03", similarity_score: 100, rate_area: 191.6 }, { date: "", similarity_score: 64.2, rate_area: 1200 }];
-  assert.deepEqual(similarCells(ranked, 1, "2025-01-03"), { score: "100,0%", area: "192", exactArea: "191,60" });
+  const ranked = [{ date: "2025-01-03", similarity_score: 100, rate_area: 191.6, area: 1250.4 }, { date: "", similarity_score: 64.2, rate_area: 1200 }];
+  const first = similarCells(ranked, 1, "2025-01-03");
+  assert.deepEqual({ ...first, land: spaces(first.land) }, { score: "100,0%", area: "192", exactArea: "191,60", land: ", grunt 1 250 m²" });
+  assert.equal(similarCells(ranked, 2, "—").land, "");
   assert.equal(similarCells(ranked, 2, "—").score, "64,2%");
   assert.throws(() => similarCells(ranked, 1, "2025-01-04"), /dopasować/);
   assert.throws(() => similarCells(ranked, 3, "—"), /dopasować/);
@@ -131,7 +126,7 @@ test("tabele grup w Wordzie podają ceny za m² jednostki", () => {
     sale(8000, 1000, 5, "mieszkalny", "rynekPierwotny", "Testowo"), sale(9000, 3000, 0, "", "", ""),
   ];
   const groups = rows => unitGroups(records, rows.map(([name, count]) => ({ name, count })));
-  const area = groups([["do 1 000 m² (przedział gruntu analizowanego)", 2], ["1 000–3 000 m²", 1], ["3 000–10 000 m²", 1]]);
+  const area = groups([["do 1 000 m²", 2], ["1 000–3 000 m²", 1], ["3 000–10 000 m²", 1]]);
   assert.equal(area.key, "area");
   assert.deepEqual(area.rows.map(row => [row.average, row.median]), [[5000, 5000], [8000, 8000], [9000, 9000]]);
   assert.equal(groups([["1 budynek", 1], ["2 budynki", 1], ["3 i więcej budynków", 1]]).key, "buildings");

@@ -35,7 +35,7 @@ test("dom sprzedany jako lokal liczy się tylko w powierzchni użytkowej i mały
   assert.deepEqual(run("usable", [143, 200]).records.map(row => row.comparable_rate), [8000, 6000]);
   assert.deepEqual(run("usable", [143, 300]).records.map(row => row.comparable_rate), [8000]);
   assert.equal(run("usable", [null]).rows.length, 0);
-  for (const unit of ["none", "footprint", "converted"]) assert.equal(run(unit, [143, 200]).rows.length, 0);
+  for (const unit of ["footprint", "converted"]) assert.equal(run(unit, [143, 200]).rows.length, 0);
   const [word] = wordExportRecords(run("usable", [143, 200]), true);
   assert.deepEqual([word.building_area, word.area, word.price], [100, null, 800_000]);
 });

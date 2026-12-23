@@ -56,7 +56,7 @@
       </div>
         <label id="streetFieldWrap"><span id="streetLabel">Ulica</span> <input id="street" placeholder="np. Kościuszki albo Barcza" /></label>
         <div id="basicRangeFiltersWrap" class="hidden">
-        <div class="two">
+        <div class="two" id="areaRangeWrap">
           <label><span id="areaMinLabel">Pow. od</span> <input id="area_min" type="number" step="0.01" /></label>
           <label><span id="areaMaxLabel">Pow. do</span> <input id="area_max" type="number" step="0.01" /></label>
         </div>
@@ -167,16 +167,15 @@
       </div>
 
       <section class="rcn-fields rcn-built hidden" id="builtUnitModule" aria-label="Jednostka porównawcza">
-        <label>Porównuj według
+        <label>Jednostka porównawcza
           <select id="built_unit">
-            <option selected value="none">brak — same wyniki</option>
             <option value="usable">pow. użytkowa</option>
-            <option value="footprint">pow. zabudowy, 1 kondygnacja</option>
-            <option value="converted">pow. zabudowy, powyżej 1 kond. × kond. × 0,8</option>
+            <option value="footprint">pow. zabudowy</option>
+            <option selected value="converted">pum = zabudowa × kond. × 0,8</option>
           </select>
         </label>
         <label class="check hidden"><input id="premises_homes" type="checkbox" /> Dołącz domy sprzedane jako lokale</label>
-        <h3 class="built-subject-title hidden">Moja nieruchomość</h3>
+        <h3 class="built-subject-title">Moja nieruchomość</h3>
         <label class="hidden" data-built-field="usable">Powierzchnia użytkowa m² * <input id="subject_building_area" type="number" min="0.01" step="0.01" /></label>
         <label class="hidden" data-built-field="footprint">Powierzchnia zabudowy domu m² * <input id="subject_footprint_area" type="number" min="0.01" step="0.01" /></label>
         <label class="hidden" data-built-field="floors">Kondygnacje nadziemne * <input id="subject_floors" type="number" min="1" step="0.5" /></label>

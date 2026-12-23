@@ -13,9 +13,8 @@ test("po wybraniu jednostki tolerancja porównuje powierzchnię porównawczą", 
   const own = { mode: "tolerance", tolerance: "20", subjectArea: "600", unit: "converted" };
   assert.deepEqual(ids({ ...own, unitArea: 192 }), ["ten sam dom"]);
   assert.deepEqual(ids({ ...own, subjectArea: "", unitArea: 192 }), ["ten sam dom"]);
-  // Bez danych własnej nieruchomości zostaje porównanie działek.
-  assert.deepEqual(ids({ ...own, unitArea: null }), ["ta sama działka", "bez kondygnacji"]);
-  assert.deepEqual(ids({ ...own, subjectArea: "", unitArea: null }), rows.map(row => row.id));
+  // Bez danych własnego domu nic nie odpada, a działka nie zastępuje brakującej powierzchni.
+  assert.deepEqual(ids({ ...own, unitArea: null }), rows.map(row => row.id));
 });
 
 test("domy z danymi własnej nieruchomości mają domyślnie tolerancję, a wybór użytkownika ma pierwszeństwo", () => {
@@ -27,7 +26,7 @@ test("domy z danymi własnej nieruchomości mają domyślnie tolerancję, a wyb�
 test("własny zakres dotyczy powierzchni wybranej jednostki", () => {
   assert.deepEqual(ids({ mode: "range", min: "150", max: "250", unit: "converted" }), ["ten sam dom"]);
   assert.deepEqual(ids({ mode: "range", min: "250", max: "", unit: "footprint" }), ["ta sama działka"]);
-  for (const unit of ["", "none"]) assert.deepEqual(ids({ mode: "range", min: "", max: "700", unit }), ["ta sama działka", "bez kondygnacji"]);
+  assert.deepEqual(ids({ mode: "range", min: "", max: "700", unit: "" }), ["ta sama działka", "bez kondygnacji"]);
   assert.equal(filterByArea(rows, { mode: "range", min: "", max: "", unit: "converted" }), rows);
 });
 
@@ -35,7 +34,7 @@ test("dom czekający na kondygnacje zostaje na liście tylko przy filtrze wedłu
   const awaiting = row => row.rate_area == null, own = { mode: "tolerance", tolerance: "20", unit: "converted", awaiting };
   assert.deepEqual(ids({ ...own, unitArea: 192 }), ["ten sam dom", "bez kondygnacji"]);
   assert.deepEqual(ids({ ...own, mode: "range", min: "150", max: "250" }), ["ten sam dom", "bez kondygnacji"]);
-  assert.deepEqual(ids({ ...own, subjectArea: "1200", unitArea: null }), ["ten sam dom"]);
+  assert.deepEqual(ids({ ...own, subjectArea: "1200", unitArea: null }), rows.map(row => row.id));
 });
 
 test("granice tolerancji są włączone, a „wszystkie” nic nie odrzuca", () => {

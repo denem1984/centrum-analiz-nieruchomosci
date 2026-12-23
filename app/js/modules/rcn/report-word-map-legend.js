@@ -68,8 +68,8 @@ export function findRcnMap(body, cfb, archive, window) {
   return file && { ...file, picture, caption };
 }
 
-export function appendRcnMapLegend(body, records, cfb, archive, window, { prices = true, marker } = {}) {
-  if (!records?.length || !prices && !marker) return false;
+export function appendRcnMapLegend(body, records, cfb, archive, window, { marker } = {}) {
+  if (!records?.length) return false;
   const map = findRcnMap(body, cfb, archive, window);
   if (!map || map.caption.nextElementSibling?.textContent.startsWith("Cena transakcyjna za m²")) return false;
   const { type, picture, caption } = map;
@@ -110,12 +110,10 @@ export function appendRcnMapLegend(body, records, cfb, archive, window, { prices
     item.append(style, text);
     legend.append(item);
   }
-  if (prices) {
-    run("Cena transakcyjna za m² [zł]  ", { bold: true });
-    for (const [color, label] of legendRows(records, type)) {
-      run("●", { color });
-      run("\u00a0" + label + "   ");
-    }
+  run("Cena transakcyjna za m² [zł]  ", { bold: true });
+  for (const [color, label] of legendRows(records, type)) {
+    run("●", { color });
+    run("\u00a0" + label + "   ");
   }
   if (marker) {
     run("◆", { color: marker.color });

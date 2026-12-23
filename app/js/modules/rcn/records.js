@@ -30,7 +30,7 @@ export const RATE_REASONS = Object.freeze({
   repeated_component: "Powtórzenie pozycji lub aktu liczonego już w jednym wierszu.",
   conflicting_record: "Sprzeczne dane dla tej samej pozycji lub aktu.",
   extreme_price: "Skrajna cena.",
-  multi_storey: "Budynek ma więcej niż jedną kondygnację.",
+  house_unknown: "Nie ustalono powierzchni samego domu.",
   floors_unknown: "Wpisz liczbę kondygnacji.",
   scope_mismatch: "Podstawa stawki nie pasuje do wybranego typu nieruchomości.",
 });

@@ -140,7 +140,7 @@ test("mapa i wykres korzystają z tej samej próby RCN, a porównanie wymaga rze
   const houses = Object.fromEntries(transactionReport(location, { city: location.place.name, teryt: "020101" }, { ...stats, avg_area: 700, avg_unit_area: 120 },
     { property: "grunt zabudowany", rateLabel: "Ceny", records: rows, built: true }).facts);
   assert.equal(houses["Średnia powierzchnia porównawcza"], "120 m²");
-  assert.equal(houses["Średnia powierzchnia gruntu"], undefined);
+  assert.equal(houses["Średnia powierzchnia gruntu"], "700 m²");
   assert.ok(Math.abs(result.comparison.difference + 10) < 0.0001);
   assert.equal(rateComparison(null, 7200), null);
   assert.doesNotMatch(JSON.stringify(result.facts), /Potwierdzona|Niepotwierdzona|Wykluczona|Stawki w statystykach|Zakres analizy|n=\d/);
@@ -261,6 +261,8 @@ test("tabela podobnych domów zastępuje najbliższe transakcje i pokazuje wylic
     { city: location.place.name, teryt: "020101" }, { count: 40, price_m2_count: 40, avg_price_m2: 7500, similar: { rows, area: 150, rate: 9000.5, value: 1_350_075 } },
     { property: "grunt zabudowany", rateLabel: "Ceny", records: rows, built: true }).nearest;
   const near = table("address", [house(3), house(20, { lat: null })]);
+  // Powierzchnia gruntu jest tylko informacją przy adresie.
+  assert.match(plain(table("address", [house(3, { act_parcels_area_total_m2: 900.4 })]).rows[0][0]), /3, grunt 900 m²$/);
   assert.deepEqual(near.headings, ["Adres", "Odległość", "Data", "Pow. porówn.", "Cena", "Cena/m²"]);
   assert.deepEqual(near.rows.map(row => row.map(plain)), [
     ["Alfa, ul. Długa 3", "334 m", "2026-01-01", "149,74 m²", "1 100 000 zł", "7346 zł/m²"],

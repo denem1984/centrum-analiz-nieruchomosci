@@ -40,12 +40,6 @@ export function selectRcnRates(rows, includeTentative = false) {
     active: includeTentative ? withTentative : main };
 }
 
-// Tyle transakcji trafia do statystyk: przy samych cenach liczy się cena, przy jednostce stawka.
-export function statisticsCount(rows, unit, includeTentative = false) {
-  return unit === "none" ? rows.filter(row => row.rate_class !== "excluded" && asFiniteNumber(row.price) > 0).length
-    : selectRcnRates(rows, includeTentative).records.length;
-}
-
 export function qualificationFacts(analysis) {
   const { counts, main, withTentative, active } = analysis;
   const rows = Object.entries(counts).map(([key, count]) => [RATE_CLASSES[key], count]);
@@ -86,22 +80,10 @@ export const RCN_TRANSACTION_HEADERS = [
   "Pow. zabudowy", "Kondygnacje nadziemne", "Przeznaczenie w planie",
 ];
 
-// Bez jednostki porównawczej raport opisuje ceny całych nieruchomości.
-function pricedRecords(rows) {
-  return rows.filter(row => row.rate_class !== "excluded" && asFiniteNumber(row.price) > 0).map(row => ({
-    ...row, price: asFiniteNumber(row.price), price_m2: null, analysis_included: true, price_source: "tran_cena_brutto", ownership_share: "1/1",
-    building_count: row.act_buildings_count || row.building_count, area: row.act_parcels_area_total_m2 ?? row.area,
-    building_area: null, building_area_basis: null,
-  }));
-}
+// Powierzchnia działek z aktu jest tylko informacją o domu, nie wchodzi do żadnego przeliczenia.
+export const landArea = row => row.act_parcels_area_total_m2 ?? row.area ?? null;
 
-// Grunt zabudowany porównuje się w raporcie powierzchnią działek, a pozostałe transakcje powierzchnią ze stawki.
-export function reportArea(row, built) {
-  return built ? row.act_parcels_area_total_m2 ?? row.area : row.rate_area ?? row.area;
-}
-
-export function wordExportRecords(analysis, built, onlyPrices = false) {
-  if (onlyPrices) return pricedRecords(analysis.rows);
+export function wordExportRecords(analysis, built) {
   return analysis.records.map(row => {
     const { rate_price: price, rate_area: rateArea, comparable_rate: priceM2 } = row;
     const record = { ...row, price, price_m2: priceM2, analysis_included: true, price_m2_quality: rateLabel(row) };
@@ -114,7 +96,7 @@ export function wordExportRecords(analysis, built, onlyPrices = false) {
         building_area: null, building_area_complete: false, building_area_basis: "estimated_footprint_floors",
         building_estimated_area: rateArea, building_estimated_area_complete: true, building_estimated_area_count: count,
       } : { building_area: rateArea, building_area_basis: "usable", building_area_complete: true, building_area_count: count }),
-      building_count: count, area: row.act_parcels_area_total_m2 ?? row.area,
+      building_count: count, area: landArea(row),
       parcel_count: row.act_parcels_count ?? row.parcel_count, parcel_area_complete: true,
     };
   });

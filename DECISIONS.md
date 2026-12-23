@@ -685,3 +685,13 @@ Gdy policzono „Wartość wg podobnych domów”, raport PDF zamiast „Najbli�
 ## D132 — Bez przyjmowania kondygnacji
 
 Aplikacja nie przyjmuje liczby kondygnacji, której nie zna. Pochodzi ona wyłącznie z ewidencji, BDOT10k, Rejestru albo z ręcznego wpisu użytkownika, tak jak w operacie szacunkowym. Usunięto pole „Domyślne kondygnacje” oraz przyjmowanie jednej kondygnacji dla małych garaży i budynków gospodarczych. Transakcja bez danych nie wchodzi do statystyk, dopóki użytkownik nie wpisze kondygnacji w tabeli.
+
+## D133 — Trzy jednostki porównawcze domów, grunt tylko jako informacja
+
+Moduł „Grunt zabudowany” nie używa powierzchni działki do żadnych obliczeń: nie ma jej w polach nieruchomości analizowanej, filtrach ani w ocenie podobieństwa. Powierzchnię gruntu z Rejestru aplikacja nadal pokazuje jako informację: w tabeli, kafelkach, okienku na mapie, XLSX oraz w raportach PDF i Word.
+
+Zawsze wybrana jest jedna z trzech jednostek: powierzchnia użytkowa, powierzchnia zabudowy albo powierzchnia użytkowa wyliczona z zabudowy (1 kondygnacja = 100% zabudowy, więcej = zabudowa × kondygnacje × 0,8; domyślna). Przez tę samą jednostkę dzielona jest wartość nieruchomości analizowanej i cena każdej transakcji. Opcja „brak — same wyniki” została usunięta.
+
+Powierzchnia zabudowy obejmuje domy o dowolnej liczbie kondygnacji i nie wymaga jej podania. Gdy domu nie da się oddzielić od garażu lub innych budynków, transakcja nie wchodzi do statystyk, bo miałaby inną jednostkę niż pozostałe.
+
+Przy pustym polu kondygnacji jest link do Street View w miejscu transakcji.
