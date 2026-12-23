@@ -26,6 +26,7 @@ test("Google Maps dostaje pełny adres, a bez numeru budynku sam punkt", () => {
   assert.equal(recordPlace({ address: "", local_id: "998877_2.0001.1" }), "998877_2.0001.1");
   assert.deepEqual(similarItem(row(), "k"), { key: "k", point: [53.77, 20.48], title: "Testowo, ul. Przykładowa 5A",
     detail: "", price: "300000", date: "2026-03-05" });
+  assert.equal(similarItem(row(), "k", "Alfa, dz. 1").title, "Alfa, dz. 1");
 });
 
 test("menu punktu pyta o transakcję tylko wtedy, gdy jest ich kilka", () => {

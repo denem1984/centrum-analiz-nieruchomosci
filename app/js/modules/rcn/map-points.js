@@ -36,9 +36,9 @@ export function googleMapsUrl(record) {
   return "https://www.google.com/maps/search/?" + new URLSearchParams({ api: "1", query });
 }
 
-export function similarItem(record, key) {
+export function similarItem(record, key, title = recordPlace(record)) {
   return {
-    key, point: [Number(record.lat), Number(record.lon)], title: recordPlace(record), detail: "",
+    key, point: [Number(record.lat), Number(record.lon)], title, detail: "",
     price: record.price > 0 ? String(Math.round(record.price * 100) / 100) : "",
     date: /^\d{4}-\d{2}-\d{2}/.exec(record.date ?? "")?.[0] ?? "",
   };
