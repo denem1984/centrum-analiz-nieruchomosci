@@ -14,7 +14,7 @@ function add(parent, name, attrs = {}) {
   return node;
 }
 
-function paragraph(parent, text, { style, align, bold, size = 20, color = ink, after = 70 } = {}) {
+export function paragraph(parent, text, { style, align, bold, size = 20, color = ink, after = 70 } = {}) {
   const node = add(parent, "p");
   const props = add(node, "pPr");
   if (style) {
@@ -32,7 +32,7 @@ function paragraph(parent, text, { style, align, bold, size = 20, color = ink, a
   add(run, "t").textContent = String(text).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
 }
 
-function table(parent, widths, rows, { header = false, chart = false } = {}) {
+export function table(parent, widths, rows, { header = false, chart = false, size = chart ? 18 : 20 } = {}) {
   const node = add(parent, "tbl");
   const props = add(node, "tblPr");
   add(props, "tblW", { w: widths.reduce((sum, width) => sum + width), type: "dxa" });
@@ -59,7 +59,7 @@ function table(parent, widths, rows, { header = false, chart = false } = {}) {
       add(cellProps, "tcW", { w: width, type: "dxa" });
       if (span > 1) add(cellProps, "gridSpan", { val: span });
       add(cellProps, "shd", { val: "clear", color: "auto", fill });
-      paragraph(cell, text, { bold: title || bold, color: title ? "FFFFFF" : ink, align, size: chart ? 18 : 20, after: 0 });
+      paragraph(cell, text, { bold: title || bold, color: title ? "FFFFFF" : ink, align, size, after: 0 });
       column += span;
     }
   }
@@ -116,13 +116,16 @@ function chart(parent, rows, width) {
   ], { header: true, chart: true });
 }
 
-export function appendOfferAnalysis(body, section, offers, rcn) {
-  const fragment = body.ownerDocument.createDocumentFragment();
+export function pageWidth(section) {
   const page = section.getElementsByTagNameNS(word, "pgSz")[0];
   const margin = section.getElementsByTagNameNS(word, "pgMar")[0];
-  const width = (Number(page?.getAttributeNS(word, "w")) || 12240)
+  return (Number(page?.getAttributeNS(word, "w")) || 12240)
     - (Number(margin?.getAttributeNS(word, "left")) || 1440)
     - (Number(margin?.getAttributeNS(word, "right")) || 1440);
+}
+
+export function appendOfferAnalysis(body, section, offers, rcn) {
+  const fragment = body.ownerDocument.createDocumentFragment(), width = pageWidth(section);
   const heading = (text) => paragraph(fragment, text, { style: "Heading2", size: 23, color: blue, bold: true });
   const note = (text) => paragraph(fragment, text, { size: 18, color: muted, after: 55 });
   const { context, prices, notes } = offerReportContent(offers, rcn);

@@ -6,6 +6,7 @@ import { createSearchApi } from "../dzialki/search.js";
 import { createFloorsQueue, premisesBuilding, subjectHouse, transactionHouse, waitForFloors } from "./building-floors.js";
 import { similarHouseValue } from "./house-value.js";
 import { homeCandidates, PREMISES_HOME, premisesQuery } from "./premises-homes.js";
+import { comparePairs, MAX_PAIRS, pairAmount, pairCorrection, PAIR_FEATURES, PAIR_RATINGS, pairReport, pairSummary } from "./pairs.js";
 import { actPriceText, originalRate, priceTrend, readUpdate, signedPercent, trendText, updateRates, updateText } from "./price-update.js";
 import { hasPrices, HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
@@ -181,6 +182,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     renderStreets([]);
     renderCharts([]);
     $("stats").innerHTML = "";
+    updatePairKeys();
+    renderPairs();
 
     const moduleLabel = module === "lokale" ? "Lokale" : (module === "grunt_zabudowany" ? "Grunt zabudowany" : "Grunt niezabudowany");
     updateModulePresentation(module);
@@ -1403,6 +1406,118 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     refreshFromBaseRecords({ keepView: true });
   });
 
+  // Porównanie parami: zaznaczone transakcje, cechy z wagami i oceny, osobno dla każdego modułu.
+  const pairStates = new Map();
+  let pairShape = "", pairKeys = new Set(), nextFeature = 0, saveReport = () => {};
+
+  const newFeature = name => ({ id: String(nextFeature++), name, weight: "", subject: "", ratings: {} });
+
+  function pairState() {
+    const module = activeModuleFromInputs();
+    if (!pairStates.has(module)) pairStates.set(module, { picks: [], features: PAIR_FEATURES[module].map(newFeature), low: "", high: "" });
+    return pairStates.get(module);
+  }
+
+  // Zaznaczona transakcja, która wypadła z analizy, wraca do porównania razem z ocenami, gdy znów w niej będzie.
+  const pairRows = () => pairState().picks.map(key => lastAnalysis.records.find(row => skipKey(row) === key)).filter(Boolean).slice(0, MAX_PAIRS);
+
+  function updatePairKeys() {
+    pairKeys = new Set(pairRows().map(skipKey));
+  }
+
+  function togglePair(key, chosen) {
+    const state = pairState();
+    state.picks = state.picks.filter(pick => pick !== key);
+    if (chosen) state.picks.push(key);
+    updatePairKeys();
+    renderRows(allRows, true);
+    renderPairs();
+    saveReport();
+  }
+
+  const ratingSelect = (feature, field, value, label) => '<select data-feature="' + feature.id + '" data-field="' + escapeHtml(field) + '" aria-label="' + escapeHtml(label) + '">'
+    + ['<option value="">ocena</option>', ...PAIR_RATINGS.map(([id, name]) => '<option value="' + id + '"' + (id === value ? " selected" : "") + ">" + name + "</option>")].join("") + "</select>";
+
+  function renderPairs() {
+    const rows = pairRows(), state = pairState();
+    $("pairsPanel").classList.toggle("hidden", !rows.length);
+    const shape = rows.length ? JSON.stringify([activeModuleFromInputs(), rows.map(row => [skipKey(row), addressOf(row)]), state.features.map(({ id }) => id)]) : "";
+    if (shape !== pairShape) {
+      pairShape = shape;
+      $("pair_low").value = state.low;
+      $("pair_high").value = state.high;
+      const [head, body, foot] = ["thead", "tbody", "tfoot"].map(tag => $("pairsTable").querySelector(tag));
+      if (!rows.length) return showPairs(rows, state);
+      head.innerHTML = "<tr><th>Cecha</th><th>Waga %</th><th>Moja nieruchomość</th>" + rows.map((row, i) => {
+        const point = isValidPolandPoint(row.lat, row.lon), area = asFiniteNumber(row.rate_area ?? landArea(row));
+        return "<th>" + (i + 1) + ". <b>" + escapeHtml(addressOf(row) || "brak adresu") + '</b> <button type="button" data-remove-pair="' + escapeHtml(skipKey(row)) + '" title="Usuń z porównania" aria-label="Usuń z porównania">✕</button><br>'
+          + escapeHtml([row.date, area > 0 && fmtNum(area) + " m²"].filter(Boolean).join(" · "))
+          + (point ? '<br><a href="' + escapeHtml(streetViewUrl({ lat: Number(row.lat), lng: Number(row.lon) })) + '" target="_blank" rel="noopener noreferrer">Street View</a>' : "") + "</th>";
+      }).join("") + "</tr>";
+      body.innerHTML = state.features.map(feature => "<tr>"
+        + '<td><div class="pair-cell"><input data-feature="' + feature.id + '" data-field="name" value="' + escapeHtml(feature.name) + '" aria-label="Nazwa cechy" />'
+        + '<button type="button" data-remove-feature="' + feature.id + '" title="Usuń cechę" aria-label="Usuń cechę">✕</button></div></td>'
+        + '<td><input type="number" min="0" max="100" step="1" data-feature="' + feature.id + '" data-field="weight" value="' + escapeHtml(feature.weight) + '" aria-label="Waga cechy w procentach" /></td>'
+        + "<td>" + ratingSelect(feature, "subject", feature.subject, "Ocena mojej nieruchomości") + "</td>"
+        + rows.map((row, i) => { const key = skipKey(row); return '<td><div class="pair-cell">' + ratingSelect(feature, "rating:" + key, feature.ratings[key] ?? "", "Ocena transakcji " + (i + 1))
+          + '<output data-out="' + feature.id + ":" + i + '"></output></div></td>'; }).join("") + "</tr>").join("");
+      foot.innerHTML = [["rate", "Cena"], ["sum", "Suma poprawek"], ["corrected", "Cena po poprawkach"]].map(([name, label]) =>
+        "<tr><td>" + label + "</td><td></td><td></td>" + rows.map((_, i) => '<td data-out="' + name + ":" + i + '"></td>').join("") + "</tr>").join("");
+    }
+    showPairs(rows, state);
+  }
+
+  // Podczas wpisywania zmieniają się tylko wyniki, więc pole nie traci kursora.
+  function showPairs(rows = pairRows(), state = pairState()) {
+    lastAnalysis.pairs = null;
+    if (!rows.length) return;
+    const { min, max } = lastAnalysis.active;
+    const result = comparePairs({
+      features: state.features, rows: rows.map(row => ({ key: skipKey(row), row, rate: row.comparable_rate })),
+      low: asFiniteNumber(state.low) ?? min, high: asFiniteNumber(state.high) ?? max, whole: priceOnly(),
+      area: priceOnly() ? null : isBuiltLandModule() ? builtSubject().area : asFiniteNumber($("subject_area").value),
+    });
+    // Puste pola biorą najniższą i najwyższą cenę z analizy.
+    for (const [id, value] of [["pair_low", min], ["pair_high", max]]) $(id).placeholder = value == null ? "" : fmtNum(value, result.digits);
+    const table = $("pairsTable"), out = (key, text) => { const cell = table.querySelector('[data-out="' + key + '"]'); if (cell) cell.textContent = text; };
+    for (const { id } of state.features) rows.forEach((_, i) => out(id + ":" + i, ""));
+    result.items.forEach(({ rate, corrections, sum, corrected }, i) => {
+      corrections.forEach((value, f) => out(result.features[f].id + ":" + i, value == null ? "" : pairCorrection(result, value)));
+      out("rate:" + i, pairAmount(result, rate));
+      out("sum:" + i, sum == null ? "" : pairCorrection(result, sum));
+      out("corrected:" + i, corrected == null ? "" : pairAmount(result, corrected));
+    });
+    const own = getSubjectValue();
+    $("pairResult").textContent = result.missing || pairSummary(result)
+      + (own > 0 && result.value > 0 ? " Moja cena: " + percentDifference(own / result.value - 1) + "." : "");
+    if (!result.missing) lastAnalysis.pairs = result;
+  }
+
+  $("pairsTable").addEventListener("input", ({ target }) => {
+    const { feature: id, field } = target.dataset, feature = pairState().features.find(item => item.id === id);
+    if (!feature) return;
+    if (field.startsWith("rating:")) feature.ratings[field.slice(7)] = target.value;
+    else feature[field] = target.value;
+    showPairs();
+    saveReport();
+  });
+  $("pairsTable").addEventListener("click", ({ target }) => {
+    const { removePair, removeFeature } = target.dataset ?? {}, state = pairState();
+    if (removePair) togglePair(removePair, false);
+    if (!removeFeature) return;
+    state.features = state.features.filter(({ id }) => id !== removeFeature);
+    renderPairs();
+    saveReport();
+  });
+  $("pairAddFeature").addEventListener("click", () => {
+    pairState().features.push(newFeature(""));
+    renderPairs();
+    [...$("pairsTable").querySelectorAll('[data-field="name"]')].at(-1)?.focus();
+  });
+  for (const [id, field] of [["pair_low", "low"], ["pair_high", "high"]]) {
+    $(id).addEventListener("input", () => { pairState()[field] = $(id).value; showPairs(); saveReport(); });
+  }
+
   const withoutSkipped = rows => rows.filter(row => !excludedTransactionKeys.has(skipKey(row)));
 
   // Na przycisku każdej jednostki widać, ile transakcji trafi do analizy po jej wyborze.
@@ -1438,6 +1553,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     if (update) lastAnalysis.update = { ...update, median: rcnSample(lastAnalysis.records.map(originalRate)).median };
     renderPriceUpdate();
     lastRecords = lastAnalysis.records;
+    updatePairKeys();
     const stats = calcClientStats(lastRecords, lastAnalysis.active);
     stats.similar = similarValue(lastRecords);
     similarKeys = new Set(stats.similar?.rows.map(recordKey));
@@ -1446,6 +1562,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     renderUnitCounts();
     renderStats(stats);
     renderRows(visibleRecords, keepView);
+    renderPairs();
     renderStreets(stats.streets || []);
     const showResultsWithoutRates = !lastRecords.length && lastAnalysis.rows.length > 0;
     renderMap(showResultsWithoutRates ? lastAnalysis.rows : lastRecords,
@@ -1457,7 +1574,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const sourceLabel = d.source_label || (isParquetSource ? "Rejestr Cen Nieruchomości – geoportal.gov.pl" : "WFS Geoportalu");
     const built = isBuiltLandModule(), whole = priceOnly();
     const subjectRateArea = built ? builtSubject().area : Number($("subject_area")?.value);
-    combinedReport.save(location, "rcn", transactionReport(location, displayedReportParams(), stats, {
+    saveReport = () => combinedReport.save(location, "rcn", transactionReport(location, displayedReportParams(), stats, {
       property: $("layer").value === "dzialki" ? landModeLabel()
         : "lokale · funkcja " + ($("function").selectedOptions?.[0]?.textContent || "wszystkie"),
       rateLabel: whole ? "Ceny całych transakcji" : currentUnitPriceLabel().replace(/^Średnia /, "Ceny transakcyjne · "),
@@ -1478,7 +1595,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       pending: dataProgress,
       subjectRate: whole ? getSubjectValue() : subjectRateArea > 0 ? getSubjectValue() / subjectRateArea : null,
       built,
+      pairs: lastAnalysis.pairs && pairReport(lastAnalysis.pairs, addressOf),
     }));
+    saveReport();
     const manualCount = visibleRecords.length - lastAnalysis.rows.length;
     $("status").textContent = [
       "Transakcje: " + visibleRecords.length,
@@ -1637,7 +1756,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const shown = !lastAnalysis.update ? columns : columns.flatMap(column => column.key === "price" && priceOnly()
       ? [column, { key: "rate_price", type: "number", label: "Cena po aktualizacji" }]
       : ["price_m2", "building_price_m2"].includes(column.key) ? [column, { key: "original_rate", type: "number", label: "Cena/m² z aktu" }] : [column]);
-    return shown.toSpliced(2, 0,
+    return shown.toSpliced(1, 0, { key: "_pair", type: "none", label: "Porównaj" }).toSpliced(3, 0,
       ...(similarMode ? [{ key: "similarity_score", type: "number", label: "Podobieństwo" }] : []),
       ...(distanceOf ? [{ key: "subject_distance", type: "number", label: "Odległość" }] : []));
   }
@@ -1655,6 +1774,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       const rowKey = escapeHtml(skipKey(r));
       const excluded = excludedTransactionKeys.has(skipKey(r));
       return `<input type="checkbox" class="exclude-row" data-key="${rowKey}" ${excluded ? "checked" : ""} title="Pomiń tę transakcję w bieżącej analizie" />`;
+    }
+    if (key === "_pair") {
+      const picked = pairKeys.has(skipKey(r));
+      const closed = !picked && (pairKeys.size >= MAX_PAIRS || unitPriceValue(r) == null || excludedTransactionKeys.has(skipKey(r)));
+      return `<input type="checkbox" class="pair-row" data-key="${escapeHtml(skipKey(r))}" ${picked ? "checked" : ""} ${closed ? "disabled" : ""} title="Dodaj do porównania parami" aria-label="Dodaj do porównania parami" />`;
     }
     if (key === "area") {
       const title = r.is_built_land && r.parcel_area_complete === false
@@ -1810,7 +1934,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   // Przyciski nad tabelą zostawiają w niej tylko domy użyte do wyliczenia wartości albo pominięte transakcje.
-  const TABLE_VIEWS = [["similar", "similarHousesBtn", "Podobne domy"], ["skipped", "skippedBtn", "Pominięte"]];
+  const TABLE_VIEWS = [["similar", "similarHousesBtn", "Podobne domy"], ["pairs", "pairsBtn", "Porównywane"], ["skipped", "skippedBtn", "Pominięte"]];
 
   function renderRows(records, keepPage = false) {
     refreshOffersReport();
@@ -1818,6 +1942,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     allRows = records;
     const views = {
       similar: records.filter(row => similarKeys.has(recordKey(row))),
+      pairs: records.filter(row => pairKeys.has(skipKey(row))),
       skipped: records.filter(row => excludedTransactionKeys.has(skipKey(row))),
     };
     if (!views[tableView]?.length) tableView = null;
@@ -1862,6 +1987,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         refreshFromBaseRecords({ keepView: true });
       });
     });
+    body.querySelectorAll("input.pair-row").forEach(input => input.addEventListener("click", event => {
+      event.stopPropagation();
+      togglePair(input.dataset.key, input.checked);
+    }));
     body.querySelectorAll("a.rcn-street-view").forEach(link => link.addEventListener("click", event => event.stopPropagation()));
     body.querySelectorAll("input.rcn-floors").forEach(input => {
       input.addEventListener("click", event => event.stopPropagation());
@@ -2674,6 +2803,8 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("radius_m").value = "800";
     initDaySlider();
     acceptedTrend = null;
+    pairStates.clear();
+    pairShape = "";
     updateRadiusLabel();
     $("mapLegend").innerHTML = "";
     setAreaMode("none");
@@ -3006,7 +3137,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("status").textContent = "Przygotowuję eksport XLSX z aktualnej analizy...";
     const xlsx = await loadXlsx(root.ownerDocument);
     signal.throwIfAborted();
-    saveDownload(rcnWorkbookBlob(xlsx, rcnWorkbook(xlsx, analysis, streets, stages, areas)), "rcn_wyniki.xlsx");
+    saveDownload(rcnWorkbookBlob(xlsx, rcnWorkbook(xlsx, analysis, streets, stages, areas, addressOf)), "rcn_wyniki.xlsx");
     $("status").textContent = "Wyeksportowano XLSX: " + analysis.records.length + " transakcji.";
   }
 
@@ -3058,6 +3189,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const { built, land, homes, series, unit, config } = priceChartData(analysis.records);
     const { caption, trend } = priceChartText(series, { unit, homes, updated: Boolean(analysis.update) });
     return {
+      pairs: analysis.pairs && pairReport(analysis.pairs, addressOf),
       update: analysis.update, kind: built ? "built" : land ? "land" : "flats", unit: builtUnit(), count, trend, trimmed: analysis.reasons.extreme_price ?? 0, premisesHomes: includedHomes(),
       similarity: byUnit || Number(displayedReportParams().subject_area) > 0,
       ranked, byUnit, weights: ranked && similarityWeights(displayedReportParams()),
@@ -3166,6 +3298,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   for (const button of unitButtons) {
     button.addEventListener("click", () => {
       if (button.dataset.unit === builtUnit()) return;
+      // Wpisane granice cen dotyczą poprzedniej jednostki.
+      Object.assign(pairState(), { low: "", high: "" });
+      pairShape = "";
       $("built_unit").value = button.dataset.unit;
       renderBuiltUnit();
       if (resultQuery) refreshFromBaseRecords({ keepView: false });

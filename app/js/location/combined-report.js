@@ -32,7 +32,7 @@ function locationKey(location) {
   return location?.version === "2" ? encodeContext(location).encoded : null;
 }
 
-function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, averages, priceTrend, comparison, map, nearest, offers, appendix, pending }) {
+function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, averages, priceTrend, comparison, map, nearest, pairs, offers, appendix, pending }) {
   return {
     state, source, rows: [...rows], facts: facts.map(pair => [...pair]), notices: [...notices],
     ...(chart && { chart: { ...chart, rows: chart.rows.map(row => ({ ...row })) } }),
@@ -41,6 +41,7 @@ function copyReportSection({ state, source, rows = [], facts = [], notices = [],
     ...(comparison && { comparison: { ...comparison } }),
     ...(map && { map: structuredClone(map) }),
     ...(nearest && { nearest: structuredClone(nearest) }),
+    ...(pairs && { pairs: structuredClone(pairs) }),
     ...(offers && { offers: offers.map(row => ({ ...row })) }),
     ...(appendix && { appendix: structuredClone(appendix) }),
     ...(pending && { pending }),
@@ -239,7 +240,7 @@ function transactionMap(records, describe) {
 
 export function transactionReport(location, params, stats, {
   property, rateLabel, source, demo, fallback, limited, analysis, records = [], subjectRate, built = false, extraFacts = [],
-  describe = ({ address, local_id: parcel }) => address || parcel, averages, priceTrend, pending,
+  describe = ({ address, local_id: parcel }) => address || parcel, averages, priceTrend, pending, pairs = null,
 }) {
   if (!location) return null;
   const gmina = location.canonicalGmina ?? location.gmina;
@@ -287,7 +288,7 @@ export function transactionReport(location, params, stats, {
   return { state, source: demo ? "Transakcje przykładowe" : source, rows, facts, notices,
     comparison: rateComparison(mean, subjectRate, unit),
     chart: bandChart(priceOnly ? "Rozkład cen transakcji" : "Rozkład stawek transakcyjnych", rateBands(records.map(row => row.comparable_rate)), unit),
-    averages: averages?.entries.length ? averagesTable(averages, unit) : null, priceTrend, pending,
+    averages: averages?.entries.length ? averagesTable(averages, unit) : null, priceTrend, pending, pairs,
     map: points.length ? { points, demo: Boolean(demo), unit } : null,
     nearest: stats.similar ? similarHousesTable(location, stats.similar, describe) : nearestTable(location, records, describe, built, mean, unit),
   };

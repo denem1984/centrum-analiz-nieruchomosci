@@ -199,6 +199,24 @@ th .sort-button:hover:enabled { background: transparent; color: var(--accent); }
 .rcn-floors { width: 68px; min-height: 2rem; margin: 0; }
 .rcn-street-view { display: block; margin-top: .2rem; color: var(--accent); white-space: nowrap; }
 
+/* Porównanie parami */
+#pairsPanel .table-wrap { max-height: none; }
+#pairsTable th { position: static; vertical-align: top; }
+#pairsTable thead th { min-width: 8.4rem; white-space: normal; font-weight: 500; line-height: 1.4; }
+#pairsTable thead th:nth-child(2) { min-width: 0; }
+#pairsTable thead b { color: var(--ink); }
+#pairsTable :is(input, select) { min-height: 2.2rem; margin: 0; padding: .25rem .5rem; font-size: .8rem; }
+#pairsTable input[data-field="name"] { min-width: 10rem; }
+#pairsTable input[data-field="weight"] { width: 4.6rem; }
+#pairsTable .pair-cell { display: flex; align-items: center; gap: .5rem; }
+#pairsTable td:has(output) .pair-cell { display: block; }
+#pairsTable output { display: block; min-height: 1.3rem; padding: .2rem .5rem 0; font-variant-numeric: tabular-nums; }
+#pairsTable tfoot td { font-weight: 700; }
+#pairsTable button { min-height: 0; padding: 0 .35rem; border: 0; background: transparent; color: var(--muted); }
+#pairsTable button:hover:enabled { color: var(--accent); }
+.rcn-pair-range { margin-top: .9rem; }
+#pairResult { grid-column: span 4; align-self: center; font-weight: 650; }
+
 /* Podpowiedź, punkty i menu na mapie */
 .rcn-tooltip { position: fixed; z-index: 99999; max-width: 340px; padding: .65rem .85rem; border-radius: var(--radius); background: #fff; font-size: 13px; line-height: 1.55; box-shadow: var(--shadow-float); pointer-events: none; white-space: normal; overflow-wrap: anywhere; }
 /* Kilka transakcji w jednym punkcie: kolory wycinków odpowiadają cenom. */
@@ -215,7 +233,7 @@ button.rcn-popup-record:hover:enabled { background: var(--field); }
 .polygon-point-marker { width: 22px; height: 22px; border: 3px solid var(--accent); border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 
 /* Przed wyszukaniem widać tylko mapę. */
-.results:has(#resultsTable tbody:empty) :is(.rcn-side, #rateDetails) { display: none; }
+.results:has(#resultsTable tbody:empty) :is(.rcn-side, #rateDetails, #pairsPanel) { display: none; }
 
 @media (min-width: 1180px) {
   .rcn-split:not(:has(#resultsTable tbody:empty)) { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
@@ -239,6 +257,7 @@ button.rcn-popup-record:hover:enabled { background: var(--field); }
   .card-rest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .9rem; }
   .rcn-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rcn-fields > :is(#radiusControls, #polygonControls, .rcn-date-slider, .weights-box, #streetFieldWrap) { grid-column: 1 / -1; }
+  #pairResult { grid-column: 1 / -1; }
   .rcn-filter-actions > button { flex: 1 1 40%; }
   .rcn-filter-actions > .check { flex: 1 1 100%; min-height: 2rem; }
 }

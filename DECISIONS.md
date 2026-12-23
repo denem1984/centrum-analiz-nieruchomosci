@@ -721,3 +721,11 @@ We wszystkich trzech modułach Analizy RCN można podać roczną zmianę cen w p
 Aplikacja wylicza zmianę z linii trendu cen transakcji w statystykach, razem z przedziałem 95%. Rynek pierwotny i wtórny mają w tym wyliczeniu osobne poziomy cen, żeby zmiana ich udziału nie udawała zmiany cen. Wynik pojawia się od 10 transakcji i pół roku danych. Sam niczego nie zmienia: użytkownik go przyjmuje, wpisuje własną wartość albo zostawia ceny z aktów.
 
 Po aktualizacji przeliczone są statystyki, średnie według ulic, kolory na mapie, wartość według podobnych domów i raporty. Cena z aktu zostaje widoczna obok w tabeli, w plikach i przy adresach w raportach. Wykres cen w czasie, filtry ceny i odrzucanie skrajnych cen używają cen z aktów. Zmiana modułu i „Wyczyść” kasują wpisaną wartość.
+
+## D138 — Porównanie parami
+
+We wszystkich trzech modułach Analizy RCN można zaznaczyć w tabeli od 3 do 5 transakcji i porównać je parami z analizowaną nieruchomością. Użytkownik podaje cechy, ich wagi oraz oceny (gorsza, przeciętna, lepsza) swojej nieruchomości i każdej transakcji. Aplikacja podpowiada tylko nazwy cech. Wag ani ocen nie zakłada, a cecha bez wagi nie bierze udziału. Wynik pojawia się, gdy wagi dają 100% i wszystkie oceny są podane.
+
+Zakres cechy to waga × (cena maksymalna − cena minimalna). Poprawka to różnica ocen w stosunku do całej skali × zakres cechy. Cena minimalna i maksymalna pochodzą z transakcji w analizie, można je zmienić. Średnia cen po poprawkach pomnożona przez powierzchnię porównawczą daje wartość; przy samych cenach transakcji wartością jest sama średnia. Ceny są w tej samej jednostce i po tej samej aktualizacji (D137) co reszta analizy. Każdy krok jest zaokrąglany, żeby działania w raporcie dało się sprawdzić na kalkulatorze.
+
+Tabele trafiają do raportu PDF, do Worda przed rozdziałem 7 i do osobnego arkusza XLSX. „Wyczyść” kasuje porównanie, a zmiana modułu zachowuje je osobno dla każdego modułu.
