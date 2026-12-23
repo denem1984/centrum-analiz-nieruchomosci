@@ -116,13 +116,14 @@ export function reportComparisonRows({ mean, rate, difference }) {
   ];
 }
 
-function transactionMap(records) {
+function transactionMap(records, describe) {
   const points = new Map();
-  for (const { lat, lon, address, local_id: parcel } of records) {
+  for (const record of records) {
+    const { lat, lon } = record;
     const y = Number(lat), x = Number(lon);
     if (!(y >= 48.8 && y <= 55.1 && x >= 13.8 && x <= 24.3)) continue;
     const key = y.toFixed(5) + "/" + x.toFixed(5);
-    const label = String(address || parcel || "").trim();
+    const label = String(describe(record) || "").trim();
     if (!points.has(key)) points.set(key, { lat: y, lon: x, labels: new Set(), count: 0 });
     const point = points.get(key);
     point.count += 1;
@@ -133,6 +134,7 @@ function transactionMap(records) {
 
 export function transactionReport(location, params, stats, {
   property, rateLabel, source, demo, fallback, limited, analysis, records = [], subjectRate, built = false, extraFacts = [],
+  describe = ({ address, local_id: parcel }) => address || parcel,
 }) {
   if (!location) return null;
   const gmina = location.canonicalGmina ?? location.gmina;
@@ -170,7 +172,7 @@ export function transactionReport(location, params, stats, {
   const total = analysis?.rows.length ?? stats.count;
   const state = !total ? "empty" : fallback || limited || stats.price_m2_count < total || analysis?.active.notice
     ? "partial" : "ready";
-  const points = transactionMap(records);
+  const points = transactionMap(records, describe);
   return { state, source: demo ? "Transakcje przykładowe" : source, rows, facts, notices,
     comparison: rateComparison(mean, subjectRate),
     chart: bandChart("Rozkład stawek transakcyjnych", rateBands(records.map(row => row.comparable_rate))),
