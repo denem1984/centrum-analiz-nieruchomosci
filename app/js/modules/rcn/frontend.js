@@ -293,6 +293,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     return "Uzupełniam kondygnacje: " + done + " z " + floorRows.length + ".";
   }
 
+  // Raport PDF czeka na wszystkie transakcje, a potem na kondygnacje domów.
+  function dataProgress() {
+    return currentSearch ? (fillProgress || "Pobieram transakcje") + "." : floorsProgress();
+  }
+
   function renderUnitStatus(subject = builtSubject()) {
     $("builtUnitStatus").textContent = [
       subject.multiStorey ? "Przy kilku kondygnacjach wybierz przelicznik × 0,8."
@@ -1338,7 +1343,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       describe: addressOf,
       averages: onlyUnnamed(stats.streets) ? null : { title: areas.title, column: areas.column, entries: stats.streets },
       priceTrend: reportPriceTrend(lastRecords),
-      pending: floorsProgress,
+      pending: dataProgress,
       subjectRate: subjectRateArea > 0 ? getSubjectValue() / subjectRateArea : null,
       built,
     }));

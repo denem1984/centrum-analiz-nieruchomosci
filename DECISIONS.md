@@ -611,3 +611,7 @@ Raport zbiorczy ma pod tabelą średnich ten sam wykres cen w czasie co raport W
 ## D115 — Raport PDF czeka na kondygnacje
 
 Po przejściu do raportu moduł RCN dalej uzupełnia kondygnacje w tle. Karta RCN w raporcie pokazuje postęp, a PDF powstaje dopiero po zakończeniu, tak jak raport Word i plik XLSX. Gdy usługa kondygnacji nie odpowiada, raport nie czeka.
+
+## D116 — Raport PDF czeka na starsze transakcje
+
+Przy dużych wyszukiwaniach RCN najpierw pokazuje najnowsze transakcje, a starsze dobiera w tle. Raport PDF powstaje dopiero po ich dobraniu, a karta RCN pokazuje postęp. Po przerwaniu dobierania albo błędzie usługi raport obejmuje to, co udało się pobrać.

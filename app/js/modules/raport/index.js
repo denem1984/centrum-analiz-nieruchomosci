@@ -167,7 +167,7 @@ function mountCombinedReport(container, ctx) {
     download.disabled = true;
     try {
       while (combinedReport.pending()) {
-        status.textContent = "Raport PDF powstanie po uzupełnieniu kondygnacji.";
+        status.textContent = "Raport PDF powstanie po uzupełnieniu danych.";
         await new Promise(resolve => setTimeout(resolve, WAIT_STEP_MS));
         controller.signal.throwIfAborted();
       }
