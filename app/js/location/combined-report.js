@@ -156,18 +156,26 @@ function recordPoint({ lat, lon }) {
   return y >= 48.8 && y <= 55.1 && x >= 13.8 && x <= 24.3 ? [y, x] : null;
 }
 
-const distanceText = meters => meters < 1000 ? reportNumber(Math.round(meters), " m") : reportNumber(Math.round(meters / 100) / 10, " km");
+export const distanceText = meters => meters < 1000 ? reportNumber(Math.round(meters), " m") : reportNumber(Math.round(meters / 100) / 10, " km");
 const wholeAmount = (value, unit) => reportNumber(value >= 1000 ? Math.round(value) : value, unit);
 
 // Punkt samej ulicy nie wskazuje nieruchomości, więc odległości od niego nie podajemy.
+export function subjectDistance(location) {
+  const subject = location?.point?.role === "street" ? null : sharedSubject(location);
+  return subject && (row => {
+    const point = recordPoint(row);
+    return point && haversine(...subject.point, ...point);
+  });
+}
+
 function nearestTable(location, records, describe, built, mean) {
-  const subject = location.point?.role !== "street" && sharedSubject(location);
-  if (!subject) return null;
+  const distanceOf = subjectDistance(location);
+  if (!distanceOf) return null;
   const priced = records.some(({ comparable_rate: rate }) => rate > 0);
   const value = row => asFiniteNumber(priced ? row.comparable_rate : row.price);
   const located = records.flatMap(row => {
-    const point = recordPoint(row);
-    return point && row.rate_class !== "excluded" && value(row) > 0 ? [{ row, distance: haversine(...subject.point, ...point) }] : [];
+    const distance = distanceOf(row);
+    return distance != null && row.rate_class !== "excluded" && value(row) > 0 ? [{ row, distance }] : [];
   }).sort((a, b) => Math.round(a.distance) - Math.round(b.distance) || String(b.row.date ?? "").localeCompare(String(a.row.date ?? "")));
   const nearest = located.slice(0, NEAREST_LIMIT);
   // Gdy tabela mieści wszystkie transakcje, ich średnia jest już w podsumowaniu analizy.

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
-import { askingPriceReport, createCombinedReportStore, parcelReport, rateComparison, transactionReport } from "../app/js/location/combined-report.js";
+import { askingPriceReport, createCombinedReportStore, distanceText, parcelReport, rateComparison, subjectDistance, transactionReport } from "../app/js/location/combined-report.js";
 import { createCombinedPdf } from "../app/js/modules/raport/pdf.js";
 import { transactionMapLayout } from "../app/js/modules/raport/transaction-map.js";
 
@@ -247,6 +247,17 @@ test("najbliższe transakcje mają odległość od adresu lub działki", () => {
   assert.equal(table([flat(3)], { role: "street" }), null);
   assert.equal(table([flat(3)], { role: "area" }), null);
   assert.equal(table([]), null);
+});
+
+test("odległość w tabeli RCN liczy się tylko od adresu lub działki", () => {
+  const at = role => ({ ...location, point: { role, crs: "EPSG:4326", lat: 53, lon: 21 }, street: { name: "ul. Testowa", number: "5" } });
+  for (const role of ["address", "parcel"]) {
+    const distanceOf = subjectDistance(at(role));
+    assert.equal(distanceOf({ lat: 53, lon: 21 }), 0);
+    assert.equal(distanceText(distanceOf({ lat: "53.003", lon: "21" })).replace(/\s/g, " "), "334 m");
+    assert.equal(distanceOf({ lat: null, lon: null }), null);
+  }
+  for (const place of [at("street"), at("area"), location, null, undefined]) assert.equal(subjectDistance(place), null);
 });
 
 test("numery na mapie dostają najpierw punkty z największą liczbą transakcji", () => {
