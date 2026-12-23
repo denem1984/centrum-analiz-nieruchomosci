@@ -45,6 +45,11 @@ const { encoded: standaloneContext } = encodeContext({
 });
 assert.ok(standaloneContext);
 const standaloneUrl = origin + "/#/oferty?ctx=" + standaloneContext;
+const unitRows = [["28", "WARMIŃSKO-MAZURSKIE", "województwo"], ["2862", "Olsztyn", "miasto na prawach powiatu"], ["2862011", "Olsztyn", "gmina miejska"],
+  ["02", "PRZYKŁADOWE", "województwo"], ["0201", "północny", "powiat"], ["0202", "południowy", "powiat"],
+  ["0201011", "Testowo", "gmina miejska"], ["0202011", "Testowo", "gmina miejska"]];
+const placeRows = [["0964465", "Olsztyn", "2862011", "miasto", "0964465"],
+  ["0101001", "Testowo", "0201011", "miasto", "0101001"], ["0102001", "Testowo", "0202011", "miasto", "0102001"]];
 const requested = [];
 const unexpected = [];
 const exceptions = [];
@@ -80,6 +85,12 @@ async function capture(name) {
 
 async function handle({ requestId, request }) {
   const url = new URL(request.url);
+  const catalog = url.origin === origin && /^\/data\/location\/(units|places-(\d\d))\.json$/.exec(url.pathname);
+  if (catalog) {
+    const rows = catalog[1] === "units" ? unitRows : placeRows.filter(([, , terc]) => terc.startsWith(catalog[2]));
+    return page.command("Fetch.fulfillRequest", { requestId, responseCode: 200,
+      responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: Buffer.from(JSON.stringify(rows)).toString("base64") });
+  }
   if (url.origin === origin) return page.command("Fetch.continueRequest", { requestId });
   const backend = Object.values(BACKENDS).find(({ baseUrl }) => baseUrl === url.origin);
   if (request.method !== "GET" || !backend) {
@@ -88,15 +99,13 @@ async function handle({ requestId, request }) {
   }
   let result;
   if (url.pathname === backend.healthPath) result = Response.json({ ok: true });
-  else if (backend.id === "Oferty" && ["/api/location-suggestions", "/api/resolve-location", "/api/live/combined"].includes(url.pathname)) {
+  else if (backend.id === "Oferty" && url.pathname === "/api/live/combined") {
     requested.push(url.pathname + url.search);
-    if (url.pathname === "/api/location-suggestions" && url.searchParams.get("q") === "Olsztyn") {
-      result = Response.json({ error: "Przykładowa niedostępność podpowiedzi." }, { status: 503 });
-    } else if (url.searchParams.get("area") === "999") result = Response.json({ error: "Przykładowa awaria Ofert." }, { status: 502 });
+    if (url.searchParams.get("area") === "999") result = Response.json({ error: "Przykładowa awaria Ofert." }, { status: 502 });
     else {
       if (url.searchParams.get("area") === "1234") await delay(550);
       result = await fixtureFetch(url);
-      if (url.pathname === "/api/live/combined" && url.searchParams.get("propertyType") === "Nieruchomość komercyjna") {
+      if (url.searchParams.get("propertyType") === "Nieruchomość komercyjna") {
         const data = await result.json();
         const sources = data.sources.filter(({ portal }) => portal !== "Morizon");
         if (url.searchParams.get("radius") === "0") {
@@ -224,13 +233,11 @@ try {
   await action("el('location').focus(), type('location', 'Testowo'), el('form').requestSubmit()");
   await check("el('status').textContent.includes('Kilka miejscowości')");
   await check("!el('suggestions').hidden && el('suggestions').children.length === 2");
-  await action("el('suggestions').children[1].click(), set('propertyType', 'działka'), set('radius', '10'), set('mode', 'range'), set('min', '800'), set('max', '1200')");
+  await action("[...el('suggestions').children].find((item) => item.textContent.includes('południowy')).click(), set('propertyType', 'działka'), set('radius', '10'), set('mode', 'range'), set('min', '800'), set('max', '1200')");
   await action("el('form').requestSubmit()");
   await check("el('offers').children.length === 5 && !el('results').hidden");
-  assert.deepEqual(requested.slice(0, 3), [
-    "/api/location-suggestions?q=Testowo",
-    "/api/resolve-location?location=Testowo&teryt=010201&simc=0102001",
-    "/api/live/combined?location=Testowo&teryt=010201&simc=0102001&area=1000&tolerance=20&radius=10&propertyType=dzia%C5%82ka",
+  assert.deepEqual(requested, [
+    "/api/live/combined?location=Testowo&teryt=0202011&simc=0102001&area=1000&tolerance=20&radius=10&propertyType=dzia%C5%82ka&powiat=po%C5%82udniowy&gmina=Testowo",
   ]);
   await check("el('sources').textContent.includes('Źródło ograniczyło wyniki do miejscowości')");
   await check("!el('scopeWarning').hidden && el('scopeWarning').textContent.includes('Nazwa się powtarza')");
@@ -238,12 +245,12 @@ try {
   await capture("oferty-wyniki-zrodel.png");
   await action("set('mode', 'none'), set('propertyType', 'Nieruchomość komercyjna'), el('form').requestSubmit()");
   await check("el('query').textContent.includes('komercyjna') && el('query').textContent.includes('bez filtra')");
-  assert.match(requested.at(-1), /area=100&tolerance=9999&radius=10&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna$/);
+  assert.match(requested.at(-1), /area=100&tolerance=9999&radius=10&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna&/);
   await check("el('accepted').textContent === '5' && !el('countWarning').hidden && el('countWarning').textContent.includes('statusu portalu: 1')");
   await capture("oferty-brak-statusu-portalu.png");
   await action("set('radius', '0'), el('form').requestSubmit()");
   await check("el('accepted').textContent === '6' && !el('locationWarning').hidden");
-  assert.match(requested.at(-1), /radius=0&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna$/);
+  assert.match(requested.at(-1), /radius=0&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna&/);
   assert.match(await action("el('locationWarning').textContent"), /spoza lokalizacji: 1.*W 2 ogłoszeniach portal podał za mało danych/);
   assert.ok(await action("el('offers').querySelector('[href*=lokal-testowo]') && !el('offers').querySelector('[href*=lokal-lodz], [href*=lokal-warszawa], [href*=xx0004]')"));
   await action("el('sourceDetails').open = true, el('results').scrollIntoView()");
@@ -277,12 +284,9 @@ try {
   await page.command("Page.reload");
   await check("el('location')?.value === ''");
   await action("el('location').focus(), type('location', 'Olsztyn'), el('form').requestSubmit()");
-  await check("!el('results').hidden && el('locationStatus').textContent.includes('Lokalizacja potwierdzona · Olsztyn')");
-  assert.deepEqual(requested.slice(-3), [
-    "/api/location-suggestions?q=Olsztyn",
-    "/api/resolve-location?location=Olsztyn&teryt=&simc=",
-    "/api/live/combined?location=Olsztyn&teryt=286201&simc=0964465&area=62&tolerance=20&radius=0&propertyType=mieszkanie",
-  ]);
+  await check("!el('results').hidden && el('locationStatus').textContent.includes('Wybrano Olsztyn')");
+  assert.equal(requested.at(-1),
+    "/api/live/combined?location=Olsztyn&teryt=2862011&simc=0964465&area=62&tolerance=20&radius=0&propertyType=mieszkanie&powiat=Olsztyn&gmina=Olsztyn");
   await delay(600);
   assert.deepEqual(exceptions, []);
   assert.deepEqual(unexpected, []);

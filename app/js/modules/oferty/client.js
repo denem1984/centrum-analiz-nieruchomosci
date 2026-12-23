@@ -49,8 +49,8 @@ function offerUrl(path, params) {
 }
 
 export function createOffersClient({ fetchImpl = globalThis.fetch, signal } = {}) {
-  async function get(path, params, requestSignal, timeout = 120_000) {
-    const request = AbortSignal.any([signal, requestSignal, AbortSignal.timeout(timeout)].filter(Boolean));
+  async function get(path, params, requestSignal) {
+    const request = AbortSignal.any([signal, requestSignal, AbortSignal.timeout(120_000)].filter(Boolean));
     let response;
     try {
       response = await fetchImpl(offerUrl(path, params), {
@@ -72,24 +72,12 @@ export function createOffersClient({ fetchImpl = globalThis.fetch, signal } = {}
     return data;
   }
   return {
-    async suggest(q, request) {
-      const data = await get("/api/location-suggestions", { q }, request, 10_000);
-      return Array.isArray(data) ? data.filter((entry) => typeof entry?.name === "string" && entry.name.trim()) : [];
-    },
-    async resolve(location, chosen, request) {
-      const resolved = await get("/api/resolve-location", { location, teryt: chosen?.teryt, simc: chosen?.simc }, request);
-      if (typeof resolved?.name !== "string" || !resolved.name.trim()) throw new Error("Usługa nie potwierdziła miejscowości.");
-      const teryt = resolved.teryt || chosen?.teryt || "";
-      const simc = resolved.simc || chosen?.simc || "";
-      if (chosen?.simc && simc !== chosen.simc) throw new Error("Usługa potwierdziła inną miejscowość. Wybierz ją ponownie z listy.");
-      return { ...resolved, teryt, simc };
-    },
-    async search(query, resolved, request) {
+    async search(query, place, request) {
       const { area, tolerance, radius, propertyType } = query;
       const data = await get("/api/live/combined", {
-        location: resolved.name, teryt: resolved.teryt, simc: resolved.simc, area, tolerance, radius, propertyType,
+        location: place.name, teryt: place.teryt, simc: place.simc, area, tolerance, radius, propertyType,
         // Z powiatem usługa ufa kodom i nie pyta GUS o miejscowość.
-        ...(resolved.powiat && { powiat: resolved.powiat, gmina: resolved.gmina }),
+        ...(place.powiat && { powiat: place.powiat, gmina: place.gmina }),
       }, request);
       if (!Array.isArray(data?.offers)) throw new Error("W odpowiedzi zabrakło listy ofert.");
       return data;

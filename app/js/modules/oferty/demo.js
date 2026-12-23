@@ -9,19 +9,19 @@ const locations = [
 const portals = ["Nieruchomości-online", "Morizon", "Domiporta", "Gratka", "Adresowo"];
 const offerPortals = [portals[0], portals[0], portals[1], portals[2], portals[3]];
 
+export const demoPlaces = {
+  search: async (query) => locations.filter(({ name }) => normalizeQuery(name).includes(normalizeQuery(query))),
+  city: async () => null,
+};
+
 export function createOffersDemoFetch() {
   return async (input, { signal } = {}) => {
     signal?.throwIfAborted();
     const url = new URL(input);
     const query = url.searchParams;
-    if (url.pathname === "/api/location-suggestions") {
-      const q = normalizeQuery(query.get("q"));
-      return Response.json(locations.filter(({ name }) => normalizeQuery(name).includes(q)));
-    }
     const place = locations.find((row) => normalizeQuery(row.name) === normalizeQuery(query.get("location"))
       && (!query.get("simc") || query.get("simc") === row.simc));
     if (!place) return Response.json({ error: "Brak tej miejscowości w danych przykładowych." }, { status: 400 });
-    if (url.pathname === "/api/resolve-location") return Response.json(place);
     if (url.pathname !== "/api/live/combined") return Response.json({ error: "Nieznana operacja." }, { status: 404 });
 
     const propertyType = query.get("propertyType");

@@ -1,15 +1,20 @@
 import { normalizeQuery } from "../../location/normalize.js";
 import { offersPlace, saveOffersReport, saveSelectedOffersReport, selectedOfferRows, summarizeOffers } from "../../location/market-report.js";
 import { askingPriceReport, combinedReport } from "../../location/combined-report.js";
+import { createPlaceCatalog } from "../../location/place-catalog.js";
 import { locationNotice } from "../../location/shared.js";
 import { createOffersClient, searchValues } from "./client.js";
-import { createOffersDemoFetch } from "./demo.js";
+import { createOffersDemoFetch, demoPlaces } from "./demo.js";
 import { exportOffers } from "./export.js";
 import { comparison, formatOfferNumber as format, normalizeResults, offerCount, sortOffers } from "./results.js";
 import { columns, offersView } from "./view.js";
 
 const inputNames = ["location", "propertyType", "radius", "mode", "area", "tolerance", "min", "max"];
+const SUGGESTIONS = 12;
 const locationLabel = (place) => [place.name, place.powiat, place.wojewodztwo].filter(Boolean).join(" · ");
+const suggestionLabel = ({ name, gmina, powiat, wojewodztwo }) => [name, gmina && "gm. " + gmina, powiat && "pow. " + powiat, wojewodztwo]
+  .filter(Boolean).join(" · ");
+
 function mountOffers(container, context) {
   const document = container.ownerDocument ?? globalThis.document;
   const root = document.createElement("section");
@@ -29,6 +34,7 @@ function mountOffers(container, context) {
   const { signal } = lifetime;
   const demo = context.ofertyDemo === true;
   const client = createOffersClient({ signal, ...(demo ? { fetchImpl: createOffersDemoFetch() } : {}) });
+  const places = demo ? demoPlaces : createPlaceCatalog({ signal });
   part("demo").hidden = !demo;
   if (context.localPreview) {
     const link = part("previewLink");
@@ -90,18 +96,23 @@ function mountOffers(container, context) {
   }
 
   if (shared) {
-    form.prepend(locationNotice(document, context, !sharedPlace ? "Oferty wymagają miejscowości."
+    form.prepend(locationNotice(document, context, !sharedPlace ? "Wpisz miejscowość."
       : location.street ? "Oferty pobiorą dane dla " + sharedPlace.name + ". Usługa filtruje na poziomie miejscowości."
         : "Miejscowość ze Startu: " + locationLabel(sharedPlace) + "."));
-    input.readOnly = true;
+    input.readOnly = Boolean(sharedPlace);
     if (sharedPlace) choose(sharedPlace);
-    part("submit").disabled = !sharedPlace;
+    else if (location?.gmina) {
+      // W Start wybrano całe miasto jako gminę.
+      places.city(location.gmina.terc7).then((city) => {
+        if (city && !signal.aborted && !chosen && !search && !input.value.trim()) choose(city);
+      }).catch(() => {});
+    }
   }
 
   function renderSuggestions(items) {
     suggestions = items;
-    list.replaceChildren(...suggestions.slice(0, 12).map((place, index) => {
-      const option = node("li", locationLabel(place));
+    list.replaceChildren(...suggestions.slice(0, SUGGESTIONS).map((place, index) => {
+      const option = node("li", suggestionLabel(place));
       option.id = "oferty-suggestion-" + index;
       option.setAttribute("role", "option");
       option.setAttribute("aria-selected", "false");
@@ -113,21 +124,23 @@ function mountOffers(container, context) {
     input.setAttribute("aria-expanded", String(!list.hidden));
   }
 
+  const suggestionHint = () => !suggestions.length ? "Nie znaleziono takiej miejscowości."
+    : suggestions.length > SUGGESTIONS ? "Pokazano " + SUGGESTIONS + " z " + format(suggestions.length) + ". Dopisz gminę lub powiat, aby zawęzić."
+      : "Wybierz miejscowość z listy.";
+
   async function showSuggestions(query) {
     const request = new AbortController();
     lookup = request;
     try {
-      const items = await client.suggest(query, request.signal);
+      const items = await places.search(query);
       if (signal.aborted || request !== lookup) return;
       checkedName = normalizeQuery(query);
       renderSuggestions(items);
-      part("locationStatus").textContent = suggestions.length
-        ? "Wybierz miejscowość z listy lub wpisz pełną nazwę."
-        : "Brak podpowiedzi. Możesz wyszukać po pełnej nazwie.";
+      part("locationStatus").textContent = suggestionHint();
     } catch (error) {
       if (signal.aborted || request !== lookup) return;
       hideSuggestions();
-      part("locationStatus").textContent = "Podpowiedzi są chwilowo niedostępne. Wpisz pełną nazwę.";
+      part("locationStatus").textContent = "Nie udało się wczytać listy miejscowości. Spróbuj ponownie.";
     }
   }
 
@@ -210,7 +223,7 @@ function mountOffers(container, context) {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (search || (shared && !sharedPlace)) return;
+    if (search) return;
     let query;
     try {
       query = searchValues(Object.fromEntries(inputNames.map((name) => [name, part(name).value])));
@@ -226,53 +239,50 @@ function mountOffers(container, context) {
     setBusy(true);
     part("results").hidden = true;
     const started = Date.now();
-    let stage = "Potwierdzanie lokalizacji";
+    let stage = "Sprawdzanie miejscowości";
     const tick = () => announce(stage + " · " + Math.floor((Date.now() - started) / 1000) + " s");
     tick();
     waitTimer = setInterval(tick, 1000);
     try {
       const name = normalizeQuery(query.location);
       if (!chosen && checkedName !== name) {
-        try {
-          const items = await client.suggest(query.location, request.signal);
-          if (signal.aborted || request !== search) return;
-          checkedName = name;
-          suggestions = items;
-        } catch (error) {
-          if (signal.aborted || request !== search) return;
-          part("locationStatus").textContent = "Podpowiedzi są chwilowo niedostępne. Sprawdzam pełną nazwę miejscowości.";
-        }
+        const items = await places.search(query.location);
+        if (signal.aborted || request !== search) return;
+        checkedName = name;
+        suggestions = items;
       }
-      const repeatedName = suggestions.filter((item) => normalizeQuery(item.name) === name).length > 1;
-      if (!chosen && repeatedName) {
+      // „Kraków” wpisany z polskimi znakami nie jest wsią Krąków.
+      const typed = query.location.replace(/\s+/g, " ").toLocaleLowerCase("pl");
+      const exact = suggestions.filter((item) => item.name.toLocaleLowerCase("pl") === typed);
+      const sameName = exact.length ? exact : suggestions.filter((item) => normalizeQuery(item.name) === name);
+      const place = chosen ?? (sameName.length === 1 ? sameName[0] : suggestions.length === 1 ? suggestions[0] : null);
+      if (!place) {
         setBusy(false);
         input.focus();
         renderSuggestions(suggestions);
-        const message = "Kilka miejscowości ma tę nazwę. Wybierz właściwą z listy.";
-        part("locationStatus").textContent = message;
-        announce(message, true);
+        part("locationStatus").textContent = suggestionHint();
+        announce(sameName.length ? "Kilka miejscowości ma tę nazwę. Wybierz właściwą z listy."
+          : suggestions.length ? "Wybierz miejscowość z listy." : "Nie znaleziono takiej miejscowości.", true);
         return;
       }
-      const resolved = sharedPlace ?? await client.resolve(query.location, chosen, request.signal);
-      if (signal.aborted || request !== search) return;
-      chosen = resolved;
-      input.value = resolved.name;
-      part("locationStatus").textContent = "Lokalizacja potwierdzona · " + locationLabel(resolved);
+      chosen = place;
+      input.value = place.name;
+      part("locationStatus").textContent = "Wybrano " + locationLabel(place);
       stage = "Pobieranie ofert";
       tick();
-      const data = await client.search(query, resolved, request.signal);
+      const data = await client.search(query, place, request.signal);
       if (signal.aborted || request !== search) return;
-      const normalized = normalizeResults(data, query, resolved);
+      const normalized = normalizeResults(data, query, place);
       if (sharedPlace) {
         const summary = summarizeOffers(normalized, query, sharedPlace, { demo });
         saveOffersReport(summary);
       }
-      renderResult(normalized, (shared || repeatedName) && query.propertyType !== "mieszkanie");
+      renderResult(normalized, (sharedPlace || sameName.length > 1) && query.propertyType !== "mieszkanie");
       announce("Znaleziono " + offerCount(result.offers.length, true) + ".");
     } catch (error) {
       if (signal.aborted || request !== search) return;
-      if (stage === "Potwierdzanie lokalizacji") {
-        part("locationStatus").textContent = "Nie udało się potwierdzić miejscowości „" + query.location + "”.";
+      if (stage === "Sprawdzanie miejscowości") {
+        part("locationStatus").textContent = "Nie udało się wczytać listy miejscowości.";
       }
       announce(error.name === "TimeoutError" ? "Usługa nie odpowiedziała w ciągu 120 s. Spróbuj ponownie." : error.message, true);
     } finally {
@@ -339,7 +349,7 @@ function mountOffers(container, context) {
     } else if (partialRadius) {
       scopeMessage = "Wyniki mogą obejmować część szukanego obszaru. Jeśli portal podaje tylko miejscowość, odległość liczymy do jej punktu na mapie.";
     } else if (warnAboutLocation) {
-      scopeMessage = shared
+      scopeMessage = sharedPlace
         ? "Portale dla tego typu nieruchomości filtrują po nazwie. Sprawdź, czy wyniki dotyczą wybranej miejscowości."
         : "Dla tego typu nieruchomości portale wyszukują po nazwie miejscowości. Nazwa się powtarza. Sprawdź adresy w wynikach.";
     }
