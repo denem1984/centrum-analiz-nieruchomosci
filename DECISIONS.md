@@ -695,3 +695,13 @@ Zawsze wybrana jest jedna z trzech jednostek: powierzchnia użytkowa, powierzchn
 Powierzchnia zabudowy obejmuje domy o dowolnej liczbie kondygnacji i nie wymaga jej podania. Gdy domu nie da się oddzielić od garażu lub innych budynków, transakcja nie wchodzi do statystyk, bo miałaby inną jednostkę niż pozostałe.
 
 Przy pustym polu kondygnacji jest link do Street View w miejscu transakcji.
+
+## D134 — Jednostka domów wybierana jednym kliknięciem albo same ceny
+
+Nad wynikami modułu „Grunt zabudowany” są cztery przyciski: same ceny transakcji, powierzchnia użytkowa, powierzchnia zabudowy, powierzchnia zabudowy i kondygnacje (pum = zabudowa × kondygnacje × 0,8). Każdy pokazuje, ile transakcji trafi do analizy. Zawsze działa tylko jeden wybór. Kliknięcie przelicza transakcje i nieruchomość analizowaną oraz ustala treść raportów PDF, Word i pliku XLSX.
+
+Po wyszukaniu działają same ceny transakcji: statystyki, wykresy, mapa i raporty podają wtedy ceny całych nieruchomości, bez ceny za m². Zmienia to D133, w której zawsze była wybrana jedna z trzech jednostek.
+
+Sama powierzchnia zabudowy porównuje tylko domy z jedną kondygnacją (100% zabudowy), po stronie transakcji i nieruchomości analizowanej. To także zmiana wobec D133. Wzór z kondygnacjami obejmuje domy o każdej znanej ich liczbie. Kondygnacje, których brakuje, można wpisać w tabeli z pomocą linku do Street View.
+
+Powierzchnię użytkową, powierzchnię zabudowy i kondygnacje swojego domu wpisuje się raz, a wybrana jednostka bierze z nich potrzebne dane. Dane domów z ewidencji pobierają się także przed wyborem jednostki, bo bez nich nie da się podać liczb na przyciskach. Raporty czekają tylko na dane potrzebne wybranej jednostce.

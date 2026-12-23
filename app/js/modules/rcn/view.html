@@ -27,6 +27,12 @@
   </div>
 
   <div class="layout">
+    <section class="unit-choice hidden" id="unitChoice" role="group" aria-label="Jednostka porównawcza">
+      <button type="button" data-unit="none" aria-pressed="true"><strong></strong><b>Same ceny transakcji</b><span>bez jednostki</span></button>
+      <button type="button" data-unit="usable" aria-pressed="false"><strong></strong><b>Pow. użytkowa</b><span>podana w RCN</span></button>
+      <button type="button" data-unit="footprint" aria-pressed="false"><strong></strong><b>Pow. zabudowy</b><span>domy z 1 kondygnacją</span></button>
+      <button type="button" data-unit="converted" aria-pressed="false"><strong></strong><b>Pow. zabudowy i kondygnacje</b><span>pum = zabudowa × kond. × 0,8</span></button>
+    </section>
     <section class="cards" id="stats" aria-label="Podsumowanie"></section>
 
     <section class="panel filters" aria-label="Filtry RCN">
@@ -36,6 +42,7 @@
       <input id="layer" type="hidden" value="lokale" />
       <input id="property_kind" type="hidden" value="nieruchomoscLokalowa" />
       <input id="land_record_mode" type="hidden" value="unbuilt_land" />
+      <input id="built_unit" type="hidden" value="none" />
       <div class="rcn-fields" id="generalSearchModule">
         <label class="city-suggest-wrap hidden" id="cityFieldWrap">Miasto <input id="city" placeholder="wybierz z listy, np. Olsztyn" autocomplete="off" /><input id="teryt" type="hidden" /><div id="city_suggestions" class="suggestions hidden"></div></label>
         <div id="gminaPickerWrap" class="hidden">
@@ -166,19 +173,12 @@
         <label><span id="subjectValueFieldLabel">Wartość analizowanej nieruchomości</span> <input id="subject_value" type="number" step="1" placeholder="np. 700000" /></label>
       </div>
 
-      <section class="rcn-fields rcn-built hidden" id="builtUnitModule" aria-label="Jednostka porównawcza">
-        <label>Jednostka porównawcza
-          <select id="built_unit">
-            <option value="usable">pow. użytkowa</option>
-            <option value="footprint">pow. zabudowy</option>
-            <option selected value="converted">pum = zabudowa × kond. × 0,8</option>
-          </select>
-        </label>
-        <label class="check hidden"><input id="premises_homes" type="checkbox" /> Dołącz domy sprzedane jako lokale</label>
+      <section class="rcn-fields rcn-built hidden" id="builtUnitModule" aria-label="Moja nieruchomość">
         <h3 class="built-subject-title">Moja nieruchomość</h3>
-        <label class="hidden" data-built-field="usable">Powierzchnia użytkowa m² * <input id="subject_building_area" type="number" min="0.01" step="0.01" /></label>
-        <label class="hidden" data-built-field="footprint">Powierzchnia zabudowy domu m² * <input id="subject_footprint_area" type="number" min="0.01" step="0.01" /></label>
-        <label class="hidden" data-built-field="floors">Kondygnacje nadziemne * <input id="subject_floors" type="number" min="1" step="0.5" /></label>
+        <label>Powierzchnia użytkowa m² <input id="subject_building_area" type="number" min="0.01" step="0.01" /></label>
+        <label>Powierzchnia zabudowy m² <input id="subject_footprint_area" type="number" min="0.01" step="0.01" /></label>
+        <label>Kondygnacje nadziemne <input id="subject_floors" type="number" min="1" step="0.5" /></label>
+        <label class="check hidden"><input id="premises_homes" type="checkbox" /> Dołącz domy sprzedane jako lokale</label>
         <p id="builtUnitStatus" class="mini-hint" role="status"></p>
       </section>
 

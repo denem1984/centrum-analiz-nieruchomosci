@@ -118,9 +118,9 @@ function mountCombinedReport(container, ctx) {
       renderTable(card, section.averages.rows, section.averages.headings);
     }
     if (section.comparison) {
-      const { mean, rate } = section.comparison;
+      const { title, mean, rate } = section.comparison;
       const rows = reportComparisonRows(section.comparison);
-      renderChart(card, { title: "Cena za m² na tle średniej", max: Math.max(mean, rate),
+      renderChart(card, { title, max: Math.max(mean, rate),
         rows: rows.slice(0, 2).map(([label, value, display]) => ({ label, value, display })) });
       add(card, "p", rows[2][0] + " " + rows[2][2], "combined-detail");
     }

@@ -186,7 +186,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
   function priceComparison(comparison) {
     const entries = reportComparisonRows(comparison);
     ensureSpace(44);
-    chart({ title: "Cena za m² na tle średniej", max: Math.max(comparison.mean, comparison.rate),
+    chart({ title: comparison.title, max: Math.max(comparison.mean, comparison.rate),
       rows: entries.slice(0, 2).map(([label, value, display]) => ({ label, value, display })) }, true);
     body(entries[2][0] + "  " + entries[2][2], 10.5, accent);
     y += 3;
@@ -244,8 +244,8 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       }
       const priced = layout.labels.some(({ average }) => average != null);
       table(layout.labels.map(({ number, address, count, average }) => [number + "  " + address, reportNumber(count),
-        ...(priced ? [average == null ? "—" : reportNumber(average, " zł/m²")] : [])]),
-      ["Numer i adres", "Transakcje", ...(priced ? ["Śr. cena/m²"] : [])], priced ? 102 : 140);
+        ...(priced ? [average == null ? "—" : reportNumber(map.unit === " zł" ? Math.round(average) : average, map.unit)] : [])]),
+      ["Numer i adres", "Transakcje", ...(priced ? [map.unit === " zł" ? "Śr. cena" : "Śr. cena/m²"] : [])], priced ? 102 : 140);
     }
   }
 

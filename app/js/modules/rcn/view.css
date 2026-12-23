@@ -63,6 +63,16 @@ button:disabled { opacity: .55; cursor: default; }
 .results > * { min-width: 0; }
 .panel { min-width: 0; padding: 1.25rem; border-radius: var(--radius-card); background: var(--surface); }
 
+/* Wybór jednostki porównawczej */
+.unit-choice { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.unit-choice button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 .8rem; padding: .7rem 1rem;
+  border: 2px solid transparent; border-radius: var(--radius-card); background: var(--surface); color: var(--ink); text-align: left; }
+.unit-choice button:hover:enabled { background: var(--accent-soft); }
+.unit-choice button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.unit-choice strong { grid-row: span 2; min-width: 1.6rem; color: var(--accent); font-size: 1.5rem; font-weight: 800; }
+.unit-choice b { font-size: .88rem; line-height: 1.25; }
+.unit-choice span { color: var(--muted); font-size: .78rem; font-weight: 500; }
+
 /* Kafle z wynikami */
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 .cards:empty { display: none; }
@@ -91,7 +101,7 @@ button:disabled { opacity: .55; cursor: default; }
 .rcn-filter-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.25rem; margin-bottom: .85rem; }
 .shared-location-notice { color: var(--muted); }
 .rcn-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.6rem), 1fr)); align-items: end; gap: .75rem; }
-.rcn-fields > .two, #basicRangeFiltersWrap > .two, .rcn-built > label:first-child { grid-column: span 2; }
+.rcn-fields > .two, #basicRangeFiltersWrap > .two { grid-column: span 2; }
 #gminaPickerWrap, #basicRangeFiltersWrap { display: contents; }
 .rcn-built { margin-top: .8rem; }
 .built-subject-title { grid-column: 1 / -1; margin: .25rem 0 0; font-size: .95rem; }
@@ -213,7 +223,7 @@ button.rcn-popup-record:hover:enabled { background: var(--field); }
   .rcn-side .table-wrap { flex: 1 1 0; max-height: none; }
   #priceChart { height: 260px !important; }
 }
-@media (max-width: 1050px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1050px) { :is(.cards, .unit-choice) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1050px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 840px) {
   .rcn-split { --rcn-map-height: var(--analysis-mobile-map-height); }

@@ -6,9 +6,11 @@ export const WALL_FACTOR = 0.8;
 // Dom z jedną kondygnacją: 100% powierzchni zabudowy. Wyższy: powierzchnia zabudowy × kondygnacje × 0,8.
 export const storeyFactor = floors => Math.max(1, floors * WALL_FACTOR);
 
+// Przy „none” porównuje się same ceny całych transakcji, więc stawką jest cena.
 export const BUILT_UNITS = Object.freeze({
+  none: { label: "brak, ceny całych transakcji", short: "" },
   usable: { label: "powierzchnia użytkowa", short: "pow. użytkowej" },
-  footprint: { label: "powierzchnia zabudowy", short: "pow. zabudowy" },
+  footprint: { label: "powierzchnia zabudowy, domy z jedną kondygnacją", short: "pow. zabudowy" },
   converted: { label: "powierzchnia zabudowy, powyżej 1 kondygnacji × kondygnacje × 0,8", short: "pow. przeliczonej" },
 });
 
@@ -66,13 +68,19 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map
     row.building_floors = positive(floors.get(transactionKey(row))) ?? (mixed ? null : sourceFloors(row, footprint))
       ?? positive(house?.floors);
     const base = unit === "usable" ? usableArea(row) : footprint;
-    if (!base) continue;
+    if (!base && unit !== "none") continue;
     result.push(row);
     if (row.rate_class === "excluded") continue;
     const price = positive(row.act_price_total_pln) ?? positive(row.price);
+    if (unit === "none") {
+      if (price) classify(row, "confirmed", "", price, { price, area: null, act: true });
+      else classify(row, "excluded", "invalid_price");
+      continue;
+    }
     // Zabudowa razem z garażem nie jest tą samą jednostką co zabudowa samego domu.
     if (unit === "footprint" && mixed && !house?.footprint) classify(row, "unconfirmed", "house_unknown");
-    else if (unit === "converted" && !row.building_floors) classify(row, "unconfirmed", "floors_unknown");
+    else if (unit !== "usable" && !row.building_floors) classify(row, "unconfirmed", "floors_unknown");
+    else if (unit === "footprint" && row.building_floors > 1) classify(row, "excluded", "multi_storey");
     else if (!price) classify(row, "excluded", "invalid_price");
     else {
       const area = unit === "converted" ? base * storeyFactor(row.building_floors) : base;
@@ -106,9 +114,11 @@ export function excludeExtremes(rows, value) {
 
 // Ta sama jednostka dla nieruchomości analizowanej. missing wskazuje wymagane, puste pola.
 export function subjectUnit(unit, { usable, footprint, floors }) {
-  const needed = { usable: { usable }, footprint: { footprint }, converted: { footprint, floors } }[unit] ?? {};
-  const missing = Object.keys(needed).filter(key => !positive(needed[key]));
-  if (!unit || missing.length) return { area: null, missing };
+  const needed = { usable: { usable }, footprint: { footprint, floors }, converted: { footprint, floors } }[unit];
+  const missing = Object.keys(needed ?? {}).filter(key => !positive(needed[key]));
+  // Sama powierzchnia zabudowy porównuje tylko domy z jedną kondygnacją, także mój.
+  if (unit === "footprint" && positive(floors) > 1) return { area: null, missing, multiStorey: true };
+  if (!needed || missing.length) return { area: null, missing };
   const area = unit === "usable" ? Number(usable) : unit === "footprint" ? Number(footprint)
     : Number(footprint) * storeyFactor(Number(floors));
   return { area, missing };
