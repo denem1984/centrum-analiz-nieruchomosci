@@ -18,6 +18,7 @@ export const REPORT_STATES = Object.freeze({
   empty: "Brak wyników",
 });
 
+const AVERAGES_LIMIT = 10;
 const modulesById = new Set(REPORT_MODULES.map(({ id }) => id));
 const number = new Intl.NumberFormat("pl", { maximumFractionDigits: 2 });
 export const reportNumber = (value, unit = "") => Number.isFinite(value) ? number.format(value) + unit : "brak danych";
@@ -26,10 +27,11 @@ function locationKey(location) {
   return location?.version === "2" ? encodeContext(location).encoded : null;
 }
 
-function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, comparison, map, offers, appendix }) {
+function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, averages, comparison, map, offers, appendix }) {
   return {
     state, source, rows: [...rows], facts: facts.map(pair => [...pair]), notices: [...notices],
     ...(chart && { chart: { ...chart, rows: chart.rows.map(row => ({ ...row })) } }),
+    ...(averages && { averages: structuredClone(averages) }),
     ...(comparison && { comparison: { ...comparison } }),
     ...(map && { map: structuredClone(map) }),
     ...(offers && { offers: offers.map(row => ({ ...row })) }),
@@ -119,6 +121,22 @@ export function reportComparisonRows({ mean, rate, difference }) {
   ];
 }
 
+export function percentDifference(value) {
+  const percent = Math.round(value * 100);
+  return (percent > 0 ? "+" : percent < 0 ? "−" : "") + Math.abs(percent) + "%";
+}
+
+// Raport mieści ulice albo obręby z największą liczbą transakcji.
+function averagesTable({ title, column, entries }) {
+  const shown = entries.slice(0, AVERAGES_LIMIT);
+  return {
+    title: title + (entries.length > shown.length ? " · " + shown.length + " z " + entries.length : ""),
+    headings: [column, "Transakcje", "Śr. cena/m²", "Różnica od średniej"],
+    rows: shown.map(entry => [entry.street, reportNumber(entry.count), reportNumber(entry.avg_price_m2, " zł/m²"),
+      percentDifference(entry.difference)]),
+  };
+}
+
 function transactionMap(records, describe) {
   const points = new Map();
   for (const record of records) {
@@ -137,7 +155,7 @@ function transactionMap(records, describe) {
 
 export function transactionReport(location, params, stats, {
   property, rateLabel, source, demo, fallback, limited, analysis, records = [], subjectRate, built = false, extraFacts = [],
-  describe = ({ address, local_id: parcel }) => address || parcel,
+  describe = ({ address, local_id: parcel }) => address || parcel, averages,
 }) {
   if (!location) return null;
   const gmina = location.canonicalGmina ?? location.gmina;
@@ -179,6 +197,7 @@ export function transactionReport(location, params, stats, {
   return { state, source: demo ? "Transakcje przykładowe" : source, rows, facts, notices,
     comparison: rateComparison(mean, subjectRate),
     chart: bandChart("Rozkład stawek transakcyjnych", rateBands(records.map(row => row.comparable_rate))),
+    averages: averages?.entries.length ? averagesTable(averages) : null,
     map: points.length ? { points, demo: Boolean(demo) } : null,
   };
 }

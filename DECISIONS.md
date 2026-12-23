@@ -599,3 +599,7 @@ Wartość każdej nieruchomości, transakcyjnej i analizowanej, dzielimy przez j
 ## D112 — Węższe przedziały rozkładu stawek RCN
 
 Wykres „Rozkład stawek transakcyjnych” w raporcie zbiorczym ma około 8 przedziałów zamiast 4. Ich szerokość wyznacza środkowe 90% stawek, a dalsze wartości trafiają do skrajnych słupków „poniżej …” i „… i więcej”. Wykres nadal obejmuje wszystkie stawki, a statystyki się nie zmieniają. Przedziały ofert zostają bez zmian.
+
+## D113 — Średnie wg ulic lub obrębów w raporcie zbiorczym
+
+Raport zbiorczy ma pod wykresem stawek tabelę średnich wg ulic albo obrębów, tę samą co na ekranie RCN. Mieści do 10 pozycji z największą liczbą transakcji i podaje ich liczbę, średnią cenę za m² oraz różnicę od średniej wszystkich transakcji. Tabeli nie ma, gdy nie widać jej na ekranie RCN. Pełna lista jest w pliku XLSX.

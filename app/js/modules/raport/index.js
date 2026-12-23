@@ -58,15 +58,15 @@ function mountCombinedReport(container, ctx) {
   add(empty, "p", "Wykonaj analizę w wybranym module. Jej wynik pojawi się tutaj.");
   const grid = add(contents, "div", "", "combined-grid");
 
-  function renderTable(card, facts) {
+  function renderTable(card, rows, headings = ["Pozycja", "Wartość"]) {
     const table = add(card, "table", "", "combined-facts");
     const heading = add(add(table, "thead"), "tr");
-    for (const label of ["Pozycja", "Wartość"]) add(heading, "th", label).scope = "col";
+    for (const label of headings) add(heading, "th", label).scope = "col";
     const body = add(table, "tbody");
-    for (const [label, value] of facts) {
+    for (const [label, ...values] of rows) {
       const row = add(body, "tr");
       add(row, "th", label).scope = "row";
-      add(row, "td", String(value));
+      for (const value of values) add(row, "td", String(value));
     }
   }
   function renderChart(card, chart) {
@@ -103,6 +103,10 @@ function mountCombinedReport(container, ctx) {
       for (const notice of section.notices) add(list, "li", notice);
     }
     if (section.chart) renderChart(card, section.chart);
+    if (section.averages) {
+      add(card, "h4", section.averages.title);
+      renderTable(card, section.averages.rows, section.averages.headings);
+    }
     if (section.comparison) {
       const { mean, rate } = section.comparison;
       const rows = reportComparisonRows(section.comparison);
