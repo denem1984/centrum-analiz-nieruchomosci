@@ -631,3 +631,7 @@ Mapa w raporcie zbiorczym numeruje do 12 punktów, zaczynając od tych z najwię
 ## D120 — Średnia cena w tabeli pod mapą
 
 Tabela pod mapą w raporcie zbiorczym podaje średnią cenę za m² z transakcji w danym punkcie, liczoną z tych samych stawek co statystyki. Pokazuje ją także przy jednej lub dwóch transakcjach, bo liczba transakcji jest w kolumnie obok. Gdy żaden opisany punkt nie ma stawki, kolumny nie ma.
+
+## D121 — Analizowana nieruchomość na mapie w raporcie zbiorczym
+
+Czerwony kwadrat pokazuje na mapie transakcji działkę lub adres wybrany w Starcie, a opis pod mapą podaje, co oznacza. Przy samej ulicy opis mówi o punkcie orientacyjnym ulicy. Przy wyborze samego obszaru znaku nie ma. Mapa obejmuje też tę nieruchomość, a numery transakcji nie zachodzą na jej znak.

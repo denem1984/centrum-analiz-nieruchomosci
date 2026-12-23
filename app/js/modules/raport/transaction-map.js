@@ -8,13 +8,14 @@ function project(lat, lon) {
   return [(lon + 180) / 360, (1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2];
 }
 
-export function transactionMapLayout(points) {
+export function transactionMapLayout(points, subjectPoint = null) {
   if (!points.length) return null;
   // Numery dostają najpierw punkty z największą liczbą transakcji.
   const projected = points.map(point => ({ ...point, coordinates: project(point.lat, point.lon) }))
     .sort((a, b) => b.count - a.count);
+  const subjectAt = subjectPoint && project(...subjectPoint);
   let west = 1, east = 0, north = 1, south = 0;
-  for (const { coordinates: [x, y] } of projected) {
+  for (const [x, y] of [...projected.map(({ coordinates }) => coordinates), ...(subjectAt ? [subjectAt] : [])]) {
     west = Math.min(west, x); east = Math.max(east, x);
     north = Math.min(north, y); south = Math.max(south, y);
   }
@@ -23,12 +24,13 @@ export function transactionMapLayout(points) {
   const world = tileSize * 2 ** zoom;
   const left = Math.round((west + east) / 2 * world - width / 2);
   const top = Math.round((north + south) / 2 * world - height / 2);
+  const subject = subjectAt && { x: subjectAt[0] * world - left, y: subjectAt[1] * world - top };
   const positioned = [];
   const labels = [];
   for (const { coordinates: [x, y], ...point } of projected) {
     const marker = { ...point, x: x * world - left, y: y * world - top };
     if (marker.address && labels.length < labelLimit &&
-        labels.every(label => Math.hypot(label.x - marker.x, label.y - marker.y) >= 26)) {
+        [...labels, ...(subject ? [subject] : [])].every(label => Math.hypot(label.x - marker.x, label.y - marker.y) >= 26)) {
       marker.number = labels.length + 1;
       labels.push(marker);
     }
@@ -41,7 +43,7 @@ export function transactionMapLayout(points) {
         x: x * tileSize - left, y: y * tileSize - top });
     }
   }
-  return { width, height, tiles, points: positioned, labels, named: positioned.filter(({ address }) => address).length };
+  return { width, height, tiles, subject, points: positioned, labels, named: positioned.filter(({ address }) => address).length };
 }
 
 export async function loadTransactionBasemap(layout, signal) {

@@ -184,6 +184,37 @@ test("tabela pod mapą podaje średnią cenę za m² dla każdego punktu", async
   assert.doesNotMatch(written([null, null, null]), /Śr\. cena/);
 });
 
+test("mapa zaznacza analizowaną nieruchomość tylko dla działki, ulicy lub adresu", async () => {
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  const written = extra => {
+    const at = { ...location, ...extra }, text = [], store = createCombinedReportStore();
+    store.useLocation(at);
+    store.save(at, "rcn", transactionReport(at, { city: location.place.name, teryt: "020101" }, { count: 1, price_m2_count: 1 },
+      { property: "lokale", rateLabel: "Ceny", records: [{ lat: 53.1, lon: 21, address: "Alfa, 1", comparable_rate: 7000 }] }));
+    createCombinedPdf(function (options) {
+      const doc = new jsPDF(options), write = doc.text;
+      doc.text = (...args) => { text.push(String(args[0])); return write.apply(doc, args); };
+      return doc;
+    }, font.toString("base64"), store.read(at));
+    return text.join("|");
+  };
+  const street = { simc7: "0123456", ulic5: "00001", name: "ul. Testowa", number: "5" };
+  const point = role => ({ role, crs: "EPSG:4326", lat: 53.12, lon: 21.02 });
+  assert.match(written({ point: point("parcel") }), /Nieruchomość analizowana · Działka 020101_2\.0001\.10\/4/);
+  assert.match(written({ point: point("address"), street }), /Nieruchomość analizowana · Łąki Testowe, ul\. Testowa 5/);
+  assert.match(written({ point: point("street"), street }), /Punkt orientacyjny ulicy · Łąki Testowe/);
+  assert.doesNotMatch(written({ point: point("area") }), /analizowana|orientacyjny/);
+  assert.doesNotMatch(written({}), /analizowana|orientacyjny/);
+
+  const points = [{ lat: 53, lon: 21, count: 9, address: "Alfa 1" }, { lat: 53.05, lon: 21.05, count: 1, address: "Alfa 2" }];
+  const near = transactionMapLayout(points, [53, 21.0001]);
+  assert.deepEqual(near.labels.map(({ address }) => address), ["Alfa 2"]);
+  const far = transactionMapLayout(points, [53.5, 21.9]);
+  assert.ok(far.subject.x > 0 && far.subject.x < far.width && far.subject.y > 0 && far.subject.y < far.height);
+  assert.equal(transactionMapLayout(points).subject, null);
+});
+
 test("numery na mapie dostają najpierw punkty z największą liczbą transakcji", () => {
   const points = Array.from({ length: 20 }, (_, i) => ({ lat: 53 + Math.floor(i / 5) * 0.03, lon: 21 + i % 5 * 0.05, count: i + 1, address: "Alfa " + (i + 1) }));
   const { labels, points: drawn } = transactionMapLayout([...points, { lat: 53.09, lon: 21.2001, count: 19, address: "Alfa obok" }]);
