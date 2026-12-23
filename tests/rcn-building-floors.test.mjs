@@ -88,11 +88,53 @@ test("kolejka sprawdza najwyżej cztery transakcje naraz i każdą tylko raz", a
 
 test("kolejka zatrzymuje się po serii błędów i rusza po nowym wyszukiwaniu", async () => {
   let calls = 0;
-  const done = await queue(async () => { calls++; throw new Error("503"); }, { parallel: 1, maxErrors: 3, start: created => created.set(items) });
+  const done = await queue(async () => { calls++; throw new Error("503"); }, { parallel: 1, maxErrors: 3, maxRetries: 0, start: created => created.set(items) });
   assert.deepEqual([calls, done.stopped], [3, true]);
   done.set(items);
   assert.equal(done.running, false);
   done.retry();
   assert.equal(done.stopped, false);
   assert.equal(done.known(0), false);
+});
+
+const until = async check => { for (let i = 0; i < 400 && !check(); i++) await new Promise(resolve => setTimeout(resolve, 2)); assert.ok(check()); };
+
+test("po awarii kolejka sama ponawia tylko brakujące transakcje", async () => {
+  let down = true, done = 0;
+  const calls = [];
+  const load = async ({ id }) => { calls.push(id); if (down && id > 1) throw new Error("503"); return 2; };
+  const created = createFloorsQueue({ keyOf: ({ id }) => id, load, onDone: () => done++, parallel: 1, maxErrors: 3, retryMs: 20 });
+  created.set(items);
+  await until(() => created.stopped);
+  await until(() => created.retrying);
+  assert.deepEqual([calls, done], [[0, 1, 2, 3, 4], 1]);
+  down = false;
+  await until(() => created.found.size === items.length && !created.running);
+  assert.deepEqual([calls.slice(5), created.stopped, created.retrying, done], [[2, 3, 4, 5, 6, 7, 8, 9, 10, 11], false, false, 2]);
+});
+
+test("ponawianie kończy się po ustalonej liczbie prób, a nowe wyszukiwanie, pusta lista i zamknięcie je przerywają", async () => {
+  let calls = 0, done = 0;
+  const load = async () => { calls++; throw new Error("503"); };
+  const make = extra => createFloorsQueue({ keyOf: ({ id }) => id, load, onDone: () => done++, parallel: 1, maxErrors: 2, retryMs: 5, maxRetries: 3, ...extra });
+  const created = make();
+  created.set(items);
+  await until(() => calls === 8 && !created.running);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  // Pierwsza próba i trzy ponowienia po dwa błędy; tabela odświeża się tylko raz.
+  assert.deepEqual([calls, done, created.stopped, created.retrying], [8, 1, true, false]);
+
+  const controller = new AbortController();
+  const slow = { retryMs: 60_000, signal: controller.signal };
+  const [first, second, third] = [make(slow), make(slow), make(slow)];
+  for (const each of [first, second, third]) each.set(items);
+  await until(() => [first, second, third].every(each => each.retrying));
+  first.set([]);
+  second.retry();
+  assert.deepEqual([first.retrying, second.retrying, third.retrying], [false, false, true]);
+  // Powrót do jednostki po przerwie znów planuje próbę.
+  first.set(items);
+  assert.equal(first.retrying, true);
+  controller.abort();
+  assert.deepEqual([first.retrying, third.retrying], [false, false]);
 });

@@ -116,10 +116,13 @@ export async function transactionFloors(row, { fetchImpl = globalThis.fetch, sig
   return Math.round(buildings.reduce((sum, building, i) => sum + building.area * floors[i], 0) / area * 100) / 100;
 }
 
-// Kolejka: najwyżej kilka transakcji naraz, każda tylko raz. Po serii błędów usługi pobieranie się zatrzymuje.
-export function createFloorsQueue({ keyOf, load, onProgress = () => {}, onDone = () => {}, signal, parallel = 4, maxErrors = 6 }) {
+// Kolejka: najwyżej kilka transakcji naraz, każda tylko raz. Po serii błędów usługi pobieranie się zatrzymuje,
+// a brakujące pozycje są ponawiane co minutę, najwyżej pięć razy na jedno wyszukiwanie.
+export function createFloorsQueue({ keyOf, load, onProgress = () => {}, onDone = () => {}, signal, parallel = 4, maxErrors = 6,
+  retryMs = 60_000, maxRetries = 5 }) {
   const found = new Map(), failed = new Set(), busy = new Set();
-  let waiting = [], workers = 0, errors = 0;
+  let wanted = [], waiting = [], workers = 0, errors = 0;
+  let timer = null, retries = 0, foundBefore = 0;
   const known = key => found.has(key) || failed.has(key);
 
   async function work() {
@@ -138,22 +141,57 @@ export function createFloorsQueue({ keyOf, load, onProgress = () => {}, onDone =
       if (!signal?.aborted) onProgress();
     }
     workers--;
-    if (!workers && !signal?.aborted) onDone();
+    if (workers || signal?.aborted) return;
+    planRetry();
+    // Nieudane ponowienie nic nie zmienia w tabeli, więc wystarczy odświeżyć komunikat.
+    if (retries && found.size === foundBefore) onProgress();
+    else onDone();
   }
+
+  function cancelRetry() {
+    clearTimeout(timer);
+    timer = null;
+  }
+
+  function planRetry() {
+    if (!wanted.some(row => !found.has(keyOf(row)))) cancelRetry();
+    else if (!workers && !signal?.aborted && retries < maxRetries) timer ??= setTimeout(startRetry, retryMs);
+  }
+
+  function startRetry() {
+    timer = null;
+    if (signal?.aborted) return;
+    retries++;
+    foundBefore = found.size;
+    failed.clear();
+    errors = 0;
+    fill(wanted);
+    onProgress();
+  }
+
+  // Nowa lista zastępuje poprzednią, więc po zmianie filtrów nie pobieramy zbędnych danych.
+  function fill(rows) {
+    wanted = rows;
+    waiting = errors >= maxErrors ? [] : rows.filter(row => !known(keyOf(row)) && !busy.has(keyOf(row)));
+    while (workers < Math.min(parallel, waiting.length)) {
+      workers++;
+      queueMicrotask(work);
+    }
+    planRetry();
+  }
+
+  signal?.addEventListener("abort", cancelRetry, { once: true });
 
   return {
     found, known,
     get running() { return workers > 0; },
     get stopped() { return errors >= maxErrors; },
-    // Nowa lista zastępuje poprzednią, więc po zmianie filtrów nie pobieramy zbędnych danych.
-    set(rows) {
-      waiting = errors >= maxErrors ? [] : rows.filter(row => !known(keyOf(row)) && !busy.has(keyOf(row)));
-      while (workers < Math.min(parallel, waiting.length)) {
-        workers++;
-        queueMicrotask(work);
-      }
-    },
+    get retrying() { return timer !== null; },
+    set: fill,
+    // Nowe wyszukiwanie zaczyna liczenie prób od początku.
     retry() {
+      cancelRetry();
+      retries = 0;
       failed.clear();
       errors = 0;
     },
