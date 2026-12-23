@@ -1573,7 +1573,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   const streetOf = row => row.street || "brak ulicy";
 
-  // Wybór ulicy zawęża tabelę transakcji, przybliża mapę i dodaje linię na wykresie cen; statystyki i raporty się nie zmieniają.
+  // Wybór ulicy zawęża tabelę transakcji, przybliża mapę i dodaje linię z kropkami na wykresie cen; statystyki i raporty się nie zmieniają.
   function showStreet(street) {
     onlyStreet = street;
     onlySkipped = false;
