@@ -76,7 +76,9 @@ test("dom z garażem dzieli cenę przez powierzchnię samego domu", () => {
   assert.equal(apply("footprint", { found: low }).comparable_rate, 8000);
   assert.equal(apply("footprint", { found }).rate_reason, "multi_storey");
   assert.equal(apply("footprint").rate_reason, "house_unknown");
-  assert.equal(apply("converted").rate_reason, "floors_unknown");
+  assert.equal(apply("converted").rate_reason, "house_unknown");
+  const typed = apply("converted", { floors: new Map([["G", 2]]), found: new Map([["G", { footprint: null, floors: null }]]) });
+  assert.deepEqual([typed.comparable_rate ?? null, typed.rate_reason], [null, "house_unknown"]);
   assert.equal(apply("converted", { found: new Map([["G", { footprint: 100, floors: null }]]) }).rate_reason, "floors_unknown");
 });
 

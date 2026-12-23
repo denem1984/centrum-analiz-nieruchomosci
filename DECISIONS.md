@@ -709,3 +709,7 @@ Powierzchnię użytkową, powierzchnię zabudowy i kondygnacje swojego domu wpis
 ## D135 — Domy bez liczby kondygnacji na górze tabeli
 
 Przy jednostkach z powierzchnią zabudowy tabela zaczyna się od domów, którym brakuje kondygnacji. Po wpisaniu liczby dom wraca na swoje miejsce, a na górze jest następny do uzupełnienia. Pominięte transakcje nie trafiają na górę. Sortowanie według innej kolumny działa jak dotąd.
+
+## D136 — Wzór z kondygnacjami także wymaga powierzchni samego domu
+
+Gdy dom sprzedano z garażem lub innym budynkiem i nie udało się ustalić powierzchni samego domu, transakcja nie wchodzi do statystyk także przy wzorze z kondygnacjami. Wpisanie kondygnacji tego nie zmienia, bo wzór objąłby wszystkie budynki. Dotąd zasada obowiązywała tylko przy samej powierzchni zabudowy (D133).
