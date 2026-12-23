@@ -1,4 +1,5 @@
 import { qualificationNotices } from "../modules/rcn/rates.js";
+import { joinAddresses } from "../modules/rcn/records.js";
 import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
 import { rateBands } from "./market-report.js";
@@ -160,7 +161,7 @@ function transactionMap(records, describe) {
     point.count += 1;
     if (label) point.labels.add(label);
   }
-  return [...points.values()].map(({ labels, ...point }) => ({ ...point, address: [...labels].join(" · ") }));
+  return [...points.values()].map(({ labels, ...point }) => ({ ...point, address: joinAddresses(labels) }));
 }
 
 export function transactionReport(location, params, stats, {

@@ -110,6 +110,21 @@ export function parcelLabel({ local_id: list }, precinctNames) {
     + more.map(match => ", " + match[2]).join("") + (hidden ? " (+" + hidden + ")" : "");
 }
 
+// Adresy z jednego punktu w skrócie, np. „Alfa, ul. Długa 2, 4 · Alfa, ul. Krótka 1” albo „Alfa, bud. 3, lok. 1, 2”.
+// Opisy działek zostają bez zmian.
+export function joinAddresses(addresses) {
+  const places = new Map();
+  for (const address of addresses) {
+    const [, place = address, number = ""] = address.includes("dz. ") ? [] : address.match(/^(.+ lok\.) (\d+)$/) ?? address.match(/^(.+), (\d.*)$/) ?? [];
+    const name = place.replace(/(^|, )ul\. (?=(?:aleja|aleje|al\.|plac|pl\.|rondo|osiedle|os\.|skwer|bulwar) )/i, "$1");
+    if (!places.has(name)) places.set(name, new Set());
+    // Zapis „13,13A” to dwa numery, a „1a,b” zostaje w całości.
+    for (const part of /,\D/.test(number) ? [number] : number.split(",")) if (part) places.get(name).add(part);
+  }
+  return [...places].map(([name, numbers]) =>
+    [name, [...numbers].sort((a, b) => a.localeCompare(b, "pl", { numeric: true })).join(", ")].filter(Boolean).join(" ")).join(" · ");
+}
+
 // Transakcje dzielimy na ulice, a gdy większość ich nie ma, na obręby z numerów działek.
 export function areaGroups(rows, precinctNames = new Map()) {
   const precincts = [...new Set(rows.map(precinctOf).filter(Boolean))];

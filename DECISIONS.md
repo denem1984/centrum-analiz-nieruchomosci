@@ -619,3 +619,7 @@ Przy dużych wyszukiwaniach RCN najpierw pokazuje najnowsze transakcje, a starsz
 ## D117 — Ustawienia startowe
 
 Analiza RCN zaczyna od ostatnich 12 miesięcy, także po „Wyczyść”. W Starcie sposób wyszukiwania nie jest wybrany z góry: pola formularza pojawiają się dopiero po jego wybraniu. Zapisana lokalizacja nadal otwiera się ze swoim sposobem wyszukiwania.
+
+## D118 — Krótsze adresy pod mapą w raporcie zbiorczym
+
+Adresy z jednego punktu mapy mają wspólną ulicę i listę numerów, np. „Alfa, Aleja Lipowa 18, 20, 26”. Przed aleją, placem, rondem i osiedlem nie ma „ul.”. Opisy działek bez adresu zostają bez zmian.
