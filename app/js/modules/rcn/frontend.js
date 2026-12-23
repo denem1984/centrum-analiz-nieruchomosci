@@ -293,7 +293,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("builtUnitStatus").textContent = [
       subject.multiStorey ? "Przy kilku kondygnacjach wybierz przelicznik × 0,8."
         : subject.area ? "Powierzchnia porównawcza: " + fmtNum(subject.area) + " m²." : "",
-      !floorRows.length ? "" : floorsQueue.stopped ? "Nie udało się pobrać kondygnacji."
+      !floorRows.length ? "" : floorsQueue.stopped ? "Nie udało się pobrać kondygnacji" + (floorsQueue.retrying ? ", ponowię za minutę." : ".")
         : floorsQueue.running ? "Uzupełniam kondygnacje: " + done + " z " + floorRows.length + "." : "",
     ].filter(Boolean).join(" ");
   }
