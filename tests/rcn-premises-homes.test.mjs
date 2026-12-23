@@ -29,7 +29,7 @@ test("kandydat to lokal mieszkalny od 80 m² na pierwszej kondygnacji z pewną c
 test("dom sprzedany jako lokal liczy się tylko w powierzchni użytkowej i małym budynku", () => {
   const rows = homeCandidates([premise, second], "");
   const keys = rows.map(transactionKey);
-  const run = (unit, sizes) => selectRcnRates(reviewRcnRows(applyBuiltUnit(rows, unit, { defaultFloors: "2",
+  const run = (unit, sizes) => selectRcnRates(reviewRcnRows(applyBuiltUnit(rows, unit, {
     found: new Map(sizes.map((building, i) => [keys[i], { building }])) }), "grunt_zabudowany"));
   // Dwa domy z jednego aktu to dwie osobne transakcje.
   assert.deepEqual(run("usable", [143, 200]).records.map(row => row.comparable_rate), [8000, 6000]);

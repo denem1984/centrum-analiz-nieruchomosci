@@ -50,7 +50,7 @@ function sourceFloors(row, footprint) {
 }
 
 // found zawiera dane domów z ewidencji: powierzchnię zabudowy, kondygnacje i położenie.
-export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map(), defaultFloors = null } = {}) {
+export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map() } = {}) {
   const result = [];
   for (const source of rows) {
     const row = { ...source, built_unit: unit };
@@ -63,11 +63,9 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map
       Object.assign(row, { building_footprint_area: house.footprint, building_footprint_count: row.building_count });
     }
     const footprint = footprintArea(row);
-    // Bez wydzielonego domu powierzchnia obejmuje też garaż, więc kondygnacje może podać tylko użytkownik.
-    const separate = !mixed || Boolean(house?.footprint);
-    const known = positive(floors.get(transactionKey(row))) ?? (mixed ? null : sourceFloors(row, footprint))
+    // Kondygnacje pochodzą tylko z wpisu użytkownika, Rejestru albo ewidencji. Bez danych pole zostaje puste.
+    row.building_floors = positive(floors.get(transactionKey(row))) ?? (mixed ? null : sourceFloors(row, footprint))
       ?? positive(house?.floors);
-    row.building_floors = known ?? (unit === "converted" && separate ? positive(defaultFloors) : null);
     if (unit === "none") {
       if (row.rate_class !== "excluded") classify(row, "unconfirmed");
       result.push(row);

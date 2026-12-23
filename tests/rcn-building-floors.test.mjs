@@ -29,10 +29,11 @@ test("kondygnacje domu pochodzą z BDOT10k, gdy ewidencja ich nie podaje", async
   assert.equal(urls[2].searchParams.get("BBOX"), "2010.00,1010.00,2020.00,1020.00");
 });
 
-test("ewidencja ma pierwszeństwo, a mały garaż liczy się jako jedna kondygnacja", async () => {
-  const { floors, urls } = await run(row(125, 2), [building("m", 1010, 2010, 10, 10, "3"), building("t", 1030, 2010, 5, 5)], 9);
+test("ewidencja ma pierwszeństwo, a brak kondygnacji garażu nie jest zastępowany jedynką", async () => {
+  const { floors, urls } = await run(row(125, 2), [building("m", 1010, 2010, 10, 10, "3"), building("t", 1030, 2010, 5, 5, "1")], 9);
   assert.equal(floors, 2.6);
   assert.equal(urls.length, 2);
+  assert.equal((await run(row(125, 2), [building("m", 1010, 2010, 10, 10, "3"), building("t", 1030, 2010, 5, 5)], "Null")).floors, null);
 });
 
 test("niezgodna powierzchnia lub brak liczby zostawia puste pole", async () => {
@@ -82,13 +83,13 @@ test("błąd usługi jest zgłaszany po jednej ponownej próbie", async () => {
   assert.equal(calls, 2);
 });
 
-test("ręczny wpis ma pierwszeństwo przed pobraną liczbą, a pobrana przed domyślną", () => {
+test("ręczny wpis ma pierwszeństwo przed pobraną liczbą, a bez danych pole zostaje puste", () => {
   const source = { ...row(100), price: 500_000 };
-  const floors = options => applyBuiltUnit([source], "converted", { defaultFloors: "1", ...options })[0].building_floors;
+  const floors = options => applyBuiltUnit([source], "converted", options)[0].building_floors;
   const found = new Map([["T", { floors: 2 }]]);
   assert.equal(floors({ found, floors: new Map([["T", 3]]) }), 3);
   assert.equal(floors({ found }), 2);
-  assert.equal(floors({ found: new Map([["T", null]]) }), 1);
+  assert.equal(floors({ found: new Map([["T", null]]) }), null);
   assert.equal(applyBuiltUnit([source], "footprint", { found })[0].rate_reason, "multi_storey");
 });
 
