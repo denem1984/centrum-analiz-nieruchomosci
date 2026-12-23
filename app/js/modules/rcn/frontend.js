@@ -292,13 +292,17 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   // Dane mojego domu z ewidencji, raz dla wybranej lokalizacji i tylko w puste pola. Można je zmienić ręcznie.
-  let subjectAsked = false;
+  let subjectAsked = false, subjectRetries = 0;
   async function loadSubjectHouse(unit) {
     const fields = [["subject_footprint_area", "footprint"], ["subject_floors", "floors"]];
     if (subjectAsked || demo || !["footprint", "converted"].includes(unit) || !["parcel", "address"].includes(location?.point?.role)
       || fields.some(([id]) => $(id).value)) return;
     subjectAsked = true;
-    const house = await subjectHouse(location, { signal }).catch(() => null);
+    const house = await subjectHouse(location, { signal }).catch(() => {
+      // Usługa nie odpowiedziała: kolejna próba za minutę, najwyżej 5 razy.
+      if (subjectRetries++ < 5) later(() => { subjectAsked = false; loadSubjectHouse(builtUnit()); }, 60_000);
+      return null;
+    });
     if (signal.aborted || !house || fields.some(([id]) => $(id).value)) return;
     for (const [id, name] of fields) if (house[name]) $(id).value = house[name];
     renderBuiltUnit();
