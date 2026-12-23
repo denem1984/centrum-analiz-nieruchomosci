@@ -6,6 +6,7 @@ import { createSearchApi } from "../dzialki/search.js";
 import { createFloorsQueue, premisesBuilding, subjectHouse, transactionHouse, waitForFloors } from "./building-floors.js";
 import { createPlanZones, inPlanGroup, needsPlanZone, PLAN_GROUPS, planGroupOf, zoneLabel } from "./plan-zone.js";
 import { plotSize } from "./plot-size.js";
+import { subjectPlot, subjectPlotText } from "./subject-plot.js";
 import { similarHouseValue } from "./house-value.js";
 import { homeCandidates, PREMISES_HOME, premisesQuery } from "./premises-homes.js";
 import { comparePairs, MAX_PAIRS, pairAmount, pairCorrection, PAIR_FEATURES, PAIR_RATINGS, pairReport, pairSummary } from "./pairs.js";
@@ -440,11 +441,31 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   // Strefy planu ogólnego dla działek bez przeznaczenia w rejestrze. Filtr „wpis lub strefa” działa na pobranych transakcjach.
   let zoneRows = [], planGroup = "";
-  const zonesQueue = createFloorsQueue({ keyOf: transactionKey, signal, load: createPlanZones({ signal }), onProgress: renderZoneStatus, onDone: showFoundZones });
+  const loadZone = createPlanZones({ signal });
+  const zonesQueue = createFloorsQueue({ keyOf: transactionKey, signal, load: loadZone, onProgress: renderZoneStatus, onDone: showFoundZones });
   const isUnbuiltLandModule = () => $("layer")?.value === "dzialki" && !isBuiltLandModule();
   const awaitsZone = row => zoneRows.length > 0 && needsPlanZone(row) && !zonesQueue.known(transactionKey(row));
   const withPlotFacts = rows => !isUnbuiltLandModule() ? rows : rows.map(row => ({ ...row, plot: plotSize(row),
     ...(needsPlanZone(row) ? { plan_zone: zonesQueue.found.get(transactionKey(row)) ?? "" } : {}) }));
+
+  // Wymiary i strefa działki ze Startu, pobierane raz i liczone jak przy transakcjach.
+  let myPlot, myPlotAsked = false, myPlotRetries = 0;
+  const renderMyPlot = () => { $("subjectPlot").textContent = isUnbuiltLandModule() ? subjectPlotText(myPlot) : ""; };
+  async function loadMyPlot() {
+    renderMyPlot();
+    if (myPlotAsked || demo || location?.point?.role !== "parcel" || !isUnbuiltLandModule()) return;
+    myPlotAsked = true;
+    try {
+      myPlot ??= await subjectPlot(location.parcel?.id, { signal });
+      if (signal.aborted || !myPlot) return;
+      renderMyPlot();
+      myPlot.plan_zone = await loadZone(myPlot);
+      if (!signal.aborted) renderMyPlot();
+    } catch {
+      // Usługa nie odpowiedziała: kolejna próba za minutę, najwyżej 5 razy.
+      if (!signal.aborted && myPlotRetries++ < 5) later(() => { myPlotAsked = false; loadMyPlot(); }, 60_000);
+    }
+  }
 
   function zonesProgress() {
     const done = zoneRows.filter(row => zonesQueue.known(transactionKey(row))).length;
@@ -554,6 +575,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     zoneRows = demo || !isUnbuiltLandModule() ? [] : candidates.filter(needsPlanZone);
     zonesQueue.set(zoneRows);
     renderZoneStatus();
+    loadMyPlot();
   }
   let pointMenu;
   const dayList = [];
