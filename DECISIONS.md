@@ -623,3 +623,7 @@ Analiza RCN zaczyna od ostatnich 12 miesięcy, także po „Wyczyść”. W Star
 ## D118 — Krótsze adresy pod mapą w raporcie zbiorczym
 
 Adresy z jednego punktu mapy mają wspólną ulicę i listę numerów, np. „Alfa, Aleja Lipowa 18, 20, 26”. Przed aleją, placem, rondem i osiedlem nie ma „ul.”. Opisy działek bez adresu zostają bez zmian.
+
+## D119 — Opisy pod mapą od największej liczby transakcji
+
+Mapa w raporcie zbiorczym numeruje do 12 punktów, zaczynając od tych z największą liczbą transakcji. Punkt zbyt blisko już opisanego jest pomijany, żeby numery się nie nakładały. Przy równych liczbach decyduje kolejność danych. Gdy w jednym budynku bez adresu jest więcej niż 8 lokali, opis podaje sam budynek.

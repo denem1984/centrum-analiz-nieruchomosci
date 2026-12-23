@@ -111,7 +111,8 @@ export function parcelLabel({ local_id: list }, precinctNames) {
 }
 
 // Adresy z jednego punktu w skrócie, np. „Alfa, ul. Długa 2, 4 · Alfa, ul. Krótka 1” albo „Alfa, bud. 3, lok. 1, 2”.
-// Opisy działek zostają bez zmian.
+// Opisy działek zostają bez zmian, a przy wielu lokalach zostaje sam budynek.
+const LISTED_PREMISES = 8;
 export function joinAddresses(addresses) {
   const places = new Map();
   for (const address of addresses) {
@@ -121,7 +122,7 @@ export function joinAddresses(addresses) {
     // Zapis „13,13A” to dwa numery, a „1a,b” zostaje w całości.
     for (const part of /,\D/.test(number) ? [number] : number.split(",")) if (part) places.get(name).add(part);
   }
-  return [...places].map(([name, numbers]) =>
+  return [...places].map(([name, numbers]) => name.endsWith(", lok.") && numbers.size > LISTED_PREMISES ? name.slice(0, -", lok.".length) :
     [name, [...numbers].sort((a, b) => a.localeCompare(b, "pl", { numeric: true })).join(", ")].filter(Boolean).join(" ")).join(" · ");
 }
 

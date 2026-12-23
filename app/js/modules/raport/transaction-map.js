@@ -10,7 +10,9 @@ function project(lat, lon) {
 
 export function transactionMapLayout(points) {
   if (!points.length) return null;
-  const projected = points.map(point => ({ ...point, coordinates: project(point.lat, point.lon) }));
+  // Numery dostają najpierw punkty z największą liczbą transakcji.
+  const projected = points.map(point => ({ ...point, coordinates: project(point.lat, point.lon) }))
+    .sort((a, b) => b.count - a.count);
   let west = 1, east = 0, north = 1, south = 0;
   for (const { coordinates: [x, y] } of projected) {
     west = Math.min(west, x); east = Math.max(east, x);
