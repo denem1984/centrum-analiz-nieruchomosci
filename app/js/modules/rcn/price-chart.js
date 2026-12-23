@@ -2,7 +2,7 @@ import { rcnSample } from "./rates.js";
 import { marketKind, rateExtrema } from "./records.js";
 
 // Wykres cen w czasie: linie cen u góry, liczba transakcji w osobnym pasku pod nimi.
-const BLUE = "#1557ff", ORANGE = "#f58220", COUNT = "#b8c4d6";
+const BLUE = "#1557ff", ORANGE = "#f58220", PICKED = "#c2185b", COUNT = "#b8c4d6";
 const UNITS = {
   month: { size: 1, label: (year, part) => year + "-" + String(part + 1).padStart(2, "0") },
   quarter: { size: 3, label: (year, part) => ["I", "II", "III", "IV"][part] + " kw. " + year },
@@ -48,20 +48,21 @@ export function homesOnly(records) {
   return homes.length >= 3 ? homes : null;
 }
 
-export function priceSeries(records, { value, land = false, dateFrom = "", dateTo = "" }) {
-  const points = records.map(record => ({ date: record.date, value: value(record), market: marketKind(record.market) }))
+// `picked` ({ label, test }) dodaje linię wybranych transakcji, liczoną tą samą miarą co pozostałe.
+export function priceSeries(records, { value, land = false, dateFrom = "", dateTo = "", picked = null }) {
+  const points = records.map(record => ({ date: record.date, value: value(record), market: marketKind(record.market), picked: Boolean(picked?.test(record)) }))
     .filter(point => typeof point.date === "string" && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(point.date) && point.value > 0)
     .map(point => ({ ...point, month: monthOf(point.date) }))
     .sort((a, b) => a.month - b.month);
   if (!points.length) return { unit: "month", labels: [], counts: [], lines: [], partial: [], trend: [] };
   const { unit, periods } = choosePeriods(points, land ? ["quarter", "year"] : ["month", "quarter", "year"]);
   const samples = (test) => periods.map(period => rcnSample(period.points.filter(test).map(point => point.value)));
-  const line = (label, color, list, key) => ({ label, color, values: list.map(sample => sample[key]), samples: list });
+  const line = (label, color, list, key, measure = "") => ({ label, color, measure, values: list.map(sample => sample[key]), samples: list });
+  const known = ({ values }) => values.filter(number => number != null).length;
   let lines = [], groups = [["", () => true]];
   if (!land) {
     const tests = [["Rynek wtórny", point => point.market === "wtorny"], ["Rynek pierwotny", point => point.market === "pierwotny"]];
-    const markets = tests.map(([label, test], i) => line(label, [BLUE, ORANGE][i], samples(test), "median"));
-    const known = ({ values }) => values.filter(number => number != null).length;
+    const markets = tests.map(([label, test], i) => line(label, [BLUE, ORANGE][i], samples(test), "median", "mediana"));
     if (markets.every(market => known(market) >= 2 && known(market) >= periods.length / 2)) {
       lines = markets;
       groups = tests;
@@ -70,6 +71,11 @@ export function priceSeries(records, { value, land = false, dateFrom = "", dateT
   if (!lines.length) {
     const all = samples(() => true);
     lines = [line("Średnia", BLUE, all, "average"), line("Mediana", ORANGE, all, "median")];
+  }
+  if (picked) {
+    const key = groups.length > 1 ? "median" : "average";
+    const own = line(picked.label, PICKED, samples(point => point.picked), key, key === "median" ? "mediana" : "średnia");
+    if (known(own)) lines = [...lines, own];
   }
   // Ostatni okres jest pełny tylko wtedy, gdy wybrany zakres kończy się dokładnie na jego ostatnim dniu,
   // a pierwszy, gdy zakres nie zaczyna się w jego środku.
@@ -113,8 +119,8 @@ export function priceChartConfig(series, { money, number, unit, average = true }
           label: ({ dataset, datasetIndex, dataIndex, raw }) => {
             const line = lines[datasetIndex];
             if (!line) return dataset.label + ": " + number(raw);
-            const market = line.label.startsWith("Rynek");
-            return line.label + (market ? " (mediana): " : ": ") + money(raw) + (market ? " · transakcje: " + number(line.samples[dataIndex].count) : "");
+            const { label, measure, samples } = line;
+            return label + (measure ? " (" + measure + "): " : ": ") + money(raw) + (measure ? " · transakcje: " + number(samples[dataIndex].count) : "");
           },
         } },
         title: { display: empty, text: "Brak danych do wykresu dynamiki" },

@@ -377,7 +377,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   let sortState = { key: null, dir: 1 };
   let streetSort = { key: "count", dir: -1 };
   let selectedKeys = new Set();
-  let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false, onlyStreet = null, mapHits = [], pointLayers = [];
+  let tableRecords = [], tableStart = 0, allRows = [], onlySkipped = false, onlyStreet = null, mapHits = [], pointLayers = [], chartRecords = [], chartStreet = null;
   const manualFloors = new Map();
   let floorRows = [];
   let chosenAreaMode = null;
@@ -1573,7 +1573,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   const streetOf = row => row.street || "brak ulicy";
 
-  // Wybór ulicy zawęża tabelę transakcji i przybliża mapę; statystyki i raporty się nie zmieniają.
+  // Wybór ulicy zawęża tabelę transakcji, przybliża mapę i dodaje linię na wykresie cen; statystyki i raporty się nie zmieniają.
   function showStreet(street) {
     onlyStreet = street;
     onlySkipped = false;
@@ -1593,6 +1593,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       button.setAttribute("aria-pressed", String(button.dataset.street === onlyStreet));
     }
     dimPoints();
+    if (chartStreet !== onlyStreet) renderPriceChart(chartRecords);
   }
 
   // Po wyborze ulicy punkty bez jej transakcji są przygaszone, ale nadal można je kliknąć.
@@ -1951,7 +1952,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     scheduleVisualRefresh();
   }
 
-  function priceChartData(records) {
+  function priceChartData(records, street = null) {
     const onlyPrices = priceOnly(), built = isBuiltLandModule(), land = $("layer").value === "dzialki";
     const counted = records.filter(record => record.rate_class !== "excluded");
     // Bez wybranego rodzaju budynku garaże zniekształcałyby ceny domów.
@@ -1960,6 +1961,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const series = priceSeries(homes ?? counted, {
       value: onlyPrices ? record => asFiniteNumber(record.price) : unitPriceValue,
       land, dateFrom: range.get("date_from") ?? "", dateTo: range.get("date_to") ?? "",
+      picked: street === null ? null : { label: "Ulica: " + street, test: record => streetOf(record) === street },
     });
     const unit = onlyPrices ? "zł" : "zł/m²";
     return { onlyPrices, built, land, homes: Boolean(homes), series, unit,
@@ -1967,7 +1969,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function renderPriceChart(records) {
-    const { onlyPrices, built, land, homes, config } = priceChartData(records);
+    const { onlyPrices, built, land, homes, config } = priceChartData(records, onlyStreet);
+    chartRecords = records;
+    chartStreet = onlyStreet;
     $("priceChartTitle").textContent = (onlyPrices ? "Mediana ceny transakcji w czasie" : land && !built ? "Dynamika cen gruntu za m² w czasie" : "Dynamika cen/m² w czasie")
       + (homes ? " — budynki mieszkalne" : "");
     if (priceChart) priceChart.destroy();
