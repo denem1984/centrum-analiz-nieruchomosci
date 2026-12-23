@@ -673,3 +673,7 @@ Sprawdzenie na transakcjach od 2025 r. w powiatach wrocławskim, olsztyńskim i 
 599 domów wyceniono na podstawie pozostałych i porównano z ceną z aktu. Połowa wycen myliła się o mniej niż 28% przy poprzednim wzorze, 24% przy nowym i 21% po ograniczeniu do 15 najbliższych domów z tej samej grupy kondygnacji (jedna albo więcej) i o powierzchni porównawczej ±30%. Taki dobór stosuje „Wartość wg podobnych domów”: mediana ceny za m² razy powierzchnia porównawcza, z przedziałem od pierwszego do trzeciego kwartyla. Potrzeba co najmniej 5 domów. Bez punktu nieruchomości liczą się wszystkie pasujące z wybranego obszaru. Wynik jest na ekranie oraz w raportach PDF i Word.
 
 Dane mojego domu (powierzchnia zabudowy, kondygnacje) aplikacja wpisuje sama z tych samych źródeł, gdy w Starcie wybrano działkę z jednym budynkiem mieszkalnym albo adres. Można je zmienić.
+
+## D130 — Podgląd domów użytych do wyliczenia wartości
+
+Przycisk „Podobne domy” nad tabelą transakcji zostawia w niej tylko domy, z których policzono „Wartość wg podobnych domów”. Pominięcie domu od razu przelicza wartość i dobiera następny pasujący dom. Podgląd nie zmienia statystyk ani raportów.
