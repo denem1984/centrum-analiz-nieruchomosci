@@ -34,6 +34,7 @@ test("pozycja bez adresu ma nazwę obrębu i numer działki", () => {
   assert.equal(label("999901_2.0001.1, 999901_2.0002.2"), "Alfa, dz. 1 (+1)");
   assert.equal(label("999901_2.0001.AR_4.12/1"), "Alfa, ark. 4, dz. 12/1");
   assert.equal(label("999901_2.0001.22_BUD.14_LOK"), "Alfa, bud. 22, lok. 14");
+  assert.equal(label("999901_2.0001.22A_BUD_LOK"), "Alfa, bud. 22A");
   assert.deepEqual(["Alfa, ul. Polna, 5", "999901_2.0001.111/5", ""].map(address => hasAddress({ address })), [true, false, false]);
   assert.deepEqual([label("999901_2.0003.1"), label("DEMO-1"), label(null)], ["", "", ""]);
 });

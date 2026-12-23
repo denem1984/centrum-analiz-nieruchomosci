@@ -1,10 +1,11 @@
+import { pairSheet } from "./pairs.js";
 import { qualificationFacts, rcnTransactionHeaders, rcnTransactionRows } from "./rates.js";
 
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const currency = "#,##0.00";
 const decimal = "0.00";
 
-export function rcnWorkbook(xlsx, analysis, streets, filters = [], { title = "Średnie wg ulic", column = "Ulica" } = {}) {
+export function rcnWorkbook(xlsx, analysis, streets, filters = [], { title = "Średnie wg ulic", column = "Ulica" } = {}, describe = row => row.address || row.local_id || "") {
   const book = xlsx.utils.book_new();
   function sheet(name, headers, rows, widths, formats = {}) {
     const data = xlsx.utils.aoa_to_sheet([headers, ...rows]);
@@ -27,6 +28,10 @@ export function rcnWorkbook(xlsx, analysis, streets, filters = [], { title = "Ś
     streets.map(entry => [entry.street, entry.count, entry.avg_price_m2, entry.difference, entry.primary_share,
       entry.median_price_m2, entry.min_price_m2, entry.max_price_m2]), [30, 12, 18, 34, 27, 18, 18, 18],
     { 2: currency, 3: "+0%;-0%;0%", 4: "0%", 5: currency, 6: currency, 7: currency });
+  if (analysis.pairs) {
+    const { headers, rows, widths } = pairSheet(analysis.pairs, describe);
+    sheet("Porównanie parami", headers, rows, widths, { 1: "0.0%", 2: currency, ...Object.fromEntries(analysis.pairs.items.map((_, i) => [5 + 2 * i, currency])) });
+  }
   sheet("Diagnostyka", ["Pozycja", "Liczba"], [
     ["Wiersze po filtrach i ręcznych pominięciach", analysis.rows.length],
     ["Wiersze w statystykach", analysis.records.length],

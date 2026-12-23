@@ -1,5 +1,6 @@
 import { formatOfferNumber as format } from "../oferty/results.js";
 import { appendOfferAnalysis } from "./report-word-offers.js";
+import { placePairs } from "./report-word-pairs.js";
 import { addOffersSection } from "./report-word-footer.js";
 import { appendRcnMapLegend } from "./report-word-map-legend.js";
 import { MARKER_COLOR, markSubjectOnMap } from "./report-word-map-marker.js";
@@ -170,6 +171,7 @@ export async function prepareRcnWord(base, offers, rcn, cfb, window, records, { 
     if (details.kind === "built" && details.unit !== "none") placeUnitGroups(body, records);
     if (details.ranked) placeSimilarity(body, details.ranked, details.byUnit);
     if (details.comparison) placeSubjectComparison(body, details.comparison);
+    if (details.pairs) placePairs(body, details.pairs);
   }
   const marked = details && subject && await markSubjectOnMap(body, records, rcn.polygon, subject.point, cfb, archive, window).catch(() => false);
   const legendAdded = appendRcnMapLegend(body, records, cfb, archive, window,

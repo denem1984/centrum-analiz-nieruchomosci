@@ -94,7 +94,7 @@ export const hasAddress = ({ address }) => Boolean(address) && !/^\d{6}_\d\.\d{4
 
 const PARTS = { AR: "ark. ", BUD: "bud. ", LOK: "lok. " };
 const idPart = part => {
-  const [, before, sheet, number = part, kind = before] = part.match(/^(?:(AR)_(\w+)|(.+)_(BUD|LOK))$/) ?? [];
+  const [, before, sheet, number = part, kind = before] = part.match(/^(?:(AR)_(\w+)|(.+?)_(BUD|LOK)(?:_LOK)?)$/) ?? [];
   return (PARTS[kind] ?? "dz. ") + (sheet ?? number);
 };
 

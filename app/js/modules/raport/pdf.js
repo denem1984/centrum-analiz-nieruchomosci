@@ -171,6 +171,15 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     if (summary) body(summary);
   }
 
+  function pairComparison({ title, prices, corrections, method, summary }) {
+    titledTable({ title, ...prices });
+    table(corrections.rows, corrections.headings, corrections.widths);
+    body(summary);
+    y += 1;
+    body(method, 8.5, muted);
+    y += 3;
+  }
+
   function priceTrendChart({ title, text: summary, image }) {
     const height = width * CHART_HEIGHT / CHART_WIDTH;
     y += 3;
@@ -285,6 +294,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     if (section.comparison) priceComparison(section.comparison);
     if (section.map) transactionMap(section.map);
     if (section.nearest) titledTable(section.nearest);
+    if (section.pairs) pairComparison(section.pairs);
     if (section.offers?.length) table(section.offers.map(row => [
       [row.location, row.source].filter(Boolean).join(" · ") || "Oferta",
       [reportNumber(row.area, " m²"), reportNumber(row.price, " zł"), reportNumber(row.priceM2, " zł/m²")].join(" · "),

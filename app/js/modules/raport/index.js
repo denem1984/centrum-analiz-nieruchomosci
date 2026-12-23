@@ -124,6 +124,12 @@ function mountCombinedReport(container, ctx) {
         rows: rows.slice(0, 2).map(([label, value, display]) => ({ label, value, display })) });
       add(card, "p", rows[2][0] + " " + rows[2][2], "combined-detail");
     }
+    if (section.pairs) {
+      const { title, prices, summary } = section.pairs;
+      add(card, "h4", title);
+      renderTable(card, prices.rows.map(row => [row[0], row.at(-1)]), [prices.headings[0], prices.headings.at(-1)]);
+      add(card, "p", summary);
+    }
     if (section.offers?.length) {
       add(card, "h4", "Wybrane ogłoszenia");
       renderTable(card, section.offers.map(row => [row.location || row.source || "Oferta", reportNumber(row.priceM2, " zł/m²")]));

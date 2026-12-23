@@ -273,6 +273,7 @@
               <h2 id="transactionsTitle">Transakcje</h2>
               <button id="streetBtn" class="light" type="button" title="Pokaż wszystkie transakcje" hidden></button>
               <button id="similarHousesBtn" class="light" type="button" title="Domy użyte do wyliczenia wartości" hidden></button>
+              <button id="pairsBtn" class="light" type="button" hidden></button>
               <button id="skippedBtn" class="light" type="button" hidden></button>
             </div>
             <div class="table-wrap">
@@ -297,6 +298,18 @@
           </section>
         </div>
       </div>
+      <section class="panel hidden" id="pairsPanel">
+        <div class="rcn-table-head">
+          <h2>Porównanie parami</h2>
+          <button id="pairAddFeature" class="light" type="button">Dodaj cechę</button>
+        </div>
+        <div class="table-wrap"><table id="pairsTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+        <div class="rcn-fields rcn-pair-range">
+          <label>Cena minimalna <input id="pair_low" type="number" min="0" step="any" /></label>
+          <label>Cena maksymalna <input id="pair_high" type="number" min="0" step="any" /></label>
+          <p id="pairResult" role="status"></p>
+        </div>
+      </section>
       <section class="grid2" id="rateDetails">
         <div class="panel" id="streetsPanel">
           <h2 id="streetsTitle">Średnie wg ulic</h2>
