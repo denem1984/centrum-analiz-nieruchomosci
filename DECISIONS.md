@@ -659,3 +659,7 @@ Przy gruntach zabudowanych i jednostce „pow. użytkowa” jest pole „Dołąc
 ## D127 — Powierzchnia porównawcza w załączniku raportu Word
 
 Po wybraniu jednostki porównawczej tabela transakcji w załączniku raportu Word pokazuje „Pow. porówn. m²” zamiast „Pow. gruntu m²”, z dokładnością do 0,01 m². Cena podzielona przez tę powierzchnię daje cenę za m² z tego samego wiersza. Bez jednostki porównawczej zostaje powierzchnia gruntu. Kolejność transakcji przy wybranej jednostce ustala Centrum, także bez danych nieruchomości analizowanej, a data w każdym wierszu potwierdza dopasowanie.
+
+## D128 — Średnia powierzchnia porównawcza w raporcie PDF
+
+Dla gruntów zabudowanych z wybraną jednostką raport zbiorczy podaje „Średnią powierzchnię porównawczą” zamiast „Średniej powierzchni gruntu”. Domy sprzedane jako lokale nie mają powierzchni gruntu, więc średnia działek pochodziła tylko z części transakcji.

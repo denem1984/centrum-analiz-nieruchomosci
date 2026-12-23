@@ -137,6 +137,10 @@ test("mapa i wykres korzystają z tej samej próby RCN, a porównanie wymaga rze
   assert.deepEqual(plan.tiles.map(tile => tile.url), [9146, 9147, 9148, 9149].flatMap(x => [5328, 5329]
     .map(y => "https://tile.openstreetmap.org/14/" + x + "/" + y + ".png")));
   assert.equal(Object.fromEntries(result.facts)["Średnia powierzchnia"], "40 m²");
+  const houses = Object.fromEntries(transactionReport(location, { city: location.place.name, teryt: "020101" }, { ...stats, avg_area: 700, avg_unit_area: 120 },
+    { property: "grunt zabudowany", rateLabel: "Ceny", records: rows, built: true }).facts);
+  assert.equal(houses["Średnia powierzchnia porównawcza"], "120 m²");
+  assert.equal(houses["Średnia powierzchnia gruntu"], undefined);
   assert.ok(Math.abs(result.comparison.difference + 10) < 0.0001);
   assert.equal(rateComparison(null, 7200), null);
   assert.doesNotMatch(JSON.stringify(result.facts), /Potwierdzona|Niepotwierdzona|Wykluczona|Stawki w statystykach|Zakres analizy|n=\d/);
