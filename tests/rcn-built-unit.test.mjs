@@ -46,6 +46,25 @@ test("przelicznik mnoży powierzchnię zabudowy przez kondygnacje i 0,8", () => 
   assert.equal(word.area, 900);
 });
 
+test("dom z garażem dzieli cenę przez powierzchnię samego domu", () => {
+  const both = { ...rows[0], transaction_id: "G", building_count: 2, building_footprint_count: 2, building_footprint_area: 125, building_types: "mieszkalny, transportu i łączności" };
+  const apply = (unit, options) => applyBuiltUnit([both], unit, options)[0];
+  const found = new Map([["G", { footprint: 100, floors: 2 }]]);
+  assert.equal(apply("converted", { found }).comparable_rate, 5000);
+  assert.equal(apply("converted", { found }).building_footprint_area, 100);
+  assert.equal(apply("none", { found }).building_footprint_area, 125);
+  // Dopóki dom nie jest wydzielony, domyślna liczba kondygnacji nie obejmuje garażu.
+  assert.equal(apply("converted", { defaultFloors: "2" }).rate_reason, "floors_unknown");
+  assert.equal(apply("converted", { defaultFloors: "2", found: new Map([["G", { footprint: 100, floors: null }]]) }).comparable_rate, 5000);
+});
+
+test("transakcja bez zabudowy i położenia korzysta z danych ewidencji", () => {
+  const empty = { ...rows[0], transaction_id: "H", building_footprint_area: null, building_footprint_count: 0, lat: null, lon: null };
+  assert.equal(applyBuiltUnit([empty], "converted").length, 0);
+  const [filled] = applyBuiltUnit([empty], "converted", { found: new Map([["H", { footprint: 100, floors: 2, lat: 53, lon: 20 }]]) });
+  assert.deepEqual([filled.comparable_rate, filled.lat, filled.lon], [5000, 53, 20]);
+});
+
 test("brak jednostki zostawia wszystkie transakcje bez stawek", () => {
   const analysis = run("none");
   assert.equal(ids(analysis), "ABCD");

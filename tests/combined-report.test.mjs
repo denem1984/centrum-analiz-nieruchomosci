@@ -339,7 +339,7 @@ test("pełny załącznik działki jest po części rynkowej i nie drukuje ograni
 
 test("raport podaje postęp uzupełniania danych, dopóki moduł nie skończy", () => {
   const store = createCombinedReportStore();
-  let progress = "Uzupełniam kondygnacje: 1 z 2.";
+  let progress = "Uzupełniam dane domów: 1 z 2.";
   store.useLocation(location);
   assert.equal(store.pending(), "");
   store.save(location, "oferty", { state: "ready", source: "Test" });
@@ -347,7 +347,7 @@ test("raport podaje postęp uzupełniania danych, dopóki moduł nie skończy", 
   assert.equal(store.pending(), progress);
   progress = "";
   assert.equal(store.pending(), "");
-  progress = "Uzupełniam kondygnacje: 0 z 5.";
+  progress = "Uzupełniam dane domów: 0 z 5.";
   store.useLocation(null);
   assert.equal(store.pending(), "");
 });

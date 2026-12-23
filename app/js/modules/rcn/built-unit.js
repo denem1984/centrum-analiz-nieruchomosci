@@ -25,6 +25,14 @@ export function footprintArea(row) {
   return count > 0 && asFiniteNumber(row.building_footprint_count) === count ? positive(row.building_footprint_area) : null;
 }
 
+const buildingTypes = row => String(row.building_types ?? "").split(/[,;]/).map(type => type.trim()).filter(Boolean);
+export const includesHome = row => buildingTypes(row).includes("mieszkalny");
+
+// Dom z garażem, budynkiem gospodarczym lub innym niemieszkalnym w jednym akcie.
+export function hasOtherBuildings(row) {
+  return asFiniteNumber(row.building_count) > 1 && buildingTypes(row).length > 1 && includesHome(row);
+}
+
 export function usableArea(row) {
   return positive(row.act_buildings_area_total_m2)
     ?? (row.building_area_complete === true ? positive(row.building_area) : null);
@@ -36,14 +44,23 @@ function sourceFloors(row, footprint) {
   return total && footprint ? Math.round(total / footprint * 100) / 100 : null;
 }
 
-export function applyBuiltUnit(rows, unit, { floors = new Map(), foundFloors = new Map(), defaultFloors = null } = {}) {
+// found zawiera dane domów z ewidencji: powierzchnię zabudowy, kondygnacje i położenie.
+export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map(), defaultFloors = null } = {}) {
   const result = [];
   for (const source of rows) {
     const row = { ...source, built_unit: unit };
+    const house = found.get(transactionKey(row));
+    const mixed = hasOtherBuildings(row);
+    if (house?.lat && (row.lat == null || row.lon == null)) Object.assign(row, { lat: house.lat, lon: house.lon });
+    if (house?.footprint && (!footprintArea(row) || mixed && ["footprint", "converted"].includes(unit))) {
+      Object.assign(row, { building_footprint_area: house.footprint, building_footprint_count: row.building_count });
+    }
     const footprint = footprintArea(row);
-    const known = positive(floors.get(transactionKey(row))) ?? sourceFloors(row, footprint)
-      ?? positive(foundFloors.get(transactionKey(row)));
-    row.building_floors = known ?? (unit === "converted" ? positive(defaultFloors) : null);
+    // Bez wydzielonego domu powierzchnia obejmuje też garaż, więc kondygnacje może podać tylko użytkownik.
+    const separate = !mixed || Boolean(house?.footprint);
+    const known = positive(floors.get(transactionKey(row))) ?? (mixed ? null : sourceFloors(row, footprint))
+      ?? positive(house?.floors);
+    row.building_floors = known ?? (unit === "converted" && separate ? positive(defaultFloors) : null);
     if (unit === "none") {
       if (row.rate_class !== "excluded") classify(row, "unconfirmed");
       result.push(row);
