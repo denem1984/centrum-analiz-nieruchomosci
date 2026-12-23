@@ -1,4 +1,4 @@
-import { locationLine } from "../../location/shared.js";
+import { locationLine, sharedSubject } from "../../location/shared.js";
 import { loadPdfResources, writeParcelPdf } from "../dzialki/report-pdf.js";
 import { reportComparisonRows, reportNumber } from "../../location/combined-report.js";
 import { CHART_HEIGHT, CHART_WIDTH } from "../rcn/price-chart.js";
@@ -12,6 +12,7 @@ const width = 178;
 const x = 16;
 const lineHeight = 4.5;
 const bottom = 274;
+const subjectColor = "#e0323c";
 const clock = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
 const text = (value) => String(value).replace(/[\u0000-\u001F\u007F]/g, " ").replaceAll("–", "-");
 
@@ -189,11 +190,12 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
   }
 
   function transactionMap(map) {
-    const layout = transactionMapLayout(map.points);
+    const subject = map.demo ? null : sharedSubject(report.location);
+    const layout = transactionMapLayout(map.points, subject?.point);
     if (!layout) return;
     const scale = width / layout.width, mapHeight = layout.height * scale;
     // Mapa i lista jej numerów zostają na jednej stronie.
-    ensureSpace(Math.min(mapHeight + 24 + layout.labels.length * (lineHeight + 2.6), bottom - 43));
+    ensureSpace(Math.min(mapHeight + 24 + (subject ? lineHeight : 0) + layout.labels.length * (lineHeight + 2.6), bottom - 43));
     body("Rozmieszczenie adresów transakcji", 12, accent);
     y += 2;
     if (basemap) doc.addImage(basemap, "PNG", x, y, width, mapHeight);
@@ -217,7 +219,19 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       style(7, "#ffffff");
       doc.text(String(number), x + px * scale, y + py * scale + 0.85, { align: "center" });
     }
+    const subjectMark = (left, top, size) => {
+      doc.setFillColor(subjectColor);
+      doc.rect(left, top, size, size, "FD");
+    };
+    if (subject) subjectMark(x + layout.subject.x * scale - 2.2, y + layout.subject.y * scale - 2.2, 4.4);
     y += mapHeight + 2;
+    if (subject) {
+      subjectMark(x, y + 1, 3);
+      style(8.5, ink);
+      const label = location.point.role === "street" ? "Punkt orientacyjny ulicy" : "Nieruchomość analizowana";
+      doc.text(lines(label + " · " + subject.title, 8.5, width - 5)[0], x + 4.5, y + 3.6);
+      y += lineHeight;
+    }
     const mapped = layout.points.reduce((count, point) => count + point.count, 0);
     body("Transakcje na mapie " + reportNumber(mapped) + " · Punkty " + reportNumber(layout.points.length)
       + (basemap ? " · © OpenStreetMap contributors" : " · WGS 84"), 8.5, muted);
@@ -292,7 +306,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
 
 export async function downloadCombinedPdf(report, signal) {
   const map = report.sections.find(section => section.map)?.map;
-  const layout = map && !map.demo ? transactionMapLayout(map.points) : null;
+  const layout = map && !map.demo ? transactionMapLayout(map.points, sharedSubject(report.location)?.point) : null;
   const [{ JsPDF, font }, basemap] = await Promise.all([
     loadPdfResources(signal), layout ? loadTransactionBasemap(layout, signal) : null,
   ]);
