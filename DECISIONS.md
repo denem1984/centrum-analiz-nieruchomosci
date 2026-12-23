@@ -748,4 +748,10 @@ Zmianę w repozytorium Analizator-cen-ofertowych (`d8e860f`) wprowadzono i wdro�
 
 W zakładce Analiza cen ofertowych można wpisać miejscowość bez wybierania jej w Start. Podpowiedzi pochodzą ze słownika SIMC, z którego korzysta Start, a nie z GUS przez usługę Ofert. Lista pomija części miejscowości, bo portale ich nie rozróżniają. Powtarzającą się nazwę zawęża dopisana gmina, powiat lub województwo. Miasto wybrane w Start jako cała gmina jest wpisywane od razu.
 
-Miejscowość wybrana w Start nadal obowiązuje w zakładce i nie da się jej tam zmienić. Do raportu zbiorczego trafiają tylko oferty dla miejscowości ze Startu.
+Miejscowość wybrana w Start nadal obowiązuje w zakładce i nie da się jej tam zmienić.
+
+## D142 — Oferty całego miasta w raportach
+
+Zaznaczone oferty trafiają do raportu zbiorczego także wtedy, gdy w Start wybrano miasto jako gminę, bez miejscowości. Raport Word z Analizy RCN przyjmuje takie oferty, gdy analiza obejmuje całą gminę miejską. W gminie miejsko-wiejskiej transakcje obejmują też wsie, więc do Worda potrzebna jest miejscowość.
+
+Oferty dla innej miejscowości niż wybrana w Start są widoczne w zakładce, ale nie trafiają do raportów.

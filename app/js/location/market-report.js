@@ -15,6 +15,13 @@ export function offersPlace(location) {
   };
 }
 
+// Miasto wybrane w Start bez miejscowości: cała gmina miejska (kod kończy się na 1) albo miasto w gminie (4).
+export function isStartCity(location, place) {
+  const gmina = location?.gmina;
+  return Boolean(gmina && place && !location.place && /[14]$/.test(gmina.terc7)
+    && place.teryt === gmina.terc7 && place.name === gmina.name);
+}
+
 function priced(values) {
   return values.filter((value) => Number.isFinite(value) && value > 0).sort((a, b) => a - b);
 }
@@ -124,16 +131,19 @@ export function offerType(params) {
 
 export function matchOffersReport({ location, params, records, demo, offers = latestOffers }) {
   const place = offersPlace(location);
-  if (!place) return { reason: "Ustal miejscowość w Start, aby dołączyć wyniki Ofert." };
+  // Transakcje całej gminy miejskiej i oferty tego miasta obejmują ten sam obszar.
+  const city = !place && location?.gmina?.terc7.at(-1) === "1" ? location.gmina : null;
+  if (!place && !city) return { reason: "Ustal miejscowość w Start, aby dołączyć wyniki Ofert." };
   if (!records) return { reason: "Najpierw wyszukaj transakcje RCN." };
-  if (params.area_admin_level === "gmina" || normalizeQuery(params.city) !== normalizeQuery(place.name)
+  if (city ? params.area_admin_level !== "gmina" || params.gmina_teryt6 !== city.terc7.slice(0, 6)
+    : params.area_admin_level === "gmina" || normalizeQuery(params.city) !== normalizeQuery(place.name)
       || params.teryt !== place.teryt.slice(0, 6)) {
-    return { reason: "Przeprowadź analizę RCN dla miejscowości ze Startu." };
+    return { reason: "Przeprowadź analizę RCN dla " + (city ? "miasta" : "miejscowości") + " ze Startu." };
   }
   const type = offerType(params);
   if (!type) return { reason: "Wybierz w RCN lokale mieszkalne, grunt niezabudowany lub grunt z wyłącznie mieszkalną zabudową, ewentualnie z garażem i budynkami gospodarczymi." };
   if (!offers || offers.demo !== demo) return { reason: "Najpierw wyszukaj Oferty dla tej miejscowości." };
-  if (offers.place.simc !== place.simc || offers.place.teryt !== place.teryt) {
+  if (city ? !isStartCity(location, offers.place) : offers.place.simc !== place.simc || offers.place.teryt !== place.teryt) {
     return { reason: "Ostatnie wyszukiwanie Ofert dotyczy innej miejscowości. Pobierz oferty dla tej ze Startu." };
   }
   if (offers.propertyType !== type) return { reason: "Przeprowadź wyszukiwanie Ofert dla typu „" + type + "”." };

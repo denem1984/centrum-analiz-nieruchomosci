@@ -1,5 +1,5 @@
 import { normalizeQuery } from "../../location/normalize.js";
-import { offersPlace, saveOffersReport, saveSelectedOffersReport, selectedOfferRows, summarizeOffers } from "../../location/market-report.js";
+import { isStartCity, offersPlace, saveOffersReport, saveSelectedOffersReport, selectedOfferRows, summarizeOffers } from "../../location/market-report.js";
 import { askingPriceReport, combinedReport } from "../../location/combined-report.js";
 import { createPlaceCatalog } from "../../location/place-catalog.js";
 import { locationNotice } from "../../location/shared.js";
@@ -273,10 +273,7 @@ function mountOffers(container, context) {
       const data = await client.search(query, place, request.signal);
       if (signal.aborted || request !== search) return;
       const normalized = normalizeResults(data, query, place);
-      if (sharedPlace) {
-        const summary = summarizeOffers(normalized, query, sharedPlace, { demo });
-        saveOffersReport(summary);
-      }
+      if (sharedPlace || isStartCity(location, place)) saveOffersReport(summarizeOffers(normalized, query, place, { demo }));
       renderResult(normalized, (sharedPlace || sameName.length > 1) && query.propertyType !== "mieszkanie");
       announce("Znaleziono " + offerCount(result.offers.length, true) + ".");
     } catch (error) {
@@ -415,7 +412,7 @@ function mountOffers(container, context) {
     part("rate").textContent = format(rate, " zł/m²");
     part("difference").textContent = difference == null ? "—" : (difference > 0 ? "+" : "") + format(difference, "%");
     part("difference").classList.toggle("oferty-error", difference > 20);
-    if (sharedPlace && selectedSummary?.selected) {
+    if (selectedSummary?.selected) {
       combinedReport.save(location, "oferty", askingPriceReport({
         ...selectedSummary, ...selectedSummary.selected, offers: selectedOfferRows(offers), subjectRate: rate,
       }));
@@ -428,10 +425,9 @@ function mountOffers(container, context) {
     part("selected").replaceChildren(...offers.map(makeRow));
     part("selectedWrap").hidden = offers.length === 0;
     part("export").disabled = exporting || offers.length === 0;
-    if (sharedPlace) {
-      selectedSummary = saveSelectedOffersReport(offers);
-      if (!offers.length) combinedReport.remove(location, "oferty");
-    }
+    // Podsumowanie powstaje tylko dla miejscowości albo miasta ze Startu.
+    selectedSummary = saveSelectedOffersReport(offers);
+    if (!offers.length) combinedReport.remove(location, "oferty");
     renderComparison(offers);
   }
 
