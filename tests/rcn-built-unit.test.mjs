@@ -33,12 +33,12 @@ test("powierzchnia zabudowy wymaga danych dla każdego budynku i jednej kondygna
   assert.equal(analysis.rows[0].rate_reason, "multi_storey");
 });
 
-test("przelicznik mnoży powierzchnię zabudowy przez kondygnacje i 0,8", () => {
+test("przelicznik bierze 100% zabudowy przy jednej kondygnacji, a wyżej mnoży przez kondygnacje i 0,8", () => {
   const empty = run("converted");
   assert.deepEqual(rates(empty), {});
   assert.equal(empty.rows[0].rate_reason, "floors_unknown");
   const analysis = run("converted", { floors: new Map([["A", 2]]), defaultFloors: "1" });
-  assert.deepEqual(rates(analysis), { A: 5000, B: 8000 });
+  assert.deepEqual(rates(analysis), { A: 5000, B: 6400 });
   const [word] = wordExportRecords(analysis, true);
   assert.equal(word.building_estimated_area, 160);
   assert.equal(word.building_area, null);
@@ -93,6 +93,7 @@ test("moja nieruchomość jest liczona w tej samej jednostce i wskazuje wymagane
   assert.deepEqual(subjectUnit("usable", { usable: "" }).missing, ["usable"]);
   assert.deepEqual(subjectUnit("converted", { footprint: "100" }).missing, ["floors"]);
   assert.equal(subjectUnit("converted", { footprint: "100", floors: "2" }).area, 160);
+  assert.equal(subjectUnit("converted", { footprint: "100", floors: "1" }).area, 100);
   assert.equal(subjectUnit("footprint", { footprint: "100", floors: "1" }).area, 100);
   const tall = subjectUnit("footprint", { footprint: "100", floors: "2" });
   assert.equal(tall.area, null);

@@ -663,3 +663,13 @@ Po wybraniu jednostki porównawczej tabela transakcji w załączniku raportu Wor
 ## D128 — Średnia powierzchnia porównawcza w raporcie PDF
 
 Dla gruntów zabudowanych z wybraną jednostką raport zbiorczy podaje „Średnią powierzchnię porównawczą” zamiast „Średniej powierzchni gruntu”. Domy sprzedane jako lokale nie mają powierzchni gruntu, więc średnia działek pochodziła tylko z części transakcji.
+
+## D129 — Weryfikacja wartości domu na podstawie podobnych domów
+
+Cel: cena całej nieruchomości podzielona przez powierzchnię domu, a gdy powierzchnia użytkowa nie jest znana, przez powierzchnię porównawczą. Jednostka „pow. zabudowy, powyżej 1 kond. × kond. × 0,8” liczy dom z jedną kondygnacją jako 100% powierzchni zabudowy, a wyższy jako powierzchnię zabudowy × kondygnacje × 0,8. Wcześniej mnożyła przez 0,8 także domy z jedną kondygnacją.
+
+Sprawdzenie na transakcjach od 2025 r. w powiatach wrocławskim, olsztyńskim i giżyckim: numer budynku z RCN odnaleziono w EGiB dla 933 z 934 domów. Kondygnacje podawała tylko ewidencja giżycka, w pozostałych dwóch powiatach pochodzą z BDOT10k i brakuje ich dla ok. 1/3 domów, głównie nowych. W powiecie wrocławskim, na 151 domach ze znaną powierzchnią użytkową i kondygnacjami, stosunek powierzchni użytkowej do zabudowa × kondygnacje przy dwóch kondygnacjach wynosi 0,75. Domy z jedną kondygnacją według BDOT10k często mają użytkowe poddasze, dlatego porównujemy je między sobą.
+
+599 domów wyceniono na podstawie pozostałych i porównano z ceną z aktu. Połowa wycen myliła się o mniej niż 28% przy poprzednim wzorze, 24% przy nowym i 21% po ograniczeniu do 15 najbliższych domów z tej samej grupy kondygnacji (jedna albo więcej) i o powierzchni porównawczej ±30%. Taki dobór stosuje „Wartość wg podobnych domów”: mediana ceny za m² razy powierzchnia porównawcza, z przedziałem od pierwszego do trzeciego kwartyla. Potrzeba co najmniej 5 domów. Bez punktu nieruchomości liczą się wszystkie pasujące z wybranego obszaru. Wynik jest na ekranie oraz w raportach PDF i Word.
+
+Dane mojego domu (powierzchnia zabudowy, kondygnacje) aplikacja wpisuje sama z tych samych źródeł, gdy w Starcie wybrano działkę z jednym budynkiem mieszkalnym albo adres. Można je zmienić.

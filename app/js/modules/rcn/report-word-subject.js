@@ -1,3 +1,5 @@
+import { storeyFactor } from "./built-unit.js";
+
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const UNIT_AREA = {
   usable: "powierzchni użytkowej budynków",
@@ -22,7 +24,7 @@ export function compareSubject({ unit, value, unitArea, footprint, floors, rates
     min: Math.min(...rates), max: Math.max(...rates),
     toMedian: (own / median - 1) * 100, toAverage: (own / average - 1) * 100,
     percentile: Math.round((lower + (rates.length - lower - higher) / 2) / rates.length * 100),
-    formula: unit === "converted" ? area(footprint) + " m² × " + area(floors) + " × 0,8" : "",
+    formula: unit === "converted" && storeyFactor(floors) > 1 ? area(footprint) + " m² × " + area(floors) + " × 0,8" : "",
   };
 }
 
@@ -72,10 +74,14 @@ export function subjectRow(result, label) {
   }[label];
 }
 
-export function subjectFacts({ unit, unitArea, own, formula }) {
+const amount = value => decimal(value, 0) + "\u00a0zł";
+export const similarText = ({ value, low, high, count }) => amount(value) + " (przedział " + amount(low) + " – " + amount(high) + ", podobne domy: " + count + ")";
+
+export function subjectFacts({ unit, unitArea, own, formula, similar }) {
   return [
     ["Powierzchnia porównawcza", area(unitArea) + " m² " + UNIT_AREA[unit] + (formula ? " (" + formula + ")" : "")],
     ["Cena za m² " + UNIT_AREA[unit], rate(own)],
+    ...(similar ? [["Wartość według podobnych domów", similarText(similar)]] : []),
   ];
 }
 

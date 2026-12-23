@@ -11,7 +11,7 @@ const UNIT_AREA = {
 const UNIT_METHOD = {
   usable: "powierzchnię użytkową budynków podaną w Rejestrze",
   footprint: "powierzchnię zabudowy obliczoną z konturów budynków",
-  converted: "powierzchnię zabudowy pomnożoną przez liczbę kondygnacji i 0,8",
+  converted: "powierzchnię zabudowy, a przy więcej niż jednej kondygnacji przez powierzchnię zabudowy pomnożoną przez liczbę kondygnacji i 0,8",
 };
 
 function amount(value, unit) {
