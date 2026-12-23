@@ -639,3 +639,7 @@ Czerwony kwadrat pokazuje na mapie transakcji działkę lub adres wybrany w Star
 ## D122 — Najbliższe transakcje w raporcie zbiorczym
 
 Pod mapą jest tabela do 10 transakcji leżących najbliżej adresu lub działki ze Startu: adres, odległość w linii prostej, data, powierzchnia i cena za m². Korzysta z tych samych transakcji co statystyki, a powierzchnia to ta, przez którą podzielono cenę. Przy domach bez jednostki porównawczej tabela podaje powierzchnię gruntu i całą cenę. Przy równej odległości pierwsza jest nowsza transakcja. Dla samej ulicy lub obszaru tabeli nie ma.
+
+## D123 — Średnia z najbliższych transakcji
+
+Pod tabelą najbliższych transakcji jest ich średnia cena za m² i różnica od średniej z całej analizy. Linia nie pojawia się, gdy tabela obejmuje wszystkie transakcje z położeniem, bo powtarzałaby średnią z podsumowania, ani przy domach bez jednostki porównawczej.

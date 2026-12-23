@@ -160,12 +160,13 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     }
   }
 
-  function titledTable({ title, headings, rows }) {
+  function titledTable({ title, headings, rows, summary }) {
     y += 3;
-    ensureSpace(13 + rows.length * (lineHeight + 2.6));
+    ensureSpace(13 + rows.length * (lineHeight + 2.6) + (summary ? 2 * lineHeight : 0));
     body(title, 11, accent);
     y += 1;
     table(rows, headings, 74);
+    if (summary) body(summary);
   }
 
   function priceTrendChart({ title, text: summary, image }) {

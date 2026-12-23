@@ -220,7 +220,7 @@ test("najbliższe transakcje mają odległość od adresu lub działki", () => {
   const table = (records, { role = "address", built = false } = {}) => {
     const store = createCombinedReportStore();
     const result = transactionReport(at(role), { city: location.place.name, teryt: "020101" },
-      { count: records.length, price_m2_count: records.length }, { property: "lokale", rateLabel: "Ceny", records, built });
+      { count: records.length, price_m2_count: records.length, avg_price_m2: 7500 }, { property: "lokale", rateLabel: "Ceny", records, built });
     store.useLocation(location);
     assert.equal(store.save(location, "rcn", result), true);
     return store.read(location).sections[0].nearest ?? null;
@@ -236,7 +236,12 @@ test("najbliższe transakcje mają odległość od adresu lub działki", () => {
     ["Alfa, ul. Długa 3", "334 m", "2026-01-01", "50 m²", "8000 zł/m²"],
     ["Alfa, ul. Długa 20", "2,2 km", "2026-01-01", "50 m²", "8000 zł/m²"],
   ]);
-  assert.equal(table(Array.from({ length: 15 }, (_, i) => flat(i + 1))).rows.length, 10);
+  assert.equal(flats.summary, undefined);
+  const many = table(Array.from({ length: 15 }, (_, i) => flat(i + 1, { comparable_rate: i < 10 ? 8000 + i * 100 : 1000 })));
+  assert.equal(many.rows.length, 10);
+  assert.equal(plain(many.summary), "Średnia z tych transakcji: 8450 zł/m² (+13% od średniej z całej analizy)");
+  const whole = Array.from({ length: 15 }, (_, i) => flat(i + 1, { comparable_rate: null }));
+  assert.equal(table(whole, { built: true }).summary, undefined);
   const houses = table([flat(3, { comparable_rate: null, rate_class: "unconfirmed", act_parcels_area_total_m2: 900 })], { role: "parcel", built: true });
   assert.deepEqual([houses.headings.slice(3), houses.rows[0].slice(3).map(plain)], [["Pow. gruntu", "Cena"], ["900 m²", "400 000 zł"]]);
   assert.equal(table([flat(3)], { role: "street" }), null);
