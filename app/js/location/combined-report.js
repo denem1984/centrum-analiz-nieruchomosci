@@ -243,7 +243,8 @@ export function transactionReport(location, params, stats, {
       ["Przedział stawek", range(stats.min_price_m2, stats.max_price_m2, " zł/m²")],
       ["Średnia cena transakcji", reportNumber(stats.avg_transaction_value, " zł")],
       ["Przedział cen transakcji", range(stats.min_transaction_value, stats.max_transaction_value, " zł")],
-      [built ? "Średnia powierzchnia gruntu" : "Średnia powierzchnia", reportNumber(stats.avg_area, " m²")]);
+      built ? ["Średnia powierzchnia porównawcza", reportNumber(stats.avg_unit_area, " m²")]
+        : ["Średnia powierzchnia", reportNumber(stats.avg_area, " m²")]);
   }
   if (fallback) notices.push("API rozszerzyło zakres miejscowości na całą gminę.");
   if (limited) notices.push("Wynik ograniczony limitem liczby rekordów.");
