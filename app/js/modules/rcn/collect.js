@@ -156,7 +156,10 @@ export function withoutOutliers(records) {
 
 // Filtry „Znajdź podobne” działają w aplikacji. Usługa zawsze ucinałaby powierzchnię do ±20%, a cenę/m² liczyłaby z innej podstawy.
 const LOCAL_FILTERS = ["subject_area", "subject_value", "subject_area_filter_mode", "subject_area_min", "subject_area_max",
-  "area_tolerance", "price_m2_min", "price_m2_max", "w_area", "w_location", "w_market"];
+  "area_tolerance", "price_m2_min", "price_m2_max", "w_area", "w_location"];
+
+// Usługa porównuje rynek dosłownie z kodem Rejestru, więc skrócona nazwa z listy nie znajduje niczego.
+const MARKET_CODES = { pierwotny: "rynekPierwotny", wtorny: "rynekWtorny" };
 
 // Zapytanie do usługi: skrajne ceny też odrzuca aplikacja.
 export function serviceQueries(query) {
@@ -164,6 +167,8 @@ export function serviceQueries(query) {
   params.set("exclude_outliers", "false");
   params.set("similar_mode", "false");
   for (const key of LOCAL_FILTERS) params.delete(key);
+  const market = MARKET_CODES[params.get("market")];
+  if (market) params.set("market", market);
   const districts = params.get("area_admin_level") === "gmina" && CITY_UNITS.get(params.get("gmina_teryt6"));
   if (!districts) return [params];
   if (params.get("layer") !== "lokale") {

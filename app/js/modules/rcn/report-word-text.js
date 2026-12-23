@@ -79,15 +79,19 @@ function rules({ kind, unit, trend, count, trimmed = 0, similarity = true, weigh
     [/oceniono osobno dla największych miejscowości, w promieniu/, "oceniono w promieniu"],
     [/od środka (?:obszaru|skupienia) transakcji/, () => "od " + location.centre],
   );
-  if (weights) list.push([/powierzchnia - \d+%, Lokalizacja - \d+%, Rynek - \d+%/, () => {
-    const [area, place, market] = weights.map(value => Math.round(value) + "%");
-    return "powierzchnia porównawcza - " + area + ", Lokalizacja - " + place + ", Rynek - " + market;
+  list.push(
+    [/(powierzchnia - \d+%, Lokalizacja - \d+%), Rynek - \d+%/, "$1"],
+    [/(Podob\. oznacza ocenę.*na podstawie powierzchni), lokalizacji i rodzaju rynku/s, "$1 i lokalizacji"],
+  );
+  if (weights) list.push([/powierzchnia - \d+%, Lokalizacja - \d+%/, () => {
+    const [area, place] = weights.map(value => Math.round(value) + "%");
+    return "powierzchnia porównawcza - " + area + ", Lokalizacja - " + place;
   }]);
   if (nearby) list.push(
     [/(Wagi podobieństwa zastosowane.*)Lokalizacja - /s, "$1odległość od nieruchomości analizowanej - "],
-    [/(Podob\. oznacza ocenę.*na podstawie powierzchni), lokalizacji i /s, "$1, odległości (do 1,5 km) i "],
+    [/(Podob\. oznacza ocenę.*na podstawie powierzchni) i lokalizacji/s, "$1 i odległości (do 1,5 km)"],
   );
-  if (weights) list.push([/(Podob\. oznacza ocenę.*na podstawie powierzchni), /s, "$1 porównawczej, "]);
+  if (weights) list.push([/(Podob\. oznacza ocenę.*na podstawie powierzchni) i /s, "$1 porównawczej i "]);
   if (!similarity) list.push([/^Podobieństwo transakcji$/, ""], [/^Wagi podobieństwa zastosowane.*$/s, ""]);
   if (kind === "flats") list.push([/^Analizę oparto na transakcjach .*$/s, all => all
     + " Gdy Rejestr podaje tylko cenę całego aktu z kilkoma mieszkaniami, podzielono ją przez ich łączną powierzchnię."]);

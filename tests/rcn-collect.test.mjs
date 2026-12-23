@@ -107,12 +107,16 @@ test("skrajne ceny odpadają według jednej reguły dla całego zbioru", () => {
 test("„Znajdź podobne” pobiera to samo co „Szukaj”, bez filtrów stosowanych w aplikacji", () => {
   const common = "layer=dzialki&city=Olsztyn&market=wtorny&area_min=100";
   const local = "&subject_area=500&subject_value=1&subject_area_filter_mode=range&subject_area_min=100&subject_area_max=2000"
-    + "&area_tolerance=30&price_m2_min=1&price_m2_max=9&w_area=50&w_location=35&w_market=15";
+    + "&area_tolerance=30&price_m2_min=1&price_m2_max=9&w_area=60&w_location=40";
   const [similar] = serviceQueries(common + "&similar_mode=true&exclude_outliers=true" + local);
   const [plain] = serviceQueries(common + "&similar_mode=false&exclude_outliers=true");
   assert.deepEqual(Object.fromEntries(similar), Object.fromEntries(plain));
   assert.equal(similar.get("exclude_outliers"), "false");
   assert.equal(similar.get("area_min"), "100");
+  // Rejestr zapisuje rynek jako „rynekWtorny”; samo „wtorny” zwracało zero transakcji.
+  assert.equal(similar.get("market"), "rynekWtorny");
+  assert.equal(serviceQueries("market=pierwotny")[0].get("market"), "rynekPierwotny");
+  assert.equal(serviceQueries("layer=lokale")[0].has("market"), false);
 });
 
 test("Warszawa, Kraków i Łódź są pytane kodami dzielnic, a inne gminy własnym kodem", () => {
