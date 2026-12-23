@@ -461,9 +461,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     $("date_end_idx").min = 0;
     $("date_end_idx").max = max;
     $("date_end_idx").step = 1;
-    $("date_start_idx").value = Math.max(0, max - 365 * 6); // domyślnie ok. ostatnie 6 lat
-    $("date_end_idx").value = max;
-    updateDateRange();
+    applyDatePreset(12);
   }
 
   function dateISO(d) {

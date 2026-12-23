@@ -17,6 +17,8 @@ const precision = {
   parcel: "Obrys działki · ULDK",
 };
 
+const START_HINT = "Wybierz obszar, wyszukaj adres lub podaj działkę.";
+
 function streetSearchText(value) {
   return normalizedName(value).replace(/^(?:ulica|ul|aleja|aleje|al|plac|pl|rondo|osiedle|os|skwer|bulwar)[.\s]+/, "")
     .replace(/\s+/g, " ").trim();
@@ -89,7 +91,7 @@ export function mountSharedStart(container, ctx) {
   const mode = field("select", form, "Co chcesz wyszukać?", "mode").node;
   optionList(mode, [
     { value: "area", label: "Obszar" }, { value: "address", label: "Miejscowość lub adres" }, { value: "parcel", label: "Działka" },
-  ], "Wybierz sposób wyszukiwania", "area");
+  ], "Wybierz sposób wyszukiwania");
   const direct = field("input", form, "Pełny identyfikator działki", "parcel-id");
   direct.node.maxLength = 64;
   direct.node.placeholder = "np. 000000_1.0001.12/3";
@@ -221,11 +223,12 @@ export function mountSharedStart(container, ctx) {
   }
   function syncMode() {
     const isParcel = mode.value === "parcel";
+    adminFields.hidden = submit.hidden = !mode.value;
     direct.label.hidden = !isParcel;
     district.label.hidden = !isParcel;
     number.label.hidden = !isParcel;
     extra.label.hidden = !isParcel;
-    address.hidden = isParcel && !extra.node.checked;
+    address.hidden = !mode.value || isParcel && !extra.node.checked;
     streetFilter.label.hidden = mode.value === "area";
     street.label.hidden = mode.value === "area";
     streetHint.hidden = mode.value !== "address";
@@ -421,7 +424,7 @@ export function mountSharedStart(container, ctx) {
         await readDistricts(terc, request, current);
         if (!current()) return;
       }
-      report("Uzupełnij pola potrzebne do wybranego sposobu wyszukiwania.");
+      report(mode.value ? "Uzupełnij pola potrzebne do wybranego sposobu wyszukiwania." : START_HINT);
     });
   }
   voiv.addEventListener("change", () => changeAdmin(voiv.value, "", ""));
@@ -447,7 +450,7 @@ export function mountSharedStart(container, ctx) {
     if (value.kind === "nieokreslona") {
       cancel();
       placeQuery.value = "";
-      mode.value = "area";
+      mode.value = "";
       extra.node.checked = false;
       syncMode();
       changeAdmin("", "", "");
@@ -456,7 +459,6 @@ export function mountSharedStart(container, ctx) {
     selection.textContent = locationLine(value.kind === "nieokreslona" ? null : value);
   });
 
-  mode.value = "area";
   syncMode();
   clearPlace();
   clearDistrict();
@@ -487,7 +489,7 @@ export function mountSharedStart(container, ctx) {
     if (signal.aborted) return;
     optionList(voiv, adminChoices(2), "Wybierz województwo");
     if (!saved || updateId) {
-      report("Wybierz obszar, wyszukaj adres lub podaj działkę.");
+      report(START_HINT);
       submit.disabled = false;
       return;
     }
