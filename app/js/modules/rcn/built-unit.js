@@ -1,3 +1,4 @@
+import { isHomeBuilding } from "./premises-homes.js";
 import { asFiniteNumber, classify, yearGroups } from "./records.js";
 
 // Wspólna jednostka porównawcza dla gruntu zabudowanego.
@@ -17,6 +18,8 @@ const positive = (value) => {
 
 // Liczba kondygnacji wpisana ręcznie zostaje przy transakcji także po ponownym wyszukaniu.
 export function transactionKey(row) {
+  // Jeden akt może obejmować kilka domów sprzedanych jako lokale.
+  if (row.premises_home) return row.transaction_id + "|" + row.local_id;
   return String(row.transaction_id || row.local_id || row.id || "");
 }
 
@@ -50,6 +53,8 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map
   for (const source of rows) {
     const row = { ...source, built_unit: unit };
     const house = found.get(transactionKey(row));
+    // Dom sprzedany jako lokal ma w Rejestrze tylko powierzchnię użytkową.
+    if (row.premises_home && !(unit === "usable" && isHomeBuilding(house))) continue;
     const mixed = hasOtherBuildings(row);
     if (house?.lat && (row.lat == null || row.lon == null)) Object.assign(row, { lat: house.lat, lon: house.lon });
     if (house?.footprint && (!footprintArea(row) || mixed && ["footprint", "converted"].includes(unit))) {
@@ -76,7 +81,7 @@ export function applyBuiltUnit(rows, unit, { floors = new Map(), found = new Map
     else if (!price) classify(row, "excluded", "invalid_price");
     else {
       const area = unit === "converted" ? base * row.building_floors * WALL_FACTOR : base;
-      classify(row, "confirmed", "", price / area, { price, area, act: true });
+      classify(row, "confirmed", "", price / area, { price, area, act: !row.premises_home });
     }
   }
   return result;

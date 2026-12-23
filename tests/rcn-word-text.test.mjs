@@ -63,6 +63,8 @@ test("grunt zabudowany nazywa wybraną jednostkę, a bez niej nie wspomina o cen
   assert.equal(footprint("Wartość jest wyższa o 23,8%. Raport nie wyznacza zweryfikowanej wartości nieruchomości zabudowanej."), "Wartość jest wyższa o 23,8%.");
   assert.equal(footprint("Pominięto udziały. Uwzględniono wyłącznie transakcje, w których wszystkie budynki są rodzaju: mieszkalny lub gospodarczy lub transportu i łączności lub pozostałe niemieszkalne."),
     "Pominięto udziały. Uwzględniono budynki mieszkalne, także z garażem lub budynkami gospodarczymi, bez obiektów komercyjnych.");
+  const scopeText = "Analizę oparto na transakcjach z obszaru.";
+  assert.equal(reportTextEditor({ kind: "built", unit: "usable", trend: "", count: 9, premisesHomes: 4 })(scopeText), scopeText + " Dołączono domy sprzedane jako lokale: 4.");
   const none = reportTextEditor({ kind: "built", unit: "none", trend: "", count: 598 });
   for (const text of [indicator, "Średnia cena łączna / m² budynków (pomocniczo)", "Wskaźnik pomocniczy – liczba transakcji",
     "Rozkład cen jednostkowych pozwala ocenić, czy zbiór jest skupiony."]) assert.equal(none(text), "");

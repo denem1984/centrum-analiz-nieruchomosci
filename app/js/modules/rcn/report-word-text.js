@@ -56,7 +56,7 @@ function describeSurroundings(all, place, found, near, far) {
     + (close.length && further.length ? " Dodatkowo w promieniu 1200 m: " + list(further) + "." : "");
 }
 
-function rules({ kind, unit, trend, count, trimmed = 0, similarity = true, weights, location, nearby }) {
+function rules({ kind, unit, trend, count, trimmed = 0, premisesHomes = 0, similarity = true, weights, location, nearby }) {
   const trimmedText = trimmed ? " Pominięto transakcje z cenami skrajnymi: " + trimmed + "." : "";
   const list = [
     [/Rynekpierwotny/g, "Rynek pierwotny"],
@@ -106,7 +106,8 @@ function rules({ kind, unit, trend, count, trimmed = 0, similarity = true, weigh
   list.push(
     [/Uwzględniono wyłącznie transakcje, w których wszystkie budynki są rodzaju: mieszkalny lub gospodarczy lub [^.]*\./i,
       "Uwzględniono budynki mieszkalne, także z garażem lub budynkami gospodarczymi, bez obiektów komercyjnych."],
-    [/^Analizę oparto na transakcjach .*$/s, all => all + trimmedText],
+    [/^Analizę oparto na transakcjach .*$/s, all => all + trimmedText
+      + (premisesHomes ? " Dołączono domy sprzedane jako lokale: " + premisesHomes + "." : "")],
     [/ ?Raport nie wyznacza zweryfikowanej wartości.*$/s, ""],
     [/^Dlaczego raport nie wyznacza zweryfikowanej wartości$/, ""],
     [/^W przypadku nieruchomości zabudowanych cena transakcji obejmuje.*$/s, ""],
