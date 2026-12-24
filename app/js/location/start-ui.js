@@ -102,10 +102,10 @@ export function mountSharedStart(container, ctx) {
   const district = field("select", adminFields, "Obręb", "district");
   const number = field("input", adminFields, "Numer działki (opcjonalny)", "parcel-number");
   number.node.maxLength = 32;
-  const extra = field("input", form, "Uzupełnij miejscowość i ulicę", "extra");
+  const extra = field("input", form, "Uzupełnij miejscowość i adres", "extra");
   extra.node.type = "checkbox";
   extra.label.className = "shared-check";
-  const address = group(form, "Miejscowość i ulica");
+  const address = group(form, "Miejscowość i adres");
   const placeQuery = field("input", address, "Nazwa miejscowości", "place-query").node;
   placeQuery.maxLength = 100;
   const findPlace = element("button", address, "Znajdź miejscowość", "find-place");
@@ -232,7 +232,7 @@ export function mountSharedStart(container, ctx) {
     streetFilter.label.hidden = mode.value === "area";
     street.label.hidden = mode.value === "area";
     streetHint.hidden = mode.value !== "address";
-    house.label.hidden = mode.value !== "address";
+    house.label.hidden = mode.value === "area";
   }
   async function readDistricts(terc, request, current, selected = "") {
     if (!terc) return;
@@ -297,7 +297,7 @@ export function mountSharedStart(container, ctx) {
     }
     const unit = admin(terc);
     const place = row ? { simc7: row[0], name: row[1], terc7: row[2] } : null;
-    const addressNumber = mode.value === "address" ? house.node.value.trim() : "";
+    const addressNumber = house.node.value.trim();
     const streetValue = place && code
       ? { ulic5: code[0], name: code[1], simc7: place.simc7, ...(addressNumber && { number: addressNumber }) } : null;
     const location = {

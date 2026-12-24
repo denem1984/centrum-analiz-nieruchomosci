@@ -881,3 +881,11 @@ Właściciel zatwierdził paczkę 24.12.2026 po przeglądzie raportów dla Olszt
 - Tysiące mają odstęp, a kwoty od 1000 zł są bez groszy. Mediana podobnych domów zachowuje grosze, bo wchodzi do pokazanego działania.
 - Część ofertowa pokazuje wyliczenie stawki analizowanej nieruchomości, bo jej powierzchnia może być inna niż w RCN.
 - Plany ogólne w opisie działki rozdziela pusty wiersz, a miasto na prawach powiatu nie ma powtórzonej nazwy.
+
+## D158 — Numer domu przy wyszukiwaniu działki
+
+Właściciel zatwierdził zmianę 24.12.2026.
+
+- Start pokazuje pole „Numer adresowy (opcjonalny)” także w trybie „Działka”, po wybraniu ulicy. Numer trafia do adresu w raporcie zbiorczym. O położeniu nadal decyduje działka, a zakres RCN i ofert się nie zmienia.
+- Numeru nie sprawdza żadne źródło. Jest wpisany ręcznie i jego brak nie blokuje wyboru działki.
+- Powierzchnia działki z obrysu ma odstęp w tysiącach. Powierzchnia z ewidencji pozostaje w hektarach.

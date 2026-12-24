@@ -210,6 +210,9 @@ function geometryArea(geometry) {
   return result > 0 ? result : null;
 }
 
+const squareMetres = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0, useGrouping: "always" });
+export const areaInMetres = area => "ok. " + squareMetres.format(area) + " m²";
+
 export function parseKiegFeatureInfo(xml, expectedParcelId, geometry) {
   if (typeof xml !== "string") throw new Error("Nieprawidłowa odpowiedź EGiB/KIEG.");
   const returnedId = xmlField(xml, "Identyfikator działki");
@@ -226,7 +229,7 @@ export function parseKiegFeatureInfo(xml, expectedParcelId, geometry) {
     : geometryArea(geometry);
   return {
     area: exactArea || (calculated
-      ? `ok. ${Math.round(calculated)} m² (${(calculated / 10000).toFixed(4).replace(".", ",")} ha), obliczona z geometrii`
+      ? `${areaInMetres(calculated)} (${(calculated / 10000).toFixed(4).replace(".", ",")} ha), obliczona z geometrii`
       : "brak danych"),
     group,
     groupDescription: REGISTRATION_GROUP_DESCRIPTIONS[group] ?? "",
