@@ -4,7 +4,7 @@ import { communesAt, registryUrl } from "./mpzp-municipal.js";
 import { planningCommune } from "./mpzp-local-sources.js";
 import { buildDraftZoneInfoUrl, IGEOMAP_POG_BASE, parseDraftZoneInfo, planningRequest } from "./planning-services.js";
 import { pogDetails, pogStatusLayer } from "./planning-pog.js";
-import { parcelPogAreas } from "./pog-parcel.js";
+import { EDGE, parcelPogAreas, percent } from "./pog-parcel.js";
 import { cancelledText, isCancelled, polishToday } from "./pog-acts.js";
 import { loadPlanningProjection } from "./planning-projection.js";
 
@@ -172,8 +172,6 @@ const LIMITS = [["maksWysokoscZabudowy", "maks. wysokość zabudowy"], ["maksNad
   ["maksUdzialPowierzchniZabudowy", "maks. udział powierzchni zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "min. powierzchnia biologicznie czynna"]];
 const joined = (...parts) => parts.filter(Boolean).join(" · ");
 const ONE_POINT = "odczyt w jednym punkcie działki";
-const EDGE = 0.01;
-const percent = share => share > 0.995 ? "cała działka" : "ok. " + Math.max(1, Math.round(share * 100)) + "% działki";
 const edgeLine = (label, items) => items.length ? [label + ": " + items.map(item => item.oznaczenie).join(", ") + " (poniżej 1% działki, może wynikać z niedokładności granic)"] : [];
 function infillLines({ zones, infill, wholeInfill }) {
   if (!infill || !infill.length && !zones.length) return [];

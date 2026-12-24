@@ -7,6 +7,7 @@ import { planningCommune } from "./mpzp-local-sources.js";
 export const MPZP_WMS = "https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego";
 export const POG_RU_WMS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-pog/ows";
 const MPZP_RU_WMS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-mpzp/ows";
+export const MPZP_RU_WFS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/app-mpzp/wfs";
 export const POG_GUGIK_WMS = "https://mapy.geoportal.gov.pl/wss/ext/ProjektowanePlanyOgolneGmin";
 export const POG_RU_WFS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/app-pog/wfs";
 export const EMAPA_POG_BASE = "https://wms.e-mapa.net/cgi-bin/pog/";
@@ -71,7 +72,7 @@ export function buildRuPlanInfoUrl(kind, latlng, layerId = "pogAdopted") {
 }
 
 // Etap planu miejscowego z Rejestru. Pusty oznacza plan obowiązujący.
-const mpzpStage = status => /w\s+opracowaniu/i.test(status ?? "") ? "PROJEKT – nie obowiązuje"
+export const mpzpStage = status => /w\s+opracowaniu/i.test(status ?? "") ? "PROJEKT – nie obowiązuje"
   : /w\s+trakcie\s+przyjmowania/i.test(status ?? "") ? "UCHWALONY LUB W TRAKCIE PRZYJMOWANIA – sprawdź datę wejścia w życie" : "";
 
 export async function loadRuPlanInfo(kind, latlng, options) {
@@ -297,6 +298,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
   if (details?.error) failed = true;
   // Sam projekt nie zastępuje odpowiedzi źródła, które mogło znać plan obowiązujący.
   const result = { plans, mpzp: details?.mpzp ?? null, incomplete: failed || (sourceFailed && !plans.some(plan => !plan?.etap)), municipalEmpty };
+  if (failed) result.detailsFailed = true;
   if (drawingOnly) result.drawingOnly = true;
   if (drawingSource) result.drawingSource = drawingSource;
   const parcelZones = Array.isArray(details?.mpzp?.strefy) ? details.mpzp.strefy : [];

@@ -1,0 +1,128 @@
+// Wszystkie plany miejscowe na działce i ich udział w jej powierzchni. Granice pochodzą na żywo z usługi gminy albo z Rejestru Urbanistycznego.
+import { registryUrl } from "./mpzp-municipal.js";
+import { planningCommune } from "./mpzp-local-sources.js";
+import { GENERIC_TITLE, plainText } from "./mpzp-point-info.js";
+import { MPZP_RU_WFS, mpzpStage, planningRequest } from "./planning-services.js";
+import { polishToday, readRuPages } from "./pog-acts.js";
+import { pogStatusLayer } from "./planning-pog.js";
+import { EDGE, parcelFrame, percent, posRings, ringsContain, RU_CRS } from "./pog-parcel.js";
+
+// Trzy platformy z tą samą warstwą granic planów i zgodą na odczyt w przeglądarce. Kolejność to pierwszeństwo.
+const PLATFORMS = [/^https:\/\/vmpzp\.igeomap\.pl\/cgi-bin\/plany\/\d{6}$/, /^https:\/\/mpzp\.igeomap\.pl\/cgi-bin\/\d{6}$/,
+  /^https:\/\/administracja\.gison\.pl\/zasiegi_mpzp_wfs_nazwa\/[\w-]+$/];
+
+export function planAreaEndpoint(registry, code) {
+  if (!Array.isArray(registry?.data)) throw new Error("Nieprawidłowa odpowiedź spisu usług.");
+  const addresses = registry.data.filter(row => row.teryt?.split("_")[0] === code && /MPZP/i.test(row.zbior ?? "")).flatMap(row => row.uslugi?.pobierania ?? [])
+    .map(address => String(address).trim().replace(/^WFS\s*=\s*/i, "").replace(/^http:/i, "https:").replace(/\/?(?:\?.*)?$/, ""));
+  return PLATFORMS.map(pattern => addresses.find(address => pattern.test(address))).find(Boolean) ?? null;
+}
+
+// Bez podanej usługi gminy adres prowadzi do Rejestru.
+export function buildPlanAreaUrl([west, south, east, north], endpoint) {
+  if (![west, south, east, north].every(Number.isFinite)) throw new TypeError("Nieprawidłowy zasięg działki.");
+  if (endpoint && !PLATFORMS.some(pattern => pattern.test(endpoint))) throw new TypeError("Nieznana usługa planów gminy.");
+  const crs = endpoint ? "urn:ogc:def:crs:EPSG::2180" : RU_CRS;
+  return (endpoint ?? MPZP_RU_WFS) + "?" + new URLSearchParams({ SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature",
+    TYPENAMES: endpoint ? "ms:app.AktPlanowaniaPrzestrzennego.MPZP" : "app-mpzp:AktPlanowaniaPrzestrzennego", SRSNAME: crs,
+    BBOX: [south, west, north, east].map(value => value.toFixed(2)).join(",") + "," + crs });
+}
+
+const DATE = /^\d{4}-\d\d-\d\d/;
+export function parsePlanAreas(xml, today = polishToday()) {
+  return [...xml.matchAll(/<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g)].map(([, item]) => {
+    // Niektóre gminy kodują znaki w tytule dwukrotnie.
+    const get = name => plainText(plainText(item.match(new RegExp("<[\\w-]+:" + name + "(?:\\s[^>]*)?>([^<]*)<", "i"))?.[1] ?? "")).replace(/\s+/g, " ") || undefined;
+    const date = name => get(name)?.match(DATE)?.[0];
+    const status = get("status") ?? item.match(/<[\w-]+:status\s[^>]*xlink:title="([^"]*)"/i)?.[1];
+    const link = item.match(/<[\w-]+:status\s[^>]*xlink:href="([^"]*)"/i)?.[1];
+    const layer = pogStatusLayer(link) ?? pogStatusLayer(status);
+    const etap = mpzpStage(layer === "pogDraftRu" ? "w opracowaniu" : layer === "pogPending" ? "w trakcie przyjmowania" : status);
+    const from = date("obowiazujeOd"), end = date("obowiazujeDo");
+    return { tytul: get("tytul"), uchwala: get("numeruchwaly"), data: date("data"), status, ...(etap ? { etap } : {}),
+      // Rejestr podaje w tym polu datę wersji danych, a nie wejścia planu w życie.
+      ...(etap || /<app-mpzp:/.test(item) ? { wersjaOd: from } : { obowiazujeOd: from }),
+      commune: item.match(/gml:id="[^"]*_(\d{6})-MPZP_/)?.[1], rings: posRings(item),
+      ended: Boolean(date("koniecWersjiObiektu") || end && end < today || /\/obsolete$/.test(link ?? "") || /nieobowi|uchylon|archiw|nieaktual/i.test(status ?? "")) };
+  });
+}
+
+// Zwraca null, gdy działki nie da się sprawdzić w całości. „complete” znaczy, że odpowiedziała usługa gminy.
+export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchImpl, retryDelay = 3000, loadProjection }) {
+  const code = planningCommune(parcelId.slice(0, 6)), options = { signal, fetchImpl, retryDelay };
+  const { box, share, project } = await parcelFrame(geometry, loadProjection);
+  signal?.throwIfAborted();
+  const place = point && project([point.lng, point.lat]);
+  const read = async endpoint => {
+    const groups = new Map();
+    for (const xml of await readRuPages(buildPlanAreaUrl(box, endpoint), options)) for (const { rings, ended, commune, ...plan } of parsePlanAreas(xml)) {
+      // Na granicy gmin Rejestr zwraca też plany sąsiedniej gminy.
+      if (ended || !endpoint && commune && commune !== code) continue;
+      const key = JSON.stringify([plan.tytul, plan.uchwala, plan.data, plan.obowiazujeOd, plan.etap]);
+      if (!groups.has(key)) groups.set(key, { plan, parts: [] });
+      groups.get(key).parts.push(rings);
+    }
+    return [...groups.values()].map(({ plan, parts }) => ({ ...plan, parts, udzial: share(...parts), atPoint: Boolean(place && parts.some(rings => ringsContain(rings, place))) }))
+      .filter(plan => plan.udzial > 0.0005);
+  };
+  let local = null, failed = false;
+  try {
+    const endpoint = planAreaEndpoint(await planningRequest(registryUrl(code, "MPZP", "pobierania"), options), code);
+    if (endpoint) local = await read(endpoint);
+  } catch (error) { signal?.throwIfAborted(); if (error.status !== 404) failed = true; }
+  let plans = local ?? [];
+  // Rejestr uzupełnia projekty oraz gminy bez własnej usługi z granicami. Nie zna wszystkich planów, więc sam nie rozstrzyga o ich braku.
+  if (!plans.some(plan => !plan.etap && plan.udzial >= EDGE)) {
+    try { plans = [...plans, ...(await read()).filter(plan => !plans.some(other => samePlan(other, plan)))]; } catch { signal?.throwIfAborted(); failed = true; }
+  }
+  plans.sort((a, b) => Boolean(a.etap) - Boolean(b.etap) || (Math.abs(b.udzial - a.udzial) > 0.005 ? b.udzial - a.udzial : (b.obowiazujeOd ?? "").localeCompare(a.obowiazujeOd ?? "")));
+  const main = plans.filter(plan => !plan.etap);
+  const rest = local && main.some(plan => plan.udzial >= EDGE) ? 1 - share(...main.flatMap(plan => plan.parts)) : 0;
+  return { plans: plans.map(({ parts, ...plan }) => plan), rest, complete: Boolean(local), failed };
+}
+
+const flat = value => String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pl");
+// „XXVIII/173/01”, „173/XXVIII/2001” i „XXVIII.173.2001” to ta sama uchwała.
+export function resolutionKey(text) {
+  for (const [number] of String(text ?? "").toUpperCase().matchAll(/(?<![\p{L}\d])(?:[IVXLCDM]+|\d+)(?:\s?[/.]\s?(?:[IVXLCDM]+|\d+)){1,3}(?![\p{L}\d])/gu)) {
+    const parts = number.split(/\s?[/.]\s?/), roman = parts.find(part => /\D/.test(part));
+    let digits = parts.filter(part => /^\d+$/.test(part) && !/^(?:19|20)\d\d$/.test(part));
+    if (digits.length > 1 && /^\d\d$/.test(parts.at(-1))) digits = digits.slice(0, -1);
+    if (roman && digits.length) return roman + "/" + digits.map(Number).join("/");
+  }
+  return "";
+}
+const resolution = plan => resolutionKey(plan.uchwala) || resolutionKey(plan.tytul);
+const differs = (a, b) => Boolean(a && b && a !== b);
+const contradicts = (a, b) => Boolean(a.etap) !== Boolean(b.etap) || differs(resolution(a), resolution(b)) || differs(a.data?.match(DATE)?.[0], b.data?.match(DATE)?.[0]);
+export function samePlan(a, b) {
+  if (Boolean(a.etap) !== Boolean(b.etap)) return false;
+  if (resolution(a) && resolution(a) === resolution(b)) return true;
+  return Boolean(a.tytul) && flat(a.tytul) !== flat(GENERIC_TITLE) && flat(a.tytul) === flat(b.tytul) && !contradicts(a, b);
+}
+
+// Odczyt w punkcie podaje przeznaczenie terenu, a granice podają udział. Ten sam plan z obu źródeł daje jeden wpis.
+export function mergeParcelPlans(pointPlans, areas) {
+  const plans = areas.plans.map(plan => ({ ...plan, zones: [] })), alone = [];
+  const join = (plan, other) => { plan.matched = true; plan.uchwala ||= other.uchwala; plan.data ||= other.data; if (other.zone && !plan.zones.includes(other.zone)) plan.zones.push(other.zone); };
+  for (const other of pointPlans) {
+    const plan = plans.find(item => item.atPoint && samePlan(item, other)) ?? plans.find(item => samePlan(item, other));
+    if (plan) join(plan, other); else alone.push(other);
+  }
+  // Gdy po obu stronach zostaje w punkcie jeden plan i nic się nie różni, to ten sam plan pod inną nazwą.
+  const free = plans.filter(plan => plan.atPoint && !plan.matched);
+  const single = alone.length === 1 && free.length === 1 && !contradicts(free[0], alone[0]);
+  if (single) join(free[0], alone[0]);
+  return { plans: plans.map(({ matched, atPoint, zones, ...plan }) => ({ ...plan, zone: zones.join("; ") })), alone: single ? [] : alone };
+}
+
+export function parcelPlanLines({ plans, alone, rest }) {
+  const line = plan => [plan.etap ? plan.etap + ": " + (plan.tytul || "plan miejscowy") : plan.tytul || "Plan miejscowy",
+    plan.uchwala && !(plan.tytul ?? "").includes(plan.uchwala) && "uchwała " + plan.uchwala.replace(/^uchwała\s+(?:nr\s+)?/i, ""),
+    !plan.etap && plan.status, plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
+    plan.udzial === undefined ? "odczyt w jednym punkcie działki" : percent(plan.udzial), plan.zone && "W punkcie: " + plan.zone].filter(Boolean).join(" · ");
+  const lines = [...plans.filter(plan => plan.udzial >= EDGE), ...alone].map(line);
+  if (rest >= EDGE) lines.push("Pozostała część (" + percent(rest) + "): źródło gminy nie wskazuje planu miejscowego");
+  for (const plan of plans) if (plan.udzial < EDGE) lines.push("Styk z planem: " + [plan.tytul || "plan miejscowy", plan.uchwala].filter(Boolean).join(" · ") + " (poniżej 1% działki, może wynikać z niedokładności granic)");
+  return lines;
+}

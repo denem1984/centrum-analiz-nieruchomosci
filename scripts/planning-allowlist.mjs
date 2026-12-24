@@ -1,6 +1,7 @@
 import { PLANNING_LAYERS, EMAPA_POG_BASE, nationalInfoUrl, buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl,
   buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, POG_RU_STATUSES, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
 import { buildCityPogUrl, buildIgeomapPogUrl, CITY_POG } from "../app/js/modules/dzialki/pog-info.js";
+import { buildPlanAreaUrl } from "../app/js/modules/dzialki/mpzp-parcel.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
 import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registryUrl, registeredMapUrl, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 
@@ -15,7 +16,12 @@ export function isAllowedPlanningRequest(raw, method) {
   if (Object.values(PLANNING_LEGEND_URLS).includes(url.href)) return true;
   const params = url.searchParams;
   try {
-    if (url.pathname === "/eziudp/api.php") return url.href === registryUrl(params.get("teryt"));
+    if (url.pathname === "/eziudp/api.php") return [registryUrl(params.get("teryt")), registryUrl(params.get("teryt"), "MPZP", "pobierania")].includes(url.href);
+    if (/AktPlanowaniaPrzestrzennego(?:\.MPZP)?$/.test(params.get("TYPENAMES") ?? "") && params.get("REQUEST") === "GetFeature") {
+      const [south, west, north, east] = (params.get("BBOX") ?? "").split(",").map(Number);
+      const register = url.origin === "https://rejestr-urbanistyczny.gov.pl";
+      return west < east && south < north && url.href === buildPlanAreaUrl([west, south, east, north], register ? undefined : url.origin + url.pathname);
+    }
     const olsztyn = "https://msipmo.olsztyn.eu/inspire/services/inspire/mpzp_WMS/MapServer/WMSServer";
     if (url.origin + url.pathname === olsztyn) {
       if (url.href === capabilitiesUrl("286201", olsztyn)) return true;

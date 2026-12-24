@@ -914,3 +914,14 @@ Właściciel zatwierdził zmianę 24.12.2026.
 
 - Zapytanie o plan, na które serwer nie odpowiedział przez cały limit czasu, nie jest ponawiane. Przy milczącym Rejestrze Urbanistycznym dodanie działki trwa około 22 zamiast 44 sekund.
 - Szybkie błędy, czyli zerwane połączenie i odpowiedzi 5xx, nadal mają jedno ponowienie po przerwie. Wynik bez odpowiedzi źródła pozostaje oznaczony jako niepełny.
+
+## D162 — Wszystkie plany miejscowe na działce z udziałem
+
+Właściciel zatwierdził zmianę 24.12.2026.
+
+- Raport czyta granice planów miejscowych dla całej działki i podaje udział każdego planu, jak przy planie ogólnym. Źródłem jest usługa gminy na platformie iGeoMap lub Gison (1784 gminy według EZiUDP), a bez planu obowiązującego także Rejestr Urbanistyczny.
+- Przeznaczenie terenu nadal pochodzi z odczytu w jednym punkcie. Ten sam plan z obu źródeł daje jeden wpis. Połączenie wymaga zgodnego numeru uchwały albo tytułu. Bez nich wystarcza jedyny plan w tym punkcie, o ile dane się nie wykluczają.
+- Plan i jego zmiana, podane przez źródło jako obowiązujące, są pokazywane osobno z datami. Aplikacja nie rozstrzyga, który zastąpił który.
+- „Pozostała część” bez planu i zdanie o braku planu „na działce” pojawiają się tylko po odpowiedzi usługi gminy. Rejestr nie zna wszystkich planów.
+- Data „obowiązuje od” z Rejestru jest datą wersji danych i tak jest podpisana.
+- Gdy gmina nie udostępnia granic, zostaje opis z punktu. Awaria odczytu granic oznacza niepełne dane.
