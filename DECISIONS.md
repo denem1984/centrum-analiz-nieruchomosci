@@ -791,3 +791,17 @@ Warunki usługi WMS BDOT10k wykluczają automatyczne pobieranie i kolekcjonowani
 Mapa własności pozostaje bez zmian, także z uzupełnianiem brakujących grup z KIEG. Tak zdecydował właściciel 23.12.2026, znając podobny zapis w warunkach KIEG.
 
 Automatyczne ustalanie dostępu działki do drogi zbadano i zaniechano: użytek „dr” podaje w WFS 33 z 90 sprawdzonych powiatów, a brak styku z taką działką nie oznacza braku dojazdu.
+
+## D149 — Pełniejsze wyniki Analizy cen ofertowych
+
+Właściciel zatwierdził pakiet 24.12.2026 po sprawdzeniu 22 wyszukiwań w 10 miejscowościach. Zmiany obejmują usługę ofert i Centrum.
+
+- Nieruchomości-online: adres bez polskich liter, filtr powierzchni po stronie portalu i do 25 stron. Promień liczymy między punktami miejscowości z GUGiK, a oferta dostaje `distanceKm`.
+- Morizon: powierzchnia działek z właściwego pola. Czytamy tylko strony 1–10, bo dalszych zabrania robots.txt portalu.
+- Domiporta: filtr powierzchni w adresie, bez parametru `Distance`, którego zabrania robots.txt.
+- Adresowo: właściwa strona miejscowości znajdowana przez powiat i gminę. Lista ogólnopolska nie jest używana. Powierzchnię mieszkań co do ułamka bierzemy ze szczegółów ogłoszenia.
+- Gratka usunięta. Powtarzała ogłoszenia Morizona i nie wnosiła nowych ofert.
+- „Bez filtra powierzchni” obejmuje 0–2 000 000 m². Po wyborze rodzaju innego niż mieszkanie filtr wyłącza się sam, chyba że ustawiono go ręcznie.
+- Przycisk „Zaznacz wszystkie” obejmuje wszystkie znalezione oferty.
+
+Reguła duplikatów pozostaje bez zmian: ta sama cena i powierzchnia to jedna oferta, bez porównywania ulic.

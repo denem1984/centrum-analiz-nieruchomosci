@@ -205,7 +205,7 @@ try {
   await check("el('offers').children.length === 5 && !el('results').hidden");
   assert.deepEqual(await action("['filtered', 'duplicates', 'accepted'].map((key) => el(key).textContent)"), ["8", "3", "5"]);
   await check("el('countWarning').hidden && [...el('sources').children].some(card => card.textContent.includes('Duplikaty 3 · Przyjęte 1'))");
-  await check("el('sourceWarning').textContent.includes('Adresowo') && el('sources').children.length === 5");
+  await check("el('sourceWarning').textContent.includes('Adresowo') && el('sources').children.length === 4");
   await action("root.querySelector('[data-offerty-sort=price]').click(), root.querySelector('[data-offerty-sort=price]').click()");
   assert.equal(await action("root.querySelector('[data-offerty-sort=price]').closest('th').getAttribute('aria-sort')"), "descending");
   await action("el('offers').querySelector('input[type=checkbox]').click()");
@@ -245,7 +245,7 @@ try {
   await capture("oferty-wyniki-zrodel.png");
   await action("set('mode', 'none'), set('propertyType', 'Nieruchomość komercyjna'), el('form').requestSubmit()");
   await check("el('query').textContent.includes('komercyjna') && el('query').textContent.includes('bez filtra')");
-  assert.match(requested.at(-1), /area=100&tolerance=9999&radius=10&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna&/);
+  assert.match(requested.at(-1), /area=1000000&tolerance=100&radius=10&propertyType=Nieruchomo%C5%9B%C4%87%20komercyjna&/);
   await check("el('accepted').textContent === '5' && !el('countWarning').hidden && el('countWarning').textContent.includes('statusu portalu: 1')");
   await capture("oferty-brak-statusu-portalu.png");
   await action("set('radius', '0'), el('form').requestSubmit()");

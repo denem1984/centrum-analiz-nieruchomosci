@@ -7,6 +7,9 @@ export const PROPERTY_TYPES = [
 export const RADII = [0, 1, 2, 5, 10, 20, 30];
 export const TOLERANCES = [10, 20, 30, 40, 50];
 
+// Usługa przyjmuje środek zakresu i tolerancję. 0–2 000 000 m² obejmuje każdą ofertę.
+const NO_AREA_FILTER = { area: 1_000_000, tolerance: 100 };
+
 export const numberFormat = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 });
 
 function positive(value) {
@@ -22,7 +25,7 @@ export function searchValues({ location, propertyType, radius, mode, area, toler
     throw new Error("Wybierz poprawny promień i rodzaj nieruchomości.");
   }
   const basic = { location: name, propertyType, radius: distance };
-  if (mode === "none") return { ...basic, area: 100, tolerance: 9999, filterLabel: "bez filtra powierzchni" };
+  if (mode === "none") return { ...basic, ...NO_AREA_FILTER, filterLabel: "bez filtra powierzchni" };
   if (mode === "range") {
     const lower = positive(min);
     const upper = positive(max);
