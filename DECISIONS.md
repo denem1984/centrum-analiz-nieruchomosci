@@ -942,4 +942,6 @@ Decyzja właściciela z 24.12.2026. Rozwiązanie ma działać w całej Polsce.
 - Gdy źródło nie podało oznaczenia tekstem, popup działki od razu pokazuje rysunek planu z jej obrysem i dwa pola: oznaczenie z rysunku oraz opis z uchwały. Rysunek można oddalić i przybliżyć. Najpierw pobierany jest rysunek krajowy razem z warstwami wektorowymi, bo to w nich są oznaczenia terenów, a gdy nie obejmuje działki, rysunek z usługi gminy. Tę samą kolejność ma mapa.
 - Rysunek pojawia się także wtedy, gdy źródła nie podały nazwy planu, ale mają jego obraz. Bez planu i bez obrazu blok jest ukryty.
 - Wpis trafia do raportu PDF w wierszu „Zagospodarowanie (MPZP)” z podpisem „Oznaczenie z rysunku planu”. Działa przed dodaniem działki do raportu i po nim. Aplikacja niczego nie podpowiada ani nie uzupełnia.
+- Link do uchwały, jeśli podało go źródło, stoi tuż pod polem na opis.
+- iGeoMap nie podaje oznaczenia tekstem, tylko odsyła do e-mapa.net, a ten serwis odmawia aplikacjom dostępu. Automatu stamtąd nie będzie.
 - Wpis dotyczy jednej działki i trwa do zamknięcia lub odświeżenia strony, tak jak lista raportu.
