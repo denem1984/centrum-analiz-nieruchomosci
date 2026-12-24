@@ -175,7 +175,7 @@ test("podgląd MPZP przekazuje dokładny URL WMS, a obrys i raster mają wspóln
   const local = mpzpDrawing({ type: "MultiPolygon", coordinates: [[ring], [ring]] });
   const url = new URL(local.url);
   assert.equal(url.searchParams.get("srs"), "EPSG:3857");
-  assert.equal(url.searchParams.get("layers"), "raster");
+  assert.equal(url.searchParams.get("layers"), "raster,wektor-str,wektor-lzb,wektor-pow,wektor-lin,wektor-pkt");
   assert.equal((local.outline.match(/M/g) ?? []).length, 2);
   assert.equal(mpzpDrawing(null), null);
 });
