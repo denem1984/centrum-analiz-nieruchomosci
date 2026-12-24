@@ -4,9 +4,14 @@ import { buildPlanningGetMapUrl, MPZP_WMS } from "./planning-services.js";
 const WIDTH = 620, HEIGHT = 420;
 const MERCATOR_RADIUS = 6378137;
 const POINTS_PER_DEGREE = Math.PI / 180;
+// Skala 1 pokazuje działkę z najbliższym otoczeniem. Dalsze pozwalają znaleźć oznaczenie leżące poza nim.
+const SCALES = [0.25, 0.5, 1, 2, 4];
+const START = 2;
+// Usługa krajowa zwraca pusty obraz przy mniejszej dokładności (metry na piksel) i przy obrazie szerszym niż około 1240 pikseli.
+const MAX_RESOLUTION = 1.1, MAX_ENLARGEMENT = 2;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-export function mpzpDrawing(geometry, source = { endpoint: MPZP_WMS, layers: ["raster"], crs: "EPSG:3857" }) {
+export function mpzpDrawing(geometry, source = { endpoint: MPZP_WMS, layers: ["raster"], crs: "EPSG:3857" }, scale = 1) {
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates;
   if (!polygons?.length || !["Polygon", "MultiPolygon"].includes(geometry.type)) return null;
   const rings = polygons.flat();
@@ -32,76 +37,132 @@ export function mpzpDrawing(geometry, source = { endpoint: MPZP_WMS, layers: ["r
   const latitudeScale = Math.cos(latitude);
   const xScale = projected ? 1 : latitudeScale;
   const minimum = projected ? 60 / latitudeScale : 60 / (MERCATOR_RADIUS * POINTS_PER_DEGREE);
-  const halfY = Math.max(minimum, (north - south) * 0.85, (east - west) * xScale * HEIGHT / WIDTH * 0.85);
+  const halfY = scale * Math.max(minimum, (north - south) * 0.85, (east - west) * xScale * HEIGHT / WIDTH * 0.85);
   const halfX = halfY * WIDTH / HEIGHT / xScale;
   const box = [centerX - halfX, centerY - halfY, centerX + halfX, centerY + halfY];
   const layers = source.layers.includes("app.RysunkiAktuPlanowania.MPZP") ? ["app.RysunkiAktuPlanowania.MPZP"] : source.layers;
-  const url = registeredMapUrl({ ...source, layers }, buildPlanningGetMapUrl("mpzp", box, WIDTH, HEIGHT), box);
+  const resolution = halfY * 2 / HEIGHT * (projected ? 1 : MERCATOR_RADIUS * POINTS_PER_DEGREE / latitudeScale);
+  const enlargement = Math.min(MAX_ENLARGEMENT, Math.max(1, Math.ceil(resolution / MAX_RESOLUTION)));
+  const width = WIDTH * enlargement, height = HEIGHT * enlargement;
+  const url = registeredMapUrl({ ...source, layers }, buildPlanningGetMapUrl("mpzp", box, width, height), box);
   const outline = coordinates.map(ring => ring.map(([x, y], i) => (i ? "L" : "M")
     + ((x - box[0]) / (halfX * 2) * WIDTH).toFixed(2) + " "
     + ((box[3] - y) / (halfY * 2) * HEIGHT).toFixed(2)).join(" ") + " Z").join(" ");
-  return { url, outline };
+  return { url, outline, width, height, visible: resolution / enlargement <= MAX_RESOLUTION };
 }
 
-export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal } = {}) {
-  const drawing = mpzpDrawing(geometry, source);
-  if (!drawing) return;
+async function readDrawing(document, { url, width, height }, fetchImpl, signal) {
+  const response = await fetchImpl(url, { method: "GET", signal });
+  if (!response.ok) throw new Error("Błąd usługi rysunku.");
+  const bitmap = await createImageBitmap(await response.blob());
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    signal.throwIfAborted();
+    if (bitmap.width !== width || bitmap.height !== height) throw new Error("Nieprawidłowy rozmiar rysunku.");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0);
+    // Jednolity obraz to brak rysunku, także gdy usługa zwraca białe tło zamiast przezroczystego.
+    const pixels = new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
+    return pixels.some(pixel => pixel !== pixels[0]) ? canvas.toDataURL("image/png") : null;
+  } finally { bitmap.close(); }
+}
+
+// „planKnown” oznacza, że źródła podały plan. Bez tego pusty rysunek niczego nie wnosi i blok pozostaje ukryty.
+export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, onShown = () => {} } = {}) {
+  const sources = source ? [source, undefined] : [undefined];
+  if (!mpzpDrawing(geometry, source)) return false;
   const details = document.createElement("details");
   details.className = "dzialki-mpzp-drawing";
+  details.open = true;
+  details.hidden = !planKnown;
   const title = document.createElement("summary");
   title.dataset.appOnly = "";
-  title.textContent = "Pokaż rysunek planu z obrysem działki";
+  title.textContent = "Rysunek planu z obrysem działki";
   const status = document.createElement("p");
   status.setAttribute("role", "status");
-  details.append(title, status);
-  let loading = false;
-  let loaded = false;
-  details.addEventListener("toggle", async () => {
-    if (!details.open || loading || loaded || signal?.aborted) return;
-    loading = true;
-    status.textContent = "Wczytywanie rysunku…";
-    try {
-      const timeout = AbortSignal.timeout(12000);
-      const response = await fetchImpl(drawing.url, { method: "GET", signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
-      if (!response.ok) throw new Error("Błąd usługi rysunku.");
-      const bitmap = await createImageBitmap(await response.blob());
-      const canvas = document.createElement("canvas");
-      canvas.width = WIDTH;
-      canvas.height = HEIGHT;
-      try {
-        signal?.throwIfAborted();
-        if (bitmap.width !== WIDTH || bitmap.height !== HEIGHT) throw new Error("Nieprawidłowy rozmiar rysunku.");
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        ctx.drawImage(bitmap, 0, 0);
-        const pixels = ctx.getImageData(0, 0, WIDTH, HEIGHT).data;
-        if (!pixels.some((value, i) => i % 4 === 3 && value)) {
-          status.textContent = "Usługa zwróciła pusty obraz dla tego obszaru.";
-          loaded = true;
-          return;
-        }
-      } finally { bitmap.close(); }
-      const view = document.createElement("div");
-      view.className = "dzialki-mpzp-drawing-view";
-      const image = document.createElement("img");
-      image.width = WIDTH;
-      image.height = HEIGHT;
-      image.alt = "Rysunek planu miejscowego z niebieskim obrysem działki";
-      image.src = canvas.toDataURL("image/png");
-      await image.decode();
-      signal?.throwIfAborted();
-      const svg = document.createElementNS(SVG_NS, "svg");
-      svg.setAttribute("viewBox", "0 0 " + WIDTH + " " + HEIGHT);
-      svg.setAttribute("aria-hidden", "true");
-      const path = document.createElementNS(SVG_NS, "path");
-      path.setAttribute("d", drawing.outline);
-      svg.append(path);
-      view.append(image, svg);
-      details.append(view);
-      status.textContent = "";
-      loaded = true;
-    } catch {
-      if (!signal?.aborted) status.textContent = "Nie udało się wczytać podglądu. Możesz otworzyć rysunek z linku do planu.";
-    } finally { loading = false; }
-  });
+  const view = document.createElement("div");
+  view.className = "dzialki-mpzp-drawing-view";
+  view.hidden = true;
+  const image = document.createElement("img");
+  image.width = WIDTH;
+  image.height = HEIGHT;
+  image.alt = "Rysunek planu miejscowego z niebieskim obrysem działki";
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 " + WIDTH + " " + HEIGHT);
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(SVG_NS, "path");
+  svg.append(path);
+  view.append(image, svg);
+  const tools = document.createElement("div");
+  tools.className = "dzialki-mpzp-drawing-tools";
+  const button = (label, action) => {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.textContent = label;
+    element.addEventListener("click", action);
+    tools.append(element);
+    return element;
+  };
+  // Zmiana skali na życzenie działa też po przesunięciu mapy, które przerywa pozostałe zapytania popupu.
+  const zoomOut = button("Oddal", () => load(level + 1));
+  const zoomIn = button("Przybliż", () => load(level - 1));
+  const retry = button("Spróbuj ponownie", () => load(level));
+  // Enter na przycisku nie może otworzyć informacji o środku mapy.
+  tools.addEventListener("keydown", event => { if (event.key !== "Escape") event.stopPropagation(); });
+  details.append(title, status, view, tools);
   container.append(details);
+
+  const images = new Map();
+  const visible = scale => mpzpDrawing(geometry, source, scale).visible;
+  // Bardzo duża działka zaczyna od zbliżenia, bo w całości rysunek planu jest niewidoczny.
+  let level = START, busy = false;
+  while (level > 0 && !visible(SCALES[level])) level -= 1;
+  function refresh() {
+    zoomOut.hidden = zoomIn.hidden = view.hidden;
+    zoomOut.disabled = busy || level === SCALES.length - 1 || !visible(SCALES[level + 1]);
+    zoomIn.disabled = busy || level === 0;
+  }
+  async function load(next, stop) {
+    if (busy) return;
+    busy = true;
+    retry.hidden = true;
+    status.textContent = "Wczytywanie rysunku…";
+    refresh();
+    let failed = false;
+    try {
+      for (const item of images.has(next) ? [] : sources) {
+        const drawing = mpzpDrawing(geometry, item, SCALES[next]);
+        const timeout = AbortSignal.timeout(12000);
+        try {
+          const url = await readDrawing(document, drawing, fetchImpl, stop ? AbortSignal.any([stop, timeout]) : timeout);
+          if (!url) continue;
+          images.set(next, { url, outline: drawing.outline });
+          break;
+        } catch { failed = true; if (stop?.aborted) break; }
+      }
+      const found = images.get(next);
+      if (found) {
+        image.src = found.url;
+        await image.decode();
+        path.setAttribute("d", found.outline);
+        level = next;
+        view.hidden = details.hidden = false;
+        status.textContent = "";
+        onShown();
+        return;
+      }
+      status.textContent = failed ? "Nie udało się wczytać rysunku." : "Usługa nie pokazuje tu rysunku planu" + (view.hidden ? "." : " w tej skali.");
+      retry.hidden = !failed || !view.hidden;
+    } catch {
+      status.textContent = "Nie udało się wczytać rysunku.";
+      retry.hidden = !view.hidden;
+    } finally {
+      busy = false;
+      refresh();
+    }
+  }
+  void load(level, signal);
+  return true;
 }

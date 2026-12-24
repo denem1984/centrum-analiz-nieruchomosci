@@ -1,6 +1,7 @@
 import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText } from "./pog-acts.js";
+import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanSymbol } from "./mpzp-symbol.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
 function line(document, container, label, value, appOnly = false) {
@@ -47,10 +48,51 @@ function wrosipPlanDetails(document, container, value) {
   container.append(details);
 }
 
+// Rysunek planu i pole na oznaczenie, gdy żadne źródło nie podało go tekstem.
+function drawnSymbol(document, container, data, planKnown) {
+  const id = data?.parcelId;
+  if (!data?.geometry && !planSymbolText(id)) return false;
+  const row = document.createElement("p");
+  const form = document.createElement("div");
+  form.className = "dzialki-mpzp-symbol";
+  form.dataset.appOnly = "";
+  const showRow = () => {
+    const value = planSymbolText(id);
+    row.textContent = value && MPZP_SYMBOL_LABEL + ": " + value;
+    row.hidden = !value;
+  };
+  function field(key, name, hint, maxLength) {
+    const label = document.createElement("label");
+    const caption = document.createElement("span");
+    caption.textContent = name;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = maxLength;
+    input.placeholder = hint;
+    input.autocomplete = "off";
+    input.value = planSymbol(id)[key];
+    input.addEventListener("input", () => { setPlanSymbol(id, { ...planSymbol(id), [key]: input.value }); showRow(); });
+    label.append(caption, input);
+    form.append(label);
+  }
+  field("symbol", "Oznaczenie z rysunku", "np. 3MN", 80);
+  field("opis", "Opis z uchwały", "np. zabudowa jednorodzinna", 500);
+  form.hidden = !id || !planKnown && !planSymbolText(id);
+  // Klawisze mapy, np. Enter i strzałki, nie mogą działać w trakcie wpisywania.
+  form.addEventListener("keydown", event => { if (event.key !== "Escape") event.stopPropagation(); });
+  showRow();
+  container.append(row);
+  const drawn = renderMpzpDrawing(document, container, data.geometry, data.drawingSource,
+    { ...data.drawingOptions, planKnown, onShown() { form.hidden = !id; } });
+  container.append(form);
+  return drawn;
+}
+
 export function renderMpzp(document, container, data) {
   const plans = Array.isArray(data?.plans) ? data.plans.filter(Boolean) : [];
   const details = data?.mpzp;
   if (!plans.length && !details) {
+    drawnSymbol(document, container, data, false);
     if (data?.municipalEmpty) line(document, container, "", "Gminny WMS nie wskazał planu w klikniętym punkcie.", true);
     wrosipPlanDetails(document, container, data?.countyInfoUrl);
     return false;
@@ -66,13 +108,11 @@ export function renderMpzp(document, container, data) {
   }
   for (const zone of pointZones) line(document, container, "Oznaczenie w punkcie", zone);
   for (const zone of parcelZones) line(document, container, "Oznaczenie zwrócone dla działki", zone);
-  if (!pointZones.size && !parcelZones.size) {
+  const zoneKnown = pointZones.size || parcelZones.size;
+  if ((!zoneKnown || planSymbolText(data.parcelId)) && !drawnSymbol(document, container, data, true) && !zoneKnown) {
     line(document, container, "", "Dotychczasowe źródła nie zwróciły oznaczenia terenu.", true);
   }
   wrosipPlanDetails(document, container, data.countyInfoUrl);
-  if (!pointZones.size && !parcelZones.size) {
-    renderMpzpDrawing(document, container, data.geometry, data.drawingSource, data.drawingOptions);
-  }
   for (const plan of plans) {
     line(document, container, ["MPZP", plan.etap].filter(Boolean).join(" – "), plan.tytul || "plan miejscowy");
     line(document, container, "Uchwała", plan.uchwala);

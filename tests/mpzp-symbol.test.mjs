@@ -1,0 +1,106 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { NO_ZONE_NOTICE, planSymbolText, setPlanSymbol, subscribePlanSymbols, withPlanSymbol } from "../app/js/modules/dzialki/mpzp-symbol.js";
+import { mpzpDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
+import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
+import { mountParcelPdf, setParcelReportLocation } from "../app/js/modules/dzialki/report-ui.js";
+import { createPropertyVerification } from "../app/js/location/property-verification.js";
+import { createFakeDom } from "./helpers/fake-dom.mjs";
+
+const ID = "998877_2.0001.12/3";
+const geometry = { type: "Polygon", coordinates: [[[17, 53], [17.001, 53], [17.001, 53.001], [17, 53.001], [17, 53]]] };
+const failing = { fetchImpl: async () => new Response(null, { status: 503 }) };
+const show = data => {
+  const { document } = createFakeDom();
+  const root = document.createElement("div");
+  const found = renderMpzp(document, root, data);
+  return { root, found, inputs: root.querySelectorAll("input") };
+};
+
+test("wpisane oznaczenie trafia do danych działki i zastępuje uwagę o braku przeznaczenia", t => {
+  t.after(() => setPlanSymbol(ID, {}));
+  const parcel = { id: ID, notices: [NO_ZONE_NOTICE, "Inna uwaga"], fields: [["Gmina", "Testowa"], ["Zagospodarowanie (MPZP)", "Plan testowy"]] };
+  assert.equal(withPlanSymbol(parcel), parcel);
+  setPlanSymbol(ID, { symbol: " 02  P,U ", opis: "produkcja i usługi" });
+  const result = withPlanSymbol(parcel);
+  assert.deepEqual(result.fields, [["Gmina", "Testowa"], ["Zagospodarowanie (MPZP)", "Plan testowy\nOznaczenie z rysunku planu: 02 P,U – produkcja i usługi"]]);
+  assert.deepEqual(result.notices, ["Inna uwaga"]);
+  assert.equal(parcel.notices.length, 2, "dane źródłowe zostają bez zmian");
+  assert.equal(withPlanSymbol({ ...parcel, id: "998877_2.0001.13" }).notices.length, 2, "wpis dotyczy tylko swojej działki");
+  setPlanSymbol(ID, { symbol: " ", opis: "" });
+  assert.equal(planSymbolText(ID), "");
+});
+
+test("popup od razu ma rysunek i pole, a symbol z tekstu źródła ich nie wymaga", t => {
+  t.after(() => setPlanSymbol(ID, {}));
+  const base = { geometry, parcelId: ID, drawingOptions: failing };
+  const { root, inputs } = show({ ...base, plans: [{ tytul: "Plan testowy" }] });
+  const details = root.querySelector("details");
+  assert.equal(details.open, true);
+  assert.equal(details.hidden, false);
+  assert.equal(inputs.length, 2);
+  inputs[0].value = "3MN";
+  inputs[0].dispatch("input");
+  assert.equal(root.children[0].textContent, "Oznaczenie z rysunku planu: 3MN");
+  assert.equal(root.children[0].hidden, false);
+  assert.equal(show({ ...base, plans: [{ tytul: "Plan testowy" }] }).inputs[0].value, "3MN", "wpis zostaje po ponownym kliknięciu działki");
+  setPlanSymbol(ID, {});
+  assert.equal(show({ ...base, plans: [{ tytul: "Plan testowy", zone: "3U – Usługi" }] }).inputs.length, 0);
+  const none = show({ ...base, plans: [], mpzp: null });
+  assert.equal(none.found, false);
+  assert.equal(none.root.querySelector("details").hidden, true, "bez planu i rysunku blok jest ukryty");
+  assert.equal(none.root.children.at(-1).hidden, true, "pole też jest ukryte");
+});
+
+test("nieudana usługa gminy ustępuje krajowemu rysunkowi, a awaria obu daje ponowienie", async () => {
+  const asked = [];
+  const { root } = show({ geometry, parcelId: ID, plans: [{ tytul: "Plan testowy" }],
+    drawingSource: { endpoint: "https://wms.example.com/mpzp", layers: ["plan"], crs: "EPSG:3857" },
+    drawingOptions: { fetchImpl: async url => { asked.push(new URL(url).hostname); return new Response(null, { status: 503 }); } } });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(asked, ["wms.example.com", "mapy.geoportal.gov.pl"]);
+  assert.match(root.textContent, /Nie udało się wczytać rysunku/);
+  const buttons = root.querySelectorAll("button");
+  assert.deepEqual(buttons.map(button => [button.textContent, button.hidden]), [["Oddal", true], ["Przybliż", true], ["Spróbuj ponownie", false]]);
+  const width = url => { const [west, , east] = new URL(url).searchParams.get("bbox").split(",").map(Number); return east - west; };
+  assert.ok(Math.abs(width(mpzpDrawing(geometry, undefined, 2).url) / width(mpzpDrawing(geometry).url) - 2) < 1e-9);
+});
+
+test("mała działka może być oddalona, a ogromna zaczyna od widocznego zbliżenia", async () => {
+  const parcel = side => ({ type: "Polygon", coordinates: [[[17, 53], [17 + side, 53], [17 + side, 53 + side], [17, 53 + side], [17, 53]]] });
+  assert.equal(mpzpDrawing(parcel(0.0003)).visible, true);
+  assert.equal(mpzpDrawing(parcel(0.0003), undefined, 4).visible, true);
+  assert.equal(mpzpDrawing(parcel(0.0003), undefined, 4).width, 1240);
+  assert.equal(mpzpDrawing(parcel(0.008)).visible, false);
+  const asked = [];
+  show({ geometry: parcel(0.008), parcelId: ID, plans: [{ tytul: "Plan testowy" }],
+    drawingOptions: { fetchImpl: async url => { asked.push(url); return new Response(null, { status: 503 }); } } });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(asked, [mpzpDrawing(parcel(0.008), undefined, 0.25).url]);
+});
+
+test("oznaczenie wpisane przed dodaniem działki i po nim trafia do jednego raportu PDF", async t => {
+  const { document } = createFakeDom();
+  setParcelReportLocation("mpzp-symbol");
+  const drafts = [], downloads = [];
+  const report = mountParcelPdf(document.body, { getMapNode: () => null, verification: createPropertyVerification(),
+    readParcel: async () => ({ id: ID, notices: [NO_ZONE_NOTICE], fields: [["Zagospodarowanie (MPZP)", "Plan testowy"]] }),
+    download: async parcels => { downloads.push(parcels); }, onDraft: draft => drafts.push(draft) });
+  t.after(() => { report.cleanup(); setPlanSymbol(ID, {}); setParcelReportLocation("mpzp-symbol-koniec"); });
+  const field = parcels => parcels[0].fields[0][1];
+  setPlanSymbol(ID, { symbol: "1MN" });
+  const added = await report.addParcel({ id: ID });
+  assert.equal(added.state, "success");
+  assert.match(field(drafts.at(-1).parcels), /rysunku planu: 1MN$/);
+  let calls = 0;
+  const stop = subscribePlanSymbols(() => { calls += 1; });
+  setPlanSymbol(ID, { symbol: "2MN", opis: "zabudowa jednorodzinna" });
+  stop();
+  assert.equal(calls, 1);
+  assert.match(field(drafts.at(-1).parcels), /rysunku planu: 2MN – zabudowa jednorodzinna$/);
+  document.getElementById("dzialki-pdf-save").click();
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.match(field(downloads[0]), /2MN/);
+  document.getElementById("dzialki-pdf-remove-parcel-0").click();
+  assert.equal(report.hasDraft(), false, "usuwanie działa na właściwej liście");
+});

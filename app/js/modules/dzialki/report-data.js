@@ -7,6 +7,7 @@ import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.
 import { loadPogReport, pogReport } from "./pog-info.js";
 import { loadParcelMpzp, mergeParcelPlans, parcelPlanLines, samePlan } from "./mpzp-parcel.js";
 import { EDGE } from "./pog-parcel.js";
+import { MPZP_FIELD, NO_ZONE_NOTICE } from "./mpzp-symbol.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { withBialystokGroup } from "./bialystok-group.js";
 import { cityOwnership } from "./city-ownership.js";
@@ -87,7 +88,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   if (!egib) notices.push("Nie udało się odczytać danych ewidencyjnych działki.");
   if (incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");
   else if (!inForce) { if (planning.drawingOnly && !areas?.complete) notices.push("Źródła nie zwróciły szczegółów planu miejscowego. Sprawdź jego rysunek na mapie."); }
-  else if (!(planning.plans ?? []).some(item => item?.zone) && !zones?.length) notices.push("Źródła podały plan miejscowy, ale nie przeznaczenie terenu. Sprawdź rysunek planu na mapie.");
+  else if (!(planning.plans ?? []).some(item => item?.zone) && !zones?.length) notices.push(NO_ZONE_NOTICE);
   notices.push(...(general?.notices ?? ["Nie udało się sprawdzić planu ogólnego."]));
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates ?? [];
   const recordedArea = egib?.area && egib.area !== "brak danych" ? egib.area : "";
@@ -110,7 +111,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
       ["Powierzchnia", area],
       ["Grupa rejestrowa", [egib?.group, egib?.groupDescription].filter(Boolean).join(" - ")],
       ["Klasoużytki", egib?.classUse?.map(item => [item.code, item.description].filter(Boolean).join(" - ")).join(", ")],
-      ["Zagospodarowanie (MPZP)", plan.filter(Boolean).join("\n")],
+      [MPZP_FIELD, plan.filter(Boolean).join("\n")],
       ["Plan ogólny gminy (POG)", general?.text],
     ],
   };

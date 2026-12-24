@@ -6,7 +6,7 @@ import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.
 import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP, NO_DRAFT_ZONE, buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
   buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
-import { mapPopupOptions } from "../../location/map-popup.js";
+import { mapPopupOptions, updateMapPopup } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
 import { parcelContainsPoint } from "./egib.js";
 import { communesAt } from "./mpzp-municipal.js";
@@ -373,7 +373,7 @@ export function mountPlanningLayers(container, options = {}) {
   const cancelPopupRequests = () => popupController?.abort();
   function updatePopupLayout() {
     const content = activePopup?.getContent?.();
-    if (content === activePopupRoot || content?.contains?.(activePopupRoot)) activePopup.update?.();
+    if (content === activePopupRoot || content?.contains?.(activePopupRoot)) updateMapPopup(activePopup);
   }
   const unsubscribe = (options.subscribeBackendStatus ?? subscribeBackendStatus)("Dzialki", (status) => {
     if (popupBackendStatus && status.state === "waking") popupBackendStatus.textContent = "Usługa się budzi · oczekiwanie: " + status.waitSeconds + " s";
@@ -481,7 +481,7 @@ export function mountPlanningLayers(container, options = {}) {
       }
       const geometry = selection?.geometry;
       const result = await loadMpzp(event.latlng, id, { ...requestOptions, backendAvailable, includeDrawing: Boolean(geometry) });
-      return { ...result, geometry, drawingOptions: requestOptions, incomplete: result.incomplete || parcelFailed };
+      return { ...result, geometry, parcelId: id, drawingOptions: requestOptions, incomplete: result.incomplete || parcelFailed };
     }, renderMpzp, NO_MPZP, true);
     let pogMunicipality;
     const forPog = () => pogMunicipality ??= selection?.parcel?.id

@@ -932,4 +932,14 @@ Decyzja właściciela z 24.12.2026. Zmienia źródła z D162.
 
 - Granice planów miejscowych nie są czytane z iGeoMap. Po pomiarze (ponad 100 zapytań w kilka minut) serwer blokował łącze dłużej niż podaną godzinę.
 - Usługę gminy z granicami ma teraz 582 gmin na platformie Gison. W pozostałych granice podaje Rejestr Urbanistyczny, a obok nich zostaje odczyt w jednym punkcie.
-- Wcześniejsze użycie iGeoMap (opis w punkcie, rysunek planu miejscowego i plan ogólny) pozostaje bez zmian do osobnej decyzji.
+- Wcześniejsze użycie iGeoMap (opis w punkcie, rysunek planu miejscowego i plan ogólny) pozostaje bez zmian. Właściciel potwierdził to 24.12.2026.
+
+## D164 — Oznaczenie terenu z rysunku planu wpisywane w popupie
+
+Decyzja właściciela z 24.12.2026. Rozwiązanie ma działać w całej Polsce.
+
+- Większość gmin udostępnia oznaczenie terenu tylko jako obraz. Raport GUGiK o działce nie zawierał planu dla żadnej z 14 sprawdzonych działek, a Rejestr Urbanistyczny nie podaje oznaczeń. Odczyt z obrazu przez program mylił oznaczenia, dlatego nie jest używany.
+- Gdy źródło nie podało oznaczenia tekstem, popup działki od razu pokazuje rysunek planu z jej obrysem i dwa pola: oznaczenie z rysunku oraz opis z uchwały. Rysunek można oddalić i przybliżyć. Gdy usługa gminy nie da rysunku, pobierany jest krajowy.
+- Rysunek pojawia się także wtedy, gdy źródła nie podały nazwy planu, ale mają jego obraz. Bez planu i bez obrazu blok jest ukryty.
+- Wpis trafia do raportu PDF w wierszu „Zagospodarowanie (MPZP)” z podpisem „Oznaczenie z rysunku planu”. Działa przed dodaniem działki do raportu i po nim. Aplikacja niczego nie podpowiada ani nie uzupełnia.
+- Wpis dotyczy jednej działki i trwa do zamknięcia lub odświeżenia strony, tak jak lista raportu.
