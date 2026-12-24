@@ -889,3 +889,12 @@ Właściciel zatwierdził zmianę 24.12.2026.
 - Start pokazuje pole „Numer adresowy (opcjonalny)” także w trybie „Działka”, po wybraniu ulicy. Numer trafia do adresu w raporcie zbiorczym. O położeniu nadal decyduje działka, a zakres RCN i ofert się nie zmienia.
 - Numeru nie sprawdza żadne źródło. Jest wpisany ręcznie i jego brak nie blokuje wyboru działki.
 - Powierzchnia działki z obrysu ma odstęp w tysiącach. Powierzchnia z ewidencji pozostaje w hektarach.
+
+## D159 — Jeden wpis dla tego samego planu ogólnego
+
+Właściciel zatwierdził zmianę 24.12.2026.
+
+- Gdy usługa gminy i Rejestr Urbanistyczny opisują ten sam plan na różnym etapie, raport pokazuje jeden wpis z uzupełnionymi danymi uchwały i oboma źródłami.
+- Wpisy są łączone tylko przy tym samym tytule, tych samych strefach, udziałach, parametrach i obszarach uzupełnienia oraz bez sprzecznych danych uchwały. Każda różnica lub rozstrzygnięcie o nieważności zostawia dwa wpisy.
+- Projekt planu zawsze pozostaje osobno.
+- Plan uchwalony z przyszłą datą wejścia w życie ma nagłówek „UCHWALONY – jeszcze nie obowiązuje”, niezależnie od statusu w źródle.
