@@ -2,6 +2,7 @@ import { encodeContext } from "../../context.js";
 import { propertyVerification } from "../../location/property-verification.js";
 import { getDzialkiState } from "./state.js";
 import { collectReportParcel, parcelUnitReport, reportMapLayers, reportMapLegends } from "./report-data.js";
+import { subscribePlanSymbols, withPlanSymbol } from "./mpzp-symbol.js";
 import { captureReportMap } from "./report-snapshot.js";
 import { downloadParcelPdf } from "./report-pdf.js";
 import { waitForReportLayers } from "./report-readiness.js";
@@ -86,7 +87,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   exportNotice.className = "dzialki-help";
   root.append(exportNotice);
   const save = button(root, "dzialki-pdf-save", "Pobierz PDF", () => run("Tworzenie PDF…", async () => {
-    await download(parcels, snapshots, lifetime.signal, currentUnit());
+    await download(parcels.map(withPlanSymbol), snapshots, lifetime.signal, currentUnit());
     return { message: "PDF gotowy do pobrania." };
   }, "Nie udało się utworzyć PDF. Spróbuj ponownie."));
   save.setAttribute("aria-describedby", exportNotice.id);
@@ -138,11 +139,12 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       });
       remove.disabled = busy;
       remove.setAttribute("aria-label", "Usuń " + label);
-      if (item.notices?.length) {
+      const { notices } = kind === "parcel" ? withPlanSymbol(item) : item;
+      if (notices?.length) {
         const details = node("details");
         const summary = node("summary", "Ograniczenia zapisu");
         const reasons = node("ul");
-        reasons.append(...item.notices.map(reason => node("li", reason)));
+        reasons.append(...notices.map(reason => node("li", reason)));
         details.append(summary, reasons);
         li.append(details);
       }
@@ -176,7 +178,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   }
   const hasDraft = () => parcels.length > 0 || snapshots.length > 0;
   function publishDraft() {
-    onDraft(hasDraft() ? { parcels, snapshots, unitReport: currentUnit() } : null);
+    onDraft(hasDraft() ? { parcels: parcels.map(withPlanSymbol), snapshots, unitReport: currentUnit() } : null);
   }
   function render() {
     add.disabled = busy || !getDzialkiState().selectedParcel;
@@ -184,7 +186,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     save.disabled = clear.disabled = busy || (!parcels.length && !snapshots.length);
     renderList(parcelList, parcels, "parcel", parcel => parcel.id);
     renderList(snapshotList, snapshots, "map", (map, i) => "Widok " + (i + 1) + " · " + map.layers[0]);
-    const hasLimits = [...parcels, ...snapshots].some(item => item.notices?.length);
+    const hasLimits = [...parcels.map(withPlanSymbol), ...snapshots].some(item => item.notices?.length);
     exportNotice.hidden = !hasLimits;
     exportNotice.textContent = hasLimits ? "Sprawdź ograniczenia zapisu przy działkach lub widokach powyżej." : "";
     renderUnit();
@@ -252,9 +254,10 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       if (!storeEntry(parcel)) {
         return { message: "Część źródeł nie odpowiedziała. W raporcie zostały poprzednie dane działki " + parcel.id + ".", state: "warning" };
       }
+      const { notices } = withPlanSymbol(parcel);
       return {
-        message: "Działka " + parcel.id + " jest na liście raportu." + (parcel.notices?.length ? " " + parcel.notices[0] : ""),
-        state: parcel.notices?.length ? "warning" : "success",
+        message: "Działka " + parcel.id + " jest na liście raportu." + (notices?.length ? " " + notices[0] : ""),
+        state: notices?.length ? "warning" : "success",
       };
     }, "Nie udało się pobrać działki do raportu. Spróbuj ponownie.", true);
   }
@@ -336,10 +339,16 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     return result;
   }
   const unsubscribe = verification.subscribe(() => { renderUnit(); if (hasDraft()) publishDraft(); });
+  const unsubscribeSymbols = subscribePlanSymbols(id => {
+    if (!parcels.some(parcel => parcel.id === id)) return;
+    render();
+    publishDraft();
+  });
   render();
   return { refresh: render, hasDraft, addParcel, addParcelList, addSnapshot, task: () => busy ? currentTask : null, cleanup() {
     lifetime.abort();
     unsubscribe();
+    unsubscribeSymbols();
     hideMapNotice();
     if (mapViewport) notice.remove();
   } };

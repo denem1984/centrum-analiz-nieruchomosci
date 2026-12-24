@@ -170,7 +170,7 @@ test("podgląd MPZP przekazuje dokładny URL WMS, a obrys i raster mają wspóln
   const geometry = { type: "Polygon", coordinates: [ring] };
   const drawing = mpzpDrawing(geometry, { endpoint: "https://wms.example.com/mpzp", crs: "EPSG:4326",
     layers: ["app.RysunkiAktuPlanowania.MPZP", "lin"] });
-  assert.equal(drawing.url, "https://wms.example.com/mpzp?service=WMS&request=GetMap&layers=app.RysunkiAktuPlanowania.MPZP&styles=&format=image%2Fpng&transparent=true&version=1.1.1&width=620&height=420&srs=EPSG%3A4326&bbox=-0.025095238095238098%2C-0.017%2C0.025095238095238098%2C0.017");
+  assert.equal(drawing.url, "https://wms.example.com/mpzp?service=WMS&request=GetMap&layers=app.RysunkiAktuPlanowania.MPZP&styles=&format=image%2Fpng&transparent=true&version=1.1.1&width=1240&height=840&srs=EPSG%3A4326&bbox=-0.025095238095238098%2C-0.017%2C0.025095238095238098%2C0.017");
   assert.match(drawing.outline, /^M186\.47 333\.53 L433\.53 333\.53 L433\.53 86\.47/);
   const local = mpzpDrawing({ type: "MultiPolygon", coordinates: [[ring], [ring]] });
   const url = new URL(local.url);

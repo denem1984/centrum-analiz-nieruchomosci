@@ -56,6 +56,18 @@ export function popupOffset(rect, area) {
   ];
 }
 
+// Leaflet przy odświeżeniu wkłada treść od nowa, co przerywa wpisywanie i cofa przewinięcie.
+export function updateMapPopup(popup) {
+  const node = popup.getElement?.();
+  const content = node?.querySelector?.(".leaflet-popup-content");
+  const scroll = content?.scrollTop;
+  const field = node?.getRootNode?.().activeElement;
+  const typing = field?.localName === "input" && content?.contains(field);
+  popup.update?.();
+  if (typing) field.focus({ preventScroll: true });
+  if (scroll) content.scrollTop = scroll;
+}
+
 function mountPopupResize(node, body, setSize) {
   const document = node.ownerDocument;
   const handle = document.createElement("button");
@@ -138,10 +150,8 @@ export function fitOpenMapPopup(map, { resizable = false } = {}) {
     if (resizeHandle) resizeHandle.hidden = options.maxHeight < 60;
     if (active.options.minWidth !== options.minWidth || active.options.maxWidth !== options.maxWidth
         || active.options.maxHeight !== options.maxHeight) {
-      const scroll = content.scrollTop;
       Object.assign(active.options, options);
-      active.update();
-      content.scrollTop = scroll;
+      updateMapPopup(active);
     }
     node.style.translate = "";
     const body = node.getBoundingClientRect();

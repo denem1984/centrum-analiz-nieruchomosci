@@ -4,6 +4,7 @@ import { planningRequest } from "./planning-services.js";
 import { mountRasterMonitor } from "./raster-monitor.js";
 import { belongsToCity, cityOwnershipAvailable, cityOwnershipForFeatures, createCityOwnershipLayer } from "./city-ownership.js";
 import { createParcelPanes } from "../../location/map-view.js";
+import { updateMapPopup } from "../../location/map-popup.js";
 import { THEMATIC_LAYERS, THEMATIC_LEGENDS, OWNERSHIP_LEGEND, ownershipStyle, KIUT_LEGEND,
   buildOwnershipUrl, enrichOwnership, fillBialystokOwnership, buildRwdzInfoUrl, hasOwnershipGroup, parseRwdz } from "./thematic-services.js";
 
@@ -258,7 +259,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
 
   function updatePopup() {
     const root = activePopup?.getContent?.();
-    if (root === activePopupRoot || root?.contains?.(activePopupRoot)) activePopup.update?.();
+    if (root === activePopupRoot || root?.contains?.(activePopupRoot)) updateMapPopup(activePopup);
   }
   function extendPopup(content,event) {
       popupController?.abort(); popupWait = null;
