@@ -5,7 +5,7 @@ import { shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
 import { collectReportParcel } from "../app/js/modules/dzialki/report-data.js";
 import { isAllowedPlanningRequest } from "../scripts/planning-allowlist.mjs";
 
-const LOCAL = "https://vmpzp.igeomap.pl/cgi-bin/plany/998877";
+const LOCAL = "https://administracja.gison.pl/zasiegi_mpzp_wfs_nazwa/testowo";
 const square = (e, n, width, height = width) => [[e, n], [e + width, n], [e + width, n + height], [e, n + height], [e, n]];
 const posList = ring => "<gml:posList>" + ring.map(([e, n]) => n + " " + e).join(" ") + "</gml:posList>";
 const act = (title, ring, { number = "", from = "2020-01-02", status = "prawnie wiążący lub realizowany", extra = "" } = {}) => "<wfs:member><ms:app.AktPlanowaniaPrzestrzennego.MPZP>"
@@ -31,8 +31,9 @@ const server = ({ registry = row("WFS=" + LOCAL), local = [], ru = [], calls = [
 const load = settings => loadParcelMpzp({ geometry, point: { lng: 1050, lat: 2050 }, parcelId: "998877_2.0001.1", signal, retryDelay: 0, loadProjection, fetchImpl: server(settings) });
 
 test("adres granic planów pochodzi ze spisu i tylko ze znanych platform", () => {
-  assert.equal(planAreaEndpoint(row("ATOM=https://mpzp.igeomap.pl/atom", "WFS=https://mpzp.igeomap.pl/cgi-bin/998877", "WFS=" + LOCAL + "?"), "998877"), LOCAL);
-  assert.equal(planAreaEndpoint(row("WFS=http://administracja.gison.pl/zasiegi_mpzp_wfs_nazwa/testowo"), "998877"), "https://administracja.gison.pl/zasiegi_mpzp_wfs_nazwa/testowo");
+  assert.equal(planAreaEndpoint(row("ATOM=https://mpzp.igeomap.pl/atom", "WFS=" + LOCAL + "?"), "998877"), LOCAL);
+  assert.equal(planAreaEndpoint(row("WFS=" + LOCAL.replace("https:", "http:")), "998877"), LOCAL);
+  assert.equal(planAreaEndpoint(row("WFS=https://mpzp.igeomap.pl/cgi-bin/998877", "WFS=https://vmpzp.igeomap.pl/cgi-bin/plany/998877"), "998877"), null, "iGeoMap nie jest używany (D163)");
   assert.equal(planAreaEndpoint(row("WFS=https://example.org/cgi-bin/998877"), "998877"), null);
   assert.equal(planAreaEndpoint(row("WFS=" + LOCAL), "998878"), null);
   assert.throws(() => planAreaEndpoint({}, "998877"));
