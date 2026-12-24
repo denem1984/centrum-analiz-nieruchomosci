@@ -818,3 +818,11 @@ Właściciel zatwierdził zmianę 24.12.2026. Obejmuje ona usługę ofert i Cent
 - Archiwalne ogłoszenia Nieruchomości-online nie trafiają do wyników.
 
 Te same poprawki działają dla rodzaju „Nieruchomość komercyjna”. Reguła duplikatów pozostaje bez zmian.
+
+## D151 — Ponowne wczytanie strony, gdy hosting nie odpowie
+
+Właściciel zatwierdził zmianę 24.12.2026. Podczas sprawdzania hosting chwilowo nie oddał jednego pliku i strona została pusta.
+
+- `app/js/load-guard.js` wczytuje stronę ponownie, gdy plik zwróci błąd albo przez 10 sekund nie przybywa żaden plik. Działa tylko do chwili uruchomienia aplikacji, więc nie przerywa pracy.
+- Przed ponownym wczytaniem sprawdza, czy serwer odpowiada. Po trzech nieudanych próbach pokazuje komunikat z przyciskiem.
+- Skrypt jest osobnym plikiem, bo zasady hostingu dopuszczają tylko własne pliki skryptów. Nie pomoże, gdy serwer nie odda samej strony głównej.
