@@ -835,3 +835,13 @@ Właściciel zatwierdził zmianę 24.12.2026. Dotyczy rodzajów „Lokal użytko
 - Z Morizona, Domiporty i Adresowa doczytujemy listy powiatów innych województw. Gdy promień nie sięga granicy, nie ma dodatkowych zapytań do portali.
 - O przyjęciu oferty nadal decyduje odległość między punktami miejscowości.
 - Gdy rejestr granic nie odpowie, wyszukiwanie działa jak dotąd, a wynik jest oznaczony jako częściowy.
+
+## D153 — Promień dla domów i działek w Morizonie i Domiporcie
+
+Właściciel zatwierdził zmianę 24.12.2026. Wcześniej promień dla domów i działek działał tylko w Nieruchomościach-online.
+
+- Usługa ofert czyta zwykłe listy powiatów w zasięgu, najwyżej po 10 stron z powiatu, i liczy odległość między punktami miejscowości z GUGiK. Filtrów promienia portali nie używa, bo Domiporta wyklucza taki adres w robots.txt.
+- Gdy lista powiatu jest dłuższa albo rejestr granic nie odpowie, doczytuje listę samej miejscowości i oznacza wynik jako częściowy.
+- Nazwy powiatów się powtarzają, więc adres w Morizonie zawiera województwo. Poprawka działa też dla lokali i nieruchomości komercyjnych.
+- Stronę, która nie odpowiedziała, pobiera jeszcze raz. Odmowy nie ponawia.
+- Adresowo i mieszkania działają jak dotąd.
