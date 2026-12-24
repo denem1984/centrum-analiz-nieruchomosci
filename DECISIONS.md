@@ -813,7 +813,7 @@ Właściciel zatwierdził zmianę 24.12.2026. Obejmuje ona usługę ofert i Cent
 - Rodzaj „Lokal użytkowy” obejmuje lokale użytkowe w Nieruchomościach-online i Domiporcie, handel i usługi, biura oraz lokale gastronomiczne w Morizonie, a w Adresowie ogłoszenia opisane jako lokal albo biuro. Magazyny, hotele, garaże i całe budynki zostają w rodzaju „Nieruchomość komercyjna”.
 - Promień: Morizon, Domiporta i Adresowo nie mają dozwolonego filtra odległości. Usługa czyta listy miejscowości, powiatu i województwa, a odległość liczy między punktami miejscowości z GUGiK.
 - Ofertę z dzielnicą w nazwie miejscowości przypisujemy do miejscowości.
-- Nazwę powtarzającą się w województwie przyjmujemy tylko wtedy, gdy wszystkie takie miejscowości leżą w promieniu.
+- O nazwie powtarzającej się w województwie rozstrzyga powiat podany w adresie ogłoszenia, nazwie zdjęcia albo na liście portalu. Bez niego ofertę przyjmujemy tylko wtedy, gdy wszystkie takie miejscowości leżą w promieniu.
 - Listy obejmują województwo szukanej miejscowości. Przy jego granicy oferty z sąsiedniego województwa podaje tylko Nieruchomości-online.
 - Archiwalne ogłoszenia Nieruchomości-online nie trafiają do wyników.
 
