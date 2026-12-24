@@ -805,3 +805,16 @@ Właściciel zatwierdził pakiet 24.12.2026 po sprawdzeniu 22 wyszukiwań w 10 m
 - Przycisk „Zaznacz wszystkie” obejmuje wszystkie znalezione oferty.
 
 Reguła duplikatów pozostaje bez zmian: ta sama cena i powierzchnia to jedna oferta, bez porównywania ulic.
+
+## D150 — Lokal użytkowy jako osobny rodzaj w Ofertach
+
+Właściciel zatwierdził zmianę 24.12.2026. Obejmuje ona usługę ofert i Centrum.
+
+- Rodzaj „Lokal użytkowy” obejmuje lokale użytkowe w Nieruchomościach-online i Domiporcie, handel i usługi, biura oraz lokale gastronomiczne w Morizonie, a w Adresowie ogłoszenia opisane jako lokal albo biuro. Magazyny, hotele, garaże i całe budynki zostają w rodzaju „Nieruchomość komercyjna”.
+- Promień: Morizon, Domiporta i Adresowo nie mają dozwolonego filtra odległości. Usługa czyta listy miejscowości, powiatu i województwa, a odległość liczy między punktami miejscowości z GUGiK.
+- Ofertę z dzielnicą w nazwie miejscowości przypisujemy do miejscowości.
+- Nazwę powtarzającą się w województwie przyjmujemy tylko wtedy, gdy wszystkie takie miejscowości leżą w promieniu.
+- Listy obejmują województwo szukanej miejscowości. Przy jego granicy oferty z sąsiedniego województwa podaje tylko Nieruchomości-online.
+- Archiwalne ogłoszenia Nieruchomości-online nie trafiają do wyników.
+
+Te same poprawki działają dla rodzaju „Nieruchomość komercyjna”. Reguła duplikatów pozostaje bez zmian.
