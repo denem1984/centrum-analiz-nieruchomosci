@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
-import { askingPriceReport, createCombinedReportStore, distanceText, parcelReport, rateComparison, subjectDistance, transactionReport } from "../app/js/location/combined-report.js";
+import { askingPriceReport, createCombinedReportStore, distanceText, parcelReport, rateComparison, reportComparisonRows, subjectDistance, transactionReport } from "../app/js/location/combined-report.js";
 import { createCombinedPdf } from "../app/js/modules/raport/pdf.js";
 import { transactionMapLayout } from "../app/js/modules/raport/transaction-map.js";
 
+const plain = value => value.replace(/[\u00a0\u202f]/g, " ");
 const location = {
   version: "2", source: "start", kind: "dzialka", match: "exact",
   voivodeship: { code: "02", name: "Testowe" },
@@ -99,7 +100,7 @@ test("RCN i Oferty rozróżniają braki i liczą ceny w odrębnych próbach", ()
   assert.equal(Object.fromEntries(limited.facts).Zakres, "gmina Testowa");
   assert.match(limited.notices.join(" "), /ograniczony limitem/);
   assert.doesNotMatch(limited.rows.join(" "), /limit|rozszerzyło/);
-  assert.equal(Object.fromEntries(transactions.facts)["Mediana transakcyjna"], "5000 zł/m²");
+  assert.equal(plain(Object.fromEntries(transactions.facts)["Mediana transakcyjna"]), "5 000 zł/m²");
   assert.equal(transactionReport(location, { ...params, teryt: "022202" }, stats, labels), null);
   assert.equal(transactionReport(location, params, { count: 0, price_m2_count: 0 }, labels).state, "empty");
   const offers = askingPriceReport({
@@ -108,9 +109,10 @@ test("RCN i Oferty rozróżniają braki i liczą ceny w odrębnych próbach", ()
     priceBands: { unit: [{ lower: 5500, upper: 6000, count: 1 }, { lower: 6000, upper: 6500, count: 1 }] },
   });
   assert.equal(offers.state, "ready");
-  assert.equal(Object.fromEntries(offers.facts)["Mediana ofertowa"], "6000 zł/m²");
-  assert.deepEqual(offers.chart.rows.map(({ label, value }) => [label, value]), [
-    ["5500 – 6000 zł/m²", 1], ["6000 – 6500 zł/m²", 1],
+  assert.equal(plain(Object.fromEntries(offers.facts)["Mediana ofertowa"]), "6 000 zł/m²");
+  assert.equal(Object.fromEntries(offers.facts)["Analizowana nieruchomość"], undefined);
+  assert.deepEqual(offers.chart.rows.map(({ label, value }) => [plain(label), value]), [
+    ["5 500 – 6 000 zł/m²", 1], ["6 000 – 6 500 zł/m²", 1],
   ]);
 });
 
@@ -194,8 +196,8 @@ test("tabela pod mapą podaje średnią cenę za m² dla każdego punktu", async
     }, font.toString("base64"), store.read(location));
     return text.join("|").replace(/[\u00a0\u202f]/g, " ");
   };
-  assert.match(written([7000, 8000, 9500]), /Transakcje\|Śr\. cena\/m²\|1 +Alfa 1\|2\|7500 zł\/m²\|2 +Beta 2\|1\|9500 zł\/m²/);
-  assert.match(written([7000, null, null]), /1 +Alfa 1\|2\|7000 zł\/m²\|2 +Beta 2\|1\|—/);
+  assert.match(written([7000, 8000, 9500]), /Transakcje\|Śr\. cena\/m²\|1 +Alfa 1\|2\|7 500 zł\/m²\|2 +Beta 2\|1\|9 500 zł\/m²/);
+  assert.match(written([7000, null, null]), /1 +Alfa 1\|2\|7 000 zł\/m²\|2 +Beta 2\|1\|—/);
   assert.doesNotMatch(written([null, null, null]), /Śr\. cena/);
 });
 
@@ -242,19 +244,18 @@ test("najbliższe transakcje mają odległość od adresu lub działki", () => {
   };
   const flat = (step, extra) => ({ lat: 53 + step / 1000, lon: 21, address: "Alfa, ul. Długa, " + step, date: "2026-01-01",
     rate_area: 50, area: 60, price: 400000, comparable_rate: 8000.4, rate_class: "confirmed", ...extra });
-  const plain = value => value.replace(/[\u00a0\u202f]/g, " ");
   const flats = table([flat(20), flat(3), flat(3, { date: "2026-05-01", comparable_rate: 142.79 }), flat(1, { rate_class: "excluded" }),
     flat(2, { comparable_rate: null }), flat(1, { lat: null })]);
   assert.deepEqual(flats.headings, ["Adres", "Odległość", "Data", "Powierzchnia", "Cena/m²"]);
   assert.deepEqual(flats.rows.map(row => row.map(plain)), [
     ["Alfa, ul. Długa 3", "334 m", "2026-05-01", "50 m²", "142,79 zł/m²"],
-    ["Alfa, ul. Długa 3", "334 m", "2026-01-01", "50 m²", "8000 zł/m²"],
-    ["Alfa, ul. Długa 20", "2,2 km", "2026-01-01", "50 m²", "8000 zł/m²"],
+    ["Alfa, ul. Długa 3", "334 m", "2026-01-01", "50 m²", "8 000 zł/m²"],
+    ["Alfa, ul. Długa 20", "2,2 km", "2026-01-01", "50 m²", "8 000 zł/m²"],
   ]);
   assert.equal(flats.summary, undefined);
   const many = table(Array.from({ length: 15 }, (_, i) => flat(i + 1, { comparable_rate: i < 10 ? 8000 + i * 100 : 1000 })));
   assert.equal(many.rows.length, 10);
-  assert.equal(plain(many.summary), "Średnia z tych transakcji: 8450 zł/m² (+13% od średniej z całej analizy)");
+  assert.equal(plain(many.summary), "Średnia z tych transakcji: 8 450 zł/m² (+13% od średniej z całej analizy)");
   const whole = Array.from({ length: 15 }, (_, i) => flat(i + 1, { comparable_rate: null }));
   assert.equal(table(whole, { built: true }).summary, undefined);
   const houses = table([flat(3, { comparable_rate: null, rate_class: "unconfirmed", act_parcels_area_total_m2: 900 })], { role: "parcel", built: true });
@@ -265,7 +266,6 @@ test("najbliższe transakcje mają odległość od adresu lub działki", () => {
 });
 
 test("tabela podobnych domów zastępuje najbliższe transakcje i pokazuje wyliczenie wartości", () => {
-  const plain = value => value.replace(/[\u00a0\u202f]/g, " ");
   const house = (step, extra) => ({ lat: 53 + step / 1000, lon: 21, address: "Alfa, ul. Długa, " + step, date: "2026-01-01",
     rate_area: 149.74, price: 1_100_000, comparable_rate: 7346, rate_class: "confirmed", ...extra });
   const table = (role, rows) => transactionReport({ ...location, point: { role, crs: "EPSG:4326", lat: 53, lon: 21 }, street: { name: "ul. Testowa", number: "5" } },
@@ -276,11 +276,11 @@ test("tabela podobnych domów zastępuje najbliższe transakcje i pokazuje wylic
   assert.match(plain(table("address", [house(3, { act_parcels_area_total_m2: 900.4 })]).rows[0][0]), /3, grunt 900 m²$/);
   assert.deepEqual(near.headings, ["Adres", "Odległość", "Data", "Pow. porówn.", "Cena", "Cena/m²"]);
   assert.deepEqual(near.rows.map(row => row.map(plain)), [
-    ["Alfa, ul. Długa 3", "334 m", "2026-01-01", "149,74 m²", "1 100 000 zł", "7346 zł/m²"],
-    ["Alfa, ul. Długa 20", "—", "2026-01-01", "149,74 m²", "1 100 000 zł", "7346 zł/m²"],
+    ["Alfa, ul. Długa 3", "334 m", "2026-01-01", "149,74 m²", "1 100 000 zł", "7 346 zł/m²"],
+    ["Alfa, ul. Długa 20", "—", "2026-01-01", "149,74 m²", "1 100 000 zł", "7 346 zł/m²"],
   ]);
   assert.equal(near.widths.length, near.headings.length - 1);
-  assert.equal(plain(near.summary), "Mediana 9000,5 zł/m² × 150 m² = 1 350 075 zł");
+  assert.equal(plain(near.summary), "Mediana 9 000,5 zł/m² × 150 m² = 1 350 075 zł");
   const area = table("area", Array.from({ length: 20 }, (_, i) => house(i, { rate_area: 180 - i })));
   assert.equal(area.title, "Podobne domy użyte do wyliczenia wartości · 15 z 20");
   assert.equal(plain(area.rows[0][2]), "161 m²");
@@ -314,8 +314,8 @@ test("kilka skrajnych stawek nie rozciąga przedziałów wykresu", () => {
       records: rates.map(comparable_rate => ({ comparable_rate })) }).chart.rows.map(({ label, value }) => [label.replace(/\s/g, " "), value]);
   const usual = Array.from({ length: 60 }, (_, i) => 1001 + i * 6.5);
   const wide = bars([10, ...usual, 1450, 9000]);
-  assert.deepEqual([wide[0], wide.at(-1)], [["poniżej 1000 zł/m²", 1], ["1400 zł/m² i więcej", 2]]);
-  assert.deepEqual(wide.slice(1, -1).map(([label]) => label).slice(0, 2), ["1000 – 1050 zł/m²", "1050 – 1100 zł/m²"]);
+  assert.deepEqual([wide[0], wide.at(-1)], [["poniżej 1 000 zł/m²", 1], ["1 400 zł/m² i więcej", 2]]);
+  assert.deepEqual(wide.slice(1, -1).map(([label]) => label).slice(0, 2), ["1 000 – 1 050 zł/m²", "1 050 – 1 100 zł/m²"]);
   assert.equal(wide.reduce((sum, [, value]) => sum + value, 0), 63);
   assert.equal(bars(usual).some(([label]) => /poniżej|więcej/.test(label)), false);
   assert.deepEqual(bars([100, 100, 100]), [["100 zł/m²", 3]]);
@@ -346,7 +346,7 @@ test("średnie wg obrębów mają w raporcie najwyżej 10 pozycji", async () => 
     doc.text = (...args) => { text.push(String(args[0])); return write.apply(doc, args); };
     return doc;
   }, font.toString("base64"), store.read(location));
-  assert.match(text.join("|"), /10 z 12\|Obręb\|Transakcje\|Śr\. cena\/m²\|Różnica od średniej\|Obręb 1\|30\|100 zł\/m²\|−10%\|.*Mediana ceny m² w czasie\|Mediana wzrosła\./);
+  assert.match(plain(text.join("|")), /10 z 12\|Obręb\|Transakcje\|Śr\. cena\/m²\|Różnica od średniej\|Obręb 1\|30\|100 zł\/m²\|−10%\|.*Mediana ceny m² w czasie\|Mediana wzrosła\./);
   assert.equal(drawn, 1);
 });
 
@@ -371,8 +371,55 @@ test("pełny załącznik działki jest po części rynkowej i nie drukuje ograni
   }
   const doc = createCombinedPdf(RecordingPdf, font.toString("base64"), store.read(location));
   assert.ok(doc.getNumberOfPages() >= 2);
-  assert.match(text.join(" "), /Średnia cena transakcji.*Wybrane ogłoszenie.*Raport o nieruchomości.*020101_2\.0001\.99.*Lokal mieszkalny.*Powódź 2\/5.*SCHE\/TEST/);
-  assert.doesNotMatch(text.join(" "), /Treść kontrolna|Rozkład nieruchomości podobnych|Podobieństwo gmin/);
+  assert.match(text.join(" "), /Średnia cena transakcji.*Wybrane ogłoszenie.*Analiza działki.*Działka 020101_2\.0001\.99.*Lokal mieszkalny.*Powódź 2\/5.*SCHE\/TEST/);
+  assert.doesNotMatch(text.join(" "), /Treść kontrolna|Raport o nieruchomości|Rozkład nieruchomości podobnych|Podobieństwo gmin/);
+});
+
+test("kwoty od 1000 zł są bez groszy, a oferty pokazują wyliczenie stawki nieruchomości", () => {
+  const { facts, comparison } = askingPriceReport({
+    place: location.place, propertyType: "dom", count: 3, radius: 10, areaFilter: "bez filtra powierzchni",
+    unitPrices: { count: 3, median: 4260.71, mean: 4386.81 }, totalPrices: { count: 3, mean: 684125.4 }, failedSources: 0, limitedRadiusSources: 0,
+    subject: { price: 620000, area: 140 }, subjectRate: 620000 / 140,
+  });
+  const shown = Object.fromEntries(facts.map(([label, value]) => [label, plain(value)]));
+  assert.equal(shown["Mediana ofertowa"], "4 261 zł/m²");
+  assert.equal(shown["Średnia cena oferty"], "684 125 zł");
+  assert.equal(shown["Analizowana nieruchomość"], "620 000 zł ÷ 140 m² = 4 429 zł/m²");
+  assert.deepEqual(reportComparisonRows(comparison).map(row => plain(row[2])), ["4 387 zł/m²", "4 429 zł/m²", "+1%"]);
+  assert.equal(reportComparisonRows(rateComparison(401.93, 355.56))[2][2], "−11,5%");
+  assert.equal(reportComparisonRows(rateComparison(401.93, 355.56))[1][2], "355,56 zł/m²");
+  assert.equal(reportComparisonRows(rateComparison(10000, 9999))[2][2], "0%");
+});
+
+test("PDF ma jedną numerację stron, a krótkie bloki wypełniają miejsce przed mapą", async () => {
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==";
+  const at = { ...location, point: { role: "parcel", crs: "EPSG:4326", lat: 53, lon: 21 } };
+  const rows = Array.from({ length: 30 }, (_, i) => ({ lat: 53 + Math.floor(i / 5) * 0.03, lon: 21 + i % 5 * 0.05, address: "Alfa, ul. Długa, " + (i + 1),
+    date: "2026-01-01", rate_area: 50, price: 400000, comparable_rate: 7000 + i * 100, rate_class: "confirmed" }));
+  const store = createCombinedReportStore();
+  store.useLocation(at);
+  store.save(at, "rcn", transactionReport(at, { city: at.place.name, teryt: "020101" }, { count: 30, price_m2_count: 30, avg_price_m2: 8450 },
+    { property: "lokale", rateLabel: "Ceny", records: rows, subjectRate: 8000 }));
+  const view = { image, width: 900, height: 600, layers: ["OpenStreetMap"], attributions: "OpenStreetMap", notices: [], legends: [] };
+  store.save(at, "dzialki", { state: "ready", appendix: { snapshots: [view, view], unitReport: null,
+    parcels: [{ id: location.parcel.id, fields: [["Powierzchnia", "450 m²"], ["Plan ogólny gminy (POG)", "UCHWALONY: Plan A\nStrefa 1SJ\n\nPROJEKT: Plan B"]] }] } });
+  const pages = [];
+  const doc = createCombinedPdf(function (options) {
+    const pdf = new jsPDF(options), write = pdf.text;
+    pdf.text = (...args) => { (pages[pdf.getCurrentPageInfo().pageNumber] ??= []).push(plain(String(args[0]))); return write.apply(pdf, args); };
+    return pdf;
+  }, font.toString("base64"), store.read(at));
+  const count = doc.getNumberOfPages(), printed = pages.slice(1).map(page => page.join("|"));
+  assert.deepEqual(printed.map(page => page.match(/\d+ \/ \d+$/)?.[0]), Array.from({ length: count }, (_, i) => (i + 1) + " / " + count));
+  assert.ok(printed.slice(1).every(page => page.startsWith("Centrum Analiz Nieruchomości|Raport zbiorczy|")));
+  const pageOf = label => printed.findIndex(page => page.includes(label));
+  assert.ok(pageOf("Najbliższe transakcje") < pageOf("Rozmieszczenie adresów transakcji"));
+  assert.ok(pageOf("Widok mapy 1") >= pageOf("Działka " + location.parcel.id + "|Pozycja"));
+  assert.equal(pageOf("Widok mapy 2"), count - 1);
+  // Każdy plan zaczyna się w osobnym wierszu.
+  assert.match(printed.join("|"), /\|UCHWALONY: Plan A\|Strefa 1SJ\|PROJEKT: Plan B\|/);
 });
 
 test("raport podaje postęp uzupełniania danych, dopóki moduł nie skończy", () => {

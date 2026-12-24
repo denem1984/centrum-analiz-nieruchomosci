@@ -18,7 +18,7 @@ import { rankSimilar, serviceWeights, similarityWeights } from "./similarity.js"
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
 import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
-import { combinedReport, distanceText, percentDifference, subjectDistance, transactionReport } from "../../location/combined-report.js";
+import { combinedReport, distanceText, percentDifference, reportNumber, subjectDistance, subjectRateText, transactionReport, wholeAmount } from "../../location/combined-report.js";
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "../../location/map-view.js";
 import { enablePreciseMapZoom, MAP_ZOOM_OPTIONS } from "../../location/map-zoom.js";
@@ -1717,9 +1717,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       limited: d.wynik_ograniczony_limitem === true,
       analysis: lastAnalysis,
       extraFacts: [...(lastAnalysis.purpose ? [["Przeznaczenie działek", lastAnalysis.purpose]] : []), ...(lastAnalysis.offers ? [["Oferty a transakcje", gapFact(lastAnalysis.offers)]] : []), ...(update ? [["Aktualizacja cen", updateText(update)],
-        ["Mediana przed aktualizacją", fmtMoney(lastAnalysis.update.median) + rateSuffix(lastAnalysis).replace(" zł", "")]] : []), ...!built ? [] : [...(includedHomes() ? [["Domy sprzedane jako lokale", includedHomes()]] : []),
+        ["Mediana przed aktualizacją", wholeAmount(lastAnalysis.update.median, rateSuffix(lastAnalysis))]] : []), ...!built ? [] : [...(includedHomes() ? [["Domy sprzedane jako lokale", includedHomes()]] : []),
         ["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label], ...((whole || subjectRateArea > 0) && getSubjectValue() > 0
-          ? [["Analizowana nieruchomość", whole ? fmtMoney(getSubjectValue()) : fmtMoney(getSubjectValue()) + " ÷ " + fmtNum(subjectRateArea) + " m² = " + fmtMoney(getSubjectValue() / subjectRateArea) + "/m²"]] : []),
+          ? [["Analizowana nieruchomość", whole ? reportNumber(getSubjectValue(), " zł") : subjectRateText(getSubjectValue(), subjectRateArea)]] : []),
           ...(stats.similar ? [["Wartość wg podobnych domów", similarText(stats.similar)]] : [])]],
       records: lastRecords,
       describe: addressOf,

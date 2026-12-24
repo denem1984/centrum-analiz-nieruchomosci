@@ -870,3 +870,14 @@ Właściciel zatwierdził filtr 24.12.2026.
 - Liczba mieszkańców to zmienna GUS BDL 72305, stan na 31.12.2025, pobrana 24.12.2026. Nie jest wskaźnikiem i nie ma wagi. Siedem wskaźników pozostało z pobrania 28.11.2026.
 - Filtr tylko ukrywa gminy innej wielkości. Podobieństwo liczy się jak bez niego, bo w grupie kilku miast percentyle nic by nie mówiły (Kraków i Łódź miały 0%).
 - Plik danych ma wersję 2: liczba mieszkańców jest w wierszu po wskaźnikach, przed kodem TERC z roku danych.
+
+## D157 — Poprawki raportu zbiorczego PDF
+
+Właściciel zatwierdził paczkę 24.12.2026 po przeglądzie raportów dla Olsztyna, Nysy i Dopiewa. Obliczenia się nie zmieniły.
+
+- Zapis widoku mapy i danych działki kończy się także po zmianie zakładki. Moduł czeka wtedy poza ekranem, a powrót do niego przywraca tę samą mapę. PDF czeka na koniec zapisu i podaje powód, jeśli widoku nie udało się zapisać. Zmiana lokalizacji nadal przerywa zapis i czyści listę.
+- Analiza działki jest zwykłą częścią raportu: ten sam wygląd i jedna numeracja stron. Osobny raport modułu „Analiza działki” zostaje bez zmian.
+- Gdy następny blok części RCN nie mieści się na stronie, wolne miejsce zajmuje pierwszy kolejny, który się mieści.
+- Tysiące mają odstęp, a kwoty od 1000 zł są bez groszy. Mediana podobnych domów zachowuje grosze, bo wchodzi do pokazanego działania.
+- Część ofertowa pokazuje wyliczenie stawki analizowanej nieruchomości, bo jej powierzchnia może być inna niż w RCN.
+- Plany ogólne w opisie działki rozdziela pusty wiersz, a miasto na prawach powiatu nie ma powtórzonej nazwy.

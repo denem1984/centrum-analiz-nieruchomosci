@@ -1,6 +1,7 @@
-import { combinedReport, REPORT_STATES, reportComparisonRows, reportNumber } from "../../location/combined-report.js";
+import { combinedReport, REPORT_STATES, reportComparisonRows, wholeAmount } from "../../location/combined-report.js";
 import { locationLine } from "../../location/shared.js";
 import { propertyVerification } from "../../location/property-verification.js";
+import { parcelMapProblem, parcelReportBusy } from "../dzialki/report-ui.js";
 import { downloadCombinedPdf, reportLocationDetails } from "./pdf.js";
 import { addDashboardIcon } from "../../dashboard-icons.js";
 
@@ -132,7 +133,7 @@ function mountCombinedReport(container, ctx) {
     }
     if (section.offers?.length) {
       add(card, "h4", "Wybrane ogłoszenia");
-      renderTable(card, section.offers.map(row => [row.location || row.source || "Oferta", reportNumber(row.priceM2, " zł/m²")]));
+      renderTable(card, section.offers.map(row => [row.location || row.source || "Oferta", wholeAmount(row.priceM2, " zł/m²")]));
     }
     if (section.priceTrend) add(card, "p", "Wykres cen w czasie pojawi się w PDF.", "combined-detail");
     if (section.map) add(card, "p", "Mapa adresów transakcji pojawi się w PDF.", "combined-detail");
@@ -172,7 +173,7 @@ function mountCombinedReport(container, ctx) {
     exporting = true;
     download.disabled = true;
     try {
-      while (combinedReport.pending()) {
+      while (combinedReport.pending() || parcelReportBusy()) {
         status.textContent = "Raport PDF powstanie po uzupełnieniu danych.";
         await new Promise(resolve => setTimeout(resolve, WAIT_STEP_MS));
         controller.signal.throwIfAborted();
@@ -180,7 +181,8 @@ function mountCombinedReport(container, ctx) {
       const report = combinedReport.read(ctx.location);
       status.textContent = "Przygotowywanie raportu PDF…";
       await downloadCombinedPdf({ ...report, unitNumber: propertyVerification.get().state?.unitNumber }, controller.signal);
-      status.textContent = "Raport PDF jest gotowy.";
+      const problem = parcelMapProblem();
+      status.textContent = problem ? "Raport PDF jest gotowy, ale bez ostatniego widoku mapy. " + problem : "Raport PDF jest gotowy.";
     } catch (error) {
       if (!controller.signal.aborted) status.textContent = error.message || "Nie udało się przygotować raportu PDF.";
     } finally {

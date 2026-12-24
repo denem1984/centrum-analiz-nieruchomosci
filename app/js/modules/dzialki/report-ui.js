@@ -11,12 +11,23 @@ const parcels = [];
 const snapshots = [];
 let unitChoice = { key: null, checked: false };
 let draftLocation;
+// Pobieranie danych lub zapis mapy, które trwa także po zmianie zakładki.
+let currentTask = null;
+let stopTask = () => {};
+let mapProblem = "";
 
 export const parcelReportSize = () => ({ parcels: parcels.length, snapshots: snapshots.length });
+
+// Raport zbiorczy czeka na koniec trwającego zapisu.
+export const parcelReportBusy = () => currentTask !== null;
+// Powód, dla którego ostatni widok mapy nie trafił do raportu.
+export const parcelMapProblem = () => mapProblem;
 
 export function setParcelReportLocation(key) {
   if (draftLocation === key) return;
   draftLocation = key;
+  stopTask();
+  mapProblem = "";
   parcels.length = snapshots.length = 0;
   unitChoice = { key: null, checked: false };
 }
@@ -81,6 +92,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   save.setAttribute("aria-describedby", exportNotice.id);
   const clear = button(root, "dzialki-pdf-clear", "Wyczyść listę", () => {
     parcels.length = snapshots.length = 0;
+    mapProblem = "";
     hideMapNotice();
     status.textContent = "Wyczyszczono listę raportu.";
     render();
@@ -177,8 +189,18 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     exportNotice.textContent = hasLimits ? "Sprawdź ograniczenia zapisu przy działkach lub widokach powyżej." : "";
     renderUnit();
   }
-  async function run(progress, operation, failure, onMap = false) {
+  async function run(...task) {
     if (busy || lifetime.signal.aborted) return;
+    const running = perform(...task);
+    currentTask = running;
+    stopTask = () => lifetime.abort();
+    try {
+      return await running;
+    } finally {
+      if (currentTask === running) currentTask = null;
+    }
+  }
+  async function perform(progress, operation, failure, onMap = false) {
     function publish(message, state) {
       if (lifetime.signal.aborted) return;
       status.textContent = message;
@@ -199,6 +221,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       return result;
     } catch {
       publish(failure, "error");
+      return { message: failure, state: "error" };
     } finally {
       busy = false;
       if (!lifetime.signal.aborted) { render(); publishDraft(); }
@@ -278,10 +301,12 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     }, "Nie udało się dokończyć importu działek.");
     return result?.results;
   }
-  function addSnapshot() {
+  async function addSnapshot() {
     const mapNode = getMapNode();
-    if (!mapNode) return;
-    return run("Zapisywanie widoku mapy…", async publish => {
+    if (!mapNode || busy) return;
+    mapProblem = "";
+    const saved = snapshots.length;
+    const result = await run("Zapisywanie widoku mapy…", async publish => {
       const viewKey = getViewKey();
       const notices = await waitForReportLayers(() => getMapNode() === mapNode && getViewKey() === viewKey
         ? getLayerStates() : null, {
@@ -307,10 +332,12 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
         ? { message: "Dodano widok mapy. " + reasons[0], state: "warning" }
         : { message: "Dodano widok mapy do raportu." };
     }, "Nie udało się zapisać widoku mapy. Spróbuj ponownie po wczytaniu warstw.", true);
+    if (result && !lifetime.signal.aborted && snapshots.length === saved) mapProblem = result.message;
+    return result;
   }
   const unsubscribe = verification.subscribe(() => { renderUnit(); if (hasDraft()) publishDraft(); });
   render();
-  return { refresh: render, hasDraft, addParcel, addParcelList, addSnapshot, cleanup() {
+  return { refresh: render, hasDraft, addParcel, addParcelList, addSnapshot, task: () => busy ? currentTask : null, cleanup() {
     lifetime.abort();
     unsubscribe();
     hideMapNotice();

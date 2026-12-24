@@ -36,17 +36,20 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
   return doc;
 }
 
-export function writeParcelPdf(doc, font, { parcels, snapshots, date = new Date(), unitReport = null }, append = false) {
+// Raport zbiorczy podaje w `page` miejsce na swojej stronie i dopisuje tylko widoki mapy z legendami.
+export function writeParcelPdf(doc, font, { parcels = [], snapshots, date = new Date(), unitReport = null }, page = null) {
   if (!parcels.length && !snapshots.length) throw new Error("Raport jest pusty.");
-  if (append) doc.addPage();
-  const firstPage = doc.getNumberOfPages();
   doc.addFileToVFS(FONT_FILE, font);
   doc.addFont(FONT_FILE, "NotoSans", "normal");
   doc.setFont("NotoSans", "normal");
-  const margin = 16, width = 178, bottom = 278;
-  let y = 16;
+  const margin = 16, width = 178, bottom = page?.bottom ?? 278;
+  const heading = page ? { size: 11, color: "#075b70" } : { size: 15, color: "#084b5b" };
+  let y = page?.y ?? 16;
   const dateLabel = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeStyle: "short" }).format(date);
-  function nextPage() { doc.addPage(); y = 16; }
+  function nextPage() {
+    if (page) y = page.newPage();
+    else { doc.addPage(); y = 16; }
+  }
   function ensureSpace(height) { if (y + height > bottom) nextPage(); }
   function wrap(value, size, availableWidth) {
     doc.setFontSize(size);
@@ -69,7 +72,7 @@ export function writeParcelPdf(doc, font, { parcels, snapshots, date = new Date(
   }
   function title(label) {
     ensureSpace(16);
-    paragraph(label, { size: 15, color: "#084b5b" });
+    paragraph(label, heading);
   }
   function layoutLegend(legend) {
     const count = legend.columns === 2 ? 2 : 1;
@@ -85,11 +88,11 @@ export function writeParcelPdf(doc, font, { parcels, snapshots, date = new Date(
     const notes = legend.notes ?? [];
     const notesHeight = notes.reduce((total, text) => total + paragraphHeight(text, 9, width), 0);
     return { label: legend.label, columns, columnWidth, rowsHeight, notes,
-      height: paragraphHeight(legend.label, 15, width) + rowsHeight + notesHeight };
+      height: paragraphHeight(legend.label, heading.size, width) + rowsHeight + notesHeight };
   }
   function legendBlock(legend) {
     ensureSpace(legend.height);
-    paragraph(legend.label, { size: 15, color: "#084b5b" });
+    paragraph(legend.label, heading);
     const top = y;
     for (const { rows, x } of legend.columns) {
       y = top;
@@ -108,7 +111,7 @@ export function writeParcelPdf(doc, font, { parcels, snapshots, date = new Date(
     doc.line(margin, y + 2, margin + width, y + 2);
     y += 9;
   }
-  header();
+  if (!page) header();
   if (parcels.length) {
     title("Działki");
     for (const parcel of parcels) {
@@ -131,12 +134,18 @@ export function writeParcelPdf(doc, font, { parcels, snapshots, date = new Date(
     }
   }
   for (const [index, map] of snapshots.entries()) {
-    if (parcels.length || unitReport || index > 0) nextPage();
-    title("Widok mapy " + (index + 1));
-    paragraph("Włączone warstwy: " + map.layers.join(", "), { size: 9 });
+    const label = "Widok mapy " + (index + 1), layerList = "Włączone warstwy: " + map.layers.join(", ");
     const legends = map.legends.map(layoutLegend);
     const captionHeight = map.attributions ? paragraphHeight(map.attributions, 8, width) : 0;
     const first = legends[0];
+    if (page) {
+      // Mapa staje na bieżącej stronie, jeśli mieści się w pełnym rozmiarze razem z legendą.
+      const height = paragraphHeight(label, heading.size, width) + paragraphHeight(layerList, 9, width)
+        + map.height * Math.min(width / map.width, 131 / map.height) + captionHeight + 7 + (first?.height ?? 0);
+      if (y + height > bottom && y > page.top + 25) nextPage();
+    } else if (parcels.length || unitReport || index > 0) nextPage();
+    title(label);
+    paragraph(layerList, { size: 9 });
     const imageLimit = first?.columns.length > 1
       ? Math.min(131, Math.max(60, bottom - y - 7 - captionHeight - first.height - 0.1))
       : 131;
@@ -149,15 +158,16 @@ export function writeParcelPdf(doc, font, { parcels, snapshots, date = new Date(
     y += 4;
     for (const legend of legends) legendBlock(legend);
   }
+  if (page) return;
   const lastPage = doc.getNumberOfPages();
-  for (let page = firstPage; page <= lastPage; page++) {
-    doc.setPage(page);
+  for (let number = 1; number <= lastPage; number++) {
+    doc.setPage(number);
     doc.setDrawColor("#cbd7dd");
     doc.line(margin, 282, margin + width, 282);
     doc.setTextColor("#4c606c");
     doc.setFontSize(8);
     doc.text("Centrum Analiz Nieruchomości", margin, 287);
-    doc.text((page - firstPage + 1) + " / " + (lastPage - firstPage + 1), margin + width, 287, { align: "right" });
+    doc.text(number + " / " + lastPage, margin + width, 287, { align: "right" });
   }
 }
 

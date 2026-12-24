@@ -429,6 +429,7 @@ function mountOffers(container, context) {
     if (selectedSummary?.selected) {
       combinedReport.save(location, "oferty", askingPriceReport({
         ...selectedSummary, ...selectedSummary.selected, offers: selectedOfferRows(offers), subjectRate: rate,
+        subject: { price: Number(part("myPrice").value), area: Number(part("myArea").value) },
       }));
     }
   }

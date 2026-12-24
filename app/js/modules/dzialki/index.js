@@ -61,7 +61,35 @@ function retryIsVisible(event, layer, map) {
   return record ? record.current !== false : true;
 }
 
+// Moduł odłożony poza ekran do końca zapisu widoku mapy lub danych działki.
+let background = null;
+
+function moveToBackground({ root, key, task, dispose, unmount }) {
+  const host = element("div", undefined, "dzialki-background");
+  host.inert = true;
+  host.setAttribute("aria-hidden", "true");
+  // Mapa zachowuje rozmiar, więc zapisany obraz jest taki jak na ekranie.
+  host.style.width = root.getBoundingClientRect().width + "px";
+  document.body.append(host);
+  host.append(root);
+  const parked = { host, root, key, unmount, dispose() { background = null; host.remove(); dispose(); } };
+  background = parked;
+  const finish = () => { if (background === parked) parked.dispose(); };
+  task.then(finish, finish);
+}
+
 export function mountDzialki(container, ctx = {}) {
+  const key = JSON.stringify([contextStore.get(), Boolean(ctx.startDemo)]);
+  if (background) {
+    const { host, root, unmount } = background;
+    if (background.key === key) {
+      background = null;
+      container.append(root);
+      host.remove();
+      return unmount;
+    }
+    background.dispose();
+  }
   let disposed = false;
   let map = null;
   let leaflet = null;
@@ -637,7 +665,7 @@ export function mountDzialki(container, ctx = {}) {
     if (!disposed) mapStatus.textContent = "Nie udało się załadować lokalnej mapy. Odśwież stronę i spróbuj ponownie.";
   });
 
-  return function unmountDzialki() {
+  function dispose() {
     if (disposed) return;
     disposed = true;
     unsubscribeHealth();
@@ -660,6 +688,12 @@ export function mountDzialki(container, ctx = {}) {
       map = null;
     }
     root.replaceChildren();
+  }
+  return function unmountDzialki() {
+    if (disposed) return;
+    const task = parcelPdf?.task();
+    if (!task) return dispose();
+    moveToBackground({ root, key, task, dispose, unmount: unmountDzialki });
   };
 }
 

@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { collectReportParcel, parcelUnitReport, reportMapLayers, reportMapLegends } from "../app/js/modules/dzialki/report-data.js";
 import { getDzialkiState } from "../app/js/modules/dzialki/state.js";
-import { mountParcelPdf } from "../app/js/modules/dzialki/report-ui.js";
+import { mountParcelPdf, parcelMapProblem, parcelReportBusy, parcelReportSize, setParcelReportLocation } from "../app/js/modules/dzialki/report-ui.js";
 import { createPropertyVerification } from "../app/js/location/property-verification.js";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { buildMapClickFeatureInfoUrl } from "../app/js/modules/dzialki/egib-layers.js";
@@ -196,4 +196,45 @@ test("niedostępna warstwa wyświetla komunikat na mapie i szczegóły w liście
     document.getElementById("dzialki-pdf-clear").click();
     assert.equal(document.getElementById("dzialki-pdf-limits").hidden, true);
   } finally { report.cleanup(); }
+});
+
+test("raport zbiorczy czeka na zapis widoku mapy i zna powód jego braku", async () => {
+  const { document } = createFakeDom();
+  let finish;
+  const image = () => ({ notices: [], visiblePlanningLayers: [] });
+  setParcelReportLocation("miejsce-1");
+  const mount = () => mountParcelPdf(document.body, {
+    getMapNode: () => document.body, getViewKey: () => "test", getLayerStates: () => [], verification: createPropertyVerification(),
+    capture: (_node, signal) => new Promise((resolve, reject) => {
+      finish = { resolve, reject };
+      signal.addEventListener("abort", () => reject(signal.reason));
+    }),
+  });
+  const captured = async () => { while (!finish) await new Promise(resolve => setTimeout(resolve, 20)); };
+  let report = mount();
+  assert.equal(report.task(), null);
+  const saved = report.addSnapshot();
+  assert.ok(report.task());
+  assert.equal(parcelReportBusy(), true);
+  await captured();
+  finish.resolve(image());
+  await saved;
+  assert.deepEqual([parcelReportBusy(), report.task(), parcelReportSize().snapshots, parcelMapProblem()], [false, null, 1, ""]);
+
+  finish = null;
+  const failed = report.addSnapshot();
+  await captured();
+  finish.reject(new Error("Test"));
+  await failed;
+  assert.match(parcelMapProblem(), /Nie udało się zapisać widoku mapy/);
+  assert.equal(parcelReportSize().snapshots, 1);
+
+  // Zmiana lokalizacji przerywa zapis i czyści listę.
+  finish = null;
+  const stopped = report.addSnapshot();
+  await captured();
+  setParcelReportLocation("miejsce-2");
+  await stopped;
+  assert.deepEqual([parcelReportBusy(), parcelReportSize().snapshots, parcelMapProblem()], [false, 0, ""]);
+  report.cleanup();
 });

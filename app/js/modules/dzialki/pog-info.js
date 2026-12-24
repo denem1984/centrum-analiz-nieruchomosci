@@ -210,19 +210,21 @@ export function pogReport(data, today = polishToday()) {
   // Rejestr bywa opóźniony: ta sama strefa może być w nim jeszcze „w trakcie przyjmowania”, gdy gmina podaje już plan obowiązujący.
   const repeated = !data.pending.plan && data.pending.zones.length && data.pending.zones.every(zone => data.adopted.zones.some(other => other.oznaczenie === zone.oznaczenie));
   const waiting = data.pending.plan?.wejscieWZycie > today ? "UCHWALONY – jeszcze nie obowiązuje" : "UCHWALONY LUB W TRAKCIE PRZYJMOWANIA – sprawdź datę wejścia w życie";
-  const lines = [...planLines("UCHWALONY", data.adopted), ...planLines(waiting, repeated ? { zones: [], plan: null } : data.pending),
-    ...planLines("PROJEKT – nie obowiązuje", data.draft, true)];
-  for (const zone of data.draftZones) lines.push("PROJEKT – nie obowiązuje: " + [zone.Oznaczenie || zone.Symbol, zone.Nazwa].filter(Boolean).join(" – ") + " · " + ONE_POINT + " · Źródło: GUGiK");
+  const plans = [planLines("UCHWALONY", data.adopted), planLines(waiting, repeated ? { zones: [], plan: null } : data.pending),
+    planLines("PROJEKT – nie obowiązuje", data.draft, true)];
+  const draftLines = [];
+  for (const zone of data.draftZones) draftLines.push("PROJEKT – nie obowiązuje: " + [zone.Oznaczenie || zone.Symbol, zone.Nazwa].filter(Boolean).join(" – ") + " · " + ONE_POINT + " · Źródło: GUGiK");
+  const blocks = [...plans, draftLines].filter(lines => lines.length);
   const notices = [];
   if (data.unchecked) notices.push("Nie udało się sprawdzić, czy gmina ma uchwalony plan ogólny. Dodaj tę działkę jeszcze raz za chwilę. Reszta raportu zostanie bez zmian.");
   else if (data.incomplete) notices.push("Część informacji o planie ogólnym jest niedostępna.");
-  else if (!lines.length) notices.push("Sprawdzone źródła nie podały planu ogólnego dla tej działki. Nie oznacza to, że gmina go nie ma.");
-  else if (lines[0].startsWith("PROJEKT")) notices.push("Źródła podały tylko projekt planu ogólnego. Gmina mogła już uchwalić plan, ale jeszcze go nie udostępnić. Sprawdź dziennik urzędowy.");
+  else if (!blocks.length) notices.push("Sprawdzone źródła nie podały planu ogólnego dla tej działki. Nie oznacza to, że gmina go nie ma.");
+  else if (blocks[0][0].startsWith("PROJEKT")) notices.push("Źródła podały tylko projekt planu ogólnego. Gmina mogła już uchwalić plan, ale jeszcze go nie udostępnić. Sprawdź dziennik urzędowy.");
   const shown = [data.adopted, data.pending, data.draft].filter(item => item.zones.length);
   if (shown.some(item => !item.wholeParcel) || data.draftZones.length) {
     notices.push("Strefy planu ogólnego odczytano tylko w jednym punkcie działki. Sprawdź na mapie, czy działka nie leży w kilku strefach.");
   } else if (shown.some(item => !item.wholeInfill)) {
     notices.push("Obszar uzupełnienia zabudowy odczytano tylko w jednym punkcie działki.");
   }
-  return { text: lines.join("\n"), notices, incomplete: Boolean(data.incomplete) };
+  return { text: blocks.map(lines => lines.join("\n")).join("\n\n"), notices, incomplete: Boolean(data.incomplete) };
 }

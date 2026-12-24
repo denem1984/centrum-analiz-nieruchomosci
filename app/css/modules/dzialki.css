@@ -28,6 +28,9 @@
   color: #9d2e2e;
 }
 
+/* Moduł z trwającym zapisem widoku mapy, gdy otwarta jest inna zakładka. */
+.dzialki-background { position: fixed; top: 0; left: -200vw; }
+
 /* Mapa wypełnia ekran, a panele pływają po jej bokach. */
 [data-module="dzialki"] .dzialki-layout {
   --float-left: 19.5rem;
