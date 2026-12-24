@@ -80,7 +80,7 @@ export function offerLocationStatus(offer, url, place, query, source) {
     || (source?.appliedRadius != null && Number(source.appliedRadius) === 0);
   const city = slug(place.name);
   const locality = offerCity(offer.locality || offer.location);
-  const commercial = query.propertyType === "Nieruchomość komercyjna";
+  const commercial = ["Lokal użytkowy", "Nieruchomość komercyjna"].includes(query.propertyType);
   const evidence = addressSegment(url, commercial);
   if (commercial && source?.locationMethod === "listing-location") {
     const distance = offer.distanceKm;

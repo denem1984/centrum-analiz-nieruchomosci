@@ -63,7 +63,7 @@ test("wyjaśnia rozbieżności liczników, oznacza awarię portalu i sortuje bra
   assert.deepEqual(sortOffers(result.offers, "price", 1).map((offer) => offer.price), [100, 200, null]);
 });
 
-for (const propertyType of ["mieszkanie", "dom", "działka", "Nieruchomość komercyjna"]) {
+for (const propertyType of ["mieszkanie", "dom", "działka", "Lokal użytkowy", "Nieruchomość komercyjna"]) {
   test("liczy dwa rodzaje duplikatów i przyjęte wiersze · " + propertyType, () => {
     const data = {
       beforeCrossDedup: 6, duplicatesRemoved: 3, unique: 3,
@@ -119,7 +119,7 @@ const portalLinks = [
 ];
 
 for (const [propertyType, slug] of [["mieszkanie", "mieszkanie"], ["dom", "dom"], ["działka", "dzialka"],
-  ["Nieruchomość komercyjna", "lokal-uzytkowy"]]) {
+  ["Lokal użytkowy", "biuro"], ["Nieruchomość komercyjna", "lokal-uzytkowy"]]) {
   test("promień 0 km pomija obce oferty z każdego źródła · " + propertyType, () => {
     const offers = portalLinks.flatMap(([source, link]) => [
       { source, locality: scopedPlace.name, url: link(slug, "ruciane-nida"), price: 250000, priceM2: 5000 },
@@ -222,9 +222,9 @@ test("fikstury Ofert rozróżniają miejscowości o tej samej nazwie", async () 
   assert.equal((await client.search(searchValues(fields), items[1])).location, "Testowo");
 });
 
-test("komercyjne: przyjmuje odległość sprawdzoną według miejscowości na karcie", () => {
+for (const propertyType of ["Lokal użytkowy", "Nieruchomość komercyjna"]) test("przyjmuje odległość sprawdzoną według miejscowości na karcie · " + propertyType, () => {
   const ad = { source: "Adresowo", locationVerified: true, price: 600000, area: 150, priceM2: 4000 };
-  const query = { radius: 30, propertyType: "Nieruchomość komercyjna" };
+  const query = { radius: 30, propertyType };
   const data = {
     location: scopedPlace.name, resolvedLocation: scopedPlace,
     sources: [{ portal: "Adresowo", locationMethod: "listing-location", radiusCoverage: "partial",

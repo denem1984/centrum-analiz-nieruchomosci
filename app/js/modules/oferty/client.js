@@ -2,7 +2,7 @@ import { BACKENDS } from "../../config.js";
 
 export const PROPERTY_TYPES = [
   ["mieszkanie", "Mieszkanie"], ["dom", "Dom"], ["działka", "Działka"],
-  ["Nieruchomość komercyjna", "Nieruchomość komercyjna"],
+  ["Lokal użytkowy", "Lokal użytkowy"], ["Nieruchomość komercyjna", "Nieruchomość komercyjna"],
 ];
 export const RADII = [0, 1, 2, 5, 10, 20, 30];
 export const TOLERANCES = [10, 20, 30, 40, 50];
