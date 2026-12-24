@@ -25,8 +25,11 @@ const AVERAGES_LIMIT = 10;
 const NEAREST_LIMIT = 10;
 const SIMILAR_LIMIT = 15;
 const modulesById = new Set(REPORT_MODULES.map(({ id }) => id));
-const number = new Intl.NumberFormat("pl", { maximumFractionDigits: 2 });
+const number = new Intl.NumberFormat("pl", { maximumFractionDigits: 2, useGrouping: "always" });
 export const reportNumber = (value, unit = "") => Number.isFinite(value) ? number.format(value) + unit : "brak danych";
+// Kwoty od 1000 zł podajemy bez groszy.
+export const wholeAmount = (value, unit = "") => reportNumber(Math.abs(value) >= 1000 ? Math.round(value) : value, unit);
+export const subjectRateText = (price, area) => reportNumber(price, " zł") + " ÷ " + reportNumber(area, " m²") + " = " + wholeAmount(price / area, " zł/m²");
 
 function locationKey(location) {
   return location?.version === "2" ? encodeContext(location).encoded : null;
@@ -131,10 +134,11 @@ export function rateComparison(mean, rate, unit = " zł/m²") {
 }
 
 export function reportComparisonRows({ mean, rate, difference, unit }) {
+  const percent = Math.round(difference * 10) / 10;
   return [
-    ["Średnia próby", mean, reportNumber(unit === " zł" ? Math.round(mean) : mean, unit)],
-    ["Analizowana nieruchomość", rate, reportNumber(rate, unit)],
-    ["Odchylenie od średniej", null, (difference > 0 ? "+" : "") + reportNumber(difference, "%")],
+    ["Średnia próby", mean, wholeAmount(mean, unit)],
+    ["Analizowana nieruchomość", rate, wholeAmount(rate, unit)],
+    ["Odchylenie od średniej", null, (percent > 0 ? "+" : percent < 0 ? "−" : "") + reportNumber(Math.abs(percent), "%")],
   ];
 }
 
@@ -162,7 +166,6 @@ function recordPoint({ lat, lon }) {
 export const distanceText = meters => meters < 1000 ? reportNumber(Math.round(meters), " m") : reportNumber(Math.round(meters / 100) / 10, " km");
 // Po aktualizacji cen tabele podają przy adresie także cenę z aktu.
 const addressCell = (row, describe, extra = "") => joinAddresses([String(describe(row) || "brak adresu").trim()]) + extra + actPriceText(row);
-const wholeAmount = (value, unit) => reportNumber(value >= 1000 ? Math.round(value) : value, unit);
 
 // Punkt samej ulicy nie wskazuje nieruchomości, więc odległości od niego nie podajemy.
 export function subjectDistance(location) {
@@ -262,7 +265,7 @@ export function transactionReport(location, params, stats, {
   ];
   facts.push(...extraFacts);
   const range = (min, max, unit) => Number.isFinite(min) && Number.isFinite(max)
-    ? reportNumber(min) + " – " + reportNumber(max, unit) : "brak danych";
+    ? wholeAmount(min) + " – " + wholeAmount(max, unit) : "brak danych";
   const mean = analysis ? analysis.active.average : stats.avg_price_m2;
   const median = analysis ? analysis.active.median : stats.median_price_m2;
   if (mean != null) {
@@ -270,10 +273,10 @@ export function transactionReport(location, params, stats, {
     if (priceOnly) facts.push(["Mediana ceny transakcji", wholeAmount(median, unit)], ["Średnia cena transakcji", wholeAmount(mean, unit)],
       ["Przedział cen transakcji", range(stats.min_price_m2, stats.max_price_m2, unit)],
       ...(stats.avg_area > 0 ? [["Średnia powierzchnia gruntu", reportNumber(stats.avg_area, " m²")]] : []));
-    else facts.push(["Mediana transakcyjna", reportNumber(median, " zł/m²")],
-      ["Średnia transakcyjna", reportNumber(mean, " zł/m²")],
+    else facts.push(["Mediana transakcyjna", wholeAmount(median, " zł/m²")],
+      ["Średnia transakcyjna", wholeAmount(mean, " zł/m²")],
       ["Przedział stawek", range(stats.min_price_m2, stats.max_price_m2, " zł/m²")],
-      ["Średnia cena transakcji", reportNumber(stats.avg_transaction_value, " zł")],
+      ["Średnia cena transakcji", wholeAmount(stats.avg_transaction_value, " zł")],
       ["Przedział cen transakcji", range(stats.min_transaction_value, stats.max_transaction_value, " zł")],
       ...(built ? [["Średnia powierzchnia porównawcza", reportNumber(stats.avg_unit_area, " m²")],
         ...(stats.avg_area > 0 ? [["Średnia powierzchnia gruntu", reportNumber(stats.avg_area, " m²")]] : [])]
@@ -295,16 +298,17 @@ export function transactionReport(location, params, stats, {
 }
 
 export function askingPriceReport({ propertyType, place, count, totalPrices, unitPrices, priceBands, radius,
-  areaFilter, failedSources, limitedRadiusSources, demo, offers, subjectRate }) {
+  areaFilter, failedSources, limitedRadiusSources, demo, offers, subject, subjectRate }) {
   const notices = [];
   const facts = [
     ["Zakres", place.name + " · " + propertyType + " · promień " + reportNumber(radius, " km")],
     ["Powierzchnia", areaFilter],
     ["Wybrane oferty", reportNumber(count)],
   ];
-  if (unitPrices.count) facts.push(["Mediana ofertowa", reportNumber(unitPrices.median, " zł/m²")],
-    ["Średnia ofertowa", reportNumber(unitPrices.mean, " zł/m²")]);
-  if (totalPrices?.count) facts.push(["Średnia cena oferty", reportNumber(totalPrices.mean, " zł")]);
+  if (unitPrices.count) facts.push(["Mediana ofertowa", wholeAmount(unitPrices.median, " zł/m²")],
+    ["Średnia ofertowa", wholeAmount(unitPrices.mean, " zł/m²")]);
+  if (totalPrices?.count) facts.push(["Średnia cena oferty", wholeAmount(totalPrices.mean, " zł")]);
+  if (subjectRate > 0 && subject) facts.push(["Analizowana nieruchomość", subjectRateText(subject.price, subject.area)]);
   if (failedSources) notices.push("Niedostępne portale " + reportNumber(failedSources) + ".");
   if (limitedRadiusSources) notices.push("Portale z ograniczonym promieniem " + reportNumber(limitedRadiusSources) + ".");
   const state = !count ? "empty" : failedSources || limitedRadiusSources || unitPrices.count < count ? "partial" : "ready";

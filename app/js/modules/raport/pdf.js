@@ -1,6 +1,6 @@
 import { locationLine, sharedSubject } from "../../location/shared.js";
 import { loadPdfResources, writeParcelPdf } from "../dzialki/report-pdf.js";
-import { reportComparisonRows, reportNumber } from "../../location/combined-report.js";
+import { reportComparisonRows, reportNumber, wholeAmount } from "../../location/combined-report.js";
 import { CHART_HEIGHT, CHART_WIDTH } from "../rcn/price-chart.js";
 import { loadTransactionBasemap, transactionMapLayout } from "./transaction-map.js";
 
@@ -12,9 +12,11 @@ const width = 178;
 const x = 16;
 const lineHeight = 4.5;
 const bottom = 274;
+const innerHeader = 33;
 const subjectColor = "#e0323c";
 const clock = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
-const text = (value) => String(value).replace(/[\u0000-\u001F\u007F]/g, " ").replaceAll("–", "-");
+// Znak nowego wiersza zostaje, a liczba nie rozdziela się od jednostki.
+const text = (value) => String(value).replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, " ").replaceAll("–", "-").replace(/(\d) (?=(?:zł|m|km|m²)(?![\p{L}\d]))/gu, "$1\u00a0");
 
 export function reportLocationDetails({ voivodeship, powiat, gmina, place, street }) {
   return "Woj. " + voivodeship.name + " · pow. " + powiat.name + " · TERC " + gmina.terc7
@@ -62,7 +64,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
   }
   function newPage() {
     doc.addPage();
-    header("Raport zbiorczy", 17, 33);
+    header("Raport zbiorczy", 17, innerHeader);
   }
 
   function sectionHeader({ label, source, facts = [] }) {
@@ -85,14 +87,22 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
 
   // Pierwsza kolumna ma podaną szerokość, a pozostałe dzielą resztę po równo. Lista podaje szerokości
   // kolumn od drugiej, a pierwsza dostaje resztę.
-  function table(facts, headings = ["Pozycja", "Wartość"], sizes = 66) {
-    const padding = 3;
-    const rowInset = 2.6;
+  const padding = 3;
+  const rowInset = 2.6;
+  const lineCount = cells => Math.max(...cells.map(cell => cell.length));
+  function columnWidths(headings, sizes) {
     const rest = Array.isArray(sizes) ? sizes : Array(headings.length - 1).fill((width - sizes) / (headings.length - 1));
-    const widths = [width - rest.reduce((sum, size) => sum + size, 0), ...rest];
+    return [width - rest.reduce((sum, size) => sum + size, 0), ...rest];
+  }
+  const rowLines = (row, widths) => row.map((value, index) => lines(value, 9.5, widths[index] - 2 * padding));
+  const tableHeight = (rows, headings, sizes) => {
+    const widths = columnWidths(headings, sizes);
+    return rows.reduce((sum, row) => sum + lineCount(rowLines(row, widths)) * lineHeight + rowInset, 10);
+  };
+  function table(facts, headings = ["Pozycja", "Wartość"], sizes = 66) {
+    const widths = columnWidths(headings, sizes);
     const columnX = index => x + padding + widths.slice(0, index).reduce((sum, size) => sum + size, 0);
-    const cellLines = row => row.map((value, index) => lines(value, 9.5, widths[index] - 2 * padding));
-    const lineCount = cells => Math.max(...cells.map(cell => cell.length));
+    const cellLines = row => rowLines(row, widths);
     function tableHeader() {
       doc.setFillColor("#e7f2f4");
       doc.rect(x, y, width, 7, "F");
@@ -135,9 +145,11 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     y += 3;
   }
 
+  const chartBars = rows => rows.map(row => ({ ...row, labels: lines(row.label, 9, width - 43) }));
+  const barsHeight = bars => bars.reduce((height, bar) => height + bar.labels.length * lineHeight + 5, 6);
   function chart({ title, rows, max }, comparison = false) {
-    const bars = rows.map(row => ({ ...row, labels: lines(row.label, 9, width - 43) }));
-    const chartHeight = bars.reduce((height, bar) => height + bar.labels.length * lineHeight + 5, 6);
+    const bars = chartBars(rows);
+    const chartHeight = barsHeight(bars);
     ensureSpace(chartHeight <= bottom - 43 ? chartHeight : 21);
     body(title, 11, accent);
     y += 1;
@@ -162,9 +174,12 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     }
   }
 
-  function titledTable({ title, headings, rows, summary, widths = 74 }) {
+  const titledTableHeight = ({ headings, rows, summary, widths = 74 }) =>
+    9 + tableHeight(rows, headings, widths) + (summary ? lines(summary, 9.5, width).length * lineHeight : 0);
+  function titledTable(section) {
+    const { title, headings, rows, summary, widths = 74 } = section;
+    ensureSpace(Math.min(titledTableHeight(section), bottom - 43));
     y += 3;
-    ensureSpace(13 + rows.length * (lineHeight + 2.6) + (summary ? 2 * lineHeight : 0));
     body(title, 11, accent);
     y += 1;
     table(rows, headings, widths);
@@ -181,34 +196,41 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     y += 3;
   }
 
+  const trendHeight = width * CHART_HEIGHT / CHART_WIDTH;
+  const priceTrendHeight = ({ text: summary }) => trendHeight + 14 + lines(summary, 9.5, width).length * lineHeight;
   function priceTrendChart({ title, text: summary, image }) {
-    const height = width * CHART_HEIGHT / CHART_WIDTH;
+    const height = trendHeight;
+    ensureSpace(priceTrendHeight({ text: summary }));
     y += 3;
-    ensureSpace(height + 9 + lines(summary, 9.5, width).length * lineHeight);
     body(title, 11, accent);
     y += 1;
     doc.addImage(image(), "PNG", x, y, width, height);
     y += height + 2;
-    if (summary) body(summary);
+    if (summary) body(summary.replaceAll("(-", "(−"));
     y += 3;
   }
 
+  const comparisonHeight = 33;
   function priceComparison(comparison) {
     const entries = reportComparisonRows(comparison);
-    ensureSpace(44);
+    ensureSpace(comparisonHeight);
     chart({ title: comparison.title, max: Math.max(comparison.mean, comparison.rate),
       rows: entries.slice(0, 2).map(([label, value, display]) => ({ label, value, display })) }, true);
     body(entries[2][0] + "  " + entries[2][2], 10.5, accent);
     y += 3;
   }
 
-  function transactionMap(map) {
+  function preparedMap(map) {
     const subject = map.demo ? null : sharedSubject(report.location);
     const layout = transactionMapLayout(map.points, subject?.point);
-    if (!layout) return;
+    if (!layout) return null;
     const scale = width / layout.width, mapHeight = layout.height * scale;
     // Mapa i lista jej numerów zostają na jednej stronie.
-    ensureSpace(Math.min(mapHeight + 24 + (subject ? lineHeight : 0) + layout.labels.length * (lineHeight + 2.6), bottom - 43));
+    const height = Math.min(mapHeight + 24 + (subject ? lineHeight : 0) + layout.labels.length * (lineHeight + 2.6), bottom - 43);
+    return { map, subject, layout, scale, mapHeight, height };
+  }
+  function transactionMap({ map, subject, layout, scale, mapHeight, height }) {
+    ensureSpace(height);
     body("Rozmieszczenie adresów transakcji", 12, accent);
     y += 2;
     if (basemap) doc.addImage(basemap, "PNG", x, y, width, mapHeight);
@@ -254,9 +276,39 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       }
       const priced = layout.labels.some(({ average }) => average != null);
       table(layout.labels.map(({ number, address, count, average }) => [number + "  " + address, reportNumber(count),
-        ...(priced ? [average == null ? "—" : reportNumber(map.unit === " zł" ? Math.round(average) : average, map.unit)] : [])]),
+        ...(priced ? [average == null ? "—" : wholeAmount(average, map.unit)] : [])]),
       ["Numer i adres", "Transakcje", ...(priced ? [map.unit === " zł" ? "Śr. cena" : "Śr. cena/m²"] : [])], priced ? 102 : 140);
     }
+  }
+
+  // Bloki idą po kolei, ale gdy następny nie mieści się na stronie, wolne miejsce zajmuje pierwszy, który się mieści.
+  function flow(blocks) {
+    while (blocks.length) {
+      const fitting = blocks.findIndex(({ height }) => y + height <= bottom);
+      blocks.splice(Math.max(fitting, 0), 1)[0].draw();
+    }
+  }
+
+  // Opis działek i lokalu z Analizy działki, a na końcu widoki mapy.
+  function parcelAppendix({ parcels, snapshots, unitReport }) {
+    const facts = parcels.map(({ id, fields }) => ({ title: "Działka " + id, rows: fields.map(([label, value]) => [label, value || "Brak danych"]) }));
+    sectionHeader({ label: "Analiza działki", facts: facts[0]?.rows });
+    for (const { title, rows } of facts) {
+      ensureSpace(30);
+      body(title, 11, accent);
+      y += 1;
+      if (rows.length) table(rows);
+      y += 3;
+    }
+    if (unitReport) {
+      const { address, climateTitle, climate, energy } = unitReport;
+      ensureSpace(13 + (climate.length + energy.length + 1) * lineHeight);
+      body("Lokal mieszkalny", 11, accent);
+      y += 1;
+      for (const row of ["Adres: " + address, climateTitle, ...climate, ...energy]) body(row);
+      y += 5;
+    }
+    if (snapshots.length) writeParcelPdf(doc, font, { snapshots }, { y, bottom, top: innerHeader + 10, newPage() { newPage(); return y; } });
   }
 
   const { location, sections: reportSections } = report;
@@ -286,22 +338,23 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     sectionHeader(section);
     if (section.facts.length) table(section.facts);
     for (const row of section.rows) body(row);
-    if (section.chart) {
-      y += 3;
-      chart(section.chart);
-    }
-    if (section.averages) titledTable(section.averages);
-    if (section.priceTrend) priceTrendChart(section.priceTrend);
-    if (section.comparison) priceComparison(section.comparison);
-    if (section.map) transactionMap(section.map);
-    if (section.nearest) titledTable(section.nearest);
+    const { chart: bands, averages, priceTrend, comparison, nearest } = section, map = section.map && preparedMap(section.map);
+    flow([
+      bands && { height: barsHeight(chartBars(bands.rows)) + 3, draw() { y += 3; chart(bands); } },
+      averages && { height: titledTableHeight(averages), draw: () => titledTable(averages) },
+      priceTrend && { height: priceTrendHeight(priceTrend), draw: () => priceTrendChart(priceTrend) },
+      comparison && { height: comparisonHeight, draw: () => priceComparison(comparison) },
+      map && { height: map.height, draw: () => transactionMap(map) },
+      nearest && { height: titledTableHeight(nearest), draw: () => titledTable(nearest) },
+    ].filter(Boolean));
     if (section.pairs) pairComparison(section.pairs);
     if (section.offers?.length) table(section.offers.map(row => [
       [row.location, row.source].filter(Boolean).join(" · ") || "Oferta",
-      [reportNumber(row.area, " m²"), reportNumber(row.price, " zł"), reportNumber(row.priceM2, " zł/m²")].join(" · "),
+      [reportNumber(row.area, " m²"), reportNumber(row.price, " zł"), wholeAmount(row.priceM2, " zł/m²")].join(" · "),
     ]), ["Lokalizacja i portal", "Powierzchnia · cena · stawka"], 87);
     y += 6;
   }
+  if (appendix) parcelAppendix(appendix);
 
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i += 1) {
@@ -311,10 +364,6 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     style(8, muted);
     doc.text("Centrum Analiz Nieruchomości", x, 287);
     doc.text(i + " / " + pages, 194, 287, { align: "right" });
-  }
-  if (appendix) {
-    doc.setPage(pages);
-    writeParcelPdf(doc, font, { ...appendix, date }, true);
   }
   return doc;
 }

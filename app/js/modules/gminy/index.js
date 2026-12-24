@@ -257,7 +257,7 @@ function mountGminy(container, context) {
         title: "Najbardziej podobne gminy",
         max: 100,
         rows: results.slice(0, 3).map(row => ({
-          label: row.name + " · " + row.county, value: row.score, display: formatScore(row.score),
+          label: row.name === row.county ? row.name : row.name + " · " + row.county, value: row.score, display: formatScore(row.score),
         })),
       } : null,
     });
