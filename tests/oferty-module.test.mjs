@@ -39,15 +39,36 @@ test("Oferty montują formularz i wyniki w powłoce z atrapą DOM", async () => 
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(part("results").hidden, false);
     assert.equal(part("offers").children.length, 5);
-    assert.equal(part("sources").children.length, 5);
+    assert.equal(part("sources").children.length, 4);
     assert.match(part("sourceWarning").textContent, /Adresowo/);
     assert.equal(part("countWarning").hidden, true);
     assert.deepEqual(["filtered", "duplicates", "accepted"].map((id) => part(id).textContent), ["8", "3", "5"]);
     assert.match(part("sources").children[1].children[1].textContent, /Duplikaty 3 · Przyjęte 1/);
     assert.equal(part("export").disabled, true);
+
+    part("selectAll").dispatch("click");
+    assert.equal(part("selected").children.length, 5);
+    assert.equal(part("export").disabled, false);
+    assert.equal(part("selectAll").textContent, "Odznacz wszystkie");
+    part("selectAll").dispatch("click");
+    assert.equal(part("selected").children.length, 0);
+    assert.equal(part("selectAll").textContent, "Zaznacz wszystkie");
   } finally {
     stop();
   }
+});
+
+test("zmiana rodzaju nieruchomości wyłącza domyślny filtr, a ręczny zostawia", () => {
+  const { stop, part } = mountOffers({ ofertyDemo: true }, { propertyType: "mieszkanie" });
+  const pick = (type) => { part("propertyType").value = type; part("propertyType").dispatch("change"); };
+  pick("działka");
+  assert.deepEqual([part("mode").value, part("percentFields").hidden], ["none", true]);
+  pick("mieszkanie");
+  assert.deepEqual([part("mode").value, part("percentFields").hidden], ["percent", false]);
+  part("area").dispatch("input");
+  pick("dom");
+  assert.equal(part("mode").value, "percent");
+  stop();
 });
 
 async function until(condition) {

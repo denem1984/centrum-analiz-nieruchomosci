@@ -99,7 +99,8 @@ export const offersView = `
         <ul data-part="sources" class="oferty-source-list"></ul>
       </details>
       <section class="oferty-card dashboard-card" aria-labelledby="oferty-table-title">
-        <div class="oferty-heading"><h3 id="oferty-table-title" class="dashboard-section-title">Oferty</h3><span data-part="offerCount"></span></div>
+        <div class="oferty-heading"><h3 id="oferty-table-title" class="dashboard-section-title">Oferty</h3><span data-part="offerCount"></span>
+          <button type="button" data-part="selectAll" class="dashboard-action">Zaznacz wszystkie</button></div>
         <p data-part="empty" hidden></p>
         <div class="oferty-table-wrap" data-part="tableWrap" tabindex="0" role="region" aria-label="Tabela znalezionych ofert">
           <table>

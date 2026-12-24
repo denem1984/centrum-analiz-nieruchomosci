@@ -196,10 +196,22 @@ function mountOffers(container, context) {
     }
   });
 
-  part("mode").addEventListener("change", () => {
+  function showAreaFields() {
     const mode = part("mode").value;
     part("percentFields").hidden = mode !== "percent";
     part("rangeFields").hidden = mode !== "range";
+  }
+  // Domyślne 62 m² pasuje do mieszkań. Filtr ustawiony ręcznie zostaje bez zmian.
+  let ownAreaFilter = false;
+  part("mode").addEventListener("change", () => {
+    ownAreaFilter = true;
+    showAreaFields();
+  });
+  for (const name of ["area", "tolerance", "min", "max"]) part(name).addEventListener("input", () => { ownAreaFilter = true; });
+  part("propertyType").addEventListener("change", () => {
+    if (ownAreaFilter) return;
+    part("mode").value = part("propertyType").value === "mieszkanie" ? "percent" : "none";
+    showAreaFields();
   });
 
   function setBusy(busy) {
@@ -355,6 +367,7 @@ function mountOffers(container, context) {
     part("sourceDetails").hidden = data.sources.length === 0;
     part("sources").replaceChildren(...data.sources.map((entry) => sourceCard(entry, data.radius)));
     part("tableWrap").hidden = data.offers.length === 0;
+    part("selectAll").hidden = data.offers.length === 0;
     part("empty").hidden = data.offers.length > 0;
     part("empty").textContent = unsupportedRadius || partialRadius
       ? "W przeszukanej części obszaru nie znaleziono ofert spełniających warunki."
@@ -405,6 +418,7 @@ function mountOffers(container, context) {
     }
   }
 
+  const allSelected = () => Boolean(result?.offers.length) && selectedIds.size === result.offers.length;
   const selectedRows = () => result?.offers.filter((offer) => selectedIds.has(offer.id)) ?? [];
   function renderComparison(offers = selectedRows()) {
     const { mean, count, rate, difference } = comparison(offers, part("myPrice").value, part("myArea").value);
@@ -425,6 +439,7 @@ function mountOffers(container, context) {
     part("selected").replaceChildren(...offers.map(makeRow));
     part("selectedWrap").hidden = offers.length === 0;
     part("export").disabled = exporting || offers.length === 0;
+    part("selectAll").textContent = allSelected() ? "Odznacz wszystkie" : "Zaznacz wszystkie";
     // Podsumowanie powstaje tylko dla miejscowości albo miasta ze Startu.
     selectedSummary = saveSelectedOffersReport(offers);
     if (!offers.length) combinedReport.remove(location, "oferty");
@@ -439,6 +454,14 @@ function mountOffers(container, context) {
       renderTable();
     });
   }
+
+  part("selectAll").addEventListener("click", () => {
+    const add = !allSelected();
+    selectedIds.clear();
+    if (add) for (const { id } of result.offers) selectedIds.add(id);
+    renderTable();
+    renderSelected();
+  });
 
   for (const name of ["offers", "selected"]) {
     part(name).addEventListener("change", ({ target }) => {

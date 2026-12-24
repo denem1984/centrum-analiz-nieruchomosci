@@ -95,6 +95,10 @@ export function offerLocationStatus(offer, url, place, query, source) {
     return "accepted";
   }
   if (!exact) {
+    // Usługa podaje odległość między punktami miejscowości.
+    if (offer.locationVerified === true && Number.isFinite(offer.distanceKm)) {
+      return offer.distanceKm <= query.radius ? "accepted" : "outside";
+    }
     // Older sources supply a radius only for their search pages, with no row coordinates.
     // Still catch a conflict between the advertised locality and a locality in the offer URL.
     return evidence && locality && !describesCity(evidence, locality, place)

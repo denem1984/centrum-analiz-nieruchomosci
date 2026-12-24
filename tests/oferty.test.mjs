@@ -31,7 +31,8 @@ test("arkusz ofert zachowuje zakres i kodowanie dokładnych tras wrappera", asyn
 });
 
 test("zachowuje kontrakt trybu bez filtra, tolerancji i dokładnego zakresu", () => {
-  assert.equal(searchValues({ ...fields, mode: "none" }).tolerance, 9999);
+  const open = searchValues({ ...fields, mode: "none" });
+  assert.deepEqual([open.area * (1 - open.tolerance / 100), open.area * (1 + open.tolerance / 100)], [0, 2_000_000]);
   assert.equal(searchValues({ ...fields, mode: "percent", area: "83.5", tolerance: "10" }).area, 83.5);
   assert.equal(searchValues({ ...fields, min: "82.5", max: "82.5" }).tolerance, 0);
   assert.throws(() => searchValues({ ...fields, min: "150" }), /Od/);
@@ -181,6 +182,15 @@ test("źródło bez promienia jest ograniczone do miasta przy szerszym wyszukiwa
   }, query, scopedPlace);
   assert.equal(result.accepted, 1);
   assert.equal(result.offers[0].source, "Morizon");
+});
+
+test("odległość podana przez usługę rozstrzyga o promieniu", () => {
+  const offer = (city, distanceKm) => ({ source: "Nieruchomości-online", locality: city, locationVerified: true, distanceKm,
+    url: `https://${city.toLowerCase()}.nieruchomosci-online.pl/dom,na-sprzedaz/12345.html` });
+  const result = normalizeResults({ sources: [{ portal: "Nieruchomości-online", appliedRadius: 10, radiusSupported: true }],
+    offers: [offer("Bliska", 9.4), offer("Daleka", 12.1)] }, { radius: 10, propertyType: "dom" }, scopedPlace);
+  assert.deepEqual(result.offers.map(({ url }) => new URL(url).hostname.split(".")[0]), ["bliska"]);
+  assert.equal(result.locationSkipped.outside, 1);
 });
 
 test("kalkulator uwzględnia tylko dodatnie stawki, zachowuje znak odchylenia", () => {
