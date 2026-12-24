@@ -57,7 +57,9 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   ]);
   signal?.throwIfAborted();
   onEgib?.(egib);
-  const plan = (planning.plans ?? []).filter(Boolean).map(item => [item.tytul, item.uchwala, item.status, item.obowiazujeOd || item.data,
+  const plan = (planning.plans ?? []).filter(Boolean).map(item => item.etap
+    ? [item.etap + ": " + (item.tytul || "plan miejscowy"), item.wersjaOd && "wersja danych od " + item.wersjaOd].filter(Boolean).join(" · ")
+    : [item.tytul, item.uchwala, item.status, item.obowiazujeOd || item.data,
     item.zone && "W punkcie: " + item.zone].filter(Boolean).join(" · "));
   if (planning.mpzp?.nazwaAktu && !(planning.plans ?? []).some(item => item?.tytul?.trim() === planning.mpzp.nazwaAktu.trim())) {
     plan.push(planning.mpzp.nazwaAktu);
@@ -68,10 +70,14 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
     const description = [zone.etykieta, zone.opis].filter(Boolean).join(" - ");
     if (description) plan.push(description);
   }
+  const inForce = Boolean(planning.mpzp) || (planning.plans ?? []).some(item => item && !item.etap);
+  // Tylko komplet odpowiedzi pozwala napisać, że źródła nie wskazały planu.
+  if (!inForce && !planning.incomplete && !planning.drawingOnly) plan.unshift("Sprawdzone źródła nie wskazały " + (plan.length ? "obowiązującego " : "")
+    + "planu miejscowego w tym miejscu (odczyt w jednym punkcie działki)");
   const notices = [];
   if (!egib) notices.push("Nie udało się odczytać danych ewidencyjnych działki.");
   if (planning.incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");
-  else if (!plan.some(Boolean)) notices.push("Źródła nie zwróciły szczegółów planu miejscowego. Sprawdź jego rysunek na mapie.");
+  else if (!inForce) { if (planning.drawingOnly) notices.push("Źródła nie zwróciły szczegółów planu miejscowego. Sprawdź jego rysunek na mapie."); }
   else if (!(planning.plans ?? []).some(item => item?.zone) && !zones?.length) notices.push("Źródła podały plan miejscowy, ale nie przeznaczenie terenu. Sprawdź rysunek planu na mapie.");
   notices.push(...(general?.notices ?? ["Nie udało się sprawdzić planu ogólnego."]));
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates ?? [];

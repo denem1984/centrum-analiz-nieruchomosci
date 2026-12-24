@@ -45,6 +45,33 @@ test("dane MPZP i komunikat o niedostępnym źródle są rozdzielone", async () 
   await assert.rejects(() => collectReportParcel({ point, fetchImpl: async () => ({ ok: true, text: async () => "<ServiceExceptionReport/>" }) }));
 });
 
+test("raport pisze o braku wskazań planu miejscowego tylko po komplecie odpowiedzi", async () => {
+  const none = { zones: [], plan: null };
+  const read = async ({ features = [], nationalDown = false } = {}) => {
+    const parcel = await collectReportParcel({ selection: { parcel: { id: "998877_2.0001.12/3" }, egib: { area: "0,1 ha" } }, point: { lat: 53, lng: 17 },
+      signal: new AbortController().signal, readPog: async () => ({ adopted: none, pending: none, draft: none, draftZones: [], incomplete: false }),
+      fetchImpl: async url => {
+        if (url.includes("KrajowaIntegracja")) return nationalDown ? new Response(null, { status: 503 }) : new Response("brak wyniku dla wskazanego obszaru");
+        if (url.includes("/eziudp/")) return Response.json({ data: [] });
+        if (url.includes("mpzp-gmina")) return Response.json({ exists: false, plans: [] });
+        if (url.includes("/dzinfo")) return Response.json({ mpzp: null });
+        if (url.includes("wms-mpzp")) return Response.json({ type: "FeatureCollection", features });
+        return new Response(null, { status: 404 });
+      } });
+    return { text: Object.fromEntries(parcel.fields)["Zagospodarowanie (MPZP)"], notices: parcel.notices.join(" "), missing: parcel.missing };
+  };
+  const empty = await read();
+  assert.equal(empty.text, "Sprawdzone źródła nie wskazały planu miejscowego w tym miejscu (odczyt w jednym punkcie działki)");
+  assert.doesNotMatch(empty.notices, /miejscow/);
+  assert.deepEqual(empty.missing, []);
+  const draft = { properties: { Tytuł: "PLAN TESTOWY", Status: "W OPRACOWANIU", "Wersja obowiązuje od": "24.02.2026" } };
+  assert.match((await read({ features: [draft] })).text, /^Sprawdzone źródła nie wskazały obowiązującego planu .*\nPROJEKT – nie obowiązuje: PLAN TESTOWY · wersja danych od 24\.02\.2026$/);
+  const down = await read({ nationalDown: true });
+  assert.equal(down.text, "");
+  assert.match(down.notices, /Część informacji o planie miejscowym jest niedostępna/);
+  assert.deepEqual(down.missing, ["mpzp"]);
+});
+
 const startAddress = {
   version: "2", kind: "adres", source: "start", match: "exact",
   voivodeship: { code: "28", name: "Warmińsko-mazurskie" },

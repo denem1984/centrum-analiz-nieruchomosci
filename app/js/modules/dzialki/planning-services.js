@@ -60,7 +60,7 @@ export function buildRuPlanInfoUrl(kind, latlng, layerId = "pogAdopted") {
   const status = POG_RU_STATUSES[layerId];
   if (isPog && !Object.hasOwn(POG_RU_STATUSES, layerId)) throw new TypeError("Nieznany status planu ogólnego.");
   const layers = isPog ? [PLANNING_LAYERS[layerId].layers, ...[...RU_POG_ZONES, "ObszarUzupelnieniaZabudowy"].map(code => "APP.POG." + code + "." + status)].join(",")
-    : "APP.MPZP." + RU_ADOPTED;
+    : Object.values(POG_RU_STATUSES).map(name => "APP.MPZP." + name).join(",");
   // WMS 1.3.0 with EPSG:4326 uses latitude followed by longitude.
   const bbox = [lat - RU_PLAN_INFO_RADIUS, lng - RU_PLAN_INFO_RADIUS, lat + RU_PLAN_INFO_RADIUS, lng + RU_PLAN_INFO_RADIUS];
   return (isPog ? POG_RU_WMS : MPZP_RU_WMS) + "?" + new URLSearchParams({
@@ -69,6 +69,10 @@ export function buildRuPlanInfoUrl(kind, latlng, layerId = "pogAdopted") {
     WIDTH: "101", HEIGHT: "101", I: "50", J: "50", FORMAT: "image/png", INFO_FORMAT: "application/json", FEATURE_COUNT: "8",
   });
 }
+
+// Etap planu miejscowego z Rejestru. Pusty oznacza plan obowiązujący.
+const mpzpStage = status => /w\s+opracowaniu/i.test(status ?? "") ? "PROJEKT – nie obowiązuje"
+  : /w\s+trakcie\s+przyjmowania/i.test(status ?? "") ? "UCHWALONY LUB W TRAKCIE PRZYJMOWANIA – sprawdź datę wejścia w życie" : "";
 
 export async function loadRuPlanInfo(kind, latlng, options) {
   const data = await planningRequest(buildRuPlanInfoUrl(kind, latlng, options?.layerId), options);
@@ -88,9 +92,10 @@ export async function loadRuPlanInfo(kind, latlng, options) {
       });
     } else if (fields?.["Tytuł"]) {
       const date = fields["Wersja obowiązuje od"];
+      const etap = kind === "mpzp" ? mpzpStage(fields.Status) : "";
       const details = kind === "pog" ? { id: fields.Identyfikator, wersjaOd: date, wejscieWZycie: fields["Data wejścia w życie"],
         nrUchwaly: fields["Numer uchwały"] ?? fields["Nr uchwały"], dataUchwaly: fields["Data uchwały"],
-        dataPublikacji: fields["Data publikacji"] } : { obowiazujeOd: date };
+        dataPublikacji: fields["Data publikacji"] } : etap ? { etap, wersjaOd: date } : { obowiazujeOd: date };
       plans.push({ tytul: fields["Tytuł"], status: fields.Status, ...details,
         href, links: href ? [{ label: "Rejestr Urbanistyczny", href }] : [] });
     } else {
@@ -100,10 +105,9 @@ export async function loadRuPlanInfo(kind, latlng, options) {
   return { plans, plan: plans[0] ?? null, zones, infill };
 }
 
-export function buildMpzpInfoUrl(latlng, teryt = null) {
+export function buildMpzpInfoUrl(latlng, teryt) {
   point(latlng);
-  return BACKENDS.Dzialki.baseUrl + (teryt === null ? "/api/mpzp-info?" : "/api/mpzp-gmina-info?teryt=" + commune(teryt) + "&")
-    + "lat=" + latlng.lat + "&lon=" + latlng.lng;
+  return BACKENDS.Dzialki.baseUrl + "/api/mpzp-gmina-info?teryt=" + commune(teryt) + "&lat=" + latlng.lat + "&lon=" + latlng.lng;
 }
 export function buildDzinfoUrl(parcelId) {
   if (!/^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?[0-9A-Za-z./-]{1,32}$/.test(parcelId ?? "")) throw new TypeError("Nieprawidłowy identyfikator działki.");
@@ -222,6 +226,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
   // Awaria jednego źródła nie ma znaczenia, gdy plan podało inne. Bez planu wynik pozostaje niepełny.
   let sourceFailed = false;
   let municipalEmpty = false;
+  let drawingOnly = false;
   let teryt = /^\d{6}_/.test(parcelId ?? "") ? planningCommune(parcelId.slice(0, 6)) : null;
   const read = (url) => planningRequest(url, options).catch((error) => {
     if (options.signal?.aborted) throw error;
@@ -250,7 +255,11 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
       // Usługa Działki zapytała już wspólny serwer vmpzp o ten punkt.
       let checkedStandard = Boolean(gmina);
       try {
-        const service = await municipalService(teryt, (url, format) => planningRequest(url, { ...options, format }));
+        const service = await municipalService(teryt, async (url, format) => {
+          // Przeglądarka nie widzi kodu 404 z vmpzp i zgłasza awarię, a usługa Działki już ustaliła, że nie ma tam tej gminy.
+          if (gmina?.exists === false && url.startsWith(standard)) throw Object.assign(new Error("Brak gminy na wspólnym serwerze planów."), { status: 404 });
+          return planningRequest(url, { ...options, format });
+        });
         if (service) {
           if (includeDrawing && service.layers.length) drawingSource = service;
           const layers = service.infoLayers.join(",");
@@ -263,7 +272,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
             const plans = service.gison ? gisonPlans(html) : isStandard ? municipalPlans(html) : municipalPointPlans(html);
             if (plans.length) return plans.map(plan => ({ ...plan, source: "WMS gminy" }));
             municipalEmpty = true;
-          }
+          } else drawingOnly = true;
         }
       } catch { signal?.throwIfAborted(); sourceFailed = true; }
       if (!checkedStandard && !municipalEmpty && !nationalPlans.length) {
@@ -277,18 +286,17 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     }
     if (gminaPlans.length) return gminaPlans;
     if (nationalPlans.length) return nationalPlans;
-    const ru = backendAvailable ? await read(buildMpzpInfoUrl(latlng)) : null;
-    if (ru && (typeof ru.found !== "boolean" || ru.error || (ru.found && !Array.isArray(ru.plany)))) sourceFailed = true;
-    if (ru?.found && ru.plany?.length) return ru.plany.map((p) => ({ tytul: p.tytul, status: p.status,
-      obowiazujeOd: p.wersjaOd, links: p.link ? [{ label: "Rejestr Urbanistyczny", href: p.link }] : [] }));
     try {
-      return (await loadRuPlanInfo("mpzp", latlng, options)).plans;
+      const { plans } = await loadRuPlanInfo("mpzp", latlng, options);
+      return [...plans.filter(plan => !plan.etap), ...plans.filter(plan => plan.etap)];
     } catch { signal?.throwIfAborted(); sourceFailed = true; }
     return [];
   })();
   const [plans, details] = await Promise.all([plansTask, backendAvailable && parcelId ? read(buildDzinfoUrl(parcelId)).then(data => { failed ||= data === null; return data; }) : null]);
   if (details?.error) failed = true;
-  const result = { plans, mpzp: details?.mpzp ?? null, incomplete: failed || (sourceFailed && !plans.length), municipalEmpty };
+  // Sam projekt nie zastępuje odpowiedzi źródła, które mogło znać plan obowiązujący.
+  const result = { plans, mpzp: details?.mpzp ?? null, incomplete: failed || (sourceFailed && !plans.some(plan => !plan?.etap)), municipalEmpty };
+  if (drawingOnly) result.drawingOnly = true;
   if (drawingSource) result.drawingSource = drawingSource;
   const parcelZones = Array.isArray(details?.mpzp?.strefy) ? details.mpzp.strefy : [];
   const hasDescription = plans.some(plan => typeof plan?.zone === "string" && plan.zone.includes(" – "))

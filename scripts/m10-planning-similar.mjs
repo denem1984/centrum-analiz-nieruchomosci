@@ -129,7 +129,6 @@ function publicRoute(url) {
   if (url.origin === BACKENDS.Dzialki.baseUrl) {
     if (url.pathname === "/api/dzinfo") return observedParcelIds.has(q.get("id")) ? "dzinfo" : null;
     if (!near(Number(q.get("lat")), Number(q.get("lon")))) return null;
-    if (url.pathname === "/api/mpzp-info") return "mpzp-ru";
     return q.get("teryt") === teryt.slice(0, 6) ? "mpzp-gmina" : null;
   }
   if (url.hostname === "wms.e-mapa.net" && url.pathname === "/cgi-bin/pog/" + teryt.slice(0, 6)) {

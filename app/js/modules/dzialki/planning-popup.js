@@ -74,11 +74,12 @@ export function renderMpzp(document, container, data) {
     renderMpzpDrawing(document, container, data.geometry, data.drawingSource, data.drawingOptions);
   }
   for (const plan of plans) {
-    line(document, container, "MPZP", plan.tytul || "plan miejscowy");
+    line(document, container, ["MPZP", plan.etap].filter(Boolean).join(" – "), plan.tytul || "plan miejscowy");
     line(document, container, "Uchwała", plan.uchwala);
     line(document, container, "Status", plan.status);
     if (plan.data && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
     line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
+    if (plan.etap) line(document, container, "Wersja danych od", plan.wersjaOd);
     if (Array.isArray(plan.links)) links.push(...plan.links);
   }
   if (details) {

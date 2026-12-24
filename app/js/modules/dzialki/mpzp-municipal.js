@@ -1,6 +1,6 @@
 import { PRG_FEATURE_SERVICE } from "./search.js";
 import { citySource, gisonSource, isGison, relayedSource } from "./mpzp-local-sources.js";
-import { plainText as plain } from "./mpzp-point-info.js";
+import { emptyTemplate, plainText as plain } from "./mpzp-point-info.js";
 export { nationalPointPlans } from "./mpzp-point-info.js";
 
 const MUNICIPAL_WMS = "https://vmpzp.igeomap.pl/cgi-bin/plany/";
@@ -150,7 +150,7 @@ export function municipalPlans(html) {
     }
     plans.push({ tytul: value("tytul"), status: value("status"), data: value("data"), obowiazujeOd: value("obowiazujeOd"), links });
   }
-  if (!plans.length && html.trim() && !/brak (?:wynik|danych)|no (?:results|features)|<!--.*?no/i.test(html)
+  if (!plans.length && html.trim() && !emptyTemplate(html) && !/brak (?:wynik|danych)|no (?:results|features)|<!--.*?no/i.test(html)
       && !/^\s*(<\/?(?:html|body|div)\s*>\s*)*$/i.test(html)) throw new Error("Nierozpoznana odpowiedź gminnego WMS.");
   return plans;
 }
