@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { NO_ZONE_NOTICE, planSymbolText, setPlanSymbol, subscribePlanSymbols, withPlanSymbol } from "../app/js/modules/dzialki/mpzp-symbol.js";
-import { mpzpDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
+import { drawnInFrame, mpzpDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
 import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
 import { mountParcelPdf, setParcelReportLocation } from "../app/js/modules/dzialki/report-ui.js";
 import { createPropertyVerification } from "../app/js/location/property-verification.js";
@@ -52,18 +52,30 @@ test("popup od razu ma rysunek i pole, a symbol z tekstu źródła ich nie wymag
   assert.equal(none.root.children.at(-1).hidden, true, "pole też jest ukryte");
 });
 
-test("nieudana usługa gminy ustępuje krajowemu rysunkowi, a awaria obu daje ponowienie", async () => {
+test("po rysunku krajowym pytana jest usługa gminy, a awaria obu daje ponowienie", async () => {
   const asked = [];
   const { root } = show({ geometry, parcelId: ID, plans: [{ tytul: "Plan testowy" }],
     drawingSource: { endpoint: "https://wms.example.com/mpzp", layers: ["plan"], crs: "EPSG:3857" },
     drawingOptions: { fetchImpl: async url => { asked.push(new URL(url).hostname); return new Response(null, { status: 503 }); } } });
   await new Promise(resolve => setTimeout(resolve, 20));
-  assert.deepEqual(asked, ["wms.example.com", "mapy.geoportal.gov.pl"]);
+  assert.deepEqual(asked, ["mapy.geoportal.gov.pl", "wms.example.com"]);
   assert.match(root.textContent, /Nie udało się wczytać rysunku/);
   const buttons = root.querySelectorAll("button");
   assert.deepEqual(buttons.map(button => [button.textContent, button.hidden]), [["Oddal", true], ["Przybliż", true], ["Spróbuj ponownie", false]]);
   const width = url => { const [west, , east] = new URL(url).searchParams.get("bbox").split(",").map(Number); return east - west; };
   assert.ok(Math.abs(width(mpzpDrawing(geometry, undefined, 2).url) / width(mpzpDrawing(geometry).url) - 2) < 1e-9);
+});
+
+test("rysunek samego sąsiedztwa nie zastępuje rysunku działki", () => {
+  const width = 10, pixels = new Uint32Array(100), frame = [3.2, 3.2, 3, 3];
+  assert.equal(drawnInFrame(pixels, width, 10, frame), false);
+  pixels[0] = 0xff0000ff;
+  pixels[4 * width + 4] = 0xffffffff;
+  assert.equal(drawnInFrame(pixels, width, 10, frame), false, "białe tło to nie rysunek");
+  pixels[5 * width + 5] = 0xff000000;
+  assert.equal(drawnInFrame(pixels, width, 10, frame), true);
+  const [left, top, across, down] = mpzpDrawing(geometry).frame;
+  assert.ok(Math.abs(left * 2 + across - 620) < 0.01 && Math.abs(top * 2 + down - 420) < 0.01, "działka leży na środku obrazu");
 });
 
 test("mała działka może być oddalona, a ogromna zaczyna od widocznego zbliżenia", async () => {
