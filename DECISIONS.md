@@ -844,4 +844,12 @@ Właściciel zatwierdził zmianę 24.12.2026. Wcześniej promień dla domów i d
 - Gdy lista powiatu jest dłuższa albo rejestr granic nie odpowie, doczytuje listę samej miejscowości i oznacza wynik jako częściowy.
 - Nazwy powiatów się powtarzają, więc adres w Morizonie zawiera województwo. Poprawka działa też dla lokali i nieruchomości komercyjnych.
 - Stronę, która nie odpowiedziała, pobiera jeszcze raz. Odmowy nie ponawia.
-- Adresowo i mieszkania działają jak dotąd.
+- Adresowo działa jak dotąd. Mieszkania opisuje D154.
+
+## D154 — Promień dla mieszkań w Morizonie i Domiporcie
+
+Właściciel zatwierdził zmianę 24.12.2026. Mieszkania korzystają z tego samego sposobu co domy i działki (D153).
+
+- Lista miasta na prawach powiatu jest zarazem listą miejscowości, więc usługa czyta ją tylko raz.
+- Domiporta: o rodzaju decyduje adres ogłoszenia. Wcześniej domy ze słowem „mieszkanie” w opisie wypadały z wyników, także bez promienia.
+- Morizon: strona z samymi ogłoszeniami bez ceny nie kończy odczytu listy. Koniec wyznacza numer ostatniej strony, najwyżej dziesiątej.
