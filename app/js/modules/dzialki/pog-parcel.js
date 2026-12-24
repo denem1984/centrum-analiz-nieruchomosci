@@ -4,8 +4,11 @@ import { planKey, readRuPages } from "./pog-acts.js";
 import { pogStatusLayer } from "./planning-pog.js";
 import { loadPlanningProjection } from "./planning-projection.js";
 
-const RU_CRS = "http://www.opengis.net/def/crs/EPSG/0/2180";
+export const RU_CRS = "http://www.opengis.net/def/crs/EPSG/0/2180";
 const LINES = 400;
+// Udział poniżej 1% może wynikać z niedokładności granic.
+export const EDGE = 0.01;
+export const percent = share => share > 0.995 ? "cała działka" : "ok. " + Math.max(1, Math.round(share * 100)) + "% działki";
 
 function spans(rings, y) {
   const xs = [];
@@ -19,21 +22,51 @@ function spans(rings, y) {
   return xs.flatMap((x, i) => i % 2 || xs[i + 1] === undefined ? [] : [[x, xs[i + 1]]]);
 }
 
+export const ringsContain = (rings, [x, y]) => spans(rings, y).some(([a, b]) => a <= x && x <= b);
+
+function united(parts) {
+  const result = [];
+  for (const [a, b] of parts.sort((p, q) => p[0] - q[0])) {
+    const last = result.at(-1);
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else result.push([a, b]);
+  }
+  return result;
+}
+
+// Kilka obszarów podanych razem daje udział ich sumy, bez podwójnego liczenia części wspólnej.
 // Udział liczony na 400 liniach przecinających działkę. Otwory i kilka części obsługuje parzystość przecięć.
 export function shareCalculator(parcel) {
   const ys = parcel.flat().map(point => point[1]), low = Math.min(...ys), step = (Math.max(...ys) - low) / LINES;
   const rows = Array.from({ length: LINES }, (_, i) => low + (i + 0.5) * step).map(y => ({ y, parts: spans(parcel, y) }));
   const total = rows.reduce((sum, { parts }) => sum + parts.reduce((length, [a, b]) => length + b - a, 0), 0);
   if (!(total > 0)) throw new Error("Nieprawidłowa granica działki.");
-  return rings => {
+  return (...areas) => {
     let common = 0;
     for (const { y, parts } of rows) {
       if (!parts.length) continue;
-      const others = spans(rings, y);
+      const others = united(areas.flatMap(rings => spans(rings, y)));
       for (const [a, b] of parts) for (const [c, d] of others) common += Math.max(0, Math.min(b, d) - Math.max(a, c));
     }
     return common / total;
   };
+}
+
+// Kolejność osi w usługach: północ, wschód.
+export function posRings(item) {
+  const rings = [...item.matchAll(/<gml:posList\b[^>]*>([^<]*)</g)].map(([, list]) => {
+    const values = list.trim().split(/\s+/).map(Number);
+    if (values.length < 6 || values.length % 2 || !values.every(Number.isFinite)) throw new Error("Nieprawidłowa granica obszaru.");
+    return Array.from({ length: values.length / 2 }, (_, i) => [values[2 * i + 1], values[2 * i]]);
+  });
+  if (!rings.length) throw new Error("Brak granicy obszaru.");
+  return rings;
+}
+
+export async function parcelFrame(geometry, loadProjection = loadPlanningProjection) {
+  const project = await loadProjection();
+  const parcel = (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates).flat().map(ring => ring.map(point => project(point)));
+  const points = parcel.flat(), side = (pick, axis) => pick(...points.map(point => point[axis]));
+  return { project, box: [side(Math.min, 0), side(Math.min, 1), side(Math.max, 0), side(Math.max, 1)], share: shareCalculator(parcel) };
 }
 
 const quantity = (value, unit) => {
@@ -43,18 +76,13 @@ const quantity = (value, unit) => {
 const limits = (height, intensity, built, green) => ({ maksWysokoscZabudowy: quantity(height, " m"), maksNadziemnaIntensywnoscZabudowy: quantity(intensity, ""),
   maksUdzialPowierzchniZabudowy: quantity(built, "%"), minUdzialPowierzchniBiologicznieCzynnej: quantity(green, "%") });
 
-// Rejestr i iGeoMap używają tych samych nazw pól, różnią się wielkością liter i zapisem słowników. Kolejność osi: północ, wschód.
+// Rejestr i iGeoMap używają tych samych nazw pól, różnią się wielkością liter i zapisem słowników. 
 export function parsePogAreas(xml) {
   const returned = Number(/<wfs:FeatureCollection\b[^>]*\bnumberReturned="(\d+)"/.exec(xml)?.[1]);
   const items = [...xml.matchAll(/<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g)].map(([, item]) => {
     const get = name => item.match(new RegExp("<[\\w-]+:" + name + "(?:\\s[^>]*)?>([^<]*)<", "i"))?.[1].trim() || undefined;
     const link = (name, attribute) => item.match(new RegExp("<[\\w-]+:" + name + "\\s[^>]*xlink:" + attribute + "=\"([^\"]*)\"", "i"))?.[1];
-    const rings = [...item.matchAll(/<gml:posList\b[^>]*>([^<]*)</g)].map(([, list]) => {
-      const values = list.trim().split(/\s+/).map(Number);
-      if (values.length < 6 || values.length % 2 || !values.every(Number.isFinite)) throw new Error("Nieprawidłowa granica strefy.");
-      return Array.from({ length: values.length / 2 }, (_, i) => [values[2 * i + 1], values[2 * i]]);
-    });
-    if (!rings.length) throw new Error("Brak granicy strefy.");
+    const rings = posRings(item);
     return { oznaczenie: get("oznaczenie"), nazwa: link("nazwa", "title") ?? get("nazwa_title"), layerId: pogStatusLayer(link("status", "href") ?? get("status_href")),
       plan: link("plan", "href"), id: item.match(/gml:id="([^"]*-POG_[^"]*)"/)?.[1] ?? get("id"), ended: Boolean(get("koniecWersjiObiektu")), rings,
       ...limits(get("maksWysokoscZabudowy"), get("maksNadziemnaIntensywnoscZabudowy"), get("maksUdzialPowierzchniZabudowy"), get("minUdzialPowierzchniBiologicznieCzynnej")) };
@@ -82,19 +110,13 @@ export function buildPogAreaUrl(service, type, [west, south, east, north], teryt
 }
 
 // Zwraca funkcję dla jednej działki, żeby trzy statusy z Rejestru korzystały z jednej odpowiedzi.
-export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, retryDelay, loadProjection = loadPlanningProjection }) {
+export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, retryDelay, loadProjection }) {
   const requests = new Map();
   let prepared;
-  const prepare = async () => {
-    const project = await loadProjection();
-    const parcel = (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates).flat().map(ring => ring.map(point => project(point)));
-    const points = parcel.flat(), side = (pick, axis) => pick(...points.map(point => point[axis]));
-    return { box: [side(Math.min, 0), side(Math.min, 1), side(Math.max, 0), side(Math.max, 1)], share: shareCalculator(parcel) };
-  };
   return async (result, layerId) => {
     const service = result.city ?? result.service;
     if (!service || result.city && !result.city.query) return null;
-    const { box, share } = await (prepared ??= prepare());
+    const { box, share } = await (prepared ??= parcelFrame(geometry, loadProjection));
     signal?.throwIfAborted();
     const key = planKey(result.plan?.id);
     const read = async type => {

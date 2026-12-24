@@ -5,6 +5,8 @@ import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRow
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
 import { loadPogReport, pogReport } from "./pog-info.js";
+import { loadParcelMpzp, mergeParcelPlans, parcelPlanLines, samePlan } from "./mpzp-parcel.js";
+import { EDGE } from "./pog-parcel.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { withBialystokGroup } from "./bialystok-group.js";
 import { cityOwnership } from "./city-ownership.js";
@@ -29,7 +31,7 @@ const POG_SYMBOLS = [
   ["SK", "komunikacyjna"],
 ];
 
-export async function collectReportParcel({ selection, point, addressPoint, signal, onEgib, fetchImpl = globalThis.fetch, readPog = loadPogReport }) {
+export async function collectReportParcel({ selection, point, addressPoint, signal, onEgib, fetchImpl = globalThis.fetch, readPog = loadPogReport, loadProjection }) {
   const api = createSearchApi({ fetchImpl, timeoutMs: 20000, retries: 0 });
   let id = selection?.parcel?.id;
   let xml;
@@ -48,20 +50,24 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const names = resolveParcelAdministrativeNames(found ?? { id }, {});
   const center = geometry ? interiorPoint(geometry) : null;
   const position = point ?? (center ? { lat: center[1], lng: center[0] } : null);
-  const [egib, planning, general] = await Promise.all([
+  const [egib, planning, general, areas] = await Promise.all([
     selection?.egib ?? (xml ? withBialystokGroup(parseKiegFeatureInfo(xml, id), id, geometry, { signal, fetchImpl })
       : api.egib(id, { signal, mapGeometry: geometry }).catch(() => null)),
     position ? loadMpzp(position, id, { signal, fetchImpl }).catch(() => ({ incomplete: true }))
       : { incomplete: true },
     position ? readPog(position, id, { signal, fetchImpl, geometry }).then(pogReport).catch(() => null) : null,
+    geometry ? loadParcelMpzp({ geometry, point: position, parcelId: id, signal, fetchImpl, loadProjection }).catch(() => ({ plans: [], failed: true })) : null,
   ]);
   signal?.throwIfAborted();
   onEgib?.(egib);
-  const plan = (planning.plans ?? []).filter(Boolean).map(item => item.etap
+  const known = (planning.plans ?? []).filter(Boolean);
+  // Bez granic planów zostaje opis z jednego punktu.
+  const whole = areas?.plans.length ? mergeParcelPlans(known, areas) : null;
+  const plan = whole ? parcelPlanLines({ ...whole, rest: areas.rest }) : known.map(item => item.etap
     ? [item.etap + ": " + (item.tytul || "plan miejscowy"), item.wersjaOd && "wersja danych od " + item.wersjaOd].filter(Boolean).join(" · ")
     : [item.tytul, item.uchwala, item.status, item.obowiazujeOd || item.data,
     item.zone && "W punkcie: " + item.zone].filter(Boolean).join(" · "));
-  if (planning.mpzp?.nazwaAktu && !(planning.plans ?? []).some(item => item?.tytul?.trim() === planning.mpzp.nazwaAktu.trim())) {
+  if (planning.mpzp?.nazwaAktu && ![...known, ...(whole?.plans ?? [])].some(item => item.tytul?.trim() === planning.mpzp.nazwaAktu.trim() || samePlan(item, { tytul: planning.mpzp.nazwaAktu }))) {
     plan.push(planning.mpzp.nazwaAktu);
   }
   const zones = planning.mpzp?.strefy;
@@ -70,14 +76,17 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
     const description = [zone.etykieta, zone.opis].filter(Boolean).join(" - ");
     if (description) plan.push(description);
   }
-  const inForce = Boolean(planning.mpzp) || (planning.plans ?? []).some(item => item && !item.etap);
+  const areaInForce = Boolean(whole?.plans.some(item => !item.etap && item.udzial >= EDGE));
+  const inForce = Boolean(planning.mpzp) || areaInForce || (whole?.alone ?? known).some(item => !item.etap);
+  // Awaria odczytu w punkcie nie ma znaczenia, gdy plan podała usługa z granicami.
+  const incomplete = Boolean(areas?.failed || (areaInForce && planning.plans ? planning.detailsFailed : planning.incomplete));
   // Tylko komplet odpowiedzi pozwala napisać, że źródła nie wskazały planu.
-  if (!inForce && !planning.incomplete && !planning.drawingOnly) plan.unshift("Sprawdzone źródła nie wskazały " + (plan.length ? "obowiązującego " : "")
-    + "planu miejscowego w tym miejscu (odczyt w jednym punkcie działki)");
+  if (!inForce && !incomplete && (areas?.complete || !planning.drawingOnly)) plan.unshift("Sprawdzone źródła nie wskazały " + (plan.length ? "obowiązującego " : "")
+    + "planu miejscowego " + (areas?.complete ? "na działce" : "w tym miejscu (odczyt w jednym punkcie działki)"));
   const notices = [];
   if (!egib) notices.push("Nie udało się odczytać danych ewidencyjnych działki.");
-  if (planning.incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");
-  else if (!inForce) { if (planning.drawingOnly) notices.push("Źródła nie zwróciły szczegółów planu miejscowego. Sprawdź jego rysunek na mapie."); }
+  if (incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");
+  else if (!inForce) { if (planning.drawingOnly && !areas?.complete) notices.push("Źródła nie zwróciły szczegółów planu miejscowego. Sprawdź jego rysunek na mapie."); }
   else if (!(planning.plans ?? []).some(item => item?.zone) && !zones?.length) notices.push("Źródła podały plan miejscowy, ale nie przeznaczenie terenu. Sprawdź rysunek planu na mapie.");
   notices.push(...(general?.notices ?? ["Nie udało się sprawdzić planu ogólnego."]));
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates ?? [];
@@ -90,7 +99,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   return {
     id,
     notices,
-    missing: [!egib && "egib", planning.incomplete && "mpzp", (!general || general.incomplete) && "pog"].filter(Boolean),
+    missing: [!egib && "egib", incomplete && "mpzp", (!general || general.incomplete) && "pog"].filter(Boolean),
     matchesAddress: Boolean(addressPoint && parcelContainsPoint(geometry, addressPoint)),
     fields: [
       ["Województwo", selection?.voivodeshipName || names.voivodeshipName],

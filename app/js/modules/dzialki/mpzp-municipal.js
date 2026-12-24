@@ -28,9 +28,9 @@ export async function communesAt(geometry, sr, request) {
   return [...new Set(data.features.map(f => f.attributes?.teryt).filter(s => /^\d{7}$/.test(s)).map(s => s.slice(0, 6)))];
 }
 
-export function registryUrl(code, dataset = "MPZP") {
+export function registryUrl(code, dataset = "MPZP", service = "przegladania") {
   if (!/^\d{6}$/.test(code)) throw new TypeError("Nieprawidłowy kod gminy.");
-  return "https://integracja.gugik.gov.pl/eziudp/api.php?rodzaj=gminy&zbior=" + dataset + "&usluga=przegladania&result=teryt,zbior,uslugi&teryt=" + code;
+  return "https://integracja.gugik.gov.pl/eziudp/api.php?rodzaj=gminy&zbior=" + dataset + "&usluga=" + service + "&result=teryt,zbior,uslugi&teryt=" + code;
 }
 
 function serviceUrl(base, parameters) {
