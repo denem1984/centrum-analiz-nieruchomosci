@@ -33,7 +33,7 @@ test("WMS używa pełnych URL-i, rozmiarów, CRS i osobnych stanów planu ogóln
 
 test("zapytania popupów mają dokładne stare adresy i parametry", () => {
   assert.equal(buildMpzpInfoUrl({ lat: 53, lng: 17 }, "998877"), "https://analizator-nieruchomosci.onrender.com/api/mpzp-gmina-info?teryt=998877&lat=53&lon=17");
-  assert.equal(buildMpzpInfoUrl({ lat: 53, lng: 17 }), "https://analizator-nieruchomosci.onrender.com/api/mpzp-info?lat=53&lon=17");
+  assert.throws(() => buildMpzpInfoUrl({ lat: 53, lng: 17 }), TypeError);
   assert.equal(buildDzinfoUrl("998877_2.0001.12/3"), "https://analizator-nieruchomosci.onrender.com/api/dzinfo?id=998877_2.0001.12%2F3");
   assert.equal(buildEmapaCapabilitiesUrl("998877"), "https://wms.e-mapa.net/cgi-bin/pog/998877?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0");
   assert.equal(buildEmapaInfoUrl("998877", [500000, 600000]), "https://wms.e-mapa.net/cgi-bin/pog/998877?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=app.StrefaPlanistyczna%2Capp.AktPlanowaniaPrzestrzennego.POG&QUERY_LAYERS=app.StrefaPlanistyczna%2Capp.AktPlanowaniaPrzestrzennego.POG&STYLES=%2C&SRS=EPSG:2180&BBOX=499980,599980,500020,600020&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text%2Fxml&FEATURE_COUNT=5&FORMAT=image%2Fpng");
@@ -56,7 +56,7 @@ test("GetFeatureInfo Rejestru Urbanistycznego wybiera środek w EPSG:4326 i tylk
     const expected = pogLayers.replaceAll("PrawnieWiazacyLubRealizowany", status);
     assert.equal(buildRuPlanInfoUrl("pog", event, id), RU + prefix + expected + "&QUERY_LAYERS=" + expected + suffix);
   }
-  const mpzpLayer = "APP.MPZP.PrawnieWiazacyLubRealizowany";
+  const mpzpLayer = "APP.MPZP.PrawnieWiazacyLubRealizowany%2CAPP.MPZP.WTrakciePrzyjmowania%2CAPP.MPZP.WOpracowaniu";
   assert.equal(buildRuPlanInfoUrl("pog", event), RU + prefix + pogLayers + "&QUERY_LAYERS=" + pogLayers + suffix);
   assert.equal(buildRuPlanInfoUrl("mpzp", event), RU.replace("wms-pog", "wms-mpzp") + prefix + mpzpLayer + "&QUERY_LAYERS=" + mpzpLayer + suffix);
 });
@@ -71,14 +71,15 @@ test("MPZP zachowuje priorytet gminy, fallback RU i równoległe szczegóły dzi
     if (url.includes("vmpzp.igeomap.pl")) return new Response(null, { status: 404 });
     if (url.includes("mpzp-gmina")) return { ok: true, json: async () => ({ plans: [] }) };
     if (url.includes("/dzinfo")) return { ok: true, json: async () => ({ mpzp: { nazwaAktu: "Fikcyjny plan" } }) };
-    return { ok: true, json: async () => ({ found: true, plany: [{ tytul: "Plan RU", wersjaOd: "2026-01-01" }] }) };
+    assert.ok(url.startsWith(RU.replace("wms-pog", "wms-mpzp")), url);
+    return Response.json({ type: "FeatureCollection", features: [{ properties: { Tytuł: "Plan RU", "Wersja obowiązuje od": "01.01.2026" } }] });
   };
   const result = await loadMpzp({ lat: 53, lng: 17 }, "998877_2.0001.12/3", { fetchImpl: read });
   assert.equal(result.plans[0].tytul, "Plan RU");
   assert.equal(result.mpzp.nazwaAktu, "Fikcyjny plan");
   assert.equal(result.incomplete, false);
   assert.equal(calls.length, 6);
-  assert.ok(calls.findIndex((url) => url.includes("mpzp-gmina")) < calls.findIndex((url) => url.includes("/api/mpzp-info")));
+  assert.ok(calls.findIndex((url) => url.includes("mpzp-gmina")) < calls.findIndex((url) => url.includes("wms-mpzp")));
   const partial = await loadMpzp({ lat: 53, lng: 17 }, null, { fetchImpl: async () => ({ ok: false, status: 503 }) });
   assert.equal(partial.incomplete, true);
   assert.deepEqual(partial.plans, []);
@@ -87,7 +88,31 @@ test("MPZP zachowuje priorytet gminy, fallback RU i równoległe szczegóły dzi
     shortCalls.push(url);
     return { ok: true, json: async () => url.includes("gmina") ? { plans: [{ tytul: "Gminny" }] } : { mpzp: null } };
   } });
-  assert.equal(shortCalls.some((url) => url.includes("/api/mpzp-info")), false);
+  assert.equal(shortCalls.some((url) => url.includes("rejestr-urbanistyczny")), false);
+});
+
+test("projekt planu miejscowego z Rejestru jest oznaczony i nie zastępuje brakującej odpowiedzi innego źródła", async () => {
+  const act = (Tytuł, Status) => ({ properties: { Tytuł, Status, "Wersja obowiązuje od": "24.02.2026" } });
+  const load = (features, { nationalDown = false } = {}) => loadMpzp({ lat: 53, lng: 17 }, "998877_2.0001.12/3", { fetchImpl: async url => {
+    if (url.startsWith(MPZP)) return nationalDown ? new Response(null, { status: 503 }) : new Response("brak wyniku dla wskazanego obszaru");
+    if (url.includes("/eziudp/")) return Response.json({ data: [] });
+    if (url.includes("vmpzp.igeomap.pl")) return new Response(null, { status: 404 });
+    if (url.includes("mpzp-gmina")) return Response.json({ exists: false, plans: [] });
+    if (url.includes("/dzinfo")) return Response.json({ mpzp: null });
+    return Response.json({ type: "FeatureCollection", features });
+  } });
+  const all = await load([act("Projekt A", "W OPRACOWANIU"), act("Plan B", "W TRAKCIE PRZYJMOWANIA"), act("Plan C", "PRAWNIE WIĄŻĄCY LUB REALIZOWANY")]);
+  assert.deepEqual(all.plans.map(plan => [plan.tytul, plan.etap?.split(" – ")[0], plan.obowiazujeOd, plan.wersjaOd]), [
+    ["Plan C", undefined, "24.02.2026", undefined], ["Projekt A", "PROJEKT", undefined, "24.02.2026"],
+    ["Plan B", "UCHWALONY LUB W TRAKCIE PRZYJMOWANIA", undefined, "24.02.2026"]]);
+  assert.equal((await load([act("Projekt A", "W OPRACOWANIU")])).incomplete, false);
+  assert.equal((await load([act("Projekt A", "W OPRACOWANIU")], { nationalDown: true })).incomplete, true);
+  assert.equal((await load([act("Plan C", "PRAWNIE WIĄŻĄCY LUB REALIZOWANY")], { nationalDown: true })).incomplete, false);
+  assert.equal((await load(null)).incomplete, true);
+  const { document } = createFakeDom(), root = document.createElement("div");
+  renderMpzp(document, root, { plans: all.plans.slice(1, 2) });
+  assert.match(root.textContent, /MPZP – PROJEKT – nie obowiązuje: Projekt A.*Wersja danych od: 24\.02\.2026/);
+  assert.doesNotMatch(root.textContent, /Obowiązuje od/);
 });
 
 test("lokalny proj4 odpowiada blobowi oficjalnego 2.9.0, a reprojekcja odtwarza WMS gminny", async () => {

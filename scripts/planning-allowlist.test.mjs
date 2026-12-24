@@ -18,7 +18,7 @@ test("allowlista planowania dopuszcza wyłącznie używane URL-e GET i wymaga sc
     communeQuery({ xmin: 1, ymin: 2, xmax: 3, ymax: 4 }, 3857), municipalInfoUrl("998877", { lat: 53, lng: 17 }),
     registryUrl("998877"), registeredMapUrl({endpoint:municipalUrl("998877"),layers:["str","pow"],crs:"EPSG:3857"}, buildPlanningGetMapUrl("mpzp",[1,2,3,4]),[1,2,3,4]),
     ...["mpzp", "buildingLines", "pogAdopted", "pogPending", "pogDraftRu", "pogDraftGugik"].map((id) => buildPlanningGetMapUrl(id, [1,2,3,4])),
-    buildMpzpInfoUrl({lat:53,lng:17}, "998877"), buildMpzpInfoUrl({lat:53,lng:17}),
+    buildMpzpInfoUrl({lat:53,lng:17}, "998877"),
     buildDzinfoUrl("998877_2.0001.12/3"), buildEmapaCapabilitiesUrl("998877"), buildEmapaInfoUrl("998877", [500000,600000]),
     buildDraftZoneInfoUrl({bbox:[1,2,3,4],size:{x:1000,y:800},pixel:{x:500,y:400}}),
     buildRuPlanInfoUrl("mpzp", { lat: 53.123456789, lng: 20.987654321 }),
@@ -36,5 +36,5 @@ test("allowlista planowania dopuszcza wyłącznie używane URL-e GET i wymaga sc
     assert.equal(isAllowedPlanningRequest(url.replace("https:", "http:"), "GET"), false);
   }
   assert.equal(isAllowedPlanningRequest(buildPlanningGetMapUrl("mpzp", [1,2,3,4]).replace("EPSG%3A3857", "EPSG%3A2180"), "GET"), false);
-  assert.equal(isAllowedPlanningRequest("https://example.org/api/mpzp-info?lat=53&lon=17", "GET"), false);
+  assert.equal(isAllowedPlanningRequest("https://example.org/api/mpzp-gmina-info?teryt=998877&lat=53&lon=17", "GET"), false);
 });

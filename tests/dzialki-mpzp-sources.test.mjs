@@ -49,6 +49,21 @@ test("awaria backendu i brak ID działki nadal pozwalają odczytać gminny akt p
   assert.equal(result.incomplete,true);
 });
 
+test("gmina nieobecna na wspólnym serwerze planów nie oznacza awarii, choć przeglądarka nie widzi kodu 404", async () => {
+  const load = exists => loadMpzp({ lat: 53, lng: 17 }, "998877_2.0001.12/3", { fetchImpl: async address => {
+    const url = new URL(address);
+    if (url.hostname === "vmpzp.igeomap.pl") throw new TypeError("Failed to fetch");
+    if (url.pathname === "/api/mpzp-gmina-info") return Response.json({ exists, plans: [] });
+    if (url.pathname === "/api/dzinfo") return Response.json({ mpzp: null });
+    if (url.pathname === "/eziudp/api.php") return Response.json({ data: [] });
+    if (url.hostname === "rejestr-urbanistyczny.gov.pl") return Response.json({ type: "FeatureCollection", features: [] });
+    return new Response("brak wyniku dla wskazanego obszaru");
+  } });
+  assert.deepEqual(await load(false), { plans: [], mpzp: null, incomplete: false, municipalEmpty: false });
+  assert.equal((await load(null)).incomplete, true);
+  assert.equal((await load(true)).incomplete, true);
+});
+
 test("odczyt INSPIRE przypisuje strefy do odpowiadających im aktów", () => {
   const rows = (headers, cells) => "<table><tr>" + headers.map(s=>"<th>"+s+"</th>").join("") +
     "</tr><tr>" + cells.map(s=>"<td>"+s+"</td>").join("") + "</tr></table>";
@@ -86,7 +101,6 @@ test("punkt MPZP dostaje strefę z zarejestrowanego WMS, a poprawna pusta odpowi
     const url = new URL(address);
     if (url.pathname === "/api/mpzp-gmina-info") return Response.json({ exists: false, plans: [] });
     if (url.pathname === "/api/dzinfo") return Response.json({ mpzp: null });
-    if (url.pathname === "/api/mpzp-info") return Response.json({ found: false, plany: [] });
     if (url.pathname === "/eziudp/api.php") return Response.json({ data: [{ teryt: "998877_2", zbior: "MPZP", uslugi: { przegladania: [registeredAddress] } }] });
     if (url.hostname === "mapy.geoportal.gov.pl") return new Response("brak wyniku dla wskazanego obszaru");
     if (url.hostname === "rejestr-urbanistyczny.gov.pl") return Response.json({ type: "FeatureCollection", features: [] });
@@ -103,7 +117,7 @@ test("punkt MPZP dostaje strefę z zarejestrowanego WMS, a poprawna pusta odpowi
   assert.equal(found.plans[0].uchwala, "XX/9");
   assert.equal(found.plans[0].source, "WMS gminy");
   assert.equal(found.incomplete, false);
-  assert.equal(calls.some(url => url.includes("/api/mpzp-info")), false);
+  assert.equal(calls.some(url => url.includes("rejestr-urbanistyczny")), false);
   answer = empty;
   const missing = await load();
   assert.deepEqual(missing, { plans: [], mpzp: null, incomplete: false, municipalEmpty: true });
@@ -111,6 +125,10 @@ test("punkt MPZP dostaje strefę z zarejestrowanego WMS, a poprawna pusta odpowi
   assert.deepEqual(await load(), missing);
   assert.equal(calls.some(url => url.includes("vmpzp.igeomap.pl")), false);
   assert.throws(() => nationalPointPlans("<html><body></body></html>"));
+  const template = '<html>\n<head>\n\t<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>\n</head>\n<body>\n</body>\n</html>';
+  assert.deepEqual(nationalPointPlans(template), []);
+  assert.deepEqual(municipalPlans(template), []);
+  assert.throws(() => nationalPointPlans(template.replace("<body>\n", "<body>Błąd serwera")));
 });
 
 

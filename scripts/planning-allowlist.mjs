@@ -60,10 +60,9 @@ export function isAllowedPlanningRequest(raw, method) {
     }
     if (url.origin === "https://analizator-nieruchomosci.onrender.com") {
       if (url.pathname === "/api/dzinfo") return url.href === buildDzinfoUrl(params.get("id"));
-      if (["/api/mpzp-info", "/api/mpzp-gmina-info"].includes(url.pathname)) {
+      if (url.pathname === "/api/mpzp-gmina-info") {
         if (!params.has("lat") || !params.has("lon")) return false;
-        return url.href === buildMpzpInfoUrl({ lat: Number(params.get("lat")), lng: Number(params.get("lon")) },
-          url.pathname.includes("gmina") ? params.get("teryt") : null);
+        return url.href === buildMpzpInfoUrl({ lat: Number(params.get("lat")), lng: Number(params.get("lon")) }, params.get("teryt"));
       }
     }
     for (const [id, def] of Object.entries(PLANNING_LAYERS)) {

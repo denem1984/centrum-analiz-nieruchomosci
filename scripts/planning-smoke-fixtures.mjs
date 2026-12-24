@@ -68,7 +68,6 @@ export function planningSmokeFixture(raw, { planningReview = false, transparentK
   }
   if (url.pathname.endsWith("/wms-mpzp/ows")) return json({ type: "FeatureCollection", features: [] });
   if (request === "getfeatureinfo" && (url.hostname === "vmpzp.igeomap.pl" || url.pathname.endsWith("KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego"))) return result("text/html", "brak wyniku dla wskazanego obszaru");
-  if (url.pathname === "/api/mpzp-info") return json({ found: false, plany: [] });
   if (url.pathname === "/api/dzinfo") return json({ mpzp: planningReview ? null : { nazwaAktu: "Plan testowy", strefy: [{ etykieta: "MN", opis: "Dane fikcyjne" }] } });
   if (url.pathname === "/api/rwdz-feature-info") return result("text/xml",'<FeatureInfoResponse><Feature><Attribute Name="nazwa_zamierzenia">Fikcyjna inwestycja testowa</Attribute><Attribute Name="stan_sprawy">Test</Attribute></Feature></FeatureInfoResponse>');
   if (request === "getcapabilities") return result("text/xml", '<WMS_Capabilities version="1.3.0"><Capability/></WMS_Capabilities>');

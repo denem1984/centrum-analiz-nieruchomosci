@@ -75,8 +75,11 @@ function zoneText(symbol, use) {
   return symbol + " – " + (use.startsWith(symbol + " - ") ? use.slice(symbol.length + 3) : use);
 }
 
+// iGeoMap odpowiada na punkt bez planu szablonem strony, w którym jest tylko kodowanie znaków.
+export const emptyTemplate = html => /^\s*<html>\s*<head>\s*<meta http-equiv="Content-Type"[^>]*>\s*<\/head>\s*<body>\s*<\/body>\s*<\/html>\s*$/i.test(html);
+
 function knownEmpty(text) {
-  return !text.trim() || (!/<table\b/i.test(text) && /brak wyniku dla wskazanego obszaru/i.test(text))
+  return !text.trim() || emptyTemplate(text) || (!/<table\b/i.test(text) && /brak wyniku dla wskazanego obszaru/i.test(text))
     || (/xmlns:esri_wms=["']http:\/\/www\.esri\.com\/wms["']/i.test(text) && /<body>\s*<\/body>/i.test(text))
     || (/<title>\s*Geoserver GetFeatureInfo output\s*<\/title>/i.test(text) && /<body>\s*<\/body>/i.test(text))
     || (/<title>\s*GetFeatureInfo results\s*<\/title>/i.test(text) && /<th\b[^>]*>Layer<\/th>/i.test(text))

@@ -898,3 +898,12 @@ Właściciel zatwierdził zmianę 24.12.2026.
 - Wpisy są łączone tylko przy tym samym tytule, tych samych strefach, udziałach, parametrach i obszarach uzupełnienia oraz bez sprzecznych danych uchwały. Każda różnica lub rozstrzygnięcie o nieważności zostawia dwa wpisy.
 - Projekt planu zawsze pozostaje osobno.
 - Plan uchwalony z przyszłą datą wejścia w życie ma nagłówek „UCHWALONY – jeszcze nie obowiązuje”, niezależnie od statusu w źródle.
+
+## D160 — Odczyt planu miejscowego z Rejestru wprost
+
+Właściciel zatwierdził zmianę 24.12.2026.
+
+- Rejestr Urbanistyczny jest pytany o plan miejscowy tylko wprost z przeglądarki, jednym zapytaniem o trzy etapy. Trasa `/api/mpzp-info` usługi Działki nie jest już używana, bo nie łączyła się z Rejestrem i opóźniała odczyt o około 10 sekund.
+- Rejestr pozostaje ostatnim źródłem, gdy usługa krajowa i gmina nie podały planu. Projekt ma oznaczenie „PROJEKT – nie obowiązuje”, a jego data jest datą wersji danych.
+- Raport pisze „Sprawdzone źródła nie wskazały planu miejscowego w tym miejscu” tylko po komplecie odpowiedzi. Gdy źródło zawiodło, zostaje informacja o niepełnych danych, także wtedy, gdy znaleziono sam projekt.
+- Pusty szablon strony iGeoMap i brak gminy na wspólnym serwerze vmpzp są poprawną odpowiedzią, a nie awarią.
