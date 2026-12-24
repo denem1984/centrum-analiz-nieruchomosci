@@ -183,15 +183,8 @@ function infillLines({ zones, infill, wholeInfill }) {
   return [label + ": " + (main.map(item => item.oznaczenie + " (" + percent(item.udzial) + ")").join(", ") || "źródło nie wskazało go na działce"),
     ...edgeLine("Styk z obszarem uzupełnienia zabudowy", infill.filter(item => item.udzial < EDGE))];
 }
-function planLines(label, { plan, zones, infill, source, wholeParcel, wholeInfill }, draft = false) {
-  if (!plan && !zones.length) return [];
-  const cancelled = plan?.uniewaznienie;
-  const lines = [(isCancelled(plan) ? "UCHWAŁA Z ROZSTRZYGNIĘCIEM O NIEWAŻNOŚCI" : label) + ": " + joined(plan?.tytul || "plan ogólny gminy", plan?.nrUchwaly && "uchwała " + plan.nrUchwaly, plan?.dataUchwaly && "z dnia " + plan.dataUchwaly)];
-  if (cancelled) lines.push("UWAGA: " + cancelledText(cancelled));
-  if (plan?.wejscieWZycie) lines.push((isCancelled(plan) ? "Wejście w życie wg uchwały: " : "Wejście w życie: ") + joined(plan.wejscieWZycie, plan.dataPublikacji && "ogłoszenie " + plan.dataPublikacji));
-  else if (plan && !draft) lines.push("Data wejścia w życie: źródła jej nie podały" + (plan.wersjaOd ? " (wersja danych od " + plan.wersjaOd + ")" : ""));
-  if (plan?.uwagaDaty) lines.push(plan.uwagaDaty);
-  if (plan?.uwagaStatusu) lines.push(plan.uwagaStatusu);
+function zoneLines({ zones, infill, wholeParcel, wholeInfill }) {
+  const lines = [];
   for (const zone of wholeParcel ? zones.filter(item => item.udzial >= EDGE) : zones) lines.push("Strefa " + joined([zone.oznaczenie, zone.nazwa?.toLocaleLowerCase("pl")].filter(Boolean).join(" – "),
     wholeParcel ? percent(zone.udzial) : ONE_POINT,
     ...LIMITS.map(([key, name]) => /\d/.test(zone[key] ?? "") && name + " " + String(zone[key]).trim())));
@@ -200,7 +193,32 @@ function planLines(label, { plan, zones, infill, source, wholeParcel, wholeInfil
     const missing = 1 - zones.reduce((sum, item) => sum + item.udzial, 0);
     if (missing >= EDGE) lines.push("Pozostała część (" + percent(missing) + "): źródło nie podaje strefy");
   }
-  lines.push(...infillLines({ zones, infill, wholeInfill }));
+  return [...lines, ...infillLines({ zones, infill, wholeInfill })];
+}
+
+const ACT_FIELDS = ["nrUchwaly", "dataUchwaly", "dataPublikacji", "wejscieWZycie"];
+const sameTitle = value => String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pl");
+// Gmina i Rejestr bywają na różnym etapie tej samej uchwały. Jeden wpis powstaje tylko wtedy, gdy nic się w nich nie różni.
+function mergedPlan(adopted, pending) {
+  const [a, b] = [adopted.plan, pending.plan];
+  if (!a || !b || a.uniewaznienie || b.uniewaznienie || !adopted.zones.length || sameTitle(a.tytul) !== sameTitle(b.tytul)) return null;
+  if (ACT_FIELDS.some(key => a[key] && b[key] && a[key] !== b[key])) return null;
+  if (zoneLines(adopted).join("\n") !== zoneLines(pending).join("\n")) return null;
+  const filled = Object.fromEntries([...ACT_FIELDS, "uwagaDaty"].map(key => [key, a[key] || b[key]]));
+  return { ...adopted, plan: { ...a, ...filled }, source: [...new Set([adopted.source, pending.source])].filter(Boolean).join(", ") };
+}
+
+function planLines(label, item, draft = false) {
+  const { plan, zones, source } = item;
+  if (!plan && !zones.length) return [];
+  const cancelled = plan?.uniewaznienie;
+  const lines = [(isCancelled(plan) ? "UCHWAŁA Z ROZSTRZYGNIĘCIEM O NIEWAŻNOŚCI" : label) + ": " + joined(plan?.tytul || "plan ogólny gminy", plan?.nrUchwaly && "uchwała " + plan.nrUchwaly, plan?.dataUchwaly && "z dnia " + plan.dataUchwaly)];
+  if (cancelled) lines.push("UWAGA: " + cancelledText(cancelled));
+  if (plan?.wejscieWZycie) lines.push((isCancelled(plan) ? "Wejście w życie wg uchwały: " : "Wejście w życie: ") + joined(plan.wejscieWZycie, plan.dataPublikacji && "ogłoszenie " + plan.dataPublikacji));
+  else if (plan && !draft) lines.push("Data wejścia w życie: źródła jej nie podały" + (plan.wersjaOd ? " (wersja danych od " + plan.wersjaOd + ")" : ""));
+  if (plan?.uwagaDaty) lines.push(plan.uwagaDaty);
+  if (plan?.uwagaStatusu) lines.push(plan.uwagaStatusu);
+  lines.push(...zoneLines(item));
   if (plan && !zones.length) lines.push("Strefa dla tego punktu nie jest dostępna w sprawdzonych źródłach.");
   if (source) lines.push("Źródło: " + source);
   return lines;
@@ -209,8 +227,10 @@ function planLines(label, { plan, zones, infill, source, wholeParcel, wholeInfil
 export function pogReport(data, today = polishToday()) {
   // Rejestr bywa opóźniony: ta sama strefa może być w nim jeszcze „w trakcie przyjmowania”, gdy gmina podaje już plan obowiązujący.
   const repeated = !data.pending.plan && data.pending.zones.length && data.pending.zones.every(zone => data.adopted.zones.some(other => other.oznaczenie === zone.oznaczenie));
-  const waiting = data.pending.plan?.wejscieWZycie > today ? "UCHWALONY – jeszcze nie obowiązuje" : "UCHWALONY LUB W TRAKCIE PRZYJMOWANIA – sprawdź datę wejścia w życie";
-  const plans = [planLines("UCHWALONY", data.adopted), planLines(waiting, repeated ? { zones: [], plan: null } : data.pending),
+  const merged = mergedPlan(data.adopted, data.pending), adopted = merged ?? data.adopted;
+  const label = (item, usual) => item.plan?.wejscieWZycie > today ? "UCHWALONY – jeszcze nie obowiązuje" : usual;
+  const plans = [planLines(label(adopted, "UCHWALONY"), adopted),
+    planLines(label(data.pending, "UCHWALONY LUB W TRAKCIE PRZYJMOWANIA – sprawdź datę wejścia w życie"), repeated || merged ? { zones: [], plan: null } : data.pending),
     planLines("PROJEKT – nie obowiązuje", data.draft, true)];
   const draftLines = [];
   for (const zone of data.draftZones) draftLines.push("PROJEKT – nie obowiązuje: " + [zone.Oznaczenie || zone.Symbol, zone.Nazwa].filter(Boolean).join(" – ") + " · " + ONE_POINT + " · Źródło: GUGiK");

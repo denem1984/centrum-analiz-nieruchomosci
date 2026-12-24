@@ -159,6 +159,32 @@ test("gdy Rejestr nie odpowiada, raport korzysta z usługi gminy ze spisu państ
   assert.match(future.text, /^UCHWALONY – jeszcze nie obowiązuje: [\s\S]*2099-01-01/);
 });
 
+test("ten sam plan z dwóch źródeł jest w raporcie jednym wpisem, a różnice zostają widoczne", () => {
+  const zones = [{ oznaczenie: "1SJ", nazwa: "STREFA TESTOWA", udzial: 1, maksWysokoscZabudowy: "9 m" }];
+  const shared = { zones, infill: [{ oznaczenie: "2OUZ", udzial: 1 }], wholeParcel: true, wholeInfill: true };
+  const local = { ...shared, source: "Usługa gminy (iGeoMap)", plan: { tytul: "Plan ogólny gminy Testowa", dataUchwaly: "2026-11-30", wejscieWZycie: "2026-12-29" } };
+  const national = { ...shared, source: "Rejestr Urbanistyczny", plan: { tytul: "PLAN OGÓLNY GMINY TESTOWA", nrUchwaly: "I/2/26", wersjaOd: "19.11.2026" } };
+  const text = (adopted, pending, day = "2026-12-24", draft = empty) => pogReport({ adopted, pending, draft, draftZones: [], incomplete: false }, day).text;
+  const one = text(local, national);
+  assert.match(one, /^UCHWALONY – jeszcze nie obowiązuje: Plan ogólny gminy Testowa · uchwała I\/2\/26 · z dnia 2026-11-30\nWejście w życie: 2026-12-29\nStrefa 1SJ/);
+  assert.match(one, /Źródło: Usługa gminy \(iGeoMap\), Rejestr Urbanistyczny$/);
+  assert.equal(one.match(/Strefa 1SJ/g).length, 1);
+  assert.doesNotMatch(one, /źródła jej nie podały|W TRAKCIE/);
+  assert.match(text(local, national, "2026-12-29"), /^UCHWALONY: /, "od dnia wejścia w życie plan obowiązuje");
+  assert.match(text({ ...national, source: "A" }, { ...local, source: "B" }), /Wejście w życie: 2026-12-29[\s\S]*Źródło: A, B$/, "kolejność źródeł nie ma znaczenia");
+  assert.match(text(local, national, "2026-12-24", { ...national, plan: { tytul: "Plan ogólny gminy Testowa" } }), /\n\nPROJEKT – nie obowiązuje: /, "projekt zostaje osobno");
+  const different = [
+    { ...national, zones: [{ ...zones[0], maksWysokoscZabudowy: "12 m" }] },
+    { ...national, zones: [{ ...zones[0], udzial: 0.6 }] },
+    { ...national, infill: [] },
+    { ...national, wholeParcel: false },
+    { ...national, plan: { ...national.plan, tytul: "Zmiana planu ogólnego gminy Testowa" } },
+    { ...national, plan: { ...national.plan, wejscieWZycie: "2026-12-30" } },
+    { ...national, plan: { ...national.plan, uniewaznienie: { zakres: "część", tytul: "Rozstrzygnięcie" } } },
+  ];
+  for (const pending of different) assert.equal(text(local, pending).split("\n\n").length, 2);
+});
+
 test("spis usług jest pytany raz na gminę, a jego awaria nie udaje braku planu", async () => {
   let asked = 0, broken = true;
   const fetchImpl = async () => { asked += 1; return broken ? new Response(null, { status: 503 }) : registry(false); };
