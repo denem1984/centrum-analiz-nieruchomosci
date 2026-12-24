@@ -286,7 +286,7 @@ function mountOffers(container, context) {
       if (signal.aborted || request !== search) return;
       const normalized = normalizeResults(data, query, place);
       if (sharedPlace || isStartCity(location, place)) saveOffersReport(summarizeOffers(normalized, query, place, { demo }));
-      renderResult(normalized, (sharedPlace || sameName.length > 1) && query.propertyType !== "mieszkanie");
+      renderResult(normalized, (sharedPlace || sameName.length > 1) && ["dom", "działka"].includes(query.propertyType));
       announce("Znaleziono " + offerCount(result.offers.length, true) + ".");
     } catch (error) {
       if (signal.aborted || request !== search) return;
