@@ -11,7 +11,10 @@ const START = 2;
 const MAX_RESOLUTION = 1.1, MAX_ENLARGEMENT = 2;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-export function mpzpDrawing(geometry, source = { endpoint: MPZP_WMS, layers: ["raster"], crs: "EPSG:3857" }, scale = 1) {
+// Bez warstw z samymi granicami planów i gmin, które nie są rysunkiem. Oznaczenia terenów są w warstwach wektorowych.
+const NATIONAL = { endpoint: MPZP_WMS, layers: ["raster", "wektor-str", "wektor-lzb", "wektor-pow", "wektor-lin", "wektor-pkt"], crs: "EPSG:3857" };
+
+export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates;
   if (!polygons?.length || !["Polygon", "MultiPolygon"].includes(geometry.type)) return null;
   const rings = polygons.flat();
