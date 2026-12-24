@@ -192,11 +192,12 @@ export function parseDraftZoneInfo(html, Parser = globalThis.DOMParser) {
 const RETRY_PAUSE_MS = 60000;
 const pausedHosts = new WeakMap();
 // Jedno ponowienie po przerwie. Gdy i ono zawiedzie, przez minutę nie ponawiamy zapytań do tego serwera.
+// Serwer, który milczał przez cały limit czasu, nie dostaje ponowienia, bo podwajałoby to czekanie.
 export async function planningRequest(url, { retryDelay, ...options } = {}) {
   const { signal, fetchImpl = globalThis.fetch } = options;
   try { return await requestOnce(url, options); } catch (error) {
     signal?.throwIfAborted();
-    if (retryDelay === undefined || error.status < 500) throw error;
+    if (retryDelay === undefined || error.status < 500 || error.name === "TimeoutError") throw error;
     if (!pausedHosts.has(fetchImpl)) pausedHosts.set(fetchImpl, new Map());
     const paused = pausedHosts.get(fetchImpl), { host } = new URL(url);
     if (Date.now() < (paused.get(host) ?? 0)) throw error;

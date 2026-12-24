@@ -907,3 +907,10 @@ Właściciel zatwierdził zmianę 24.12.2026.
 - Rejestr pozostaje ostatnim źródłem, gdy usługa krajowa i gmina nie podały planu. Projekt ma oznaczenie „PROJEKT – nie obowiązuje”, a jego data jest datą wersji danych.
 - Raport pisze „Sprawdzone źródła nie wskazały planu miejscowego w tym miejscu” tylko po komplecie odpowiedzi. Gdy źródło zawiodło, zostaje informacja o niepełnych danych, także wtedy, gdy znaleziono sam projekt.
 - Pusty szablon strony iGeoMap i brak gminy na wspólnym serwerze vmpzp są poprawną odpowiedzią, a nie awarią.
+
+## D161 — Bez ponowienia po braku odpowiedzi
+
+Właściciel zatwierdził zmianę 24.12.2026.
+
+- Zapytanie o plan, na które serwer nie odpowiedział przez cały limit czasu, nie jest ponawiane. Przy milczącym Rejestrze Urbanistycznym dodanie działki trwa około 22 zamiast 44 sekund.
+- Szybkie błędy, czyli zerwane połączenie i odpowiedzi 5xx, nadal mają jedno ponowienie po przerwie. Wynik bez odpowiedzi źródła pozostaje oznaczony jako niepełny.
