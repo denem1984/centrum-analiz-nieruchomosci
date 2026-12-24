@@ -51,7 +51,8 @@ function wrosipPlanDetails(document, container, value) {
 // Rysunek planu i pole na oznaczenie, gdy żadne źródło nie podało go tekstem.
 function drawnSymbol(document, container, data, planKnown) {
   const id = data?.parcelId;
-  if (!data?.geometry && !planSymbolText(id)) return false;
+  // Znany plan wystarcza do pokazania pól, także gdy usługa nie oddała kształtu działki.
+  if (!data?.geometry && !(planKnown && id) && !planSymbolText(id)) return null;
   const row = document.createElement("p");
   const form = document.createElement("div");
   form.className = "dzialki-mpzp-symbol";
@@ -85,7 +86,7 @@ function drawnSymbol(document, container, data, planKnown) {
   const drawn = renderMpzpDrawing(document, container, data.geometry, data.drawingSource,
     { ...data.drawingOptions, planKnown, onShown() { form.hidden = !id; } });
   container.append(form);
-  return drawn;
+  return { drawn, form };
 }
 
 export function renderMpzp(document, container, data) {
@@ -109,7 +110,8 @@ export function renderMpzp(document, container, data) {
   for (const zone of pointZones) line(document, container, "Oznaczenie w punkcie", zone);
   for (const zone of parcelZones) line(document, container, "Oznaczenie zwrócone dla działki", zone);
   const zoneKnown = pointZones.size || parcelZones.size;
-  if ((!zoneKnown || planSymbolText(data.parcelId)) && !drawnSymbol(document, container, data, true) && !zoneKnown) {
+  const typed = !zoneKnown || planSymbolText(data.parcelId) ? drawnSymbol(document, container, data, true) : null;
+  if (!zoneKnown && !typed?.drawn) {
     line(document, container, "", "Dotychczasowe źródła nie zwróciły oznaczenia terenu.", true);
   }
   wrosipPlanDetails(document, container, data.countyInfoUrl);
@@ -120,17 +122,25 @@ export function renderMpzp(document, container, data) {
     if (plan.data && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
     line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
     if (plan.etap) line(document, container, "Wersja danych od", plan.wersjaOd);
-    if (Array.isArray(plan.links)) links.push(...plan.links);
+    if (Array.isArray(plan.links)) links.push(...plan.links.map(item => ({ ...item, act: plan.uchwala })));
   }
   if (details) {
     if (!plans.length) line(document, container, "MPZP", details.nazwaAktu || "plan miejscowy");
     line(document, container, "Uchwała nr", details.numerUchwaly);
     line(document, container, "Data uchwały", details.dataUchwaly);
     for (const [key, label] of [["legenda", "Legenda"], ["uchwala", "Uchwała"], ["rysunek", "Rysunek"], ["gml", "GML"]]) {
-      links.push({ label, href: details.linki?.[key] });
+      links.push({ label, href: details.linki?.[key], act: details.numerUchwaly });
     }
   }
-  for (const item of links) link(document, container, item.label, item.href);
+  // Uchwała stoi przy polu na opis, bo z niej pochodzi znaczenie oznaczenia.
+  const acts = typed && !typed.form.hidden ? links.filter(item => item.label === "Uchwała" && safePlanningHref(item.href)) : [];
+  const opened = new Map(acts.map(item => [safePlanningHref(item.href), item]));
+  if (opened.size) {
+    const row = document.createElement("div");
+    for (const [href, { act }] of opened) link(document, row, opened.size > 1 && act ? "Otwórz uchwałę " + act.replace(/^uchwała\s+(?:nr\s+)?/i, "") : "Otwórz uchwałę", href);
+    typed.form.append(row);
+  }
+  for (const item of links) if (!acts.includes(item)) link(document, container, item.label, item.href);
   return true;
 }
 

@@ -52,6 +52,24 @@ test("popup od razu ma rysunek i pole, a symbol z tekstu źródła ich nie wymag
   assert.equal(none.root.children.at(-1).hidden, true, "pole też jest ukryte");
 });
 
+test("link do uchwały stoi pod polem na opis i nie powtarza się na dole", () => {
+  const base = { geometry, parcelId: ID, drawingOptions: failing };
+  const act = (number, href) => ({ tytul: "Plan " + number, uchwala: number, links: [{ label: "Uchwała", href }, { label: "GML", href: href + ".gml" }] });
+  const names = node => node.querySelectorAll("a").map(anchor => anchor.textContent);
+  const one = show({ ...base, plans: [act("I/1/2020", "https://example.org/a")] }).root;
+  const form = one.children.find(node => node.className === "dzialki-mpzp-symbol");
+  assert.deepEqual(names(form), ["Otwórz uchwałę"]);
+  assert.deepEqual(names(one), ["Otwórz uchwałę", "GML"]);
+  const two = show({ ...base, plans: [act("Uchwała nr I/1/2020", "https://example.org/a"), act("II/2/2021", "https://example.org/b")] }).root;
+  assert.deepEqual(names(two), ["Otwórz uchwałę I/1/2020", "Otwórz uchwałę II/2/2021", "GML", "GML"]);
+  assert.deepEqual(names(show({ ...base, plans: [act("I/1/2020", "javascript:alert(1)")] }).root), []);
+  const bare = show({ parcelId: ID, plans: [act("I/1/2020", "https://example.org/a")] });
+  assert.equal(bare.inputs.length, 2, "pola są także bez kształtu działki");
+  assert.deepEqual(names(bare.root), ["Otwórz uchwałę", "GML"]);
+  const known = show({ ...base, plans: [{ ...act("I/1/2020", "https://example.org/a"), zone: "3U" }] }).root;
+  assert.deepEqual(names(known), ["Uchwała", "GML"], "gdy symbol podało źródło, układ zostaje bez zmian");
+});
+
 test("po rysunku krajowym pytana jest usługa gminy, a awaria obu daje ponowienie", async () => {
   const asked = [];
   const { root } = show({ geometry, parcelId: ID, plans: [{ tytul: "Plan testowy" }],
