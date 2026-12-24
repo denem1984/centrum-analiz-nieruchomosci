@@ -3,11 +3,31 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { demoMunicipalities } from "../app/js/modules/gminy/demo.js";
-import { findMunicipalities, INDICATORS, percentile, rankMunicipalities, readMunicipalities } from "../app/js/modules/gminy/model.js";
+import { findMunicipalities, INDICATORS, municipalityAt, percentile, rankMunicipalities, readMunicipalities } from "../app/js/modules/gminy/model.js";
 import { createGminyPdf } from "../app/js/modules/gminy/pdf.js";
 
 const data = readMunicipalities(demoMunicipalities, { demo: true });
 const subject = data.municipalities.find(({ name }) => name === "Żurawin");
+
+test("każda gmina, miasto i obszar wiejski ze Startu ma gminę w pliku wskaźników", async () => {
+  const read = async (path) => JSON.parse(await readFile(new URL("../app/data/" + path, import.meta.url), "utf8"));
+  const { municipalities } = readMunicipalities(await read("gminy/bdl.json"));
+  const units = new Map((await read("location/units.json")).map((unit) => [unit[0], unit]));
+  const at = (terc) => {
+    const [, name, , , canonical] = units.get(terc);
+    return municipalityAt(municipalities, {
+      gmina: { terc7: terc, name }, bdlUnitId: units.get(canonical)[3],
+      ...(canonical !== terc && { canonicalGmina: { terc7: canonical } }),
+    });
+  };
+  const codes = [...units.keys()].filter((code) => code.length === 7);
+  assert.ok(codes.length > 3900);
+  assert.deepEqual(codes.filter((code) => at(code)?.terc !== units.get(code)[4]), []);
+  // Gminy, które 1.01.2026 zmieniły rodzaj na miejsko-wiejski.
+  assert.deepEqual(["0601053", "1412143", "1416053", "1419143", "1602023", "2404033"].map((code) => at(code).name),
+    ["Janów Podlaski", "Stanisławów", "Małkinia Górna", "Staroźreby", "Branice", "Janów"]);
+  assert.equal(at("0601054").referenceTerc, "0601052");
+});
 
 test("percentyle zachowują średnią dla remisów oraz 50 dla pojedynczej gminy", () => {
   assert.deepEqual(percentile([4, 4, 10, 0, 6]), [37.5, 37.5, 100, 0, 75]);

@@ -853,3 +853,11 @@ Właściciel zatwierdził zmianę 24.12.2026. Mieszkania korzystają z tego same
 - Lista miasta na prawach powiatu jest zarazem listą miejscowości, więc usługa czyta ją tylko raz.
 - Domiporta: o rodzaju decyduje adres ogłoszenia. Wcześniej domy ze słowem „mieszkanie” w opisie wypadały z wyników, także bez promienia.
 - Morizon: strona z samymi ogłoszeniami bez ceny nie kończy odczytu listy. Koniec wyznacza numer ostatniej strony, najwyżej dziesiątej.
+
+## D155 — Podobieństwo gmin wybiera gminę po kodzie TERC
+
+Właściciel zatwierdził poprawkę 24.12.2026.
+
+- Sześć gmin zmieniło rodzaj 1.01.2026. Start podaje ich nowy numer BDL, a dane za 2025 r. mają stary, dlatego moduł ich nie znajdował.
+- O wyborze gminy decyduje sam kod TERC. Dane, wagi i ranking się nie zmieniły.
+- Test sprawdza wszystkie gminy, miasta i obszary wiejskie ze słownika Startu.
