@@ -7,21 +7,20 @@ import { polishToday, readRuPages } from "./pog-acts.js";
 import { pogStatusLayer } from "./planning-pog.js";
 import { EDGE, parcelFrame, percent, posRings, ringsContain, RU_CRS } from "./pog-parcel.js";
 
-// Trzy platformy z tą samą warstwą granic planów i zgodą na odczyt w przeglądarce. Kolejność to pierwszeństwo.
-const PLATFORMS = [/^https:\/\/vmpzp\.igeomap\.pl\/cgi-bin\/plany\/\d{6}$/, /^https:\/\/mpzp\.igeomap\.pl\/cgi-bin\/\d{6}$/,
-  /^https:\/\/administracja\.gison\.pl\/zasiegi_mpzp_wfs_nazwa\/[\w-]+$/];
+// iGeoMap też ma granice planów, ale po przekroczeniu limitu zapytań blokuje łącze na długo, dlatego nie jest tu używany (D163).
+const GISON = /^https:\/\/administracja\.gison\.pl\/zasiegi_mpzp_wfs_nazwa\/[\w-]+$/;
 
 export function planAreaEndpoint(registry, code) {
   if (!Array.isArray(registry?.data)) throw new Error("Nieprawidłowa odpowiedź spisu usług.");
   const addresses = registry.data.filter(row => row.teryt?.split("_")[0] === code && /MPZP/i.test(row.zbior ?? "")).flatMap(row => row.uslugi?.pobierania ?? [])
     .map(address => String(address).trim().replace(/^WFS\s*=\s*/i, "").replace(/^http:/i, "https:").replace(/\/?(?:\?.*)?$/, ""));
-  return PLATFORMS.map(pattern => addresses.find(address => pattern.test(address))).find(Boolean) ?? null;
+  return addresses.find(address => GISON.test(address)) ?? null;
 }
 
 // Bez podanej usługi gminy adres prowadzi do Rejestru.
 export function buildPlanAreaUrl([west, south, east, north], endpoint) {
   if (![west, south, east, north].every(Number.isFinite)) throw new TypeError("Nieprawidłowy zasięg działki.");
-  if (endpoint && !PLATFORMS.some(pattern => pattern.test(endpoint))) throw new TypeError("Nieznana usługa planów gminy.");
+  if (endpoint && !GISON.test(endpoint)) throw new TypeError("Nieznana usługa planów gminy.");
   const crs = endpoint ? "urn:ogc:def:crs:EPSG::2180" : RU_CRS;
   return (endpoint ?? MPZP_RU_WFS) + "?" + new URLSearchParams({ SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature",
     TYPENAMES: endpoint ? "ms:app.AktPlanowaniaPrzestrzennego.MPZP" : "app-mpzp:AktPlanowaniaPrzestrzennego", SRSNAME: crs,

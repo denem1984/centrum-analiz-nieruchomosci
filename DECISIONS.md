@@ -925,3 +925,11 @@ Właściciel zatwierdził zmianę 24.12.2026.
 - „Pozostała część” bez planu i zdanie o braku planu „na działce” pojawiają się tylko po odpowiedzi usługi gminy. Rejestr nie zna wszystkich planów.
 - Data „obowiązuje od” z Rejestru jest datą wersji danych i tak jest podpisana.
 - Gdy gmina nie udostępnia granic, zostaje opis z punktu. Awaria odczytu granic oznacza niepełne dane.
+
+## D163 — Granice planów miejscowych bez iGeoMap
+
+Decyzja właściciela z 24.12.2026. Zmienia źródła z D162.
+
+- Granice planów miejscowych nie są czytane z iGeoMap. Po pomiarze (ponad 100 zapytań w kilka minut) serwer blokował łącze dłużej niż podaną godzinę.
+- Usługę gminy z granicami ma teraz 582 gmin na platformie Gison. W pozostałych granice podaje Rejestr Urbanistyczny, a obok nich zostaje odczyt w jednym punkcie.
+- Wcześniejsze użycie iGeoMap (opis w punkcie, rysunek planu miejscowego i plan ogólny) pozostaje bez zmian do osobnej decyzji.
