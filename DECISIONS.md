@@ -861,3 +861,12 @@ Właściciel zatwierdził poprawkę 24.12.2026.
 - Sześć gmin zmieniło rodzaj 1.01.2026. Start podaje ich nowy numer BDL, a dane za 2025 r. mają stary, dlatego moduł ich nie znajdował.
 - O wyborze gminy decyduje sam kod TERC. Dane, wagi i ranking się nie zmieniły.
 - Test sprawdza wszystkie gminy, miasta i obszary wiejskie ze słownika Startu.
+
+## D156 — Filtr „Podobna wielkość gminy”
+
+Właściciel zatwierdził filtr 24.12.2026.
+
+- Filtr zostawia gminy mające od połowy do dwukrotności liczby mieszkańców wybranej gminy. Jest domyślnie wyłączony i wtedy ranking jest taki jak dotąd.
+- Liczba mieszkańców to zmienna GUS BDL 72305, stan na 31.12.2025, pobrana 24.12.2026. Nie jest wskaźnikiem i nie ma wagi. Siedem wskaźników pozostało z pobrania 28.11.2026.
+- Filtr tylko ukrywa gminy innej wielkości. Podobieństwo liczy się jak bez niego, bo w grupie kilku miast percentyle nic by nie mówiły (Kraków i Łódź miały 0%).
+- Plik danych ma wersję 2: liczba mieszkańców jest w wierszu po wskaźnikach, przed kodem TERC z roku danych.

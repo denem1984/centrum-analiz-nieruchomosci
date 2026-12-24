@@ -1,9 +1,9 @@
 import { loadPdfResources } from "../dzialki/report-pdf.js";
-import { formatScore, formatValue, INDICATORS, PROFILES, TYPES } from "./model.js";
+import { filterNote, formatScore, formatValue, INDICATORS, PROFILES, TYPES } from "./model.js";
 
 export function createGminyPdf(JsPDF, font, { analysis, rows, source, year }) {
   if (!rows.length) throw new Error("Zaznacz przynajmniej jedną gminę.");
-  const { target, profile, same, scopeLabel, weights } = analysis;
+  const { target, profile, scopeLabel, weights } = analysis;
   const doc = new JsPDF({ unit: "mm", format: "a4", compress: true, putOnlyUsedFonts: true });
   doc.setProperties({ title: "Porównanie gmin - " + target.name, author: "Centrum Analiz Nieruchomości" });
   doc.addFileToVFS("NotoSans-Regular.ttf", font);
@@ -22,9 +22,9 @@ export function createGminyPdf(JsPDF, font, { analysis, rows, source, year }) {
     line("CENTRUM ANALIZ NIERUCHOMOŚCI", 15, 14, { size: 9, color: accent });
     line("Porównanie gmin", 15, 27, { size: 24 });
     line(source + " · " + year, 195, 40, { size: 10, align: "right", color: muted });
-    line("Gmina docelowa · " + target.name + " · " + TYPES[target.kind], 15, 59, { size: 10 });
-    line("Porównywana gmina · " + row.name + " · " + TYPES[row.kind], 15, 67, { size: 10 });
-    line("Profil · " + PROFILES[profile] + "   |   " + scopeLabel + (same ? " · ten sam typ" : ""), 15, 76, { size: 9, color: muted });
+    line("Gmina docelowa · " + target.name + " · " + TYPES[target.kind] + " · " + formatValue(target.population) + " mieszk.", 15, 59, { size: 10 });
+    line("Porównywana gmina · " + row.name + " · " + TYPES[row.kind] + " · " + formatValue(row.population) + " mieszk.", 15, 67, { size: 10 });
+    line("Profil · " + PROFILES[profile] + "   |   " + scopeLabel + filterNote(analysis), 15, 76, { size: 9, color: muted });
     line("TERC w roku danych " + target.referenceTerc + " / " + row.referenceTerc + "   |   BDL " + target.id + " / " + row.id, 15, 83, { size: 8, color: muted });
     line("Podobieństwo " + formatScore(row.score), 15, 95, { size: 15, color: accent });
 

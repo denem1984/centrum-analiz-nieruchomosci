@@ -14,6 +14,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 INDICATORS = ("60559", "458603", "634067", "747072", "60530", "1548707", "1728573")
+# Liczba mieszkańców 31 grudnia, tylko do filtra wielkości gminy.
+POPULATION = "72305"
 BASE = "https://bdl.stat.gov.pl/api/v1/"
 PAGE_SIZE = 100
 # GUS permits 100 anonymous requests in a rolling 15-minute window.
@@ -163,6 +165,7 @@ def snapshot(source, m3b, year):
         column, pages = read_indicator(source, identifier, year)
         columns.append(column)
         page_totals[identifier] = pages
+    population, page_totals[POPULATION] = read_indicator(source, POPULATION, year)
     rows = []
     missing = {identifier: 0 for identifier in INDICATORS}
     unmapped = {}
@@ -178,7 +181,10 @@ def snapshot(source, m3b, year):
             if value is None:
                 missing[identifier] += 1
         county = terc[code[:4]]["NAZWA"]
-        row = [code, bdl, terc[code]["NAZWA"], county, values]
+        residents = population.get(bdl)
+        if residents is None or residents <= 0 or residents != int(residents):
+            raise ValueError(f"Brak liczby mieszkańców dla {code}")
+        row = [code, bdl, terc[code]["NAZWA"], county, values, int(residents)]
         if reference_code:
             row.append(reference_code)
         rows.append(row)
@@ -188,13 +194,14 @@ def snapshot(source, m3b, year):
     if complete < 2400:
         raise ValueError(f"Zbyt mało gmin z kompletem wskaźników: {complete}/{len(rows)}")
     return {
-        "version": 1,
+        "version": 2,
         "source": "GUS BDL",
         "year": year,
         "collected": datetime.now(timezone.utc).date().isoformat(),
         "tercDates": terc_dates,
         "tercCodeChanges": changes,
         "indicators": INDICATORS,
+        "population": POPULATION,
         "complete": complete,
         "excluded": len(rows) - complete,
         "missing": missing,

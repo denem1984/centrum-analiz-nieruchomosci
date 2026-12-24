@@ -2,12 +2,13 @@ import { normalizeQuery } from "../../location/normalize.js";
 import { locationNotice } from "../../location/shared.js";
 import { combinedReport } from "../../location/combined-report.js";
 import { demoMunicipalities } from "./demo.js";
-import { findMunicipalities, formatScore, formatValue, INDICATORS, municipalityAt, PROFILES, rankMunicipalities, readMunicipalities, TYPES } from "./model.js";
+import { filterNote, findMunicipalities, formatScore, formatValue, INDICATORS, municipalityAt, PROFILES, rankMunicipalities, readMunicipalities, TYPES } from "./model.js";
 import { downloadGminyPdf } from "./pdf.js";
 import { gminyView } from "./view.js";
 
 export const MUNICIPALITIES_URL = new URL("../../../data/gminy/bdl.json", import.meta.url).href;
 const label = (item) => item.name + " · " + TYPES[item.kind] + " · " + item.county + " · " + item.voivodeship;
+const residents = (item) => formatValue(item.population) + " mieszk.";
 const codeLabel = (item, year) => "TERC " + item.terc
   + (item.referenceTerc !== item.terc ? " · TERC w " + year + " r. " + item.referenceTerc : "");
 
@@ -73,7 +74,7 @@ function mountGminy(container, context) {
     if (chosen?.terc !== item.terc) clearAnalysis();
     chosen = item;
     input.value = item.name;
-    part("targetHelp").textContent = label(item) + " · " + codeLabel(item, data.year) + (item.complete ? "" : " · brak kompletu danych");
+    part("targetHelp").textContent = label(item) + " · " + residents(item) + " · " + codeLabel(item, data.year) + (item.complete ? "" : " · brak kompletu danych");
     if (item.complete && !analysis) showCoverage();
     hideOptions();
   }
@@ -202,7 +203,7 @@ function mountGminy(container, context) {
     checkbox.setAttribute("aria-label", "Wybierz " + label(item));
     select.append(checkbox);
     const municipality = node("td");
-    municipality.append(node("strong", item.name), node("small", item.county + " · " + item.voivodeship));
+    municipality.append(node("strong", item.name), node("small", item.county + " · " + item.voivodeship + " · " + residents(item)));
     const score = node("td", "", "gminy-score");
     const bar = node("progress");
     bar.value = item.score;
@@ -237,7 +238,7 @@ function mountGminy(container, context) {
     }
     hideOptions();
     analysis = rankMunicipalities(data.full, chosen, {
-      profile: part("profile").value, scope: part("scope").value, same: part("same").checked,
+      profile: part("profile").value, scope: part("scope").value, same: part("same").checked, size: part("size").checked,
     });
     selected.clear();
     selectedChanged();
@@ -249,7 +250,7 @@ function mountGminy(container, context) {
         ["Gmina", target.name + " · TERC " + target.terc],
         ["Rok wskaźników", data.year],
         ["Profil", PROFILES[profile]],
-        ["Zakres", scopeLabel + (analysis.same ? " · ten sam typ gminy" : "")],
+        ["Zakres", scopeLabel + filterNote(analysis)],
         ["Gminy w rankingu", formatValue(results.length)],
       ],
       chart: results.length ? {
@@ -276,7 +277,7 @@ function mountGminy(container, context) {
     const article = node("article", "", "gminy-detail");
     const heading = node("div", "", "gminy-actions");
     heading.append(node("h4", row.name + " · " + TYPES[row.kind]), node("strong", formatScore(row.score)));
-    article.append(heading, node("p", row.county + " · " + row.voivodeship + " · " + codeLabel(row, data.year) + " · BDL " + row.id, "gminy-caption"));
+    article.append(heading, node("p", row.county + " · " + row.voivodeship + " · " + residents(row) + " · " + codeLabel(row, data.year) + " · BDL " + row.id, "gminy-caption"));
     const metrics = node("dl", "", "gminy-indicators");
     for (const [index, indicator] of INDICATORS.entries()) {
       const block = node("div");
@@ -296,7 +297,7 @@ function mountGminy(container, context) {
   }
 
   part("form").addEventListener("submit", (event) => { event.preventDefault(); run(); });
-  for (const key of ["scope", "same", "profile"]) part(key).addEventListener("change", () => { if (analysis) run(); });
+  for (const key of ["scope", "same", "size", "profile"]) part(key).addEventListener("change", () => { if (analysis) run(); });
   part("retry").addEventListener("click", () => void loadData());
   part("compare").addEventListener("click", () => {
     if (!analysis || !selected.size) return;
