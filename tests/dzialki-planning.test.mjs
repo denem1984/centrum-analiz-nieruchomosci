@@ -354,6 +354,12 @@ test("zapytanie jest ponawiane raz, bez odmów i anulowanych, a po drugiej awari
     await assert.rejects(planningRequest(url, { fetchImpl: refused, retryDelay: 0 }));
     assert.equal(refused.calls, 1, "odmowa " + status);
   }
+  const silent = async (_url, { signal }) => { silent.calls += 1; return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))); };
+  silent.calls = 0;
+  const keepAlive = setTimeout(() => {}, 5000);
+  await assert.rejects(planningRequest(url, { fetchImpl: silent, retryDelay: 0, timeout: 20, signal: new AbortController().signal }), { name: "TimeoutError" });
+  clearTimeout(keepAlive);
+  assert.equal(silent.calls, 1, "milczący serwer nie dostaje drugiego zapytania");
   const single = server(down());
   await assert.rejects(planningRequest(url, { fetchImpl: single }));
   assert.equal(single.calls, 1, "bez zgody wywołującego nie ma ponowienia");
