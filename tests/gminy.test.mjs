@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { demoMunicipalities } from "../app/js/modules/gminy/demo.js";
-import { findMunicipalities, INDICATORS, municipalityAt, percentile, rankMunicipalities, readMunicipalities } from "../app/js/modules/gminy/model.js";
+import { filterNote, findMunicipalities, INDICATORS, municipalityAt, percentile, rankMunicipalities, readMunicipalities } from "../app/js/modules/gminy/model.js";
 import { createGminyPdf } from "../app/js/modules/gminy/pdf.js";
 
 const data = readMunicipalities(demoMunicipalities, { demo: true });
@@ -75,12 +75,26 @@ test("identyfikatory BDL i TERC zachowują zera, a niekompletna gmina pozostaje 
   assert.throws(() => readMunicipalities(snapshot, { demo: true }), /niespójne/);
 });
 
+test("filtr wielkości zostawia gminy od połowy do dwukrotności liczby mieszkańców", () => {
+  const options = { profile: "dzialki", same: false, scope: "country" };
+  const all = rankMunicipalities(data.full, subject, options);
+  assert.equal(all.size, false);
+  const near = rankMunicipalities(data.full, subject, { ...options, size: true });
+  const expected = data.full.filter((row) => row !== subject && row.population >= subject.population / 2 && row.population <= subject.population * 2);
+  assert.deepEqual(near.results, all.results.filter(({ terc }) => expected.some((row) => row.terc === terc)));
+  assert.ok(near.results.length > 0 && near.results.length < all.results.length);
+  assert.equal(filterNote(near), " · podobna wielkość");
+  const snapshot = structuredClone(demoMunicipalities);
+  snapshot.rows[0][5] = null;
+  assert.throws(() => readMunicipalities(snapshot, { demo: true }), /niespójne/);
+});
+
 test("zmiana typu gminy zachowuje kod bieżący i klasyfikację z roku wskaźników", () => {
   const snapshot = structuredClone(demoMunicipalities);
   const row = snapshot.rows[0];
   row[0] = "0601053";
   row[1] = "060610901052";
-  row[5] = "0601052";
+  row[6] = "0601052";
   const parsed = readMunicipalities(snapshot, { demo: true });
   const [current] = findMunicipalities(parsed.municipalities, "0601053");
   assert.equal(findMunicipalities(parsed.municipalities, "0601052")[0], current);
@@ -117,6 +131,7 @@ test("lokalny plik GUS BDL zachowuje pokrycie katalogu i wszystkie sześć powi�
   const [olsztyn] = findMunicipalities(official.municipalities, "2862011");
   assert.equal(olsztyn.name, "Olsztyn");
   assert.equal(olsztyn.complete, true);
+  assert.ok(olsztyn.population > 150_000 && olsztyn.population < 190_000);
   const ranked = rankMunicipalities(official.full, olsztyn, { profile: "lokale", same: false, scope: "country" });
   assert.equal(ranked.results.length, official.full.length - 1);
 });

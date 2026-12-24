@@ -33,6 +33,7 @@ export const gminyView = `
               ${Object.entries(PROFILES).map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}
             </select>
             <label class="gminy-check"><input type="checkbox" data-part="same"> Porównuj tylko gminy tego samego typu</label>
+            <label class="gminy-check"><input type="checkbox" data-part="size"> Podobna wielkość gminy (½–2× liczby mieszkańców)</label>
           </fieldset>
           <button class="gminy-primary dashboard-action" type="submit">${iconMarkup("compare")} Oblicz podobieństwo</button>
         </fieldset>

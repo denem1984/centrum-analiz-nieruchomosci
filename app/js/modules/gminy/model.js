@@ -37,7 +37,7 @@ export const formatValue = (value) => numbers.format(value);
 export const formatScore = (value) => scores.format(value) + "%";
 
 export function readMunicipalities(data, { demo = false } = {}) {
-  if (data?.version !== 1 || !Array.isArray(data.rows)
+  if (data?.version !== 2 || !Array.isArray(data.rows)
     || !Array.isArray(data.indicators) || data.indicators.join(",") !== INDICATORS.map(({ id }) => id).join(",")
     || !Number.isInteger(data.year) || data.year < 2000
     || (!demo && data.source !== "GUS BDL")) {
@@ -46,7 +46,7 @@ export function readMunicipalities(data, { demo = false } = {}) {
   const municipalities = [];
   const ids = new Set();
   const codes = new Set();
-  for (const [terc, id, name, county, values, referenceTerc = terc] of data.rows) {
+  for (const [terc, id, name, county, values, population, referenceTerc = terc] of data.rows) {
     const voivodeshipCode = typeof terc === "string" ? terc.slice(0, 2) : "";
     const kind = typeof referenceTerc === "string" ? referenceTerc.at(-1) : "";
     if (typeof id !== "string" || typeof terc !== "string" || !/^\d{7}$/.test(terc) || !/^\d{12}$/.test(id)
@@ -55,13 +55,14 @@ export function readMunicipalities(data, { demo = false } = {}) {
       || !Object.hasOwn(TYPES, kind) || !Object.hasOwn(VOIVODESHIP_NAMES, voivodeshipCode)
       || typeof name !== "string" || !name.trim() || typeof county !== "string" || ids.has(id) || codes.has(terc)
       || !Array.isArray(values) || values.length !== INDICATORS.length
-      || values.some((value) => value !== null && !Number.isFinite(value))) {
+      || values.some((value) => value !== null && !Number.isFinite(value))
+      || !Number.isInteger(population) || population <= 0) {
       throw new Error("Plik Gmin zawiera niespójne jednostki TERC i BDL albo wartości wskaźników.");
     }
     ids.add(id);
     codes.add(terc);
     const voivodeship = VOIVODESHIP_NAMES[voivodeshipCode];
-    municipalities.push({ id, terc, referenceTerc, name, county, kind, voivodeshipCode, voivodeship, values,
+    municipalities.push({ id, terc, referenceTerc, name, county, kind, voivodeshipCode, voivodeship, values, population,
       complete: values.every(Number.isFinite), search: normalizeQuery([name, county, voivodeship, TYPES[kind]].join(" ")) });
   }
   const full = municipalities.filter(({ complete }) => complete);
@@ -106,7 +107,10 @@ export function percentile(values) {
   return result;
 }
 
-export function rankMunicipalities(full, target, { profile, same, scope }) {
+export const similarSize = (a, b) => a.population <= b.population * 2 && b.population <= a.population * 2;
+export const filterNote = ({ same, size }) => (same ? " · ten sam typ gminy" : "") + (size ? " · podobna wielkość" : "");
+
+export function rankMunicipalities(full, target, { profile, same, scope, size = false }) {
   const profileIndex = Object.keys(PROFILES).indexOf(profile);
   if (!target.complete || profileIndex === -1) throw new Error("Wybierz gminę z kompletem wskaźników i poprawny profil.");
   const weights = INDICATORS.map((indicator) => indicator.weights[profileIndex]);
@@ -116,10 +120,11 @@ export function rankMunicipalities(full, target, { profile, same, scope }) {
   if (targetIndex === -1) throw new Error("Rejestr nie zawiera wybranej gminy.");
   const ranks = INDICATORS.map((_, index) => percentile(pool.map((row) => row.values[index])));
   const results = pool.flatMap((row, index) => {
-    if (index === targetIndex) return [];
+    // Filtr wielkości tylko ukrywa gminy: percentyle w kilkuelementowej grupie nic by nie mówiły.
+    if (index === targetIndex || (size && !similarSize(row, target))) return [];
     const scores = ranks.map((column) => Math.max(0, 100 - 2 * Math.abs(column[targetIndex] - column[index])));
     const score = scores.reduce((sum, value, i) => sum + value * weights[i], 0) / 100;
     return [{ ...row, score, scores }];
   }).sort((a, b) => b.score - a.score || collator.compare(a.name, b.name) || collator.compare(a.terc, b.terc));
-  return { target, results, profile, weights, same, scope, scopeLabel: scope === "voivodeship" ? target.voivodeship : "Cały kraj" };
+  return { target, results, profile, weights, same, size, scope, scopeLabel: scope === "voivodeship" ? target.voivodeship : "Cały kraj" };
 }

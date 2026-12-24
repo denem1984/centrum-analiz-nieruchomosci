@@ -6,7 +6,7 @@ Punkt odniesienia to rewizja `c1b682c4877553c9978b2942a429c7a9b1f4e54a`. [Repozy
 |---|---|---|
 | Źródło danych | `index.html:110–111,157–185`, siedem kolumn wskaźników i lata w gotowym eksporcie z bazy | Plik statyczny `app/data/gminy/bdl.json` utworzony z publicznego GUS BDL. Osobne identyfikatory TERC i BDL. Wartości mają wspólny rok referencyjny. |
 | Wybór gminy | `index.html:27–29,182,193`, pole z listą nazw i typów | Wyszukiwanie po nazwie, powiecie, województwie i kodzie. Pozycje odróżnia typ, powiat, województwo i TERC. Wiersze z brakami da się zobaczyć w słowniku. |
-| Zakres i profil | `index.html:27,74–81,200–210` | Cały kraj lub województwo, opcjonalnie ten sam typ, trzy profile i te same wagi. |
+| Zakres i profil | `index.html:27,74–81,200–210` | Cały kraj lub województwo, opcjonalnie ten sam typ i podobna wielkość (D156), trzy profile i te same wagi. |
 | Algorytm | `index.html:95,174–180,208–223` | Średnie rangi dla remisów, percentyle liczone po odfiltrowaniu puli, wynik wskaźnika `max(0, 100 − 2 × różnica percentyli)` i średnia ważona. Wyklucza gminę docelową oraz wszelkie wiersze bez kompletu. Remis w wyniku porządkuje po nazwie i TERC. |
 | Ranking i porównanie | `index.html:224–245`, pierwszych 20, wybór kilku, wyniki cząstkowe | Pierwszych 20, porównanie zaznaczonych, jednostki, rok, wartości, wagi i podobieństwo każdego wskaźnika. |
 | Objaśnienia | `index.html:30–66,83–90` | Definicje siedmiu wskaźników, znaczenie dla nieruchomości i odnośniki do metadanych GUS. |
@@ -27,6 +27,6 @@ W czasie pracy modułu przeglądarka czyta plik lokalny. Zapytania do publiczneg
 
 Rok 2025 ma wszystkie siedem serii w metadanych zmiennych. Dla budownictwa użyto bezpośrednio publikowanej średniej trzyletniej dla 2025 r. zamiast liczenia drugiej średniej. Wskaźniki mają identyfikatory `60559`, `458603`, `634067`, `747072`, `60530`, `1548707`, `1728573`. Dane statystyczne pochodzą z GUS, Banku Danych Lokalnych, udostępnionego na licencji CC BY 4.0. Transformacja obejmuje ograniczenie do rodzaju gmin 1–3, połączenie z TERC, wspólny rok i przeliczenie podobieństwa. [Licencja i dokumentacja GUS](https://api.stat.gov.pl/Home/BdlApi) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pl)
 
-Stan TERC 2026-01-01, rok danych 2025. Zebrano 280 stron, po 40 na zmienną. Każda seria ma 3934 rekordy BDL dla poziomu 6 i po dopasowaniu 2479 gmin. Pozostałe 1455 rekordów każdej serii nie weszły do zbioru gmin. Po uwzględnieniu sześciu zmian kodu wszystkie 2479 gmin ma komplet siedmiu wartości.
+Stan TERC 2026-01-01, rok danych 2025. Zebrano 280 stron, po 40 na zmienną, i dodatkowe 40 stron liczby mieszkańców (`72305`) do filtra wielkości. Każda seria ma 3934 rekordy BDL dla poziomu 6 i po dopasowaniu 2479 gmin. Pozostałe 1455 rekordów każdej serii nie weszły do zbioru gmin. Po uwzględnieniu sześciu zmian kodu wszystkie 2479 gmin ma komplet siedmiu wartości.
 
 Ponowne pobranie wymaga katalogów TERC i stron katalogu jednostek BDL z M3b. Z katalogu projektu uruchom `python -X utf8 scripts/refresh-gminy-data.py --year 2025`. Opcja `--cache-only` buduje ten sam format z zapisanych odpowiedzi bez wysyłania żądań. [Pozyskanie katalogów M3b](../reports/m3b-location-dictionaries.md)
