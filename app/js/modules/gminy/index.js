@@ -2,7 +2,7 @@ import { normalizeQuery } from "../../location/normalize.js";
 import { locationNotice } from "../../location/shared.js";
 import { combinedReport } from "../../location/combined-report.js";
 import { demoMunicipalities } from "./demo.js";
-import { findMunicipalities, formatScore, formatValue, INDICATORS, PROFILES, rankMunicipalities, readMunicipalities, TYPES } from "./model.js";
+import { findMunicipalities, formatScore, formatValue, INDICATORS, municipalityAt, PROFILES, rankMunicipalities, readMunicipalities, TYPES } from "./model.js";
 import { downloadGminyPdf } from "./pdf.js";
 import { gminyView } from "./view.js";
 
@@ -146,11 +146,7 @@ function mountGminy(container, context) {
       if (signal.aborted) return;
       data = readMunicipalities(payload, { demo });
       if (shared && location) {
-        const { terc7 } = location.canonicalGmina ?? location.gmina;
-        const canonical = ["4", "5"].includes(terc7.at(-1)) ? terc7.slice(0, 6) + "3" : terc7;
-        const target = data.municipalities.find((item) => (
-          (!location.bdlUnitId || item.id === location.bdlUnitId) && item.terc === canonical
-        ));
+        const target = municipalityAt(data.municipalities, location);
         if (target) choose(target);
         else part("targetHelp").textContent = "Brak tej jednostki w pliku wskaźników BDL.";
       }

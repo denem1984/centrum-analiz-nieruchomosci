@@ -73,6 +73,13 @@ export function readMunicipalities(data, { demo = false } = {}) {
   };
 }
 
+// Tylko TERC: po zmianie rodzaju gminy Start ma nowy numer BDL, a dane sprzed zmiany stary.
+export function municipalityAt(municipalities, location) {
+  const { terc7 } = location.canonicalGmina ?? location.gmina;
+  const terc = ["4", "5"].includes(terc7.at(-1)) ? terc7.slice(0, 6) + "3" : terc7;
+  return municipalities.find((item) => item.terc === terc);
+}
+
 export function findMunicipalities(municipalities, text) {
   const normalized = normalizeQuery(text);
   if (normalized.length < 2) return [];
