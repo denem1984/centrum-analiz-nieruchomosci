@@ -814,7 +814,7 @@ Właściciel zatwierdził zmianę 24.12.2026. Obejmuje ona usługę ofert i Cent
 - Promień: Morizon, Domiporta i Adresowo nie mają dozwolonego filtra odległości. Usługa czyta listy miejscowości, powiatu i województwa, a odległość liczy między punktami miejscowości z GUGiK.
 - Ofertę z dzielnicą w nazwie miejscowości przypisujemy do miejscowości.
 - O nazwie powtarzającej się w województwie rozstrzyga powiat podany w adresie ogłoszenia, nazwie zdjęcia albo na liście portalu. Bez niego ofertę przyjmujemy tylko wtedy, gdy wszystkie takie miejscowości leżą w promieniu.
-- Listy obejmują województwo szukanej miejscowości. Przy jego granicy oferty z sąsiedniego województwa podaje tylko Nieruchomości-online.
+- Listy obejmują województwo szukanej miejscowości. Oferty zza jego granicy opisuje D152.
 - Archiwalne ogłoszenia Nieruchomości-online nie trafiają do wyników.
 
 Te same poprawki działają dla rodzaju „Nieruchomość komercyjna”. Reguła duplikatów pozostaje bez zmian.
@@ -826,3 +826,12 @@ Właściciel zatwierdził zmianę 24.12.2026. Podczas sprawdzania hosting chwilo
 - `app/js/load-guard.js` wczytuje stronę ponownie, gdy plik zwróci błąd albo przez 10 sekund nie przybywa żaden plik. Działa tylko do chwili uruchomienia aplikacji, więc nie przerywa pracy.
 - Przed ponownym wczytaniem sprawdza, czy serwer odpowiada. Po trzech nieudanych próbach pokazuje komunikat z przyciskiem.
 - Skrypt jest osobnym plikiem, bo zasady hostingu dopuszczają tylko własne pliki skryptów. Nie pomoże, gdy serwer nie odda samej strony głównej.
+
+## D152 — Oferty lokali zza granicy województwa
+
+Właściciel zatwierdził zmianę 24.12.2026. Dotyczy rodzajów „Lokal użytkowy” i „Nieruchomość komercyjna” w usłudze ofert.
+
+- Powiaty w zasięgu promienia podaje Państwowy Rejestr Granic GUGiK jednym zapytaniem bez geometrii. Dane są bezpłatne.
+- Z Morizona, Domiporty i Adresowa doczytujemy listy powiatów innych województw. Gdy promień nie sięga granicy, nie ma dodatkowych zapytań do portali.
+- O przyjęciu oferty nadal decyduje odległość między punktami miejscowości.
+- Gdy rejestr granic nie odpowie, wyszukiwanie działa jak dotąd, a wynik jest oznaczony jako częściowy.
