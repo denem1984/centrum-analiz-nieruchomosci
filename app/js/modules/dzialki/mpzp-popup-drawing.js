@@ -51,10 +51,22 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const outline = coordinates.map(ring => ring.map(([x, y], i) => (i ? "L" : "M")
     + ((x - box[0]) / (halfX * 2) * WIDTH).toFixed(2) + " "
     + ((box[3] - y) / (halfY * 2) * HEIGHT).toFixed(2)).join(" ") + " Z").join(" ");
-  return { url, outline, width, height, visible: resolution / enlargement <= MAX_RESOLUTION };
+  const frame = [(west - box[0]) / (halfX * 2) * width, (box[3] - north) / (halfY * 2) * height, (east - west) / (halfX * 2) * width, (north - south) / (halfY * 2) * height];
+  return { url, outline, width, height, frame, visible: resolution / enlargement <= MAX_RESOLUTION };
 }
 
-async function readDrawing(document, { url, width, height }, fetchImpl, signal) {
+// Rysunek liczy się w granicach działki, bo sam plan sąsiedniego terenu niczego o niej nie mówi.
+export function drawnInFrame(pixels, width, height, frame) {
+  const [left, top] = [Math.max(0, Math.floor(frame[0])), Math.max(0, Math.floor(frame[1]))];
+  const right = Math.min(width, Math.ceil(frame[0] + frame[2])), bottom = Math.min(height, Math.ceil(frame[1] + frame[3]));
+  for (let y = top; y < bottom; y += 1) for (let x = left; x < right; x += 1) {
+    const pixel = pixels[y * width + x];
+    if (pixel >>> 24 && pixel !== 0xffffffff) return true;
+  }
+  return false;
+}
+
+async function readDrawing(document, { url, width, height, frame }, fetchImpl, signal) {
   const response = await fetchImpl(url, { method: "GET", signal });
   if (!response.ok) throw new Error("Błąd usługi rysunku.");
   const bitmap = await createImageBitmap(await response.blob());
@@ -68,13 +80,15 @@ async function readDrawing(document, { url, width, height }, fetchImpl, signal) 
     ctx.drawImage(bitmap, 0, 0);
     // Jednolity obraz to brak rysunku, także gdy usługa zwraca białe tło zamiast przezroczystego.
     const pixels = new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
-    return pixels.some(pixel => pixel !== pixels[0]) ? canvas.toDataURL("image/png") : null;
+    if (!pixels.some(pixel => pixel !== pixels[0])) return null;
+    return { url: canvas.toDataURL("image/png"), onParcel: drawnInFrame(pixels, width, height, frame) };
   } finally { bitmap.close(); }
 }
 
 // „planKnown” oznacza, że źródła podały plan. Bez tego pusty rysunek niczego nie wnosi i blok pozostaje ukryty.
 export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, onShown = () => {} } = {}) {
-  const sources = source ? [source, undefined] : [undefined];
+  // Kolejność jak na mapie: rysunek krajowy ma oznaczenia terenów, a skan z gminy często ich nie pokazuje.
+  const sources = source ? [undefined, source] : [undefined];
   if (!mpzpDrawing(geometry, source)) return false;
   const details = document.createElement("details");
   details.className = "dzialki-mpzp-drawing";
@@ -139,10 +153,10 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
         const drawing = mpzpDrawing(geometry, item, SCALES[next]);
         const timeout = AbortSignal.timeout(12000);
         try {
-          const url = await readDrawing(document, drawing, fetchImpl, stop ? AbortSignal.any([stop, timeout]) : timeout);
-          if (!url) continue;
-          images.set(next, { url, outline: drawing.outline });
-          break;
+          const result = await readDrawing(document, drawing, fetchImpl, stop ? AbortSignal.any([stop, timeout]) : timeout);
+          if (!result) continue;
+          if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline });
+          if (result.onParcel) break;
         } catch { failed = true; if (stop?.aborted) break; }
       }
       const found = images.get(next);

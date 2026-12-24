@@ -939,7 +939,7 @@ Decyzja właściciela z 24.12.2026. Zmienia źródła z D162.
 Decyzja właściciela z 24.12.2026. Rozwiązanie ma działać w całej Polsce.
 
 - Większość gmin udostępnia oznaczenie terenu tylko jako obraz. Raport GUGiK o działce nie zawierał planu dla żadnej z 14 sprawdzonych działek, a Rejestr Urbanistyczny nie podaje oznaczeń. Odczyt z obrazu przez program mylił oznaczenia, dlatego nie jest używany.
-- Gdy źródło nie podało oznaczenia tekstem, popup działki od razu pokazuje rysunek planu z jej obrysem i dwa pola: oznaczenie z rysunku oraz opis z uchwały. Rysunek można oddalić i przybliżyć. Gdy usługa gminy nie da rysunku, pobierany jest krajowy: skan razem z warstwami wektorowymi, bo to w nich są oznaczenia terenów.
+- Gdy źródło nie podało oznaczenia tekstem, popup działki od razu pokazuje rysunek planu z jej obrysem i dwa pola: oznaczenie z rysunku oraz opis z uchwały. Rysunek można oddalić i przybliżyć. Najpierw pobierany jest rysunek krajowy razem z warstwami wektorowymi, bo to w nich są oznaczenia terenów, a gdy nie obejmuje działki, rysunek z usługi gminy. Tę samą kolejność ma mapa.
 - Rysunek pojawia się także wtedy, gdy źródła nie podały nazwy planu, ale mają jego obraz. Bez planu i bez obrazu blok jest ukryty.
 - Wpis trafia do raportu PDF w wierszu „Zagospodarowanie (MPZP)” z podpisem „Oznaczenie z rysunku planu”. Działa przed dodaniem działki do raportu i po nim. Aplikacja niczego nie podpowiada ani nie uzupełnia.
 - Wpis dotyczy jednej działki i trwa do zamknięcia lub odświeżenia strony, tak jak lista raportu.
