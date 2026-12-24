@@ -1,6 +1,6 @@
 import { parcelParts } from "../../location/shared.js";
 import { buildMapClickFeatureInfoUrl } from "./egib-layers.js";
-import { parseKiegFeatureInfo, readKiegParcelId, interiorPoint, parcelContainsPoint } from "./egib.js";
+import { areaInMetres, parseKiegFeatureInfo, readKiegParcelId, interiorPoint, parcelContainsPoint } from "./egib.js";
 import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRows } from "../../location/property-verification.js";
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
@@ -80,7 +80,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
     const ringArea = measureGeometry(ring.map(([lng, lat]) => ({ lat, lng }))).area;
     return area + (i === 0 ? ringArea : -ringArea);
   }, 0), 0);
-  const area = recordedArea || (approximateArea > 0 ? "ok. " + Math.round(approximateArea).toLocaleString("pl-PL") + " m² (z geometrii)" : "");
+  const area = recordedArea || (approximateArea > 0 ? areaInMetres(approximateArea) + " (z geometrii)" : "");
   return {
     id,
     notices,

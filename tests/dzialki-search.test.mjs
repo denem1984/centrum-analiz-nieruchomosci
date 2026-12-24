@@ -22,7 +22,7 @@ import {
 } from "../app/js/modules/dzialki/search.js";
 import { resetDzialkiState, getDzialkiState, updateDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { deriveCommuneFromUnitId } from "../app/js/modules/dzialki/teryt.js";
-import { buildEgibGeometryUrl, buildKiegFeatureInfoUrl, parseEgibGeometryText, parseKiegFeatureInfo, parcelContainsPoint } from "../app/js/modules/dzialki/egib.js";
+import { areaInMetres, buildEgibGeometryUrl, buildKiegFeatureInfoUrl, parseEgibGeometryText, parseKiegFeatureInfo, parcelContainsPoint } from "../app/js/modules/dzialki/egib.js";
 
 import { smallParcel } from "./helpers/parcel-geometry.mjs";
 
@@ -320,6 +320,8 @@ test("punkt lokalizacji małej oraz wieloczęściowej działki leży w jej grani
 test("powierzchnia z obrysu w stopniach jest liczona w metrach kwadratowych", () => {
   const lon = 20, lat = 52, dLon = 0.001, dLat = 0.001;
   const geometry = { type: "Polygon", coordinates: [[[lon, lat], [lon + dLon, lat], [lon + dLon, lat + dLat], [lon, lat + dLat], [lon, lat]]] };
-  const area = Number(parseKiegFeatureInfo("<x/>", "", geometry).area.match(/ok\. (\d+) m²/)[1]);
+  const area = Number(parseKiegFeatureInfo("<x/>", "", geometry).area.replace(/\s/g, "").match(/ok\.(\d+)m²/)[1]);
   assert.ok(Math.abs(area - 7638) < 15, String(area));
+  assert.equal(areaInMetres(11663.6).replace(/\s/g, " "), "ok. 11 664 m²");
+  assert.equal(areaInMetres(1003).replace(/\s/g, " "), "ok. 1 003 m²");
 });
