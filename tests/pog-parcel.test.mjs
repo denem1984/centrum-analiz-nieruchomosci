@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildPogAreaUrl, limitText, parcelPogAreas, parseCityAreas, parsePogAreas, shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
 import { addParcelZones, CITY_POG, loadPogReport, pogReport } from "../app/js/modules/dzialki/pog-info.js";
-import { renderAdoptedPog } from "../app/js/modules/dzialki/planning-popup.js";
+import { renderAdoptedPog, titleText } from "../app/js/modules/dzialki/planning-popup.js";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 
 const PLAN = "PL.ZIPPZP.10_998877-POG_1POG_20260101T000000";
@@ -20,6 +20,20 @@ const loadProjection = async () => point => point;
 const signal = new AbortController().signal;
 const reader = fetchImpl => parcelPogAreas({ geometry, teryt: "998877", signal, fetchImpl, loadProjection });
 const adopted = { service: "ru", plan: { id: PLAN } };
+
+test("tytuł i status planu pisane wielkimi literami okienko zapisuje zwykłymi, a nazwy własne zostają", () => {
+  for (const title of ["Plan ogólny gminy Pułtusk", "Plan ogólny miasta Gorzowa Wielkopolskiego", "Plan ogólny miasta Bielska-Białej",
+    "Plan ogólny gminy miejsko-wiejskiej Nowe Miasto nad Pilicą", "Plan ogólny gminy Nowe Miasto Lubawskie", "Projekt planu ogólnego m.st. Warszawy",
+    "Uchwała nr LXXII/553/26 w sprawie uchwalenia planu ogólnego miasta Krakowa", "POG gminy Łódź", "Plan ogólny"]) {
+    assert.equal(titleText(title.toLocaleUpperCase("pl")), title);
+    assert.equal(titleText(title), title);
+  }
+  assert.equal(titleText("Plan Ogólny MIASTA"), "Plan Ogólny MIASTA", "zapis mieszany zostaje bez zmian");
+  assert.equal(titleText(undefined), "");
+  const { document } = createFakeDom(), root = document.createElement("div");
+  renderAdoptedPog(document, root, { zones: [], plan: { tytul: "PLAN OGÓLNY GMINY TESTOWO", status: "PRAWNIE WIĄŻĄCY LUB REALIZOWANY" } });
+  assert.ok(root.textContent.includes("Plan ogólny gminy Testowo") && root.textContent.includes("Status: prawnie wiążący lub realizowany"));
+});
 
 test("udział liczy działkę w kształcie L, otwory i strefy rozłączne", () => {
   const share = shareCalculator([[[0, 0], [100, 0], [100, 50], [50, 50], [50, 100], [0, 100], [0, 0]]]);

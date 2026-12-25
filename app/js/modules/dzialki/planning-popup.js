@@ -194,6 +194,29 @@ export function renderMpzp(document, container, data) {
 // Rejestr podaje nazwy stref i profile samymi wielkimi literami.
 const lowered = value => value && value === value.toLocaleUpperCase("pl") ? value.toLocaleLowerCase("pl") : value;
 
+// W tytule małą literą idą tylko znane słowa. Każde inne uchodzi za nazwę własną, więc nazwa gminy nigdy nie traci wielkiej litery.
+const TITLE_WORDS = new Set(("plan planu ogólny ogólnego projekt projektu zmiana zmiany zmianie gmina gminy miasto miasta miejskiej wiejskiej miejsko stołecznego m st "
+  + "uchwała uchwały uchwalenie uchwalenia uchwalony sprawie rada rady dnia roku r nr część części obszar obszaru granicach administracyjnych województwo województwa "
+  + "powiat powiatu zagospodarowania przestrzennego dla do i na nad o od oraz po pod przy w we z ze").split(" "));
+const KEPT = /^(?:POG|MPZP|[IVXLCDM]{2,})$/;
+export function titleText(value) {
+  const title = text(value).trim();
+  if (!title || title !== title.toLocaleUpperCase("pl") || KEPT.test(title)) return title;
+  let named = false;
+  const written = title.replace(/[^\s-]+/g, token => {
+    if (/\d/.test(token)) { named = false; return token; }
+    return token.replace(/\p{L}+/gu, word => {
+      if (KEPT.test(word)) return word;
+      const small = word.toLocaleLowerCase("pl");
+      // „Miasto” po nazwie do niej należy: Nowe Miasto Lubawskie.
+      const common = TITLE_WORDS.has(small) && !(named && /^miast[oa]$/.test(small));
+      named = !common;
+      return common ? small : word[0] + small.slice(1);
+    });
+  });
+  return written.replace(/\p{L}/u, letter => letter.toLocaleUpperCase("pl"));
+}
+
 // Drugie wywołanie, z polem „wholeParcel”, pokazuje wszystkie strefy na działce zamiast jednej z klikniętego punktu.
 export function renderAdoptedPog(document, container, data) {
   const whole = data?.wholeParcel;
@@ -218,14 +241,14 @@ export function renderAdoptedPog(document, container, data) {
   else if (data?.infill?.length) line(document, container, "Obszar uzupełnienia zabudowy", data.infill.join(", "));
   else if (data?.infill && data.zones?.length) line(document, container, "Obszar uzupełnienia zabudowy", "źródło nie wskazało takiego obszaru w tym punkcie");
   if (data?.plan) {
-    line(document, container, "", data.plan.tytul || "Plan ogólny");
+    line(document, container, "", titleText(data.plan.tytul) || "Plan ogólny");
     line(document, container, cancelled ? "Wejście w życie wg uchwały" : "Wejście w życie", data.plan.wejscieWZycie);
     line(document, container, "", data.plan.uwagaDaty);
     line(document, container, "Uchwała", data.plan.nrUchwaly);
     line(document, container, "Data uchwały", data.plan.dataUchwaly);
     line(document, container, "Data publikacji", data.plan.dataPublikacji);
     if (!data.plan.wejscieWZycie) line(document, container, "Wersja danych od", data.plan.wersjaOd ?? data.plan.obowiazujeOd);
-    line(document, container, "Status", data.plan.status);
+    line(document, container, "Status", lowered(data.plan.status));
     line(document, container, "", data.plan.uwagaStatusu);
     link(document, container, "Rejestr Urbanistyczny", data.plan.href);
     link(document, container, "Uchwała w Dzienniku Urzędowym", data.plan.legalUrl);
