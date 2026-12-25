@@ -226,8 +226,8 @@ export async function readParcelPoint(point, geometry, read) {
 }
 
 // Dokłada do odczytu z punktu plany z całej działki. Zwraca null, gdy granice niczego nie zmieniają.
-export async function addParcelPlans(read, { readPoints, ...request }) {
-  const areas = await loadParcelMpzp({ ...request, point: read.point }).catch(() => { request.signal?.throwIfAborted(); return { plans: [], failed: true }; });
+export async function addParcelPlans(read, { readPoints, loadAreas = loadParcelMpzp, ...request }) {
+  const areas = await loadAreas({ ...request, point: read.point }).catch(() => { request.signal?.throwIfAborted(); return { plans: [], failed: true }; });
   const points = await readPoints?.({ ...request, point: read.point, plans: read.plans, detailsFailed: read.detailsFailed, areas });
   const result = points ? { ...read, plans: points.plans } : read;
   const covering = areas.plans.filter(plan => plan.udzial >= EDGE), known = planInForce(result.plans) || result.mpzp;

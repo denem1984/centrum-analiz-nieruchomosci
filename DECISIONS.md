@@ -1123,3 +1123,12 @@ Decyzja właściciela z 25.12.2026.
 - Plany o tym samym tytule, ale z różnymi uchwałami, są osobnymi wpisami.
 - Numer z Rejestru łączy wpisy tego samego planu z gminy i z Rejestru, choć tytuły się różnią. Dlatego jeden plan nie pojawia się dwa razy.
 - Oznaczenia terenu Rejestr nie podaje. Platforma inspire-hub (192 gminy) zwraca błąd co najmniej od 24.12.2026. Po jej powrocie dotychczasowy odczyt poda oznaczenia bez zmian w aplikacji.
+
+## D183 — Plan z Rejestru bez czekania na usługi, które milczą
+
+Decyzja właściciela z 25.12.2026.
+
+- Platforma inspire-hub zwraca błąd dopiero po 1–4 sekundach, a okienko pytało kolejno usługę krajową i serwer gminy. Rejestr, który odpowiada w ułamku sekundy, był pytany na końcu.
+- Gdy usługi nie odpowiedzą w pół sekundy, okienko pokazuje plan z Rejestru z udziałem i uchwałą. Oznaczenie terenu i rysunek dochodzą, gdy odpowiedzą pozostałe źródła. Pełny wynik powstaje tak samo jak dotąd.
+- Gdy błąd zwróci i serwer gminy, i usługa krajowa, przez 5 minut nie są pytane ponownie o tę gminę. „Spróbuj ponownie” pyta je od razu.
+- Dotyczy to każdej gminy z planem w Rejestrze, nie tylko tej platformy. Gdy Rejestr nie ma planu, komunikat o niepełnym wyniku zostaje.
