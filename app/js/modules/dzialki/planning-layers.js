@@ -5,8 +5,8 @@ import { buildMapClickFeatureInfoUrl, countVisibleKiegTiles, EGiB_MIN_ZOOM } fro
 import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.js";
 import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP,buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
   buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
-import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
-import { addParcelPlans, readParcelPoint } from "./mpzp-parcel.js";
+import { renderMpzp, renderMpzpPreview, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
+import { addParcelPlans, loadParcelMpzp, readParcelPoint } from "./mpzp-parcel.js";
 import { loadParcelPoints } from "./mpzp-points.js";
 import { mapPopupOptions, updateMapPopup } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
@@ -402,7 +402,9 @@ export function mountPlanningLayers(container, options = {}) {
     if (typeof content === "string") root.append(node(document, "p", content));
     else root.append(content);
     activePopupRoot = root;
-    let idTask, pogAreas;
+    let idTask, pogAreas, planAreas, fresh = false;
+    // Granice planów odczytane do podglądu służą też pełnemu wynikowi. Inny punkt działki ma własny odczyt.
+    const loadPlanAreas = request => request.point === event.latlng ? planAreas ??= loadParcelMpzp(request) : loadParcelMpzp(request);
     const parcelId = () => idTask ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id) : parcelIdAt(event.latlng, signal);
     const requestOptions = { signal, fetchImpl };
@@ -443,8 +445,15 @@ export function mountPlanningLayers(container, options = {}) {
         status.textContent = "Wczytywanie…";
         try {
           const current = ++runs;
-          const result = await load();
+          let waiting = true;
+          const result = await load((text, draw) => {
+            if (!waiting || signal.aborted || disposed || current !== runs) return;
+            draw(body);
+            status.textContent = text;
+            updatePopupLayout();
+          }).finally(() => { waiting = false; });
           if (signal.aborted || disposed) return;
+          body.replaceChildren();
           let found = false;
           const show = (data, draw) => {
             if (draw) found = render(document, body, data);
@@ -469,7 +478,7 @@ export function mountPlanningLayers(container, options = {}) {
           updatePopupLayout();
         }
       }
-      retry.addEventListener("click", () => { idTask = null; pogAreas = null; void run(); });
+      retry.addEventListener("click", () => { idTask = null; pogAreas = null; planAreas = null; fresh = true; void run(); });
       signal.addEventListener("abort", () => {
         if (section.dataset.state === "loading") {
           section.dataset.state = "cancelled";
@@ -480,7 +489,8 @@ export function mountPlanningLayers(container, options = {}) {
       void run();
       return status;
     }
-    if (enabled().mpzp) popupBackendStatus = section("Plan miejscowy", async () => {
+    const wholeRequest = (geometry, parcelId) => ({ ...requestOptions, geometry, parcelId, loadProjection: options.loadProjection, loadAreas: loadPlanAreas });
+    if (enabled().mpzp) popupBackendStatus = section("Plan miejscowy", async preview => {
       let parcelFailed = false;
       const id = await parcelId().catch((error) => {
         if (signal.aborted) throw error;
@@ -495,11 +505,16 @@ export function mountPlanningLayers(container, options = {}) {
         backendAvailable = false;
       }
       const geometry = selection?.geometry;
+      const showPreview = data => preview("Sprawdzam oznaczenie terenu…", body => renderMpzpPreview(document, body, data));
+      const onPreview = plans => {
+        showPreview({ plans });
+        if (geometry && id) void addParcelPlans({ plans, point: event.latlng }, wholeRequest(geometry, id)).then(next => { if (next?.whole) showPreview(next); }).catch(() => {});
+      };
       const result = await readParcelPoint(event.latlng, id && geometry,
-        point => loadMpzp(point, id, { ...requestOptions, backendAvailable, includeDrawing: Boolean(geometry) }));
+        point => loadMpzp(point, id, { ...requestOptions, backendAvailable, includeDrawing: Boolean(geometry), fresh, ...(point === event.latlng ? { onPreview } : {}) }));
       return { ...result, geometry, parcelId: id, drawingOptions: requestOptions, incomplete: result.incomplete || parcelFailed };
     }, renderMpzp, NO_MPZP, { enableMapLink: true, more: async result => result.geometry && result.parcelId
-      ? addParcelPlans(result, { ...requestOptions, geometry: result.geometry, parcelId: result.parcelId, loadProjection: options.loadProjection, readPoints: loadParcelPoints }) : null });
+      ? addParcelPlans(result, { ...wholeRequest(result.geometry, result.parcelId), readPoints: loadParcelPoints }) : null });
     let pogMunicipality;
     const forPog = () => pogMunicipality ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id.slice(0, 6)) : municipalityAt(event.latlng, signal);

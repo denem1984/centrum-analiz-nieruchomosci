@@ -224,10 +224,19 @@ const municipalPointPlans = html => /<b>tytul<\/b>/i.test(html) ? municipalPlans
 // Pomiar z 25.12.2026: usługa krajowa podaje plan najdalej po 3 sekundach. Dłuższa cisza kończy się błędem albo brakiem odpowiedzi.
 const NATIONAL_PATIENCE_MS = 3000;
 const SOURCE_TIMEOUT_MS = 10000;
+// Po takiej ciszy usług planów okienko pokazuje plan z Rejestru, a oznaczenie terenu dochodzi później.
+const PREVIEW_MS = 500;
+// Gmina, której serwer i usługa krajowa zwróciły błąd, przez ten czas nie jest o niego pytana ponownie.
+const REFUSED_MS = 300000;
+const refusedServices = new WeakMap();
+function refusals({ fetchImpl = globalThis.fetch }) {
+  if (!refusedServices.has(fetchImpl)) refusedServices.set(fetchImpl, new Map());
+  return refusedServices.get(fetchImpl);
+}
 
 export async function loadMpzp(latlng, parcelId, options = {}) {
   // „pointOnly” to kolejny punkt tej samej działki: bez opisu całej działki i bez Rejestru, jeśli podał już granice.
-  const { signal, backendAvailable = true, includeDrawing = false, pointOnly = false, askRegister = !pointOnly, nationalPatience = NATIONAL_PATIENCE_MS } = options;
+  const { signal, backendAvailable = true, includeDrawing = false, pointOnly = false, askRegister = !pointOnly, nationalPatience = NATIONAL_PATIENCE_MS, onPreview, previewDelay = PREVIEW_MS, fresh = false } = options;
   let drawingSource;
   let failed = !backendAvailable;
   // Awaria jednego źródła nie ma znaczenia, gdy plan podało inne. Bez planu wynik pozostaje niepełny.
@@ -240,7 +249,9 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     sourceFailed = true;
     return null;
   });
-  const registerPlans = async () => {
+  let registerTask, previewTimer;
+  const registerPlans = () => registerTask ??= readRegister();
+  const readRegister = async () => {
     if (!askRegister) return [];
     try {
       const { plans } = await loadRuPlanInfo("mpzp", latlng, options);
@@ -273,7 +284,16 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     const gminaPlans = Array.isArray(gmina?.plans) ? gmina.plans : [];
     if (pointOnly && gmina?.exists) return gminaPlans.length ? gminaPlans : registerPlans();
     if (gminaPlans.length && (!includeDrawing || gminaPlans.some(plan => typeof plan?.zone === "string" && plan.zone.trim()))) return gminaPlans;
-    let nationalPlans = [], nationalFailed = false;
+    const refused = gmina && !fresh ? refusals(options).get(teryt) : null;
+    if (refused && Date.now() < refused.until) {
+      if (includeDrawing && refused.service.layers.length) drawingSource = refused.service;
+      sourceFailed = true;
+      return gminaPlans.length ? gminaPlans : registerPlans();
+    }
+    if (onPreview && !gminaPlans.length) previewTimer = setTimeout(() => {
+      registerPlans().then(plans => { if (previewTimer && plans.some(plan => !plan.etap)) onPreview(plans); }).catch(() => {});
+    }, previewDelay);
+    let nationalPlans = [], nationalFailed = false, refusing = null;
     const unneeded = new AbortController();
     const national = planningRequest(nationalInfoUrl(latlng), { timeout: SOURCE_TIMEOUT_MS, ...options, format: "text", signal: signal ? AbortSignal.any([signal, unneeded.signal]) : unneeded.signal })
       .then(html => { nationalPlans = nationalPointPlans(html); }).catch(() => { nationalFailed = true; }).then(() => true);
@@ -305,6 +325,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
             const url = pointInfoUrl(service.endpoint, layers, latlng, { format: service.infoFormat, srs: service.gison ? service.crs : undefined, count: service.count });
             checkedStandard ||= isStandard;
             const html = await planningRequest(url, { ...municipal, format: "text" });
+            if (/<Ser(?:ver|vice)Exception\b/.test(html)) refusing = service;
             const plans = service.gison ? gisonPlans(html) : isStandard ? municipalPlans(html) : municipalPointPlans(html);
             if (plans.length) {
               unneeded.abort();
@@ -333,10 +354,11 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     }
     // Usługa krajowa tylko pośredniczy w planach gminy. Jej błąd nie ma znaczenia, gdy odpowiedział serwer gminy.
     if (nationalFailed && !municipalEmpty) sourceFailed = true;
+    if (gmina && nationalFailed && refusing) refusals(options).set(teryt, { service: refusing, until: Date.now() + REFUSED_MS });
     if (gminaPlans.length) return gminaPlans;
     if (nationalPlans.length) return nationalPlans;
     return registerPlans();
-  })();
+  })().finally(() => { clearTimeout(previewTimer); previewTimer = null; });
   const [plans, details] = await Promise.all([plansTask, backendAvailable && parcelId && !pointOnly ? read(buildDzinfoUrl(parcelId)).then(data => { failed ||= data === null; return data; }) : null]);
   if (details?.error) failed = true;
   // Sam projekt nie zastępuje odpowiedzi źródła, które mogło znać plan obowiązujący.

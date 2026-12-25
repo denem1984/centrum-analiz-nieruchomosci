@@ -275,6 +275,69 @@ test("statusy planu ogólnego bez danych zbiera jedno zdanie, a awaria źródła
   assert.equal(failed.querySelector("p.dzialki-planning-empty").textContent, "");
 });
 
+// Gmina na wspólnej platformie, która zwraca błąd zamiast planu. „hold” wstrzymuje usługę krajową.
+function brokenPlatform({ hold, zone, register = true } = {}) {
+  const calls = [], names = { "wss/ext/Krajowa": "krajowa", "mpzp-map": "gmina", "wms-mpzp": "rejestr", eziudp: "spis" };
+  const error = "<ServerException>Layer(s) not valid</ServerException>";
+  const features = register ? [{ properties: { Tytuł: "Plan fikcyjny", Status: "Prawnie wiążący", "Wersja obowiązuje od": "01.01.2020", "Link do Rejestru Urbanistycznego": "https://example.org/ru" } }] : [];
+  const fetchImpl = async url => {
+    const name = Object.entries(names).find(([part]) => url.includes(part))?.[1];
+    if (name) calls.push(name);
+    if (name === "krajowa") { await hold; return new Response(zone ?? error); }
+    if (name === "gmina") return new Response(error);
+    if (name === "rejestr") return Response.json({ type: "FeatureCollection", features });
+    if (name === "spis") return Response.json({ data: [{ teryt: "998877_2", zbior: "MPZP", uslugi: { przegladania: ["https://mapa.inspire-hub.pl/fikcyjna"] } }] });
+    return Response.json(url.includes("/dzinfo") ? { mpzp: null } : { exists: false, plans: [] });
+  };
+  return { calls, fetchImpl };
+}
+const PLACE = { lat: 53, lng: 17 }, PARCEL = "998877_2.0001.12/3";
+
+test("plan z Rejestru jest w okienku, zanim odpowie milcząca usługa, a pełny wynik zastępuje podgląd", async (t) => {
+  for (const [zone, expected] of [[undefined, /Plan fikcyjny/], ["<table><tr><th>SYMBOL_TER</th><th>OPIS_PRZEZ</th></tr><tr><td>U</td><td>usługi</td></tr></table>", /Oznaczenie w punkcie: U – usługi/]]) {
+    let release;
+    const { calls, fetchImpl } = brokenPlatform({ zone, hold: new Promise(resolve => { release = resolve; }) });
+    const fake = setup(t, { fetchImpl });
+    fake.change("mpzp", true);
+    const popup = fake.controller.extendPopup("Działka testowa", { latlng: PLACE }, { parcel: { id: PARCEL } }), section = popup.querySelector("section");
+    await flush();
+    assert.doesNotMatch(popup.textContent, /Plan fikcyjny/, "szybka odpowiedź usług nie potrzebuje podglądu");
+    await new Promise(resolve => setTimeout(resolve, 560));
+    await flush();
+    assert.equal(section.dataset.state, "loading");
+    assert.match(popup.textContent, /Sprawdzam oznaczenie terenu….*MPZP: Plan fikcyjny.*Obowiązuje od: 01\.01\.2020.*Rejestr Urbanistyczny/);
+    release();
+    await flush(); await flush();
+    assert.equal(section.dataset.state, "ready");
+    assert.match(popup.textContent, expected);
+    assert.doesNotMatch(popup.textContent, /Sprawdzam oznaczenie/);
+    assert.ok(popup.textContent.split("Plan fikcyjny").length <= 2, "plan nie jest wypisany dwa razy");
+    assert.equal(calls.filter(name => name === "rejestr").length, 1, "podgląd i wynik korzystają z jednej odpowiedzi");
+    fake.controller.cleanup();
+  }
+});
+
+test("gmina, która zwróciła błąd, nie jest zaraz pytana ponownie, chyba że na wyraźne życzenie", async () => {
+  const { calls, fetchImpl } = brokenPlatform();
+  const read = options => loadMpzp(PLACE, PARCEL, { fetchImpl, includeDrawing: true, ...options });
+  const first = await read();
+  assert.deepEqual([calls.splice(0), first.plans.length, first.incomplete, first.drawingSource?.layers], [["krajowa", "spis", "gmina", "rejestr"], 1, false, ["mpzp"]]);
+  const second = await read();
+  assert.deepEqual([calls.splice(0), second.plans, second.incomplete, second.drawingSource], [["rejestr"], first.plans, false, first.drawingSource]);
+  await read({ fresh: true });
+  assert.deepEqual(calls.splice(0), ["krajowa", "spis", "gmina", "rejestr"]);
+  const empty = brokenPlatform({ register: false });
+  for (let i = 0; i < 2; i++) assert.equal((await loadMpzp(PLACE, PARCEL, { fetchImpl: empty.fetchImpl })).incomplete, true, "brak odpowiedzi gminy to nie brak planu");
+});
+
+test("sama awaria serwera gminy nie wyłącza usługi krajowej", async () => {
+  const { calls, fetchImpl } = brokenPlatform({ zone: "brak wyniku dla wskazanego obszaru" });
+  for (let i = 0; i < 2; i++) {
+    await loadMpzp(PLACE, PARCEL, { fetchImpl });
+    assert.ok(calls.splice(0).includes("krajowa"));
+  }
+});
+
 test("link do źródła rysunku kieruje do wskazanego punktu, w metrach EPSG:2180", () => {
   const layers = "granice%2Craster%2Cwektor-str%2Cwektor-lzb%2Cwektor-lin%2Cwektor-pow%2Cwektor-pkt";
   assert.equal(buildMpzpMapInfoLink([660000, 486500]), MPZP + "?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS="

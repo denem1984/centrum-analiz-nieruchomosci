@@ -160,6 +160,15 @@ function wholeNotes(document, container, whole) {
   for (const note of parcelPlanNotes(whole)) line(document, container, "", note);
 }
 
+// Plan z Rejestru pokazany, zanim odpowiedzą usługi z oznaczeniem terenu. Pełny wynik zastępuje go w całości.
+export function renderMpzpPreview(document, container, { plans, whole }) {
+  const shown = whole ? wholePlans(whole) : inForceFirst(shownPlans(plans));
+  container.replaceChildren();
+  planRows(document, container, shown);
+  if (whole) wholeNotes(document, container, whole);
+  for (const item of shown.flatMap(plan => plan.links ?? [])) link(document, container, item.label === "Uchwała" ? "Otwórz uchwałę" : item.label, item.href);
+}
+
 // Drugie wywołanie, z polem „whole”, dopisuje plany z całej działki bez ruszania rysunku i wpisanych pól.
 export function renderMpzp(document, container, data) {
   const whole = data?.whole;
