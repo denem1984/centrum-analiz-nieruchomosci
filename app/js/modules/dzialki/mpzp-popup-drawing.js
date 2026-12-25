@@ -14,8 +14,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // Bez warstw z samymi granicami planów i gmin, które nie są rysunkiem. Oznaczenia terenów są w warstwach wektorowych.
 const NATIONAL = { endpoint: MPZP_WMS, layers: ["raster", "wektor-str", "wektor-lzb", "wektor-pow", "wektor-lin", "wektor-pkt"], crs: "EPSG:3857" };
 
-// „detail” 2 daje obraz dwa razy dokładniejszy, używany w widoku na całe okno.
-export function mpzpDrawing(geometry, source = NATIONAL, scale = 1, detail = 1) {
+export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates;
   if (!polygons?.length || !["Polygon", "MultiPolygon"].includes(geometry.type)) return null;
   const rings = polygons.flat();
@@ -46,7 +45,7 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1, detail = 1) 
   const box = [centerX - halfX, centerY - halfY, centerX + halfX, centerY + halfY];
   const layers = source.layers.includes("app.RysunkiAktuPlanowania.MPZP") ? ["app.RysunkiAktuPlanowania.MPZP"] : source.layers;
   const resolution = halfY * 2 / HEIGHT * (projected ? 1 : MERCATOR_RADIUS * POINTS_PER_DEGREE / latitudeScale);
-  const enlargement = Math.min(MAX_ENLARGEMENT, Math.max(detail, Math.ceil(resolution / MAX_RESOLUTION)));
+  const enlargement = Math.min(MAX_ENLARGEMENT, Math.max(1, Math.ceil(resolution / MAX_RESOLUTION)));
   const width = WIDTH * enlargement, height = HEIGHT * enlargement;
   const url = registeredMapUrl({ ...source, layers }, buildPlanningGetMapUrl("mpzp", box, width, height), box);
   const outline = coordinates.map(ring => ring.map(([x, y], i) => (i ? "L" : "M")
@@ -87,6 +86,7 @@ async function readDrawing(document, { url, width, height, frame }, fetchImpl, s
 }
 
 // Widok na całe okno przejmuje rysunek i pola z popupu, a po zamknięciu oddaje je na miejsce.
+// Obraz zostaje ten sam: na dokładniejszym serwer rysuje oznaczenia mniejsze względem okna, więc trudniej je odczytać.
 // Leży poza popupem, bo mapa wkłada treść popupu od nowa po każdym doczytanym źródle.
 function openLarge(document, nodes, onClose) {
   const win = document.defaultView;
@@ -191,31 +191,27 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       large = false;
       refresh();
       enlarge.focus({ preventScroll: true });
-      void load(level);
     });
-    void load(level);
   }
   async function load(next, stop) {
     if (busy) return;
     busy = true;
-    const wanted = large, detail = large ? 2 : 1;
-    const key = mpzpDrawing(geometry, undefined, SCALES[next], detail).url;
     retry.hidden = true;
     status.textContent = "Wczytywanie rysunku…";
     refresh();
     let failed = false;
     try {
-      for (const item of images.has(key) ? [] : sources) {
-        const drawing = mpzpDrawing(geometry, item, SCALES[next], detail);
+      for (const item of images.has(next) ? [] : sources) {
+        const drawing = mpzpDrawing(geometry, item, SCALES[next]);
         const timeout = AbortSignal.timeout(12000);
         try {
           const result = await readDrawing(document, drawing, fetchImpl, stop ? AbortSignal.any([stop, timeout]) : timeout);
           if (!result) continue;
-          if (result.onParcel || !images.has(key)) images.set(key, { url: result.url, outline: drawing.outline });
+          if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline });
           if (result.onParcel) break;
         } catch { failed = true; if (stop?.aborted) break; }
       }
-      const found = images.get(key);
+      const found = images.get(next);
       if (found) {
         image.src = found.url;
         await image.decode();
@@ -234,8 +230,6 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
     } finally {
       busy = false;
       refresh();
-      // Okno otwarte lub zamknięte w trakcie pobierania potrzebuje obrazu o innej dokładności.
-      if (wanted !== large) void load(level);
     }
   }
   void load(level, signal);
