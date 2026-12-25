@@ -95,7 +95,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   if (!egib) notices.push("Nie udało się odczytać danych ewidencyjnych działki.");
   if (incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");
   else if (!inForce) { if (planning.drawingOnly && !areas?.complete) notices.push("Źródła nie zwróciły szczegółów planu miejscowego. Sprawdź jego rysunek na mapie."); }
-  else if (!(planning.plans ?? []).some(item => item?.zone) && !zones?.length) notices.push(NO_ZONE_NOTICE);
+  else if (!known.some(item => item.zone || item.inneStrefy?.length) && !zones?.length) notices.push(NO_ZONE_NOTICE);
   notices.push(...(general?.notices ?? ["Nie udało się sprawdzić planu ogólnego."]));
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates ?? [];
   const recordedArea = egib?.area && egib.area !== "brak danych" ? egib.area : "";

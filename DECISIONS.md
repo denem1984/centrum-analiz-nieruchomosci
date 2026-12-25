@@ -1059,3 +1059,14 @@ Decyzja właściciela z 25.12.2026.
 - Przy planie z usługi miasta okienko i raport podają uchwały zmieniające, uchylające i dokumenty unieważniające (także wyroki i rozstrzygnięcia nadzorcze). W okienku numer jest linkiem.
 - Plan pozostaje na liście obowiązujących, więc uchylenie i unieważnienie są opisane jako częściowe. Usługa nie mówi, której części planu dotyczą.
 - Dane są czytane na żywo przy każdym sprawdzeniu. Niczego nie trzeba aktualizować ręcznie.
+
+## D177 — Plany miejscowe Katowic z usługi miasta
+
+Decyzja właściciela z 25.12.2026.
+
+- Przeglądarka nie może odczytać odpowiedzi serwera Katowic, dlatego przekazuje je usługa Działki. Adres i warstwy pochodzą z zamkniętej listy.
+- Miasto jest pytane przed usługą krajową. Usługa krajowa zna w Katowicach samo oznaczenie terenu, a miasto także nazwę planu, uchwałę, daty i dokument. Po awarii miasta wraca dotychczasowa kolejność.
+- Data wygaśnięcia planu oznacza tu zastąpienie jego fragmentu. Miasto usuwa fragment z obszaru planu, więc pozostała część nadal jest pokazywana jako obowiązująca.
+- Gdy w jednym punkcie są stary plan i jego obowiązujący następca, aplikacja pokazuje tylko następcę.
+- Rysunek pozostaje krajowy, bo rysunek miasta nie ma oznaczeń terenów.
+- Dane są czytane na żywo. Niczego nie trzeba aktualizować ręcznie.

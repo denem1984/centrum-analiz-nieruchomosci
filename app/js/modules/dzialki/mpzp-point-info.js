@@ -62,6 +62,25 @@ function gmlRecords(xml) {
 const rowRecords = xml => [...xml.matchAll(/<ROW\b[^>]*>([\s\S]*?)<\/ROW>/g)].map(([, row]) =>
   new Map([...row.matchAll(/<([A-Z_0-9]+)>([\s\S]*?)<\/\1>/g)].map(([, name, value]) => [fieldName(name), fieldValue(value)])));
 
+// Katowice: teren i plan to osobne wiersze połączone numerem planu. „97: 2009-01-10” znaczy, że od tego dnia fragment planu zastąpił plan nr 97.
+// Data wygaśnięcia planu dotyczy tu tylko takich fragmentów: miasto usuwa je z obszaru, a reszta planu nadal obowiązuje.
+const REPLACED = "datywygasnieciaczesciplanu";
+function linkedRecords(records, today) {
+  const acts = records.filter(record => record.has(REPLACED));
+  if (!acts.length) return records;
+  const newer = new Set(acts.filter(act => dateValue(act.get("datawejscia")) <= today).map(act => act.get("nrrejestru")));
+  const known = new Set(acts.map(act => act.get("planid")));
+  return [...acts.filter(act => ![...act.get(REPLACED).matchAll(/(\d+)\s*:/g)].some(([, number]) => newer.has(number))).flatMap(act => {
+    const short = act.get("nazwaskroconaplanu"), document = act.get("linkdoplanu") ?? "";
+    // Nowsze plany mają zamiast nazwy skrót „<Murcki>”.
+    if (short && !short.startsWith("<")) act.set("nazwaplanu", short.replace(/^miejscowy planu\b/i, "Miejscowy plan"));
+    // Dokumenty miasta otwierają się tylko przez https. Pozostałe odnośniki prowadzą do strony głównej BIP.
+    if (/\/Attachments\//.test(document)) act.set("linkdouchwaly", document.replace(/^http:/, "https:"));
+    const zones = records.filter(record => !record.has(REPLACED) && record.get("planid") === act.get("planid"));
+    return zones.length ? zones.map(zone => new Map([...zone, ...act])) : [act];
+  }), ...records.filter(record => !record.has(REPLACED) && !known.has(record.get("planid")))];
+}
+
 function dateValue(value = "") {
   const iso = value.match(/^(\d{4})[-/.](\d\d)[-/.](\d\d)/);
   const polish = value.match(/^(\d\d)[./-](\d\d)[./-](\d{4})/);
@@ -89,12 +108,12 @@ function knownEmpty(text) {
 
 export function nationalPointPlans(text) {
   if (/<(?:\w+:)?(?:ServiceException|ExceptionReport)/i.test(text)) throw new Error("Usługa planu zwróciła błąd.");
-  const records = /<GetFeatureInfo_Result\b/.test(text) ? rowRecords(text) : /<gml:featureMember\b/i.test(text) ? gmlRecords(text) : tableRecords(text);
+  const today = new Date().toISOString().slice(0, 10);
+  const records = /<GetFeatureInfo_Result\b/.test(text) ? rowRecords(text) : /<gml:featureMember\b/i.test(text) ? gmlRecords(text) : linkedRecords(tableRecords(text), today);
   if (!records.length) {
     if (knownEmpty(text)) return [];
     throw new Error("Nierozpoznana informacja punktowa KIMPZP.");
   }
-  const today = new Date().toISOString().slice(0, 10);
   const plans = new Map(), zonesByAct = new Map();
   let ignored = 0;
   for (const record of records) {

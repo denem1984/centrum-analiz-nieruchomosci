@@ -27,9 +27,9 @@ Wynik bliski GUS oznacza, że większość pozostałych punktów prawdopodobnie 
 ## Rozwiązanie
 
 - `mpzp-point-info.js` czyta wszystkie zmierzone układy odpowiedzi. Pomija projekty, plany uchylone, plan ogólny i studium.
-- `mpzp-local-sources.js` zawiera miasta z własnym źródłem: Warszawa, Wrocław, Gdańsk, Białystok, Szczecin, Kielce, Gliwice, Piekary Śląskie i Sosnowiec. Wrocław jest czytany przez ArcGIS REST tego samego serwera, bo jego WMS nie pozwala przeglądarce odczytać odpowiedzi (D175).
+- `mpzp-local-sources.js` zawiera miasta z własnym źródłem: Warszawa, Wrocław, Gdańsk, Białystok, Szczecin, Kielce, Gliwice, Piekary Śląskie, Sosnowiec i Katowice. Wrocław jest czytany przez ArcGIS REST tego samego serwera, bo jego WMS nie pozwala przeglądarce odczytać odpowiedzi (D175).
 - Gison jest pytany bezpośrednio. Zasięg zapytania pochodzi z katalogu serwera.
-- Usługa Działki przekazuje dane pięciu miast oraz 328 gmin z platform e-świętokrzyskie, inspire-hub i voxly. Lista jest zamknięta; adres i warstwy nie zależą od parametrów aplikacji.
+- Usługa Działki przekazuje dane sześciu miast oraz 328 gmin z platform e-świętokrzyskie, inspire-hub i voxly. Lista jest zamknięta; adres i warstwy nie zależą od parametrów aplikacji.
 - `vmpzp.igeomap.pl` jest pytany tylko z wpisu gminy albo gdy spis nie podał adresu. Usługa Działki przestrzega odpowiedzi 429 i nagłówka `Retry-After`.
 - Rysunek i opis trafiają do dotychczasowego, jedynego raportu PDF.
 
