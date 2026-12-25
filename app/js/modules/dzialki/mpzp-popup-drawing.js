@@ -85,9 +85,12 @@ async function readDrawing(document, { url, width, height, frame, outline }, fet
     if (result.onParcel) {
       // W raporcie obrys jest częścią obrazu, a tło jest białe.
       ctx.setTransform(width / WIDTH, 0, 0, height / HEIGHT, 0, 0);
-      ctx.strokeStyle = "#0069c6";
-      ctx.lineWidth = 2;
-      ctx.stroke(new Path2D(outline));
+      ctx.lineJoin = "round";
+      for (const [color, lineWidth] of [["#fff", 8], ["#dc2626", 4]]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke(new Path2D(outline));
+      }
       ctx.globalCompositeOperation = "destination-over";
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -151,12 +154,13 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
   const image = document.createElement("img");
   image.width = WIDTH;
   image.height = HEIGHT;
-  image.alt = "Rysunek planu miejscowego z niebieskim obrysem działki";
+  image.alt = "Rysunek planu miejscowego z czerwonym obrysem działki";
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 " + WIDTH + " " + HEIGHT);
   svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS(SVG_NS, "path");
-  svg.append(path);
+  // Biała linia pod czerwoną oddziela obrys od linii planu, tak jak na mapie.
+  const paths = [0, 1].map(() => document.createElementNS(SVG_NS, "path"));
+  svg.append(...paths);
   view.append(image, svg);
   const tools = document.createElement("div");
   tools.className = "dzialki-mpzp-drawing-tools";
@@ -231,7 +235,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       if (found) {
         image.src = found.url;
         await image.decode();
-        path.setAttribute("d", found.outline);
+        for (const path of paths) path.setAttribute("d", found.outline);
         level = next;
         view.hidden = details.hidden = false;
         status.textContent = "";
