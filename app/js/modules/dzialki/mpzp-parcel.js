@@ -30,7 +30,9 @@ export function buildPlanAreaUrl([west, south, east, north], endpoint) {
 
 const DATE = /^\d{4}-\d\d-\d\d/;
 export function parsePlanAreas(xml, today = polishToday()) {
-  return [...xml.matchAll(/<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g)].map(([, item]) => {
+  return [...xml.matchAll(/<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g)].map(([, member]) => {
+    // Podkład mapowy ma własną datę, która nie jest datą uchwały.
+    const item = member.replace(/<([\w-]+:mapaPodkladowa)\b[^>]*>[\s\S]*?<\/\1>/g, "");
     // Niektóre gminy kodują znaki w tytule dwukrotnie.
     const get = name => plainText(plainText(item.match(new RegExp("<[\\w-]+:" + name + "(?:\\s[^>]*)?>([^<]*)<", "i"))?.[1] ?? "")).replace(/\s+/g, " ") || undefined;
     const date = name => get(name)?.match(DATE)?.[0];
@@ -47,15 +49,39 @@ export function parsePlanAreas(xml, today = polishToday()) {
   });
 }
 
+// Jeden uszkodzony wpis sprawia, że Rejestr odrzuca całe zapytanie (Kobierzyce). Pozostałe plany wydaje pojedynczo.
+const MAX_SINGLE = 10;
+async function readRegister(url, options) {
+  try { return { pages: await readRuPages(url, options), skipped: 0 }; } catch (error) {
+    options.signal?.throwIfAborted();
+    if (error.status !== 400) throw error;
+    const count = Number(/\bnumberMatched="(\d+)"/.exec(await planningRequest(url + "&RESULTTYPE=hits", { ...options, format: "text" }))?.[1]);
+    if (!(count > 1 && count <= MAX_SINGLE)) throw error;
+    const pages = [];
+    let skipped = 0;
+    for (let i = 0; i < count; i++) {
+      try { pages.push(await planningRequest(url + "&COUNT=1&STARTINDEX=" + i, { ...options, format: "text" })); }
+      catch (single) { options.signal?.throwIfAborted(); if (single.status !== 400) throw single; skipped++; }
+    }
+    return { pages, skipped };
+  }
+}
+
+// Plan obowiązujący na całej działce. Inne źródła i punkty niczego już nie dodadzą.
+export const coversParcel = plans => plans.some(plan => !plan.etap && plan.udzial > 0.995);
+
 // Zwraca null, gdy działki nie da się sprawdzić w całości. „complete” znaczy, że odpowiedziała usługa gminy.
 export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchImpl, retryDelay = 3000, loadProjection }) {
   const code = planningCommune(parcelId.slice(0, 6)), options = { signal, fetchImpl, retryDelay };
   const { box, share, project } = await parcelFrame(geometry, loadProjection);
   signal?.throwIfAborted();
   const place = point && project([point.lng, point.lat]);
+  let skipped = 0;
   const read = async endpoint => {
-    const groups = new Map();
-    for (const xml of await readRuPages(buildPlanAreaUrl(box, endpoint), options)) for (const { rings, ended, commune, ...plan } of parsePlanAreas(xml)) {
+    const groups = new Map(), url = buildPlanAreaUrl(box, endpoint);
+    const found = endpoint ? { pages: await readRuPages(url, options), skipped: 0 } : await readRegister(url, options);
+    skipped = found.skipped;
+    for (const xml of found.pages) for (const { rings, ended, commune, ...plan } of parsePlanAreas(xml)) {
       // Na granicy gmin Rejestr zwraca też plany sąsiedniej gminy.
       if (ended || !endpoint && commune && commune !== code) continue;
       const key = JSON.stringify([plan.tytul, plan.uchwala, plan.data, plan.obowiazujeOd, plan.etap]);
@@ -64,7 +90,7 @@ export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchI
     }
     return [...groups.values()].map(({ plan, parts }) => ({ ...plan, parts, ...share.measure(...parts), atPoint: Boolean(place && parts.some(rings => ringsContain(rings, place))) })).filter(isShown);
   };
-  let local = null, failed = false;
+  let local = null, failed = false, onlyRegister = false;
   try {
     const endpoint = planAreaEndpoint(await planningRequest(registryUrl(code, "MPZP", "pobierania"), options), code);
     if (endpoint) local = await read(endpoint);
@@ -72,12 +98,13 @@ export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchI
   let plans = local ?? [];
   // Rejestr uzupełnia projekty oraz gminy bez własnej usługi z granicami. Nie zna wszystkich planów, więc sam nie rozstrzyga o ich braku.
   if (!plans.some(plan => !plan.etap && plan.udzial >= EDGE)) {
-    try { plans = [...plans, ...(await read()).filter(plan => !plans.some(other => samePlan(other, plan)))]; } catch { signal?.throwIfAborted(); failed = true; }
+    try { plans = [...plans, ...(await read()).filter(plan => !plans.some(other => samePlan(other, plan)))]; } catch { signal?.throwIfAborted(); skipped = 1; }
   }
+  if (skipped && !coversParcel(plans)) { onlyRegister = !failed; failed = true; }
   plans.sort((a, b) => Boolean(a.etap) - Boolean(b.etap) || (Math.abs(b.udzial - a.udzial) > 0.005 ? b.udzial - a.udzial : (b.obowiazujeOd ?? "").localeCompare(a.obowiazujeOd ?? "")));
   const main = plans.filter(plan => !plan.etap);
   const rest = local && main.some(plan => plan.udzial >= EDGE) ? 1 - share(...main.flatMap(plan => plan.parts)) : 0;
-  return { plans: plans.map(({ parts, ...plan }) => plan), rest, complete: Boolean(local), failed };
+  return { plans: plans.map(({ parts, ...plan }) => plan), rest, complete: Boolean(local), failed, ...(onlyRegister ? { onlyRegister } : {}) };
 }
 
 const flat = value => String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pl");
@@ -184,6 +211,8 @@ export async function addParcelPlans(read, { readPoints, ...request }) {
     const none = checked && !incomplete && !known && !planInForce(areas.plans.filter(plan => plan.udzial >= EDGE || isFragment(plan)));
     return { ...result, whole: { ...mergeParcelPlans(result.plans, areas), rest: areas.rest, none }, incomplete };
   }
+  // Komplet punktów zastępuje granice, których nie udało się odczytać.
+  if (points && !points.full && areas.failed && !known) return { ...result, incomplete: true };
   if (points && planInForce(result.plans)) return { ...result, whole: { plans: [], alone: result.plans, rest: 0 } };
   if (points) return { ...result, emptyText: "Źródła nie podały planu miejscowego w " + points.count + " sprawdzonych punktach działki, ale może go pokazywać rysunek na mapie." };
   if (result.incomplete && !incomplete) return { ...result, incomplete };

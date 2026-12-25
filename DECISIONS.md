@@ -1025,3 +1025,11 @@ Decyzja właściciela z 25.12.2026.
 - Gdy gmina nie udostępnia granic planów miejscowych, a działka ma ponad 1 ha, okienko i raport sprawdzają plan w pięciu punktach rozłożonych po działce. Przy każdym planie jest liczba punktów, w których go wskazano. To nie jest udział w powierzchni.
 - Dodatkowe punkty są odczytywane po kolei z tych samych źródeł co pierwszy, więc w gminach na platformie iGeoMap także z niej, przez usługę Działki. Nieudany odczyt przerywa sprawdzanie, a raport podaje liczbę punktów, które odpowiedziały.
 - Limit wynosi 40 dodatkowych punktów w ciągu 10 minut. Po jego przekroczeniu zostaje odczyt w jednym punkcie.
+
+## D173 — Uszkodzony wpis w Rejestrze nie blokuje planów na działce
+
+Decyzja właściciela z 25.12.2026.
+
+- Rejestr Urbanistyczny odrzuca całe zapytanie o granice planów, gdy jeden z planów w okolicy ma u niego uszkodzony wpis (Kobierzyce). Aplikacja pyta wtedy o plany pojedynczo, najwyżej o 10, i pomija uszkodzony.
+- Gdy granic nie da się odczytać w całości, a żaden plan nie obejmuje całej działki, działka powyżej 1 ha jest sprawdzana w pięciu punktach (D172), także w Rejestrze. Komplet pięciu odczytów usuwa informację o niepełnych danych. Awaria usługi gminy z granicami nadal daje wynik niepełny.
+- Data podkładu mapowego z Rejestru nie jest pokazywana jako data uchwały. Zostaje data wersji danych.

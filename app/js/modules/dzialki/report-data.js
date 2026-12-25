@@ -86,7 +86,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const areaInForce = Boolean(whole?.plans.some(item => !item.etap && item.udzial >= EDGE));
   const inForce = Boolean(planning.mpzp) || areaInForce || (whole?.alone ?? known).some(item => !item.etap);
   // Awaria odczytu w punkcie nie ma znaczenia, gdy plan podała usługa z granicami albo usługa gminy sprawdziła całą działkę.
-  const incomplete = Boolean(areas?.failed || ((areaInForce || areas?.complete) && planning.plans ? planning.detailsFailed : planning.incomplete));
+  const incomplete = Boolean(areas?.failed && !points?.full || ((areaInForce || areas?.complete) && planning.plans ? planning.detailsFailed : planning.incomplete));
   // Tylko komplet odpowiedzi pozwala napisać, że źródła nie wskazały planu.
   const fragment = Boolean(whole?.plans.some(item => !item.etap && isFragment(item)));
   if (!inForce && !incomplete && (areas?.complete || !planning.drawingOnly)) plan[fragment ? "push" : "unshift"]("Sprawdzone źródła nie wskazały " + (plan.length ? "obowiązującego " : "")
