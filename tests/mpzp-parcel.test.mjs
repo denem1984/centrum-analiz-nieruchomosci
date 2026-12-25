@@ -93,6 +93,8 @@ test("ten sam plan z punktu i z granic daje jeden wpis z przeznaczeniem i udzia�
   const other = lines([{ tytul: "MPZP Osiedle", uchwala: "IX/99/2019", zone: "1MN" }]);
   assert.equal(other.length, 3);
   assert.equal(other[2], "MPZP Osiedle · uchwała IX/99/2019 · odczyt w jednym punkcie działki · W punkcie: 1MN");
+  assert.deepEqual(parcelPlanLines({ plans: [{ tytul: "Nowy", etap: "PROJEKT", udzial: 1 }], alone: [{ tytul: "Stary" }], rest: 0 }).map(line => line.split(" · ")[0]),
+    ["Stary", "PROJEKT: Nowy"], "projekt stoi za planem obowiązującym");
   assert.match(parcelPlanLines({ plans: [{ tytul: "Plan C", udzial: 0.004 }], alone: [], rest: 0 })[0], /^Styk z planem: Plan C \(poniżej 1%/);
 });
 

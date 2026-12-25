@@ -112,19 +112,27 @@ try {
   await waitFor('!document.querySelector("dialog")');
   assert.equal(await large("popup.querySelector(\"input\").value"), "3MN", "Escape zamyka okno, a popup i wpis zostają");
   assert.equal(requests, 1, "duży widok nie pobiera obrazu ponownie");
-  const countBlue = async () => await evaluate("(async () => {"
+  const saved = await evaluate("(async () => {"
     + "const { captureReportMap } = await import('/js/modules/dzialki/report-snapshot.js');"
-    + "const shot = await captureReportMap(document.getElementById('map'), new AbortController().signal);"
-    + "const img = new Image(); img.src=shot.image; await img.decode();"
-    + "const c=document.createElement('canvas');c.width=img.width;c.height=img.height;"
-    + "const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const data=ctx.getImageData(0,0,c.width,c.height).data;"
-    + "let count=0;for(let i=0;i<data.length;i+=4)if(data[i]<20&&data[i+1]>75&&data[i+1]<130&&data[i+2]>155)count++;return count;})()", true);
-  const expandedBlue = await countBlue();
-  await evaluate('document.querySelector(".dzialki-mpzp-drawing").open=false');
-  const collapsedBlue = await countBlue();
-  assert.ok(expandedBlue > 10, "niebieski obrys w zapisanym obrazie popupu");
-  assert.equal(collapsedBlue, 0, "zwinięty podgląd jest pomijany");
-  await evaluate('document.querySelector(".dzialki-mpzp-drawing").open=true');
+    + "const { planDrawing } = await import('/js/modules/dzialki/mpzp-symbol.js');"
+    + "const id='998877_2.0001.12/3',block=document.querySelector('.dzialki-mpzp-drawing'),popup=document.querySelector('.leaflet-popup');"
+    + "const place=()=>JSON.stringify(popup.getBoundingClientRect()),before=place();"
+    + "const capture=()=>captureReportMap(document.getElementById('map'), new AbortController().signal);"
+    + "const toggle=async open=>{block.open=open;await new Promise(done=>setTimeout(done,150));};"
+    + "const shot=await capture(),same=before===place();"
+    + "const img=new Image();img.src=planDrawing(id).image;await img.decode();"
+    + "const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);"
+    + "const data=ctx.getImageData(0,0,c.width,c.height).data;let blue=0,clear=0;"
+    + "for(let i=0;i<data.length;i+=4){if(data[i]<20&&data[i+1]>75&&data[i+1]<130&&data[i+2]>155)blue++;if(data[i+3]<255)clear++;}"
+    + "await toggle(false);const closed=planDrawing(id),closedId=(await capture()).drawingParcelId??null;await toggle(true);"
+    + "return {map:shot.image,same,id:shot.drawingParcelId,size:[img.width,img.height],blue,clear,closed,closedId,again:Boolean(planDrawing(id))};})()", true);
+  await writeFile(join(out, "02c-mapa-w-raporcie.png"), Buffer.from(saved.map.split(",")[1], "base64"));
+  delete saved.map;
+  assert.ok(saved.same, "zapis mapy nie zmienia popupu na ekranie");
+  assert.equal(saved.id, "998877_2.0001.12/3");
+  assert.deepEqual([saved.size, saved.clear, saved.closed, saved.closedId, saved.again], [[620, 420], 0, null, null, true],
+    "cały rysunek trafia do raportu, a zwinięty jest pomijany");
+  assert.ok(saved.blue > 100, "obrys działki jest częścią rysunku w raporcie");
   await evaluate('(()=>{const root=document.querySelector(".dzialki-planning-popup");for(let i=0;i<38;i++){'
     + 'const p=document.createElement("p");p.textContent="Fikcyjna treść do pomiaru wysokości "+i;root.append(p);}return true;})()');
   const metrics = () => evaluate('(()=>{const b=document.querySelector(".leaflet-popup-content"),p=b.closest(".leaflet-popup").getBoundingClientRect();'
@@ -159,8 +167,8 @@ try {
   assert.ok(reset.width <= 380 && reset.width < max.width && reset.height === normal.height && reset.inside,
     "przywrócenie domyślnego limitu rozmiaru po doładowaniu treści");
 
-  await writeFile(join(out, "wynik.json"), JSON.stringify({ symbols, drawing: drawing.url, requests, publicRaster: Boolean(publicData), expandedBlue, collapsedBlue, normal, resized, keyboard, max, reset }, null, 2));
-  console.log("PASS rysunek i obrys w eksporcie, zwinięcie, przeciąganie, klawiatura i granice popupu. " + out);
+  await writeFile(join(out, "wynik.json"), JSON.stringify({ symbols, drawing: drawing.url, requests, publicRaster: Boolean(publicData), saved, normal, resized, keyboard, max, reset }, null, 2));
+  console.log("PASS duży widok, rysunek i obrys do raportu, zwinięcie, przeciąganie, klawiatura i granice popupu. " + out);
 } finally {
   await budget.close();
   await browser?.command("Browser.close", {}, 2000).catch(() => {});

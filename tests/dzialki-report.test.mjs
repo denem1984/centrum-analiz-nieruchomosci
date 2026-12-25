@@ -199,6 +199,34 @@ test("widok własności i wszystkie 17 grup mieszczą się na jednej stronie PDF
   assert.doesNotMatch(paragraphs.join(" "), /Niepełny obraz|pominięte elementy/);
 });
 
+test("PDF ma cały rysunek planu pod działką, legendę raz i dwie mapy na stronie", async () => {
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==";
+  const [listed, other] = ["998877_2.0001.1", "998877_2.0001.2"].map(id => ({ id, image, source: "GUGiK / Geoportal" }));
+  const view = { image, width: 776, height: 506, layers: ["OpenStreetMap", "MPZP"], attributions: "OpenStreetMap", notices: [],
+    legends: [{ label: "Orientacyjne oznaczenia MPZP", rows: [[null, "MN - zabudowa jednorodzinna"]] }] };
+  const draw = snapshots => {
+    const pages = [], images = [];
+    createParcelPdf(function (options) {
+      const doc = new jsPDF(options), { text, addImage } = doc, page = () => doc.getCurrentPageInfo().pageNumber;
+      doc.text = (...args) => { (pages[page()] ??= []).push(String(args[0])); return text.apply(doc, args); };
+      doc.addImage = (...args) => { images.push([page(), args[3], args[3] + args[5], args[4]]); return addImage.apply(doc, args); };
+      return doc;
+    }, font.toString("base64"), [{ id: listed.id, fields: [["Gmina", "Testowa"]], planDrawing: listed }], snapshots);
+    assert.ok(images.every(([, top, end]) => top >= 16 && end <= 278), "obrazy mieszczą się na stronie");
+    return { pages: pages.slice(1).map(page => page.join("|")), images };
+  };
+  const { pages, images } = draw([{ ...view, planDrawing: listed }, view, view, view]);
+  assert.match(pages[0], /Gmina: Testowa\|Rysunek planu miejscowego z obrysem działki 998877_2\.0001\.1 · GUGiK/);
+  assert.equal(images[0][3], 160);
+  assert.equal(pages.join().split("Orientacyjne oznaczenia MPZP").length, 2, "legenda jest raz");
+  assert.equal(pages.join().split("Rysunek planu miejscowego").length, 2, "rysunek nie powtarza się przy mapie");
+  assert.deepEqual(images.map(([page]) => page), [1, 2, 3, 3, 4]);
+  assert.equal(images[4][3], 178, "ostatnia mapa bez pary ma pełną szerokość");
+  assert.match(draw([{ ...view, planDrawing: other }]).pages.join("|"), /Rysunek planu miejscowego z obrysem działki 998877_2\.0001\.2/, "działka spoza listy");
+});
+
 test("niedostępna warstwa wyświetla komunikat na mapie i szczegóły w liście przy eksporcie", async () => {
   const { document } = createFakeDom();
   const mapViewport = document.createElement("section");

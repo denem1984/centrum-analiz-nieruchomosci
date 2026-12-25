@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NO_ZONE_NOTICE, planSymbolText, setPlanSymbol, subscribePlanSymbols, withPlanSymbol } from "../app/js/modules/dzialki/mpzp-symbol.js";
+import { NO_ZONE_NOTICE, planSymbolText, setPlanDrawing, setPlanSymbol, subscribePlanSymbols, withPlanSymbol } from "../app/js/modules/dzialki/mpzp-symbol.js";
 import { drawnInFrame, mpzpDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
 import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
 import { mountParcelPdf, setParcelReportLocation } from "../app/js/modules/dzialki/report-ui.js";
@@ -29,6 +29,19 @@ test("wpisane oznaczenie trafia do danych działki i zastępuje uwagę o braku p
   assert.equal(withPlanSymbol({ ...parcel, id: "998877_2.0001.13" }).notices.length, 2, "wpis dotyczy tylko swojej działki");
   setPlanSymbol(ID, { symbol: " ", opis: "" });
   assert.equal(planSymbolText(ID), "");
+});
+
+test("rysunek planu dochodzi do danych działki także bez wpisanego oznaczenia", () => {
+  const parcel = { id: ID, fields: [["Zagospodarowanie (MPZP)", "Plan testowy"]] };
+  const drawing = { image: "data:image/png;base64,AA==", source: "GUGiK / Geoportal" };
+  setPlanDrawing(ID, drawing);
+  assert.deepEqual(withPlanSymbol(parcel), { ...parcel, planDrawing: { id: ID, ...drawing } });
+  setPlanSymbol(ID, { symbol: "3MN" });
+  assert.equal(withPlanSymbol(parcel).planDrawing.id, ID);
+  assert.match(withPlanSymbol(parcel).fields[0][1], /3MN$/);
+  setPlanSymbol(ID, {});
+  setPlanDrawing(ID, null);
+  assert.equal(withPlanSymbol(parcel), parcel);
 });
 
 test("popup od razu ma rysunek i pole, a symbol z tekstu źródła ich nie wymaga", t => {

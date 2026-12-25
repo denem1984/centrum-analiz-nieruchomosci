@@ -29,31 +29,33 @@ function position(node, frame) {
   return { x: rect.left - frame.left, y: rect.top - frame.top, width: rect.width, height: rect.height };
 }
 
-function collectPopupDrawing(content, frame) {
-  const view = content.querySelector(".dzialki-mpzp-drawing[open] .dzialki-mpzp-drawing-view");
-  const image = view?.querySelector("img");
-  const svg = view?.querySelector("svg");
-  const path = svg?.querySelector("path");
-  if (!image?.complete || !image.naturalWidth || !path) return null;
-  const imageBounds = position(image, frame), outlineBounds = position(svg, frame);
-  const viewBox = svg.viewBox.baseVal;
-  if (!imageBounds.width || !imageBounds.height || !viewBox.width || !viewBox.height) return null;
-  const style = content.ownerDocument.defaultView.getComputedStyle(path);
-  return {
-    image, imageBounds, outlineBounds,
-    viewBox: { x: viewBox.x, y: viewBox.y, width: viewBox.width, height: viewBox.height },
-    outline: new Path2D(path.getAttribute("d")),
-    stroke: style.stroke,
-    strokeWidth: parseFloat(style.strokeWidth),
-  };
-}
+const POPUP_MARGIN = 8;
 
+// Przyciski, podpowiedzi i ucięty rysunek planu nie trafiają na mapę w raporcie.
+// Popup zajmuje wtedy mniej miejsca i wraca nad wskazany punkt.
 function collectPopup(mapNode, frame) {
   const popup = mapNode.querySelector(".leaflet-popup-pane .leaflet-popup");
   const wrapper = popup?.querySelector(".leaflet-popup-content-wrapper");
   const content = popup?.querySelector(".leaflet-popup-content");
   if (!wrapper || !content) return null;
-  const { ownerDocument: document } = mapNode;
+  const { translate } = popup.style, { scrollTop } = content;
+  content.classList.add("dzialki-popup-report");
+  popup.style.translate = "";
+  try {
+    const { x, y, width, height } = position(wrapper, frame);
+    const dx = Math.max(POPUP_MARGIN - x, Math.min(0, frame.width - POPUP_MARGIN - x - width));
+    const dy = Math.max(POPUP_MARGIN - y, Math.min(0, frame.height - POPUP_MARGIN - y - height));
+    popup.style.translate = dx + "px " + dy + "px";
+    return readPopup(popup, wrapper, content, frame);
+  } finally {
+    content.classList.remove("dzialki-popup-report");
+    popup.style.translate = translate;
+    content.scrollTop = scrollTop;
+  }
+}
+
+function readPopup(popup, wrapper, content, frame) {
+  const document = popup.ownerDocument;
   const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   const clip = position(content, frame);
@@ -76,11 +78,11 @@ function collectPopup(mapNode, frame) {
   }
   const tip = popup.querySelector(".leaflet-popup-tip");
   return { box: position(wrapper, frame), clip, words, tip: tip ? position(tip, frame) : null,
-    drawing: collectPopupDrawing(content, frame) };
+    drawingParcelId: content.querySelector(".dzialki-mpzp-drawing[open]:not([hidden])")?.dataset.parcelId };
 }
 
 function drawPopup(ctx, popup) {
-  const { box, clip, words, tip, drawing } = popup;
+  const { box, clip, words, tip } = popup;
   ctx.save();
   ctx.fillStyle = "#fff";
   ctx.shadowColor = "rgba(0,0,0,0.28)";
@@ -99,23 +101,6 @@ function drawPopup(ctx, popup) {
   ctx.beginPath();
   ctx.rect(clip.x, clip.y, clip.width, clip.height);
   ctx.clip();
-  if (drawing) {
-    const { image, imageBounds, outlineBounds, viewBox, outline, stroke, strokeWidth } = drawing;
-    ctx.drawImage(image, imageBounds.x, imageBounds.y, imageBounds.width, imageBounds.height);
-    // Match SVG's default centered, proportional viewBox and its non-scaling stroke.
-    const scale = Math.min(outlineBounds.width / viewBox.width, outlineBounds.height / viewBox.height);
-    if (scale > 0) {
-      ctx.save();
-      ctx.translate(outlineBounds.x + (outlineBounds.width - viewBox.width * scale) / 2,
-        outlineBounds.y + (outlineBounds.height - viewBox.height * scale) / 2);
-      ctx.scale(scale, scale);
-      ctx.translate(-viewBox.x, -viewBox.y);
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = strokeWidth / scale;
-      ctx.stroke(outline);
-      ctx.restore();
-    }
-  }
   ctx.textBaseline = "middle";
   for (const word of words) {
     ctx.font = word.font;
@@ -333,5 +318,5 @@ export async function captureReportMap(mapNode, signal) {
   const slopeStep = visiblePlanningLayers.includes("slope")
     ? items.find(item => item.planningLayer === "slope")?.slopeStep : null;
   return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"),
-    attributions, notices, visiblePlanningLayers, ownership, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
+    drawingParcelId: popup?.drawingParcelId, attributions, notices, visiblePlanningLayers, ownership, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
 }

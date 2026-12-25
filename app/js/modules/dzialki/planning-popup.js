@@ -1,7 +1,7 @@
 import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText } from "./pog-acts.js";
-import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanSymbol } from "./mpzp-symbol.js";
+import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanDrawing, setPlanSymbol } from "./mpzp-symbol.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
 function line(document, container, label, value, appOnly = false) {
@@ -84,7 +84,10 @@ function drawnSymbol(document, container, data, planKnown) {
   showRow();
   container.append(row);
   const drawn = renderMpzpDrawing(document, container, data.geometry, data.drawingSource,
-    { ...data.drawingOptions, planKnown, form, onShown() { form.hidden = !id; } });
+    { ...data.drawingOptions, planKnown, form, onShown() { form.hidden = !id; },
+      onDrawing: drawing => setPlanDrawing(id, drawing) });
+  const block = container.querySelector("details");
+  if (drawn && id) block.dataset.parcelId = id;
   container.append(form);
   return { drawn, form };
 }
