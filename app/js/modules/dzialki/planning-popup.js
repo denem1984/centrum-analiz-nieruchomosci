@@ -133,11 +133,19 @@ export function renderMpzp(document, container, data) {
     }
   }
   // Uchwała stoi przy polu na opis, bo z niej pochodzi znaczenie oznaczenia.
-  const acts = typed && !typed.form.hidden ? links.filter(item => item.label === "Uchwała" && safePlanningHref(item.href)) : [];
-  const opened = new Map(acts.map(item => [safePlanningHref(item.href), item]));
+  // „Dokument planu” bywa stroną gminy, dlatego zachowuje nazwę ze źródła.
+  const names = { "Uchwała": "Otwórz uchwałę", "Dokument planu": "Dokument planu" };
+  const acts = typed && !typed.form.hidden ? links.filter(item => names[item.label] && safePlanningHref(item.href)) : [];
+  const opened = new Map();
+  for (const item of acts) {
+    const href = safePlanningHref(item.href);
+    if (!opened.has(href) || item.label === "Uchwała") opened.set(href, item);
+  }
   if (opened.size) {
     const row = document.createElement("div");
-    for (const [href, { act }] of opened) link(document, row, opened.size > 1 && act ? "Otwórz uchwałę " + act.replace(/^uchwała\s+(?:nr\s+)?/i, "") : "Otwórz uchwałę", href);
+    for (const [href, { label, act }] of opened) {
+      link(document, row, names[label] + (opened.size > 1 && act ? " " + act.replace(/^uchwała\s+(?:nr\s+)?/i, "") : ""), href);
+    }
     typed.form.append(row);
   }
   for (const item of links) if (!acts.includes(item)) link(document, container, item.label, item.href);
