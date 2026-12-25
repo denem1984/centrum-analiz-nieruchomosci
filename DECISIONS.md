@@ -925,6 +925,7 @@ Właściciel zatwierdził zmianę 24.12.2026.
 - „Pozostała część” bez planu i zdanie o braku planu „na działce” pojawiają się tylko po odpowiedzi usługi gminy. Rejestr nie zna wszystkich planów.
 - Data „obowiązuje od” z Rejestru jest datą wersji danych i tak jest podpisana.
 - Gdy gmina nie udostępnia granic, zostaje opis z punktu. Awaria odczytu granic oznacza niepełne dane.
+- Tytuł planu miejscowego zaczyna się w okienku i raporcie wielką literą i nie ma podwójnych odstępów. Dotyczy to tylko wyświetlania: pobieranie i porównywanie planów korzysta z tytułu podanego przez źródło (decyzja właściciela z 25.12.2026).
 
 ## D163 — Granice planów miejscowych bez iGeoMap
 

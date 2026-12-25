@@ -2,7 +2,7 @@ import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText, titleText } from "./pog-acts.js";
 import { infillLines, zoneNotes } from "./pog-info.js";
-import { inForceFirst, parcelPlanNotes } from "./mpzp-parcel.js";
+import { inForceFirst, parcelPlanNotes, planTitle } from "./mpzp-parcel.js";
 import { EDGE, limitText, percent } from "./pog-parcel.js";
 import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanDrawing, setPlanSymbol } from "./mpzp-symbol.js";
 
@@ -100,7 +100,7 @@ const actFromTitle = title => text(title).match(/^\s*uchwała\s+nr\s+(\S*\d\S*)/
 
 function planRows(document, container, plans) {
   for (const plan of plans) {
-    line(document, container, ["MPZP", plan.etap].filter(Boolean).join(" – "), plan.tytul || "plan miejscowy");
+    line(document, container, ["MPZP", plan.etap].filter(Boolean).join(" – "), planTitle(plan.tytul) || "plan miejscowy");
     line(document, container, "Uchwała", plan.uchwala);
     line(document, container, "Status", plan.status);
     if (plan.data && !plan.etap && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
@@ -163,7 +163,7 @@ export function renderMpzp(document, container, data) {
     if (Array.isArray(plan.links)) links.push(...plan.links.map(item => ({ ...item, act: plan.uchwala || actFromTitle(plan.tytul) })));
   }
   if (details) {
-    if (!plans.length) line(document, container, "MPZP", details.nazwaAktu || "plan miejscowy");
+    if (!plans.length) line(document, container, "MPZP", planTitle(details.nazwaAktu) || "plan miejscowy");
     line(document, container, "Uchwała nr", details.numerUchwaly);
     line(document, container, "Data uchwały", details.dataUchwaly);
     for (const [key, label] of [["legenda", "Legenda"], ["uchwala", "Uchwała"], ["rysunek", "Rysunek"], ["gml", "GML"]]) {

@@ -116,18 +116,24 @@ export function mergeParcelPlans(pointPlans, areas) {
   return { plans: plans.map(({ atPoint, zones, ...plan }) => ({ ...plan, zone: zones.join("; ") })), alone: single ? [] : alone };
 }
 
+// Tylko do wyświetlania. Porównywanie planów korzysta z tytułu dokładnie takiego, jaki podało źródło.
+export function planTitle(value) {
+  const title = String(value ?? "").trim().replace(/\s+/g, " ");
+  return /^m\.?p\.?z\.?p/.test(title) ? title : title.replace(/^\p{Ll}/u, letter => letter.toLocaleUpperCase("pl"));
+}
+
 // Najpierw plany obowiązujące, potem projekty.
 export const inForceFirst = plans => [...plans.filter(plan => !plan.etap), ...plans.filter(plan => plan.etap)];
 
 export function parcelPlanNotes({ plans, rest }) {
   const lines = [];
   if (rest >= EDGE) lines.push("Pozostała część (" + percent(rest) + "): źródło gminy nie wskazuje planu miejscowego");
-  for (const plan of plans) if (plan.udzial < EDGE) lines.push("Styk z planem: " + [plan.tytul || "plan miejscowy", plan.uchwala].filter(Boolean).join(" · ") + " (poniżej 1% działki, może wynikać z niedokładności granic)");
+  for (const plan of plans) if (plan.udzial < EDGE) lines.push("Styk z planem: " + [planTitle(plan.tytul) || "plan miejscowy", plan.uchwala].filter(Boolean).join(" · ") + " (poniżej 1% działki, może wynikać z niedokładności granic)");
   return lines;
 }
 
 export function parcelPlanLines({ plans, alone, rest }) {
-  const line = plan => [plan.etap ? plan.etap + ": " + (plan.tytul || "plan miejscowy") : plan.tytul || "Plan miejscowy",
+  const line = plan => [plan.etap ? plan.etap + ": " + (planTitle(plan.tytul) || "plan miejscowy") : planTitle(plan.tytul) || "Plan miejscowy",
     plan.uchwala && !(plan.tytul ?? "").includes(plan.uchwala) && "uchwała " + plan.uchwala.replace(/^uchwała\s+(?:nr\s+)?/i, ""),
     !plan.etap && plan.status, plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
     plan.udzial === undefined ? "odczyt w jednym punkcie działki" : percent(plan.udzial), plan.zone && "W punkcie: " + plan.zone].filter(Boolean).join(" · ");
