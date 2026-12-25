@@ -12,6 +12,7 @@ import { buildMapClickFeatureInfoUrl } from "../app/js/modules/dzialki/egib-laye
 import { buildParcelUrl } from "../app/js/modules/dzialki/search.js";
 import { buildMpzpInfoUrl, buildDzinfoUrl } from "../app/js/modules/dzialki/planning-services.js";
 import { createParcelPdf } from "../app/js/modules/dzialki/report-pdf.js";
+import { createCombinedPdf } from "../app/js/modules/raport/pdf.js";
 
 test("dane MPZP i komunikat o niedostępnym źródle są rozdzielone", async () => {
   const point = { lat: 53.15, lng: 16.74 };
@@ -225,6 +226,32 @@ test("PDF ma cały rysunek planu pod działką, legendę raz i dwie mapy na stro
   assert.deepEqual(images.map(([page]) => page), [1, 2, 3, 3, 4]);
   assert.equal(images[4][3], 178, "ostatnia mapa bez pary ma pełną szerokość");
   assert.match(draw([{ ...view, planDrawing: other }]).pages.join("|"), /Rysunek planu miejscowego z obrysem działki 998877_2\.0001\.2/, "działka spoza listy");
+});
+
+test("opis jednej strefy nie dzieli się między strony w obu raportach", async () => {
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = (await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url))).toString("base64");
+  const zones = count => Array.from({ length: count }, (_, i) => "POCZĄTEK" + i + " strefa wielofunkcyjna z zabudową mieszkaniową wielorodzinną · ok. 10% działki · maks. wysokość zabudowy 18 m · maks. intensywność zabudowy 1,3 · maks. udział powierzchni zabudowy 40% · min. powierzchnia biologicznie czynna 30% KONIEC" + i).join("\n");
+  const draw = (create, count, before) => {
+    const pages = [];
+    create(function (options) {
+      const doc = new jsPDF(options), { text } = doc;
+      doc.text = (...args) => { (pages[doc.getCurrentPageInfo().pageNumber] ??= []).push([String(args[0]), args[2]]); return text.apply(doc, args); };
+      return doc;
+    }, { id: "998877_2.0001.1", fields: [...Array.from({ length: before }, (_, i) => ["Pole " + i, "x"]), ["Plan ogólny", zones(count)]] });
+    return pages.slice(1);
+  };
+  const single = (Pdf, parcel) => createParcelPdf(Pdf, font, [parcel], []);
+  const location = { voivodeship: { name: "Testowe" }, powiat: { name: "testowy" }, gmina: { name: "Testowa", terc7: "9988772" } };
+  const combined = (Pdf, parcel) => createCombinedPdf(Pdf, font, { location, sections: [{ id: "dzialki", appendix: { parcels: [parcel], snapshots: [] } }] });
+  for (const [create, limit] of [[single, 278], [combined, 274.1]]) for (const count of [4, 30]) for (const before of [0, 7, 14, 21]) {
+    const pages = draw(create, count, before), joined = pages.map(page => page.map(([line]) => line).join(" "));
+    for (let i = 0; i < count; i++) {
+      const start = joined.findIndex(page => page.includes("POCZĄTEK" + i + " "));
+      assert.ok(start >= 0 && new RegExp("KONIEC" + i + "(?!\\d)").test(joined[start]), create.name + ", pól przed: " + before + ", strefa " + i);
+    }
+    assert.ok(pages.flat().every(([, y]) => y <= limit || y === 287), "tekst mieści się na stronie");
+  }
 });
 
 test("niedostępna warstwa wyświetla komunikat na mapie i szczegóły w liście przy eksporcie", async () => {
