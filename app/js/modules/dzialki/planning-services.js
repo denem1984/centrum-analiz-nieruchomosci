@@ -291,7 +291,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
           const isStandard = service.endpoint === standard && layers === "app.AktPlanowaniaPrzestrzennego.MPZP";
           if (isStandard && gmina && !gmina.error) municipalEmpty = !gminaPlans.length;
           else if (layers) {
-            const url = pointInfoUrl(service.endpoint, layers, latlng, { format: service.infoFormat, srs: service.gison ? service.crs : undefined });
+            const url = pointInfoUrl(service.endpoint, layers, latlng, { format: service.infoFormat, srs: service.gison ? service.crs : undefined, count: service.count });
             checkedStandard ||= isStandard;
             const html = await planningRequest(url, { ...options, format: "text" });
             const plans = service.gison ? gisonPlans(html) : isStandard ? municipalPlans(html) : municipalPointPlans(html);

@@ -28,7 +28,7 @@ Wynik bliski GUS oznacza, że większość pozostałych punktów prawdopodobnie 
 
 - `mpzp-point-info.js` czyta wszystkie zmierzone układy odpowiedzi. Pomija projekty, plany uchylone, plan ogólny i studium.
 - `mpzp-local-sources.js` zawiera miasta z własnym źródłem: Warszawa, Wrocław, Gdańsk, Białystok, Szczecin, Kielce, Gliwice, Piekary Śląskie, Sosnowiec i Katowice. Wrocław jest czytany przez ArcGIS REST tego samego serwera, bo jego WMS nie pozwala przeglądarce odczytać odpowiedzi (D175).
-- Bielsko-Biała i Gdynia są czytane z adresów w spisie EZiUDP. Warstwy rozpoznajemy po opisie, bo ich nazwy zmieniają się przy aktualizacji (D178).
+- Bielsko-Biała, Gdynia, Częstochowa i Świdnica są czytane z adresów w spisie EZiUDP. Warstwy rozpoznajemy po opisie, bo ich nazwy zmieniają się przy aktualizacji (D178, D179). Rzeszów podaje komplet przez usługę krajową.
 - Gison jest pytany bezpośrednio. Zasięg zapytania pochodzi z katalogu serwera.
 - Usługa Działki przekazuje dane sześciu miast oraz 328 gmin z platform e-świętokrzyskie, inspire-hub i voxly. Lista jest zamknięta; adres i warstwy nie zależą od parametrów aplikacji.
 - `vmpzp.igeomap.pl` jest pytany tylko z wpisu gminy albo gdy spis nie podał adresu. Usługa Działki przestrzega odpowiedzi 429 i nagłówka `Retry-After`.

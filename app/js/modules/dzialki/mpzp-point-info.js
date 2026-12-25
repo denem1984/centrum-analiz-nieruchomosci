@@ -6,10 +6,10 @@ export const GENERIC_TITLE = "Miejscowy plan zagospodarowania przestrzennego";
 
 const TITLE = ["nazwampzp", "nazwaplanu", "nazwapelnaplan", "nazwaoficjalna", "tytul", "nazwaplan", "tytulakt"];
 const ACT = ["uchwalenie", "nruchwaly", "numeruchwaly", "uchwala", "nruchwala", "nruchwuc", "nruchuch", "nruchw", "uchwnr"];
-const SYMBOL = ["oznaczenie", "identyfikatorterenu", "symbol", "symbolwplanie", "symprzeznr", "nrterel", "symbolter", "sygnplan", "oznaczenieterenu", "oznaczeniewplanie", "funsymb"];
+const SYMBOL = ["oznaczenie", "identyfikatorterenu", "symbol", "symbolwplanie", "symprzeznr", "nrterel", "symbolter", "sygnplan", "oznaczenieterenu", "oznaczeniewplanie", "funsymb", "oznraster", "oznteren"];
 const USE = ["opisoznac", "przeznaczenie", "nazwaterenu", "opisterenu", "symbolterenu", "funkcjaop", "przeznacz", "opisprzez", "opisprzezn", "ternazwa", "funnazwa", "przezn", "podstawoweprzeznaczenie"];
 const STATUS = ["statusplanu", "status", "state", "statusterenu", "etapszcz", "statustitle", "statusnazwa", "statusakt"];
-const LINKS = [["Dokument planu", "www", "link", "linkdotekstu", "linkdouchwaly", "uchwalaodn", "bip", "linkdobi", "laczedodokumentu1"],
+const LINKS = [["Uchwała", "tekstuchwaly"], ["Tekst jednolity", "tekstjednolity"], ["Dokument planu", "www", "link", "linkdotekstu", "linkdouchwaly", "uchwalaodn", "bip", "linkdobi", "laczedodokumentu1"],
   ["Ustalenia dla terenu", "linkdokartyterenu", "txtustsz"], ["Rysunek planu", "rysuneklink", "laczedorysunku"], ["GML", "laczegml", "gml", "laczedoplikugml"]];
 
 export function plainText(raw) {
@@ -22,8 +22,13 @@ export function plainText(raw) {
 }
 
 const fieldName = raw => plainText(raw).toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[^a-z0-9]/g, "");
+const ENGLISH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const isoDate = (day, month, year) => [year, String(month + 1).padStart(2, "0"), day.padStart(2, "0")].join("-");
 function fieldValue(raw) {
   const value = plainText(raw).replace(/\s+/g, " ");
+  // GeoServer Świdnicy zapisuje datę jako „2010 Jun 16 00:00:00”.
+  const [, year, month, day] = value.match(/^(\d{4}) ([A-Z][a-z]{2}) (\d{1,2}) [\d:]{8}$/) ?? [];
+  if (ENGLISH.includes(month)) return isoDate(day, ENGLISH.indexOf(month), year);
   return /^(?:null|n;)$/i.test(value) ? "" : value;
 }
 
@@ -38,6 +43,11 @@ function tableRecords(html) {
       const record = new Map(rows.map(([name, value]) => [fieldName(name.text), fieldValue(value.text)]));
       if (record.has("layer")) { layer = record.get("layer"); record.delete("layer"); }
       if (record.size) records.push(record.set("layer", layer));
+      continue;
+    }
+    // Częstochowa: ten sam układ bez nagłówków. Nazwa kończy się dwukropkiem, a dokument jest odnośnikiem.
+    if (rows.length && rows.every(cells => cells.length === 2 && /:$/.test(plainText(cells[0].text)))) {
+      records.push(new Map(rows.map(([name, value]) => [fieldName(name.text), fieldValue(value.text.match(/<a\s[^>]*href="(https:[^"]+)"/i)?.[1] ?? value.text)])));
       continue;
     }
     const names = rows.shift()?.map(cell => fieldName(cell.text)) ?? [];
@@ -101,10 +111,48 @@ function terrainRecords(records) {
 
 // Gdynia: numer i data uchwały są tylko na końcu tytułu planu.
 const MONTHS = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+const DAY = "(\\d{1,2})\\s+(\\p{L}+)\\s+(\\d{4})(?!\\d)";
+function polishDate(day, month, year) {
+  const index = MONTHS.indexOf(month?.toLowerCase());
+  return index < 0 ? "" : isoDate(day, index, year);
+}
 function enactedTitle(title = "") {
   const [, name, number, day, month, year] = title.match(/^(.+?),?\s+uchwalon\p{L}+\s+uchwałą\s+nr\s+(\S+)\s+Rady\s.+?\sz dnia\s+(\d{1,2})\s+(\p{L}+)\s+(\d{4})\s*r\.?$/iu) ?? [];
-  const index = MONTHS.indexOf(month?.toLowerCase());
-  return index < 0 ? null : { tytul: name, uchwala: number, data: [year, String(index + 1).padStart(2, "0"), day.padStart(2, "0")].join("-") };
+  const data = polishDate(day, month, year);
+  return data ? { tytul: name, uchwala: number, data } : null;
+}
+
+// „w sprawie uchwalenia miejscowego planu…” → „Miejscowy plan…”
+function subjectTitle(text = "") {
+  const subject = text.match(/\bw sprawie:?\s+(?:uchwalenia\s+)?((?:zmiany\s.*?)?miejscow(?:ego planu|ych planów)\s.+)$/i)?.[1];
+  if (!subject) return "";
+  return subject.replace(/miejscow(ego planu|ych planów) zagospodarowania przestrzennego/gi, found => found.toLowerCase())
+    .replace(/^zmiany\s/i, "Zmiana ").replace(/^miejscowego planu/, "Miejscowy plan").replace(/^miejscowych planów/, "Miejscowe plany")
+    .replace(/^(Miejscowy plan zagospodarowania przestrzennego (?:obejmując|zmieniając))ego\b/, "$1y").replace(/\s*\.$/, "");
+}
+
+// Częstochowa: uchwała o planie stoi w osobnym polu, bo tytuł bywa uchwałą o przystąpieniu do planu. „Data” to data podkładu mapowego.
+function resolutionRecords(records) {
+  const acts = records.filter(record => record.has("tytuluchwaly"));
+  const joined = new Set();
+  for (const act of acts) {
+    const text = act.get("tytuluchwaly"), title = subjectTitle(text);
+    const number = text.match(/^uchwała\s+nr\s+(\S+)/i)?.[1];
+    const [, ...day] = text.match(new RegExp("\\sz dnia\\s+" + DAY, "iu")) ?? [];
+    if (!number || !title || /przystąpieni/i.test(text)) { act.set("status", "projekt"); continue; }
+    act.set("nazwaplanu", title).set("nruchwaly", number).set("datauchwalenia", polishDate(...day));
+    act.delete("data");
+    // Data obowiązywania wcześniejsza od uchwały należy do innego aktu. Bez czytelnej daty uchwały nie da się tego sprawdzić.
+    if (!act.get("datauchwalenia") || dateValue(act.get("obowiazujeod")) < act.get("datauchwalenia")) act.delete("obowiazujeod");
+    if (!/tekstu jednolitego/i.test(text)) continue;
+    // Tekst jednolity ogłasza ten sam plan pod nowym numerem. Planem jest uchwała, której dotyczy.
+    const own = act.get("tytulalternatywny")?.match(/uchwały\s+nr\s+(\S+)/i)?.[1];
+    act.set("tekstjednolity", act.get("tekstuchwaly")).set("nruchwaly", own);
+    for (const field of ["datauchwalenia", "obowiazujeod", "tekstuchwaly", "gml"]) act.delete(field);
+    const base = acts.find(other => other !== act && own && other.get("tytuluchwaly").includes(own) && !other.has("tekstjednolity"));
+    if (base) { base.set("tekstjednolity", act.get("tekstjednolity")); joined.add(act); }
+  }
+  return records.filter(record => !joined.has(record));
 }
 
 function dateValue(value = "") {
@@ -124,7 +172,7 @@ function zoneText(symbol, use) {
 export const emptyTemplate = html => /^\s*<html>\s*<head>\s*<meta http-equiv="Content-Type"[^>]*>\s*<\/head>\s*<body>\s*<\/body>\s*<\/html>\s*$/i.test(html);
 
 function knownEmpty(text) {
-  return !text.trim() || emptyTemplate(text) || (!/<table\b/i.test(text) && /brak wyniku dla wskazanego obszaru/i.test(text))
+  return !text.trim() || emptyTemplate(text) || /<html>\s*<body\s*\/>\s*<\/html>\s*$/i.test(text) || (!/<table\b/i.test(text) && /brak wyniku dla wskazanego obszaru/i.test(text))
     || (/xmlns:esri_wms=["']http:\/\/www\.esri\.com\/wms["']/i.test(text) && /<body>\s*<\/body>/i.test(text))
     || (/<title>\s*Geoserver GetFeatureInfo output\s*<\/title>/i.test(text) && /<body>\s*<\/body>/i.test(text))
     || (/<title>\s*GetFeatureInfo results\s*<\/title>/i.test(text) && /<th\b[^>]*>Layer<\/th>/i.test(text))
@@ -135,7 +183,7 @@ function knownEmpty(text) {
 export function nationalPointPlans(text) {
   if (/<(?:\w+:)?(?:ServiceException|ExceptionReport)/i.test(text)) throw new Error("Usługa planu zwróciła błąd.");
   const today = new Date().toISOString().slice(0, 10);
-  const records = /<GetFeatureInfo_Result\b/.test(text) ? rowRecords(text) : /<gml:featureMember\b/i.test(text) ? gmlRecords(text) : terrainRecords(linkedRecords(tableRecords(text), today));
+  const records = /<GetFeatureInfo_Result\b/.test(text) ? rowRecords(text) : /<gml:featureMember\b/i.test(text) ? gmlRecords(text) : resolutionRecords(terrainRecords(linkedRecords(tableRecords(text), today)));
   if (!records.length) {
     if (knownEmpty(text)) return [];
     throw new Error("Nierozpoznana informacja punktowa KIMPZP.");
@@ -145,22 +193,22 @@ export function nationalPointPlans(text) {
   for (const record of records) {
     const get = names => names.map(name => record.get(name)).find(Boolean);
     const status = /\p{L}{3}/u.test(get(STATUS) ?? "") ? get(STATUS).replace(/^obowi[aą]zuj(?:[aą]cy|e)$/i, "obowiązujący") : undefined;
-    const end = dateValue(get(["obowiazujedo", "waznedo", "datawygasniecia"]));
+    const end = dateValue(get(["obowiazujedo", "waznedo", "datawygasniecia", "wersjado"]));
     // „dod_info” to dodatkowe strefy (np. ochrona wód), a nie przeznaczenie terenu.
     if (/^dod_info/.test(record.get("layer") ?? "") || (end && end < today) || /nie\s?obowi|uchylon|archiw|nieaktual|projekt|opracow/i.test(status ?? "")) { ignored++; continue; }
     const enacted = enactedTitle(get(TITLE));
-    const uchwala = ACT.map(name => record.get(name)).find(value => /\d/.test(value ?? "") && !/\.\w{3,4}$|^https?:/i.test(value))
+    const uchwala = ACT.map(name => record.get(name)).find(value => /\d/.test(value ?? "") && !/\.[a-z]\w{2,3}$|^https?:/i.test(value))
       || get(["dokumentuchwalajacy"])?.match(/\bnr\s+([A-Z\d][A-Z\d/.-]+)/i)?.[1]
       || (/^[IVXLCDM]+\/\d+/.test(record.get("numer") ?? "") ? record.get("numer") : undefined) || enacted?.uchwala;
     const name = uchwala && record.get("nazwa");
-    const tytul = enacted?.tytul || get(TITLE) || (name && !/plan|m\.?p\.?z\.?p/i.test(name) ? "Miejscowy plan – " + name : name) || undefined;
-    const use = get(USE) || (record.get("layer") === "mpzp" ? record.get("opis") : "");
+    const tytul = enacted?.tytul || get(TITLE) || subjectTitle(get(["wsprawie", "nazwa2"])) || (name && !/plan|m\.?p\.?z\.?p/i.test(name) ? "Miejscowy plan – " + name : name) || undefined;
+    const use = get(USE) || (/^mpzp(?:$|_przeznaczenie)/.test(record.get("layer") ?? "") ? record.get("opis") : "");
     const zone = zoneText(get(SYMBOL), use);
     const act = JSON.stringify([uchwala, record.get("numerplanu")]);
     const plan = { act, tytul, uchwala, zone, status,
-      data: withoutTime(get(["datauchwalenia", "datauchwalenie", "uchwaladata", "datauchu", "uchwd"])) || enacted?.data,
+      data: withoutTime(get(["datauchwalenia", "datauchwalenie", "uchwaladata", "datauchu", "uchwd", "zdnia"])) || enacted?.data,
       obowiazujeOd: get(["dataobowiazywania", "datawejsciawzycie"])
-        || dateValue(get(["obowiazujeod", "obowiazuje", "dataobow", "dataob", "wazneod", "obowd", "datawejscia", "datawejscie"])) || undefined,
+        || dateValue(get(["obowiazujeod", "obowiazuje", "dataobow", "dataob", "wazneod", "obowd", "datawejscia", "datawejscie", "dwejscia"])) || undefined,
       links: LINKS.map(([label, ...names]) => ({ label, href: names.map(name => record.get(name)).find(href => href?.startsWith("https://")) })).filter(link => link.href) };
     if (tytul) plans.set(JSON.stringify([tytul, uchwala || "", zone]), plan);
     else if (zone) zonesByAct.set(act, [...(zonesByAct.get(act) ?? []), plan]);

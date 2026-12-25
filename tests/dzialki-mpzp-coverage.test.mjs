@@ -164,9 +164,12 @@ const catalogue = layers => class {
 test("warstwy Bielska-Białej i Gdyni są rozpoznawane po opisie, a pusty katalog nie oznacza gminy bez planów", () => {
   assert.deepEqual(municipalDrawingLayers("", catalogue([["jednostki010130_id_7", "Obowiązujące jednostki planów 01_01_30", "EPSG:3857"],
     ["akt_id_9", "AktPlanowaniaPrzestrzennego_Zbiór APP od 01_01_2030", "EPSG:3857"], ["dok_id_9", "DokumentFormalny_Zbiór APP od 01_01_2030_1", "EPSG:3857"]])),
-  { crs: "EPSG:3857", layers: ["jednostki010130_id_7"], infoLayers: ["jednostki010130_id_7", "akt_id_9"] });
+  { crs: "EPSG:3857", layers: ["jednostki010130_id_7"], infoLayers: ["jednostki010130_id_7", "akt_id_9"], count: 30 });
   assert.deepEqual(municipalDrawingLayers("", catalogue([[null, "MPZP", "EPSG:2180"], ["0", "RysunkiAktowPlanowaniaPrzestrzennegoMPZP", "EPSG:4326"], ["1", "AktPlanowaniaPrzestrzennego.MPZP", "EPSG:4326"]])),
-    { crs: "EPSG:4326", layers: ["0"], infoLayers: ["1"] });
+    { crs: "EPSG:4326", layers: ["0"], infoLayers: ["1"], count: 30 });
+  assert.deepEqual(municipalDrawingLayers("", catalogue([["APP_Akt", "APP.AktPlanowaniaPrzestrzennego.MPZP", "EPSG:4326"], ["APP_Rys", "APP.RysunkiAktuPlanowania.MPZP", "EPSG:4326"], ["APP_S", "APP.AktPlanowaniaPrzestrzennego.SUIKZP", "EPSG:4326"]])),
+    { crs: "EPSG:4326", layers: ["APP_Rys"], infoLayers: ["APP_Akt"], count: 30 });
+  assert.deepEqual(municipalDrawingLayers("", catalogue([["Plany_miejscowe", "Plany_miejscowe", "EPSG:4326"], ["Przeznaczenie_terenow", "Przeznaczenie_terenow", "EPSG:4326"]])).infoLayers, ["Przeznaczenie_terenow", "Plany_miejscowe"]);
   assert.equal(municipalDrawingLayers("", catalogue([["drogi", "Drogi", "EPSG:3857"]])), null);
   assert.throws(() => municipalDrawingLayers("", catalogue([[null, "MapProxy", "EPSG:3857"]])));
 });
@@ -211,4 +214,42 @@ test("data obowiązywania podana przez miasto zastępuje datę wersji danych z R
   const [line] = parcelPlanLines(mergeParcelPlans([{ tytul: "Plan A", zone: "1MN", obowiazujeOd: "2020-01-02" }], areas));
   assert.match(line, /obowiązuje od 2020-01-02/);
   assert.doesNotMatch(line, /wersja danych/);
+});
+test("Świdnica: obowiązuje bieżące oznaczenie terenu, a dawna wersja odpada", () => {
+  const terrain = (plan, symbol, until = "") => table(["fid", "nr_uchwala", "sym_teren", "ozn_teren", "ozn_raster", "data_uchwalenie", "status", "wersja_do"], ["t.1", plan, "MW", symbol.replace("-", ""), symbol, "2010 Jun 16 00:00:00", until ? "4" : "3", until]);
+  const act = table(["fid", "nazwa_pelna_plan", "nr_uchwala", "data_uchwalenie", "data_wejscie", "status", "wersja_do"], ["p.1", "Plan testowy", "X/1/10", "2010 Jun 16 00:00:00", "2010 Sep 4 00:00:00", "3", ""]);
+  const [plan, ...more] = nationalPointPlans(terrain("I/1/05", "MN-6", "2019 Oct 30 00:00:00") + terrain("X/1/10", "MW-7") + act);
+  assert.equal(more.length, 0);
+  assert.deepEqual([plan.tytul, plan.uchwala, plan.zone, plan.data, plan.obowiazujeOd], ["Plan testowy", "X/1/10", "MW-7", "2010-06-16", "2010-09-04"]);
+});
+
+test("Rzeszów: plan ma pełną nazwę, daty i opis terenu", () => {
+  const read = title => nationalPointPlans(page(vertical("mpzp_przeznaczenie_a1", ["SYMBOL", "MN.1"], ["OPIS", "Teren zabudowy jednorodzinnej"], ["UCHWALA", "XI/2/2011"], ["WAZNE_DO", "NULL"])
+    + vertical("mpzp_granice_b2", ["Z_DNIA", "2011-05-31"], ["UCHWALA", "XI/2/2011"], ["NAZWA", "MIASTA RZESZOWA"], ["NAZWA2", title], ["D_WEJSCIA", "2011-07-29"], ["STATUS", "NULL"])))[0];
+  const plan = read("w sprawie uchwalenia Miejscowego Planu Zagospodarowania Przestrzennego Nr 1/2/2006 – Północ w Rzeszowie");
+  assert.deepEqual([plan.tytul, plan.uchwala, plan.zone, plan.data, plan.obowiazujeOd],
+    ["Miejscowy plan zagospodarowania przestrzennego Nr 1/2/2006 – Północ w Rzeszowie", "XI/2/2011", "MN.1 – Teren zabudowy jednorodzinnej", "2011-05-31", "2011-07-29"]);
+  assert.equal(read("w sprawie uchwalenia zmiany Nr 3/1/2015 Miejscowego Planu Zagospodarowania Przestrzennego Nr 8/13/2004").tytul, "Zmiana Nr 3/1/2015 miejscowego planu zagospodarowania przestrzennego Nr 8/13/2004");
+});
+
+test("Częstochowa: nazwa i numer pochodzą z uchwały o planie, a tekst jednolity nie jest drugim planem", () => {
+  const act = (...fields) => "<table>" + fields.map(([name, value]) => "<tr><td>" + name + ": </td><td>" + value + "</td></tr>").join("") + "</table>";
+  const file = n => '<a href="https://bip.example.org/' + n + '" target="_blank">Uchwała</a>';
+  const html = body => '<?xml version="1.0" encoding="utf-8"?>\n<html><body>' + body + "</body></html>";
+  const base = act(["tytul", "Uchwała nr 1.X.2010 w sprawie przystąpienia do sporządzenia planu"], ["obowiazujeod", "2011-11-17"], ["data", "2011-01-03"],
+    ["Tytuł uchwały", "Uchwała nr 159/XI/2011 Rady Miasta z dnia 5 sierpnia 2011 r. w sprawie miejscowego planu zagospodarowania przestrzennego obejmującego teren A."], ["Tekst uchwały", file(159)]);
+  const unified = act(["tytul", "Obwieszczenie"], ["tytulalternatywny", "Tekst jednolity uchwały nr 159/XI/2011"], ["obowiazujeod", "2025-11-28"],
+    ["Tytuł uchwały", "Uchwała nr 285.XXVI.2025 Rady Miasta z dnia 20 listopada 2025 r. w sprawie ogłoszenia tekstu jednolitego uchwały w sprawie miejscowego planu zagospodarowania przestrzennego obejmującego teren A"], ["Tekst uchwały", file(285)]);
+  const name = "Miejscowy plan zagospodarowania przestrzennego obejmujący teren A";
+  const [plan, ...more] = nationalPointPlans(html(base + unified));
+  assert.equal(more.length, 0);
+  assert.deepEqual([plan.tytul, plan.uchwala, plan.data, plan.obowiazujeOd], [name, "159/XI/2011", "2011-08-05", "2011-11-17"]);
+  assert.deepEqual(plan.links, [{ label: "Uchwała", href: "https://bip.example.org/159" }, { label: "Tekst jednolity", href: "https://bip.example.org/285" }]);
+  const [alone] = nationalPointPlans(html(unified));
+  assert.deepEqual([alone.tytul, alone.uchwala, alone.data, alone.obowiazujeOd, alone.links.length], [name, "159/XI/2011", undefined, undefined, 1]);
+  assert.equal(nationalPointPlans(html(act(["Tytuł uchwały", "Uchwała Nr 981.LXXV.2023 Rady Miasta z dnia 16 lutego 2023 r. w sprawie: zmiany miejscowego planu A"], ["Tekst uchwały", file(981)])))[0].uchwala, "981.LXXV.2023");
+  const [typo] = nationalPointPlans(html(act(["obowiazujeod", "2015-09-24"], ["data", "2015-12-10"], ["Tytuł uchwały", "Uchwała Nr 515.XXXVII.2020 Rady Miasta z dnia 17 grudnia 20120 r. w sprawie miejscowego planu A"])));
+  assert.deepEqual([typo.uchwala, typo.data, typo.obowiazujeOd], ["515.XXXVII.2020", undefined, undefined]);
+  assert.deepEqual(nationalPointPlans(html(act(["tytul", "Plan w opracowaniu"], ["Tytuł uchwały", ""]))), []);
+  assert.deepEqual(nationalPointPlans('<?xml version="1.0" encoding="utf-8"?>\n<html><body/></html>'), []);
 });
