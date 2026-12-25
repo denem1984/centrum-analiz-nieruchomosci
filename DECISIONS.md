@@ -1042,3 +1042,12 @@ Decyzja właściciela z 25.12.2026.
 - Dodatkowe zapytania idą tylko do usługi krajowej, najwyżej cztery naraz. Usługa gminy dostaje jedno, tak jak dotąd.
 - Działka za duża także na 9 obrazów zaczyna od zbliżenia.
 - Gdy usługa nie wyda jednego z obrazów, reszta rysunku jest pokazywana, a brakująca część jest szara i podpisana, także w raporcie.
+
+## D175 — Plany miejscowe Wrocławia z usługi miasta
+
+Decyzja właściciela z 25.12.2026.
+
+- Usługa krajowa nie ma planów Wrocławia, a WMS miasta nie pozwala przeglądarce odczytać odpowiedzi. Okienko, mapa i raport nie pokazywały więc planu. Aplikacja czyta teraz ArcGIS REST tego samego serwera, który na to pozwala. Miasto podaje „brak ograniczeń w publicznym dostępie i wykorzystywaniu”.
+- Usługa podaje granice planów, więc działka dostaje wszystkie plany z udziałem, także projekty. Gdy odpowie, aplikacja nie pyta już o Wrocław usługi krajowej ani Rejestru.
+- Pole miasta „obowiązuje od” to data ostatniej zmiany planu: w 282 z 590 planów różni się od roku uchwały o ponad rok. Raport podaje ją jako wersję danych, a okienko jej nie pokazuje.
+- Miasto nie podaje oznaczenia terenu tekstem. Oznaczenie odczytuje się z rysunku, a obok jest link do uchwały i legendy rysunku.

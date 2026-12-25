@@ -2,6 +2,8 @@ import { PLANNING_LAYERS, EMAPA_POG_BASE, nationalInfoUrl, buildPlanningGetMapUr
   buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, POG_RU_STATUSES, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
 import { buildCityPogUrl, buildIgeomapPogUrl, CITY_POG } from "../app/js/modules/dzialki/pog-info.js";
 import { buildPlanAreaUrl } from "../app/js/modules/dzialki/mpzp-parcel.js";
+import { buildCityPlanUrl } from "../app/js/modules/dzialki/mpzp-city.js";
+import { citySource } from "../app/js/modules/dzialki/mpzp-local-sources.js";
 import { buildPogAreaUrl } from "../app/js/modules/dzialki/pog-parcel.js";
 import { NATIONAL } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
@@ -35,6 +37,16 @@ export function isAllowedPlanningRequest(raw, method) {
       const box = (params.get("bbox") ?? "").split(",").map(Number), width = Number(params.get("width"));
       return box.length === 4 && box.every(Number.isFinite) && box[0] < box[2] && box[1] < box[3] && [620, 1240].includes(width)
         && url.href === registeredMapUrl(NATIONAL, buildPlanningGetMapUrl("mpzp", box, width, width * 420 / 620), box);
+    }
+    const wroclaw = citySource("026401");
+    if (url.href.startsWith(wroclaw.server + "/")) {
+      if (url.origin + url.pathname === wroclaw.endpoint) {
+        const box = (params.get("bbox") ?? "").split(",").map(Number), [width, height] = (params.get("size") ?? "").split(",").map(Number);
+        return box.length === 4 && box.every(Number.isFinite) && box[0] < box[2] && box[1] < box[3] && ["1024,1024", "620,420", "1240,840"].includes(width + "," + height)
+          && url.href === registeredMapUrl(wroclaw, buildPlanningGetMapUrl("mpzp", box, width, height), box);
+      }
+      const place = (params.get("geometry") ?? "").split(",").map(Number);
+      return Object.values(wroclaw.planLayers).some(layer => url.href === buildCityPlanUrl(wroclaw.server, layer, place.length === 4 ? place : { lng: place[0], lat: place[1] }));
     }
     const olsztyn ="https://msipmo.olsztyn.eu/inspire/services/inspire/mpzp_WMS/MapServer/WMSServer";
     if (url.origin + url.pathname === olsztyn) {

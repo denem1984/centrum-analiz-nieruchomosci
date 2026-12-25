@@ -200,7 +200,7 @@ test("okienko dopisuje udziały i pozostałe plany, a awaria granic nie podważa
   assert.equal(renderMpzp(document, empty, await add({ plans: [], incomplete: true }, { local })), true);
   assert.match(empty.textContent, /Plan A.*Plan B/);
   assert.equal(await add(known, { registry: 503, ru: 503 }), null);
-  assert.equal(await add({ plans: [] }), null);
+  assert.match((await add({ plans: [] })).emptyText, /nie wskazały obowiązującego planu miejscowego na działce/, "usługa gminy sprawdziła całą działkę, a nie jeden punkt");
   assert.equal((await add({ plans: [] }, { registry: 503, ru: 503 })).incomplete, true);
   // Usługa gminy sprawdziła całą działkę: awaria odczytu krajowego nie podważa wyniku, ale awaria innego źródła już tak.
   assert.equal((await add({ plans: [], incomplete: true }, {})).incomplete, false);
