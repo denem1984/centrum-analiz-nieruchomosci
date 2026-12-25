@@ -977,3 +977,4 @@ Decyzja właściciela z 25.12.2026.
 - Bez granic stref okienko pisze, że odczyt dotyczy tylko klikniętego punktu.
 - Strefy stoją na górze, pod nimi dane planu, a na końcu krótkie zdanie o sprawdzeniu nieważności w dzienniku urzędowym. Stwierdzona nieważność zostaje na samej górze.
 - Limity zabudowy stoją zaraz pod udziałem strefy, przed profilami. Okienko i raport zapisują je tak samo: „15 m”, „0,5”, „30%”.
+- Nazwy stref i profile pisane w źródle samymi wielkimi literami okienko pokazuje małymi. Napis „Wczytano.” nad planami i pozwoleniami na budowę został usunięty.

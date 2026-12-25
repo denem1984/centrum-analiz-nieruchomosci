@@ -449,7 +449,7 @@ export function mountPlanningLayers(container, options = {}) {
             if (draw) found = render(document, body, data);
             const incomplete = data?.incomplete;
             section.dataset.state = incomplete ? "incomplete" : found ? "ready" : "empty";
-            status.textContent = incomplete ? "Nie udało się sprawdzić wszystkich źródeł planu. Wynik jest niepełny." : found ? "Wczytano." : empty;
+            status.textContent = incomplete ? "Nie udało się sprawdzić wszystkich źródeł planu. Wynik jest niepełny." : found ? "" : empty;
             if (draw && enableMapLink && !found) appendMapLink();
             retry.hidden = !incomplete;
             updatePopupLayout();

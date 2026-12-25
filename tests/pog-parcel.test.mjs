@@ -113,7 +113,7 @@ test("okienko pokazuje wszystkie strefy z udziałem, a bez granic zaznacza odczy
   assert.doesNotMatch(root.textContent, /Udział|Odczyt/);
   renderAdoptedPog(document, root, await addParcelZones(point, "pogAdopted", read()));
   assert.equal(root.textContent.match(/Plan A/g).length, 1, "drugi odczyt zastępuje pierwszy");
-  assert.match(root.textContent, /2SO.*Udział: ok\. 50% działki.*teren A, teren B.*1SU.*STREFA USŁUGOWA.*Udział: ok\. 30% działki, razem z klikniętym punktem.*12 m/);
+  assert.match(root.textContent, /2SO.*Udział: ok\. 50% działki.*teren A, teren B.*1SU.*strefa usługowa.*Udział: ok\. 30% działki, razem z klikniętym punktem.*12 m/);
   assert.match(root.textContent, /Pozostała część \(ok\. 20% działki\).*zabudowy: 1OUZ \(ok\. 50% działki\)/);
   for (const areas of [read(true), null]) {
     renderAdoptedPog(document, root, await addParcelZones(point, "pogAdopted", areas));
