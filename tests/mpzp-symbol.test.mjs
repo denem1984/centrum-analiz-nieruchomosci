@@ -63,6 +63,11 @@ test("link do uchwały stoi pod polem na opis i nie powtarza się na dole", () =
   const two = show({ ...base, plans: [act("Uchwała nr I/1/2020", "https://example.org/a"), act("II/2/2021", "https://example.org/b")] }).root;
   assert.deepEqual(names(two), ["Otwórz uchwałę I/1/2020", "Otwórz uchwałę II/2/2021", "GML", "GML"]);
   assert.deepEqual(names(show({ ...base, plans: [act("I/1/2020", "javascript:alert(1)")] }).root), []);
+  const page = (href, ...more) => show({ ...base, plans: [{ tytul: "Plan testowy", links: [{ label: "Dokument planu", href }, ...more] }] }).root;
+  const named = page("https://example.org/plan", { label: "GML", href: "https://example.org/a.gml" });
+  assert.deepEqual(names(named.children.find(node => node.className === "dzialki-mpzp-symbol")), ["Dokument planu"]);
+  assert.deepEqual(names(named), ["Dokument planu", "GML"]);
+  assert.deepEqual(names(page("https://example.org/a", { label: "Uchwała", href: "https://example.org/a" })), ["Otwórz uchwałę"], "ten sam adres jest raz");
   const bare = show({ parcelId: ID, plans: [act("I/1/2020", "https://example.org/a")] });
   assert.equal(bare.inputs.length, 2, "pola są także bez kształtu działki");
   assert.deepEqual(names(bare.root), ["Otwórz uchwałę", "GML"]);
