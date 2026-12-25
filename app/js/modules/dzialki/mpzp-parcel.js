@@ -187,10 +187,12 @@ export function parcelPlanNotes({ plans, rest }) {
 export const readScope = plan => plan.punkty ? "wskazany w " + plan.punkty + " z " + plan.punktow + " sprawdzonych punktów działki" : "odczyt w jednym punkcie działki";
 export const otherZones = plan => plan.inneStrefy?.length ? "w innej części działki: " + plan.inneStrefy.join("; ") : "";
 
+export const changesText = plan => (plan.zmiany ?? []).map(({ nazwa, akty }) => nazwa.replace(/^\p{Lu}/u, letter => letter.toLocaleLowerCase("pl")) + " " + akty.map(act => act.nr).join(", ")).join(" · ");
+
 export function parcelPlanLines({ plans, alone, rest }) {
   const line = plan => [plan.etap ? plan.etap + ": " + (planTitle(plan.tytul) || "plan miejscowy") : planTitle(plan.tytul) || "Plan miejscowy",
     plan.uchwala && !(plan.tytul ?? "").includes(plan.uchwala) && "uchwała " + plan.uchwala.replace(/^uchwała\s+(?:nr\s+)?/i, ""),
-    !plan.etap && lowered(plan.status), plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
+    !plan.etap && lowered(plan.status), changesText(plan), plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
     plan.udzial === undefined ? readScope(plan) : percent(plan.udzial), plan.zone && "W punkcie: " + plan.zone, otherZones(plan)].filter(Boolean).join(" · ");
   return [...inForceFirst(shownPlans([...plans.filter(plan => plan.udzial >= EDGE), ...alone])).map(line), ...parcelPlanNotes({ plans, rest })];
 }

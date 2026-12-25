@@ -1051,3 +1051,11 @@ Decyzja właściciela z 25.12.2026.
 - Usługa podaje granice planów, więc działka dostaje wszystkie plany z udziałem, także projekty. Gdy odpowie, aplikacja nie pyta już o Wrocław usługi krajowej ani Rejestru.
 - Pole miasta „obowiązuje od” to data ostatniej zmiany planu: w 282 z 590 planów różni się od roku uchwały o ponad rok. Raport podaje ją jako wersję danych, a okienko jej nie pokazuje.
 - Miasto nie podaje oznaczenia terenu tekstem. Oznaczenie odczytuje się z rysunku, a obok jest link do uchwały i legendy rysunku.
+
+## D176 — Uchwały zmieniające plan miejscowy Wrocławia
+
+Decyzja właściciela z 25.12.2026.
+
+- Przy planie z usługi miasta okienko i raport podają uchwały zmieniające, uchylające i dokumenty unieważniające (także wyroki i rozstrzygnięcia nadzorcze). W okienku numer jest linkiem.
+- Plan pozostaje na liście obowiązujących, więc uchylenie i unieważnienie są opisane jako częściowe. Usługa nie mówi, której części planu dotyczą.
+- Dane są czytane na żywo przy każdym sprawdzeniu. Niczego nie trzeba aktualizować ręcznie.

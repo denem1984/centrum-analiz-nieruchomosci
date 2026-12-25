@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createFakeDom } from "./helpers/fake-dom.mjs";
+import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
 import { buildCityPlanUrl, loadCityPlans, parseCityPlans } from "../app/js/modules/dzialki/mpzp-city.js";
 import { citySource } from "../app/js/modules/dzialki/mpzp-local-sources.js";
-import { addParcelPlans, loadParcelMpzp } from "../app/js/modules/dzialki/mpzp-parcel.js";
+import { addParcelPlans, loadParcelMpzp, mergeParcelPlans, parcelPlanLines } from "../app/js/modules/dzialki/mpzp-parcel.js";
 import { registeredMapUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 import { buildPlanningGetMapUrl, loadMpzp } from "../app/js/modules/dzialki/planning-services.js";
 import { mpzpDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
@@ -53,6 +55,24 @@ test("działka we Wrocławiu dostaje plany z udziałem z samej usługi miasta", 
   assert.match(shown.emptyText, /na działce\.$/);
   const broken = await area({ broken: "inForce" });
   assert.deepEqual([broken.complete, broken.failed], [false, true], "awaria miasta to nie brak planu");
+});
+
+test("uchwały zmieniające i uchylające są przy planie w okienku i w raporcie", async () => {
+  const document = (rola, numeridentyfikacyjny, lacze = "https://example.org/" + rola) => ({ lokalnyid: "x", rola, lacze, numeridentyfikacyjny });
+  const DOKUMENTY_POZOSTALE = JSON.stringify([document("dokumentUchylajacy", "LXII/1451/18"), document("dokumentUchylajacy", "XXV/917/08"), document("dokumentUchylajacy", "X/9/99"),
+    document("dokumentUniewazniajacy", "II SA/Wr 72/16", ""), document("dokumentPrzystepujacy", "I/1/20"), document("dokument", "Obw/1")]);
+  const values = attributes("Plan A", "X/1/20", { DOKUMENTY_POZOSTALE });
+  const [plan] = parseCityPlans({ features: [{ attributes: values }] }, "inForce");
+  assert.deepEqual(plan.zmiany.map(item => [item.nazwa, item.akty.map(act => act.nr)]), [["W części uchylony przez", ["X/9/99", "XXV/917/08", "LXII/1451/18"]], ["W części unieważniony przez", ["II SA/Wr 72/16"]]]);
+  assert.equal(parseCityPlans({ features: [{ attributes: values }] }, "draft")[0].zmiany, undefined);
+  const areas = await area({ inForce: [feature(values, square(1000, 2000, 100))] });
+  const whole = { ...mergeParcelPlans([plan], areas), rest: areas.rest };
+  assert.match(parcelPlanLines(whole).join(), /realizowany · w części uchylony przez X\/9\/99, XXV\/917\/08, LXII\/1451\/18 · w części unieważniony przez II SA\/Wr 72\/16 · wersja danych od/);
+  const dom = createFakeDom().document, root = dom.createElement("div");
+  renderMpzp(dom, root, { plans: [plan] });
+  renderMpzp(dom, root, { plans: [plan], whole });
+  assert.match(root.textContent, /W części uchylony przez: X\/9\/99, XXV\/917\/08, LXII\/1451\/18.*W części unieważniony przez: II SA\/Wr 72\/16.*cała działka/);
+  assert.equal(root.querySelectorAll("a").filter(link => link.href === "https://example.org/dokumentUchylajacy").length, 3);
 });
 
 test("odczyt w punkcie we Wrocławiu nie pyta usługi krajowej", async () => {
