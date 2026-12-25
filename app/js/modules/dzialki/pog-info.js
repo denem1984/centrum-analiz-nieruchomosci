@@ -5,7 +5,7 @@ import { planningCommune } from "./mpzp-local-sources.js";
 import { buildDraftZoneInfoUrl, IGEOMAP_POG_BASE, parseDraftZoneInfo, planningRequest } from "./planning-services.js";
 import { pogDetails, pogStatusLayer } from "./planning-pog.js";
 import { EDGE, limitText, parcelPogAreas, percent } from "./pog-parcel.js";
-import { cancelledText, isCancelled, polishToday } from "./pog-acts.js";
+import { cancelledText, isCancelled, polishToday, titleText } from "./pog-acts.js";
 import { loadPlanningProjection } from "./planning-projection.js";
 
 const LAYERS = "app.StrefaPlanistyczna,app.AktPlanowaniaPrzestrzennego.POG,app.ObszarUzupelnieniaZabudowy";
@@ -234,7 +234,7 @@ function planLines(label, item, draft = false) {
   const { plan, zones, source } = item;
   if (!plan && !zones.length) return [];
   const cancelled = plan?.uniewaznienie;
-  const lines = [(isCancelled(plan) ? "UCHWAŁA Z ROZSTRZYGNIĘCIEM O NIEWAŻNOŚCI" : label) + ": " + joined(plan?.tytul || "plan ogólny gminy", plan?.nrUchwaly && "uchwała " + plan.nrUchwaly, plan?.dataUchwaly && "z dnia " + plan.dataUchwaly)];
+  const lines = [(isCancelled(plan) ? "UCHWAŁA Z ROZSTRZYGNIĘCIEM O NIEWAŻNOŚCI" : label) + ": " + joined(titleText(plan?.tytul) || "plan ogólny gminy", plan?.nrUchwaly && "uchwała " + plan.nrUchwaly, plan?.dataUchwaly && "z dnia " + plan.dataUchwaly)];
   if (cancelled) lines.push("UWAGA: " + cancelledText(cancelled));
   if (plan?.wejscieWZycie) lines.push((isCancelled(plan) ? "Wejście w życie wg uchwały: " : "Wejście w życie: ") + joined(plan.wejscieWZycie, plan.dataPublikacji && "ogłoszenie " + plan.dataPublikacji));
   else if (plan && !draft) lines.push("Data wejścia w życie: źródła jej nie podały" + (plan.wersjaOd ? " (wersja danych od " + plan.wersjaOd + ")" : ""));

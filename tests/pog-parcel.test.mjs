@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildPogAreaUrl, limitText, parcelPogAreas, parseCityAreas, parsePogAreas, shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
 import { addParcelZones, CITY_POG, loadPogReport, pogReport } from "../app/js/modules/dzialki/pog-info.js";
-import { renderAdoptedPog, titleText } from "../app/js/modules/dzialki/planning-popup.js";
+import { renderAdoptedPog } from "../app/js/modules/dzialki/planning-popup.js";
+import { titleText } from "../app/js/modules/dzialki/pog-acts.js";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 
 const PLAN = "PL.ZIPPZP.10_998877-POG_1POG_20260101T000000";
@@ -30,6 +31,9 @@ test("tytuł i status planu pisane wielkimi literami okienko zapisuje zwykłymi,
   }
   assert.equal(titleText("Plan Ogólny MIASTA"), "Plan Ogólny MIASTA", "zapis mieszany zostaje bez zmian");
   assert.equal(titleText(undefined), "");
+  const none = { zones: [], plan: null };
+  assert.match(pogReport({ adopted: { zones: [], plan: { tytul: "PLAN OGÓLNY GMINY TESTOWO" } }, pending: none, draft: none, draftZones: [] }).text,
+    /^UCHWALONY: Plan ogólny gminy Testowo\n/);
   const { document } = createFakeDom(), root = document.createElement("div");
   renderAdoptedPog(document, root, { zones: [], plan: { tytul: "PLAN OGÓLNY GMINY TESTOWO", status: "PRAWNIE WIĄŻĄCY LUB REALIZOWANY" } });
   assert.ok(root.textContent.includes("Plan ogólny gminy Testowo") && root.textContent.includes("Status: prawnie wiążący lub realizowany"));

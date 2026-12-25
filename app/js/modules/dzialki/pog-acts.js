@@ -11,7 +11,31 @@ export function polishToday() {
   return [get("year"), get("month"), get("day")].join("-");
 }
 
-export const cancelledText = ({ tytul, zakres }) => "stwierdzono nieważność uchwały o planie ogólnym "
+// Rejestr podaje tytuł w punkcie samymi wielkimi literami. Małą literą idą tylko znane słowa. Każde inne uchodzi za nazwę własną,
+// więc nazwa gminy nigdy nie traci wielkiej litery.
+const TITLE_WORDS = new Set(("plan planu ogólny ogólnego projekt projektu zmiana zmiany zmianie gmina gminy miasto miasta miejskiej wiejskiej miejsko stołecznego m st "
+  + "uchwała uchwały uchwalenie uchwalenia uchwalony sprawie rada rady dnia roku r nr część części obszar obszaru granicach administracyjnych województwo województwa "
+  + "powiat powiatu zagospodarowania przestrzennego dla do i na nad o od oraz po pod przy w we z ze").split(" "));
+const KEPT = /^(?:POG|MPZP|[IVXLCDM]{2,})$/;
+export function titleText(value) {
+  const title = String(value ?? "").trim();
+  if (!title || title !== title.toLocaleUpperCase("pl") || KEPT.test(title)) return title;
+  let named = false;
+  const written = title.replace(/[^\s-]+/g, token => {
+    if (/\d/.test(token)) { named = false; return token; }
+    return token.replace(/\p{L}+/gu, word => {
+      if (KEPT.test(word)) return word;
+      const small = word.toLocaleLowerCase("pl");
+      // „Miasto” po nazwie do niej należy: Nowe Miasto Lubawskie.
+      const common = TITLE_WORDS.has(small) && !(named && /^miast[oa]$/.test(small));
+      named = !common;
+      return common ? small : word[0] + small.slice(1);
+    });
+  });
+  return written.replace(/\p{L}/u, letter => letter.toLocaleUpperCase("pl"));
+}
+
+export const cancelledText =({ tytul, zakres }) => "stwierdzono nieważność uchwały o planie ogólnym "
   + (zakres === "całość" ? "w całości" : zakres === "część" ? "w części – zakres sprawdź w dokumencie" : "– zakres sprawdź w dokumencie") + ": " + tytul;
 
 // Nieważność samej części uchwały nie usuwa planu w pozostałym zakresie.

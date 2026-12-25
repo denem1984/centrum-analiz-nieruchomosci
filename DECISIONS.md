@@ -979,7 +979,7 @@ Decyzja właściciela z 25.12.2026.
 - Strefy stoją na górze, pod nimi dane planu, a na końcu krótkie zdanie o sprawdzeniu nieważności w dzienniku urzędowym. Stwierdzona nieważność zostaje na samej górze.
 - Limity zabudowy stoją zaraz pod udziałem strefy, przed profilami. Okienko i raport zapisują je tak samo: „15 m”, „0,5”, „30%”.
 - Nazwy stref i profile pisane w źródle samymi wielkimi literami okienko pokazuje małymi. Napis „Wczytano.” nad planami i pozwoleniami na budowę został usunięty.
-- Status planu i jego tytuł pisane samymi wielkimi literami okienko też zapisuje zwykłymi. W tytule małe litery dostają tylko znane słowa, np. „ogólny” i „gminy”, a każde inne uchodzi za nazwę własną: „Plan ogólny gminy Nowe Miasto Lubawskie”.
+- Status planu i jego tytuł pisane samymi wielkimi literami okienko też zapisuje zwykłymi. W tytule małe litery dostają tylko znane słowa, np. „ogólny” i „gminy”, a każde inne uchodzi za nazwę własną: „Plan ogólny gminy Nowe Miasto Lubawskie”. Raport PDF zapisuje tytuł tak samo.
 
 ## D168 — Powtórzony projekt planu ogólnego w raporcie
 
