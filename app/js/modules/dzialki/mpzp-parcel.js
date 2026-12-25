@@ -5,6 +5,7 @@ import { GENERIC_TITLE, plainText } from "./mpzp-point-info.js";
 import { MPZP_RU_WFS, mpzpStage, planningRequest } from "./planning-services.js";
 import { polishToday, readRuPages } from "./pog-acts.js";
 import { pogStatusLayer } from "./planning-pog.js";
+import { interiorPoint } from "./egib.js";
 import { EDGE, parcelFrame, percent, posRings, ringsContain, RU_CRS } from "./pog-parcel.js";
 
 // iGeoMap też ma granice planów, ale po przekroczeniu limitu zapytań blokuje łącze na długo, dlatego nie jest tu używany (D163).
@@ -103,28 +104,53 @@ export function samePlan(a, b) {
 // Odczyt w punkcie podaje przeznaczenie terenu, a granice podają udział. Ten sam plan z obu źródeł daje jeden wpis.
 export function mergeParcelPlans(pointPlans, areas) {
   const plans = areas.plans.map(plan => ({ ...plan, zones: [] })), alone = [];
-  const join = (plan, other) => { plan.matched = true; plan.uchwala ||= other.uchwala; plan.data ||= other.data; if (other.zone && !plan.zones.includes(other.zone)) plan.zones.push(other.zone); };
+  const join = (plan, other) => { plan.read ??= other; plan.uchwala ||= other.uchwala; plan.data ||= other.data; if (other.zone && !plan.zones.includes(other.zone)) plan.zones.push(other.zone); };
   for (const other of pointPlans) {
     const plan = plans.find(item => item.atPoint && samePlan(item, other)) ?? plans.find(item => samePlan(item, other));
     if (plan) join(plan, other); else alone.push(other);
   }
   // Gdy po obu stronach zostaje w punkcie jeden plan i nic się nie różni, to ten sam plan pod inną nazwą.
-  const free = plans.filter(plan => plan.atPoint && !plan.matched);
+  const free = plans.filter(plan => plan.atPoint && !plan.read);
   const single = alone.length === 1 && free.length === 1 && !contradicts(free[0], alone[0]);
   if (single) join(free[0], alone[0]);
-  return { plans: plans.map(({ matched, atPoint, zones, ...plan }) => ({ ...plan, zone: zones.join("; ") })), alone: single ? [] : alone };
+  return { plans: plans.map(({ atPoint, zones, ...plan }) => ({ ...plan, zone: zones.join("; ") })), alone: single ? [] : alone };
 }
 
 // Najpierw plany obowiązujące, potem projekty.
 export const inForceFirst = plans => [...plans.filter(plan => !plan.etap), ...plans.filter(plan => plan.etap)];
+
+export function parcelPlanNotes({ plans, rest }) {
+  const lines = [];
+  if (rest >= EDGE) lines.push("Pozostała część (" + percent(rest) + "): źródło gminy nie wskazuje planu miejscowego");
+  for (const plan of plans) if (plan.udzial < EDGE) lines.push("Styk z planem: " + [plan.tytul || "plan miejscowy", plan.uchwala].filter(Boolean).join(" · ") + " (poniżej 1% działki, może wynikać z niedokładności granic)");
+  return lines;
+}
 
 export function parcelPlanLines({ plans, alone, rest }) {
   const line = plan => [plan.etap ? plan.etap + ": " + (plan.tytul || "plan miejscowy") : plan.tytul || "Plan miejscowy",
     plan.uchwala && !(plan.tytul ?? "").includes(plan.uchwala) && "uchwała " + plan.uchwala.replace(/^uchwała\s+(?:nr\s+)?/i, ""),
     !plan.etap && plan.status, plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
     plan.udzial === undefined ? "odczyt w jednym punkcie działki" : percent(plan.udzial), plan.zone && "W punkcie: " + plan.zone].filter(Boolean).join(" · ");
-  const lines = inForceFirst([...plans.filter(plan => plan.udzial >= EDGE), ...alone]).map(line);
-  if (rest >= EDGE) lines.push("Pozostała część (" + percent(rest) + "): źródło gminy nie wskazuje planu miejscowego");
-  for (const plan of plans) if (plan.udzial < EDGE) lines.push("Styk z planem: " + [plan.tytul || "plan miejscowy", plan.uchwala].filter(Boolean).join(" · ") + " (poniżej 1% działki, może wynikać z niedokładności granic)");
-  return lines;
+  return [...inForceFirst([...plans.filter(plan => plan.udzial >= EDGE), ...alone]).map(line), ...parcelPlanNotes({ plans, rest })];
+}
+
+const planInForce = plans => plans.some(plan => !plan.etap);
+// Granice planów nie są znane dla każdej gminy, więc bez planu w klikniętym punkcie okienko pyta też o ten sam punkt co raport.
+export async function readParcelPoint(point, geometry, read) {
+  const result = await read(point);
+  const inside = geometry && !planInForce(result.plans) ? interiorPoint(geometry) : null;
+  if (!inside) return { ...result, point };
+  const other = { lng: inside[0], lat: inside[1] }, found = await read(other);
+  if (!planInForce(found.plans)) return { ...result, point };
+  return { ...found, point: other, elsewhere: true, plans: [...found.plans, ...result.plans.filter(plan => !found.plans.some(item => samePlan(item, plan)))] };
+}
+
+// Dokłada do odczytu z punktu plany z całej działki. Zwraca null, gdy granice niczego nie zmieniają.
+export async function addParcelPlans(result, request) {
+  const areas = await loadParcelMpzp({ ...request, point: result.point }).catch(() => { request.signal?.throwIfAborted(); return { plans: [], failed: true }; });
+  const covering = areas.plans.filter(plan => plan.udzial >= EDGE);
+  if (covering.length) return { ...result, whole: { ...mergeParcelPlans(result.plans, areas), rest: areas.rest },
+    incomplete: planInForce(covering) ? Boolean(result.detailsFailed) : result.incomplete };
+  const known = planInForce(result.plans) || result.mpzp;
+  return areas.failed && !known && !result.incomplete ? { ...result, incomplete: true } : null;
 }

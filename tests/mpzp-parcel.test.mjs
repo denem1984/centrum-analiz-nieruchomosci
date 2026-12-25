@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPlanAreaUrl, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, parsePlanAreas, planAreaEndpoint, resolutionKey } from "../app/js/modules/dzialki/mpzp-parcel.js";
+import { createFakeDom } from "./helpers/fake-dom.mjs";
+import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
+import { addParcelPlans, readParcelPoint, buildPlanAreaUrl, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, parsePlanAreas, planAreaEndpoint, resolutionKey } from "../app/js/modules/dzialki/mpzp-parcel.js";
 import { shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
 import { collectReportParcel } from "../app/js/modules/dzialki/report-data.js";
 import { isAllowedPlanningRequest } from "../scripts/planning-allowlist.mjs";
@@ -96,6 +98,41 @@ test("ten sam plan z punktu i z granic daje jeden wpis z przeznaczeniem i udzia�
   assert.deepEqual(parcelPlanLines({ plans: [{ tytul: "Nowy", etap: "PROJEKT", udzial: 1 }], alone: [{ tytul: "Stary" }], rest: 0 }).map(line => line.split(" · ")[0]),
     ["Stary", "PROJEKT: Nowy"], "projekt stoi za planem obowiązującym");
   assert.match(parcelPlanLines({ plans: [{ tytul: "Plan C", udzial: 0.004 }], alone: [], rest: 0 })[0], /^Styk z planem: Plan C \(poniżej 1%/);
+});
+
+test("okienko bez planu w klikniętym punkcie czyta punkt z raportu, a z planem nie pyta drugi raz", async () => {
+  const asked = [], click = { lng: 1001, lat: 2001 };
+  const read = found => async point => { asked.push(point); return { plans: found(point) }; };
+  const inside = await readParcelPoint(click, geometry, read(point => point === click ? [{ tytul: "Projekt", etap: "PROJEKT" }] : [{ tytul: "Plan A" }]));
+  assert.deepEqual([inside.elsewhere, inside.point, inside.plans.map(plan => plan.tytul)], [true, { lng: 1050, lat: 2050 }, ["Plan A", "Projekt"]]);
+  asked.length = 0;
+  const direct = await readParcelPoint(click, geometry, read(() => [{ tytul: "Plan A" }]));
+  assert.deepEqual([direct.elsewhere, direct.point, asked.length], [undefined, click, 1]);
+  asked.length = 0;
+  assert.equal((await readParcelPoint(click, geometry, read(() => []))).point, click);
+  await readParcelPoint(click, undefined, read(() => []));
+  assert.equal(asked.length, 3, "bez granicy działki zostaje sam kliknięty punkt");
+});
+
+test("okienko dopisuje udziały i pozostałe plany, a awaria granic nie podważa planu z punktu", async () => {
+  const add = (result, settings) => addParcelPlans({ point: { lng: 1010, lat: 2010 }, ...result },
+    { geometry, parcelId: "998877_2.0001.1", signal, retryDelay: 0, loadProjection, fetchImpl: server(settings) });
+  const local = [act("Plan A", square(1000, 2000, 60, 100), { number: "V/31/2003" }), act("Plan B", square(1060, 2000, 10, 100))];
+  const known = { plans: [{ tytul: "Osiedle", uchwala: "31/V/2003", zone: "1MN", links: [{ label: "Uchwała", href: "https://example.org/u" }] }] };
+  const { document } = createFakeDom(), root = document.createElement("div");
+  renderMpzp(document, root, known);
+  const [zone] = root.children;
+  renderMpzp(document, root, await add(known, { local }));
+  assert.equal(root.children[0], zone, "reszta okienka zostaje bez zmian");
+  assert.match(root.textContent, /MPZP: Osiedle.*31\/V\/2003.*Udział: ok\. 60% działki.*MPZP: Plan B.*ok\. 10% działki.*Pozostała część \(ok\. 30% działki\)/);
+  assert.equal(root.querySelectorAll("a").length, 1);
+  const empty = document.createElement("div");
+  renderMpzp(document, empty, { plans: [] });
+  assert.equal(renderMpzp(document, empty, await add({ plans: [], incomplete: true }, { local })), true);
+  assert.match(empty.textContent, /Plan A.*Plan B/);
+  assert.equal(await add(known, { registry: 503, ru: 503 }), null);
+  assert.equal(await add({ plans: [] }), null);
+  assert.equal((await add({ plans: [] }, { registry: 503, ru: 503 })).incomplete, true);
 });
 
 const none = { zones: [], plan: null };

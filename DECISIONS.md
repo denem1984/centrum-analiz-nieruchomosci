@@ -957,3 +957,12 @@ Decyzja właściciela z 25.12.2026. Uzupełnia D37.
 - Obrys w kolorze zaznaczenia leży na szerszej białej linii, dzięki czemu widać go także na tle w tym samym kolorze. Kontury działek z EGiB są rysowane pod zaznaczeniem, bo wcześniej je zasłaniały.
 - Raport PDF pokazuje obrys tak samo jak mapa na ekranie.
 - Rysunek planu w okienku działki, na całym oknie i w raporcie ma taki sam czerwony obrys na białej linii.
+
+## D166 — Plan miejscowy dla całej działki w okienku
+
+Decyzja właściciela z 25.12.2026. Uzupełnia D162.
+
+- Gdy w klikniętym punkcie źródła nie wskazują obowiązującego planu, okienko pyta o ten sam punkt wewnątrz działki co raport i zaznacza, że plan pochodzi z innej części działki.
+- Okienko od razu pokazuje odczyt z punktu. Granice planów czyta w tle i dopisuje udział w działce oraz plany, których punkt nie wskazał. Rysunek i wpisane oznaczenie zostają bez zmian.
+- Awaria odczytu granic nie wywołuje komunikatu, jeśli obowiązujący plan jest już znany z punktu.
+- Gdy gmina nie udostępnia granic, a działka leży w kilku planach, okienko pokazuje plan z klikniętego punktu.

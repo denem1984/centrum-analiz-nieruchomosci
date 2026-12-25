@@ -6,6 +6,7 @@ import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.
 import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP, NO_DRAFT_ZONE, buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
   buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
+import { addParcelPlans, readParcelPoint } from "./mpzp-parcel.js";
 import { mapPopupOptions, updateMapPopup } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
 import { parcelContainsPoint } from "./egib.js";
@@ -402,7 +403,7 @@ export function mountPlanningLayers(container, options = {}) {
     const parcelId = () => idTask ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id) : parcelIdAt(event.latlng, signal);
     const requestOptions = { signal, fetchImpl };
-    function section(label, load, render, empty, enableMapLink = false) {
+    function section(label, load, render, empty, { enableMapLink = false, more } = {}) {
       const section = node(document, "section");
       section.append(node(document, "h4", label));
       const status = node(document, "p", "Wczytywanie…");
@@ -431,21 +432,30 @@ export function mountPlanningLayers(container, options = {}) {
             updatePopupLayout();
           }).catch(() => {});
       }
+      let runs = 0;
       async function run() {
         retry.hidden = true;
         body.replaceChildren();
         section.dataset.state = "loading";
         status.textContent = "Wczytywanie…";
         try {
+          const current = ++runs;
           const result = await load();
           if (signal.aborted || disposed) return;
-          const found = render(document, body, result);
-          const incomplete = result?.incomplete;
-          section.dataset.state = incomplete ? "incomplete" : found ? "ready" : "empty";
-          status.textContent = incomplete ? "Nie udało się sprawdzić wszystkich źródeł planu. Wynik jest niepełny." : found ? "Wczytano." : empty;
-          if (enableMapLink && !found) appendMapLink();
-          retry.hidden = !incomplete;
-          updatePopupLayout();
+          let found = false;
+          const show = (data, draw) => {
+            if (draw) found = render(document, body, data);
+            const incomplete = data?.incomplete;
+            section.dataset.state = incomplete ? "incomplete" : found ? "ready" : "empty";
+            status.textContent = incomplete ? "Nie udało się sprawdzić wszystkich źródeł planu. Wynik jest niepełny." : found ? "Wczytano." : empty;
+            if (draw && enableMapLink && !found) appendMapLink();
+            retry.hidden = !incomplete;
+            updatePopupLayout();
+          };
+          show(result, true);
+          void more?.(result).then(next => {
+            if (next && !signal.aborted && !disposed && current === runs) show(next, Boolean(next.whole));
+          }).catch(() => {});
         } catch {
           if (signal.aborted || disposed) return;
           section.dataset.state = "error";
@@ -481,9 +491,11 @@ export function mountPlanningLayers(container, options = {}) {
         backendAvailable = false;
       }
       const geometry = selection?.geometry;
-      const result = await loadMpzp(event.latlng, id, { ...requestOptions, backendAvailable, includeDrawing: Boolean(geometry) });
+      const result = await readParcelPoint(event.latlng, id && geometry,
+        point => loadMpzp(point, id, { ...requestOptions, backendAvailable, includeDrawing: Boolean(geometry) }));
       return { ...result, geometry, parcelId: id, drawingOptions: requestOptions, incomplete: result.incomplete || parcelFailed };
-    }, renderMpzp, NO_MPZP, true);
+    }, renderMpzp, NO_MPZP, { enableMapLink: true, more: async result => result.geometry && result.parcelId
+      ? addParcelPlans(result, { ...requestOptions, geometry: result.geometry, parcelId: result.parcelId, loadProjection: options.loadProjection }) : null });
     let pogMunicipality;
     const forPog = () => pogMunicipality ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id.slice(0, 6)) : municipalityAt(event.latlng, signal);
