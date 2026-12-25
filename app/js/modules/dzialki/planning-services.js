@@ -96,7 +96,7 @@ export async function loadRuPlanInfo(kind, latlng, options) {
       const etap = kind === "mpzp" ? mpzpStage(fields.Status) : "";
       const details = kind === "pog" ? { id: fields.Identyfikator, wersjaOd: date, wejscieWZycie: fields["Data wejścia w życie"],
         nrUchwaly: fields["Numer uchwały"] ?? fields["Nr uchwały"], dataUchwaly: fields["Data uchwały"],
-        dataPublikacji: fields["Data publikacji"] } : etap ? { etap, wersjaOd: date } : { obowiazujeOd: date };
+        dataPublikacji: fields["Data publikacji"] } : { ...(fields.Identyfikator ? { ruId: fields.Identyfikator } : {}), ...(etap ? { etap, wersjaOd: date } : { obowiazujeOd: date }) };
       plans.push({ tytul: fields["Tytuł"], status: fields.Status, ...details,
         href, links: href ? [{ label: "Rejestr Urbanistyczny", href }] : [] });
     } else {

@@ -2,7 +2,7 @@ import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText, lowered, titleText } from "./pog-acts.js";
 import { infillLines, zoneNotes, zoneShare } from "./pog-info.js";
-import { inForceFirst, parcelPlanNotes, planTitle, readScope, shownPlans } from "./mpzp-parcel.js";
+import { inForceFirst, parcelPlanNotes, planTitle, readScope, shownPlans, withAct } from "./mpzp-parcel.js";
 import { EDGE, isEdge, isFragment, limitText, percent } from "./pog-parcel.js";
 import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanDrawing, setPlanSymbol } from "./mpzp-symbol.js";
 
@@ -146,7 +146,14 @@ function planRows(document, container, plans) {
 
 // Plan znany z punktu zachowuje swój opis, a granice dodają do niego udział.
 const wholePlans = ({ plans, alone }) => inForceFirst(shownPlans([...plans.filter(plan => plan.udzial >= EDGE)
-  .map(({ read, ...plan }) => read ? { ...read, udzial: plan.udzial } : plan), ...alone]));
+  .map(({ read, ...plan }) => withActLink(read ? { ...read, udzial: plan.udzial, ...(plan.inneStrefy ? { inneStrefy: plan.inneStrefy } : {}) } : plan, plan.akt)), ...alone]));
+
+// Dokument podany już przez gminę nie dostaje drugiego linku do tej samej uchwały.
+function withActLink(base, akt) {
+  const plan = withAct(base, akt);
+  if (!plan.akt?.href || plan.links?.some(item => /^(?:Uchwała|Tekst jednolity|Dokument planu)$/.test(item.label) && safePlanningHref(item.href))) return plan;
+  return { ...plan, nowaUchwala: true, links: [...(plan.links ?? []), { label: "Uchwała", href: plan.akt.href }] };
+}
 
 function wholeNotes(document, container, whole) {
   if (whole.none) line(document, container, "", "Sprawdzone źródła nie wskazały obowiązującego planu miejscowego na działce.");
@@ -163,6 +170,8 @@ export function renderMpzp(document, container, data) {
       const shown = wholePlans(whole);
       planRows(document, list, shown);
       wholeNotes(document, list, whole);
+      const added = shown.filter(plan => plan.nowaUchwala);
+      for (const { akt } of added) link(document, list, added.length > 1 && akt.nr ? "Otwórz uchwałę " + akt.nr : "Otwórz uchwałę", akt.href);
       for (const plan of shown) if (plan.innaCzesc) for (const item of plan.links ?? []) link(document, list, item.label, item.href);
       return true;
     }

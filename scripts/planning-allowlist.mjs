@@ -2,6 +2,7 @@ import { PLANNING_LAYERS, EMAPA_POG_BASE, nationalInfoUrl, buildPlanningGetMapUr
   buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, POG_RU_STATUSES, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
 import { buildCityPogUrl, buildIgeomapPogUrl, CITY_POG } from "../app/js/modules/dzialki/pog-info.js";
 import { buildPlanAreaUrl } from "../app/js/modules/dzialki/mpzp-parcel.js";
+import { buildPlanActsUrl } from "../app/js/modules/dzialki/mpzp-acts.js";
 import { buildCityPlanUrl } from "../app/js/modules/dzialki/mpzp-city.js";
 import { citySource } from "../app/js/modules/dzialki/mpzp-local-sources.js";
 import { buildPogAreaUrl } from "../app/js/modules/dzialki/pog-parcel.js";
@@ -26,6 +27,7 @@ export function isAllowedPlanningRequest(raw, method) {
       const register = url.origin === "https://rejestr-urbanistyczny.gov.pl";
       return west < east && south < north && url.href === buildPlanAreaUrl([west, south, east, north], register ? undefined : url.origin + url.pathname);
     }
+    if (params.get("TYPENAMES") === "app-mpzp:DokumentFormalny") return url.href === buildPlanActsUrl((params.get("RESOURCEID") ?? "").split(","));
     const zoneType = /^(?:app-pog:|ms:app\.)(StrefaPlanistyczna|ObszarUzupelnieniaZabudowy)$/.exec(params.get("TYPENAMES") ?? "")?.[1];
     if (zoneType && params.get("REQUEST") === "GetFeature") {
       const [south, west, north, east] = (params.get("BBOX") ?? "").split(",").map(Number);

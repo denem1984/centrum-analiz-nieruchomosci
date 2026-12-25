@@ -1,5 +1,5 @@
 import { locationLine, sharedSubject } from "../../location/shared.js";
-import { continuedLabel, keepUnits, loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, writeParcelPdf } from "../dzialki/report-pdf.js";
+import { continuedLabel, drawLink, keepUnits, LINK_COLOR, loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, writeParcelPdf } from "../dzialki/report-pdf.js";
 import { reportComparisonRows, reportNumber, wholeAmount } from "../../location/combined-report.js";
 import { CHART_HEIGHT, CHART_WIDTH } from "../rcn/price-chart.js";
 import { loadTransactionBasemap, transactionMapLayout } from "./transaction-map.js";
@@ -115,7 +115,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     });
     return at => columns.every(({ starts, line }) => at >= line || starts.has(at));
   }
-  function table(facts, headings = ["Pozycja", "Wartość"], sizes = 66) {
+  function table(facts, headings = ["Pozycja", "Wartość"], sizes = 66, links = null) {
     const widths = columnWidths(headings, sizes);
     const columnX = index => x + padding + widths.slice(0, index).reduce((sum, size) => sum + size, 0);
     const cellLines = row => rowLines(row, widths);
@@ -158,7 +158,13 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
         style(9.5, ink);
         for (let i = first; i < end; i += 1) {
           const rowY = y + 4.6 + (i - first) * lineHeight;
-          cells.forEach((cell, column) => { if (cell[i]) doc.text(cell[i], columnX(column), rowY); });
+          cells.forEach((cell, column) => {
+            if (!cell[i]) return;
+            const linked = links && Object.hasOwn(links, cell[i]);
+            if (linked) doc.setTextColor(LINK_COLOR);
+            doc.text(cell[i], columnX(column), rowY);
+            if (linked) { drawLink(doc, cell[i], links, columnX(column), rowY - 3.6, lineHeight); doc.setTextColor(ink); }
+          });
         }
         y += height;
         first = end;
@@ -315,14 +321,14 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
 
   // Opis działek i lokalu z Analizy działki, a na końcu widoki mapy.
   function parcelAppendix({ parcels, snapshots, unitReport }) {
-    const facts = parcels.map(({ id, fields, planDrawing }) => ({ id, planDrawing, title: "Działka " + id, rows: fields.map(([label, value]) => [label, value || "Brak danych"]) }));
+    const facts = parcels.map(({ id, fields, planDrawing, links }) => ({ id, planDrawing, links, title: "Działka " + id, rows: fields.map(([label, value]) => [label, value || "Brak danych"]) }));
     sectionHeader({ label: "Analiza działki", facts: facts[0]?.rows });
-    for (const { id, title, rows, planDrawing } of facts) {
+    for (const { id, title, rows, planDrawing, links } of facts) {
       ensureSpace(30);
       body(title, 11, accent);
       continued = id;
       y += 1;
-      if (rows.length) table(rows);
+      if (rows.length) table(rows, undefined, undefined, links);
       y += 3;
       if (planDrawing) {
         const size = planDrawingSize(bottom - y - 2);
