@@ -247,6 +247,69 @@ test("rysunek krajowy pokazuje się po pierwszej części, a wynik składa skan 
   assert.deepEqual((await read([1, EMPTY], [5, EMPTY]))[1], null);
 });
 
+test("pusta część obok narysowanych jest pytana jeszcze raz, a serwer miasta z pełnym rysunkiem dostaje te same części", async t => {
+  const large = { type: "Polygon", coordinates: [[[17, 53], [17.012, 53], [17.012, 53.0072], [17, 53.0072], [17, 53]]] }, drawing = mpzpDrawing(large);
+  const before = [globalThis.createImageBitmap, globalThis.Path2D];
+  t.after(() => { [globalThis.createImageBitmap, globalThis.Path2D] = before; });
+  globalThis.createImageBitmap = async blob => ({ width: 1240, height: 840, color: Number(await blob.text()) && 0xff00ff00, close() {} });
+  globalThis.Path2D = class {};
+  // Odpowiedzi kolejnych pytań o tę samą część; 0 to obraz pusty.
+  const read = async (shape, replies) => {
+    const asked = [], pixels = new Uint32Array(shape.width * shape.height);
+    const ctx = { drawImage: ({ color }, x, y) => { if (color) pixels[(y + 420) * shape.width + x + 620] = color; }, getImageData: () => ({ data: { buffer: pixels.buffer } }),
+      fillRect() {}, fillText() {}, setTransform() {}, stroke() {} };
+    const document = { createElement: () => ({ getContext: () => ctx, toDataURL: () => "data:image/png;base64,AA==" }) };
+    const result = await readDrawing(document, shape, async url => {
+      const i = shape.tiles.findIndex(tile => tile.url === url), reply = replies[i][asked.filter(value => value === i).length];
+      asked.push(i);
+      return reply === null ? new Response(null, { status: 503 }) : new Response(String(reply));
+    }, new AbortController().signal, new Map());
+    return [asked, Boolean(result?.onParcel), pixels.filter(Boolean).length];
+  };
+  assert.deepEqual(await read(drawing, [[7], [0, 7], [7], [7]]), [[0, 1, 2, 3, 1], true, 4]);
+  assert.deepEqual(await read(drawing, [[7], [0, 0], [7], [7]]), [[0, 1, 2, 3, 1], true, 3], "dwa puste obrazy to brak planu w tej części");
+  assert.deepEqual(await read(drawing, [[7], [0, null], [7], [7]]), [[0, 1, 2, 3, 1], true, 3], "błąd ponowienia nie zabiera pozostałych części");
+  assert.deepEqual(await read(drawing, [[0], [0], [0], [0]]), [[0, 1, 2, 3], false, 0], "bez żadnego rysunku nie ma czego uzupełniać");
+  const own = mpzpDrawing(large, { endpoint: "https://gis.example.pl/MapServer/WMSServer", layers: ["app.RysunkiAktuPlanowania.MPZP"], crs: "EPSG:3857", ownDrawing: true });
+  assert.deepEqual([own.tiles.length, own.parts], [4, null]);
+  assert.deepEqual(own.tiles.map(tile => new URL(tile.url).searchParams.get("bbox")), drawing.tiles.map(tile => new URL(tile.url).searchParams.get("bbox")));
+  assert.deepEqual((await read(own, [[7], [0], [7], [7]]))[0], [0, 1, 2, 3]);
+});
+
+test("pusty skan krajowy jest pytany drugi raz dopiero, gdy żadne źródło nie narysowało działki", async t => {
+  const before = [globalThis.createImageBitmap, globalThis.Path2D];
+  t.after(() => { [globalThis.createImageBitmap, globalThis.Path2D] = before; setPlanDrawing(ID, null); });
+  globalThis.createImageBitmap = async blob => ({ width: 620, height: 420, color: Number(await blob.text()) && 0xff00ff00, close() {} });
+  globalThis.Path2D = class {};
+  const open = async ({ scans, city, source, plans = [{ tytul: "Plan testowy" }] }) => {
+    const asked = [], { document } = createFakeDom(), create = document.createElement.bind(document), root = create("div");
+    setPlanDrawing(ID, null);
+    document.createElement = name => {
+      if (name !== "canvas") return Object.assign(create(name), name === "img" && { decode: async () => {} });
+      const pixels = new Uint32Array(620 * 420);
+      return { getContext: () => ({ drawImage: ({ color }) => { if (color) pixels[210 * 620 + 310] = color; }, getImageData: () => ({ data: { buffer: pixels.buffer } }), setTransform() {}, stroke() {}, fillRect() {} }),
+        toDataURL: () => "data:image/png;base64,AA==" };
+    };
+    renderMpzp(document, root, { geometry, parcelId: ID, plans, drawingSource: source, drawingOptions: { fetchImpl: async url => {
+      const { hostname, searchParams } = new URL(url), name = hostname === "mapy.geoportal.gov.pl" ? searchParams.get("layers") === "raster" ? "skan" : "wektor" : "miasto";
+      asked.push(name);
+      return new Response(String(name === "skan" ? scans.shift() : name === "miasto" ? city : 0), { headers: { "content-type": "image/png" } });
+    } } });
+    await new Promise(resolve => setTimeout(resolve, 60));
+    return [asked.join(" "), withPlanSymbol({ id: ID, fields: [] }).planDrawing?.source];
+  };
+  const source = { endpoint: "https://wms.example.com/mpzp", layers: ["plan"], crs: "EPSG:3857" };
+  assert.deepEqual(await open({ scans: [0, 7] }), ["wektor skan skan", "GUGiK / Geoportal"]);
+  assert.deepEqual(await open({ scans: [0, 0] }), ["wektor skan skan", undefined], "najwyżej jedno ponowienie");
+  assert.deepEqual(await open({ scans: [7] }), ["wektor skan", "GUGiK / Geoportal"]);
+  assert.deepEqual(await open({ scans: [0], city: 7, source }), ["wektor skan miasto", "usługa mapowa gminy"]);
+  assert.deepEqual(await open({ scans: [0, 7], city: 0, source }), ["wektor skan miasto skan", "GUGiK / Geoportal"]);
+  assert.deepEqual(await open({ scans: [0], plans: [] }), ["wektor skan", undefined], "bez planu nie ma czego szukać");
+  const own = { ...source, ownDrawing: true };
+  assert.deepEqual(await open({ scans: [], city: 7, source: own }), ["miasto", "usługa mapowa gminy"], "pełny rysunek z miasta nie potrzebuje usługi krajowej");
+  assert.deepEqual(await open({ scans: [7], city: 0, source: own }), ["miasto wektor skan", "GUGiK / Geoportal"]);
+});
+
 test("zapytania o rysunek ruszają przed odczytem planu, a okienko ich nie powtarza", async () => {
   const start = (shape = geometry) => {
     const asked = [], aborted = [];

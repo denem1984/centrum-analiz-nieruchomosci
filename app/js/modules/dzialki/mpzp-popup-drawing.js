@@ -58,7 +58,7 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const resolution = halfY * 2 / HEIGHT * metres;
   const enlargement = Math.min(MAX_ENLARGEMENT, Math.max(1, Math.ceil(resolution / MAX_RESOLUTION)));
   const needed = Math.max(1, Math.ceil(resolution / enlargement / (source.maxResolution ?? MAX_RESOLUTION)));
-  const grid = source.endpoint === MPZP_WMS ? Math.min(MAX_GRID, needed) : 1;
+  const grid = source.endpoint === MPZP_WMS || source.ownDrawing ? Math.min(MAX_GRID, needed) : 1;
   const tileWidth = WIDTH * enlargement, tileHeight = HEIGHT * enlargement;
   const width = Math.min(Math.max(MAX_WIDTH, tileWidth), tileWidth * grid), height = width * HEIGHT / WIDTH;
   const edge = (cell, size) => Math.round(cell * size / grid);
@@ -69,7 +69,7 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
     const part = grid === 1 ? box : [box[0] + halfX * 2 * column / grid, box[3] - halfY * 2 * (row + 1) / grid, box[0] + halfX * 2 * (column + 1) / grid, box[3] - halfY * 2 * row / grid];
     const [x, y] = [edge(column, width), edge(row, height)];
     const tile = names => ({ url: registeredMapUrl({ ...source, layers: names }, buildPlanningGetMapUrl("mpzp", part, tileWidth, tileHeight), part),
-      x, y, width: edge(column + 1, width) - x, height: edge(row + 1, height) - y });
+      x, y, width: edge(column + 1, width) - x, height: edge(row + 1, height) - y, ...(source === NATIONAL && grid > 1 && { repeat: true }) });
     tiles.push(tile(layers));
     if (source === NATIONAL && grid === 1) parts = NATIONAL_PARTS.map(tile);
   }
@@ -89,6 +89,11 @@ export function drawnInFrame(pixels, width, height, frame) {
     if (pixel >>> 24 && pixel !== 0xffffffff) return true;
   }
   return false;
+}
+
+function isBlank(pixels, width, tile) {
+  for (let y = tile.y; y < tile.y + tile.height; y += 1) for (let x = tile.x; x < tile.x + tile.width; x += 1) if (pixels[y * width + x]) return false;
+  return true;
 }
 
 // Szare pole z podpisem, żeby brakująca część nie wyglądała na teren bez planu.
@@ -118,20 +123,33 @@ export async function readDrawing(document, { tiles, tileWidth, tileHeight, widt
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  for (const tile of tiles) {
-    if (absent.includes(tile)) continue;
-    const blob = kept.get(tile.url);
-    // Uszkodzony obraz nie może zostać na ponowną próbę.
-    kept.delete(tile.url);
+  const draw = async (tile, blob) => {
     const bitmap = await createImageBitmap(blob);
     try {
       signal.throwIfAborted();
       if (bitmap.width !== tileWidth || bitmap.height !== tileHeight) throw new Error("Nieprawidłowy rozmiar rysunku.");
       ctx.drawImage(bitmap, tile.x, tile.y, tile.width, tile.height);
     } finally { bitmap.close(); }
+  };
+  for (const tile of tiles) {
+    if (absent.includes(tile)) continue;
+    const blob = kept.get(tile.url);
+    // Uszkodzony obraz nie może zostać na ponowną próbę.
+    kept.delete(tile.url);
+    await draw(tile, blob);
   }
+  const readPixels = () => new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
+  let pixels = readPixels();
+  // Usługa krajowa czasem oddaje pusty obraz tam, gdzie chwilę później rysuje plan. Pusta część obok narysowanych jest pytana jeszcze raz.
+  const blank = pixels.some(pixel => pixel) ? tiles.filter(tile => tile.repeat && !absent.includes(tile) && isBlank(pixels, width, tile)) : [];
+  for (let i = 0; i < blank.length; i += PARALLEL) await Promise.all(blank.slice(i, i + PARALLEL).map(async tile => {
+    try {
+      const response = await fetchImpl(tile.url, { method: "GET", cache: "no-store", signal });
+      if (response.ok) await draw(tile, await response.blob());
+    } catch { /* Zostaje pierwsza odpowiedź usługi. */ }
+  }));
+  if (blank.length) pixels = readPixels();
   // Jednolity obraz to brak rysunku, także gdy usługa zwraca białe tło zamiast przezroczystego.
-  const pixels = new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
   const onParcel = drawnInFrame(pixels, width, height, frame);
   if (absent.length && !onParcel) throw new Error("Niepełny rysunek.");
   if (!pixels.some(pixel => pixel !== pixels[0])) return null;
@@ -254,7 +272,7 @@ function openLarge(document, nodes, onClose) {
 export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, refused = false, form, onShown = () => {}, onDrawing = () => {} } = {}) {
   // Kolejność jak na mapie: rysunek krajowy ma oznaczenia terenów, a skan z gminy często ich nie pokazuje.
   // Miasto z własnym serwerem nie przekazuje planów do usługi krajowej, więc jej rysunek byłby pusty.
-  const sources = source?.server ? [source] : source ? [undefined, source] : [undefined];
+  const sources = source?.server ? [source] : source?.ownDrawing ? [source, undefined] : source ? [undefined, source] : [undefined];
   if (!mpzpDrawing(geometry, source)) return false;
   const details = document.createElement("details");
   details.className = "dzialki-mpzp-drawing";
@@ -355,8 +373,13 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
     status.textContent = quiet ? UNAVAILABLE : LOADING;
     refresh();
     let failed = false, closer = false;
+    const keep = (result, drawing, item) => {
+      if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline, partial: result.partial,
+        report: result.report && { image: result.report, source: item ? "usługa mapowa gminy" : "GUGiK / Geoportal" } });
+    };
     try {
-      for (const item of images.has(next) ? [] : quiet ? sources.slice(0, 1) : sources) {
+      let empty = null;
+      for (const item of images.has(next) ? [] : quiet ? sources.filter(value => !value) : sources) {
         const drawing = mpzpDrawing(geometry, item, SCALES[next]);
         const timeout = AbortSignal.timeout(drawing.tiles.length > 1 ? 30000 : 12000);
         const until = stop ? AbortSignal.any([stop, timeout]) : timeout;
@@ -364,12 +387,18 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
           const result = drawing.parts
             ? await readParts(document, drawing, fetchImpl, until, ({ url }) => show({ url, outline: drawing.outline }, next))
             : await readDrawing(document, drawing, fetchImpl, until, kept);
+          if (drawing.parts && !result?.onParcel) empty = drawing;
           if (!result) continue;
-          if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline, partial: result.partial,
-            report: result.report && { image: result.report, source: item ? "usługa mapowa gminy" : "GUGiK / Geoportal" } });
-          if (result.onParcel) break;
+          keep(result, drawing, item);
+          if (result.onParcel) { empty = null; break; }
         } catch { failed = true; if (stop?.aborted) break; }
       }
+      // Skan z usługi krajowej bywa pusty tylko przez chwilę. Jest pytany drugi raz dopiero wtedy, gdy żadne źródło nie narysowało działki.
+      if (empty && planKnown && !quiet && !stop?.aborted) try {
+        const timeout = AbortSignal.timeout(12000), again = (url, options) => fetchImpl(url, { ...options, cache: "no-store" });
+        const result = await readDrawing(document, { ...empty, tiles: empty.parts.slice(-1) }, again, stop ? AbortSignal.any([stop, timeout]) : timeout, new Map());
+        if (result?.onParcel) keep(result, empty);
+      } catch { /* Zostaje pierwsza odpowiedź usługi. */ }
       const found = images.get(next);
       if (found) {
         // Niepełny rysunek nie zostaje w pamięci, więc ponowienie pyta od nowa.

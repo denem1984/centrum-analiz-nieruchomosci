@@ -72,6 +72,9 @@ export async function municipalService(code, request) {
       if (relayed) return relayed;
       const xml = await request(capabilitiesUrl(code, endpoint), "text");
       const definition = isGison(endpoint) ? gisonSource(endpoint, xml) : municipalDrawingLayers(xml);
+      // Serwer ArcGIS Poznania w ogłoszonym EPSG:4326 co trzeci obraz oddaje z dziurami albo pusty, a w EPSG:3857 zawsze pełny.
+      // Usługa krajowa przekazuje te same niepełne obrazy, dlatego taki rysunek jest pobierany najpierw z miasta.
+      if (definition?.layers.includes(DRAWING) && /\/MapServer\/WMSServer$/i.test(new URL(endpoint).pathname)) return { endpoint, ...definition, crs: "EPSG:3857", ownDrawing: true };
       if (definition) return { endpoint, ...definition };
     } catch (error) {
       if (error.name === "AbortError") throw error;

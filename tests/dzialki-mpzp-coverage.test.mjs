@@ -174,6 +174,17 @@ test("warstwy Bielska-Białej i Gdyni są rozpoznawane po opisie, a pusty katalo
   assert.throws(() => municipalDrawingLayers("", catalogue([[null, "MapProxy", "EPSG:3857"]])));
 });
 
+test("serwer ArcGIS z rysunkami planów jest pytany w układzie mapy i przed usługą krajową", async t => {
+  const before = globalThis.DOMParser;
+  t.after(() => { globalThis.DOMParser = before; });
+  globalThis.DOMParser = catalogue([["app.RysunkiAktuPlanowania.MPZP", "app.RysunkiAktuPlanowania.MPZP", "EPSG:4326 EPSG:2180"], ["app.AktPlanowaniaPrzestrzennego.MPZP", "app.AktPlanowaniaPrzestrzennego.MPZP", "EPSG:4326 EPSG:2180"]]);
+  const read = endpoint => municipalService("998877", async (url, format) => format === "json" ? { data: [{ teryt: "998877_2", zbior: "MPZP", uslugi: { przegladania: [endpoint] } }] } : "<xml/>");
+  const own = await read("https://gis.example.pl/server/services/Plany/MapServer/WMSServer");
+  assert.deepEqual([own.crs, own.ownDrawing, own.layers], ["EPSG:3857", true, ["app.RysunkiAktuPlanowania.MPZP"]]);
+  const other = await read("https://wms.example.pl/plany");
+  assert.deepEqual([other.crs, other.ownDrawing], ["EPSG:4326", undefined]);
+});
+
 const bTerrain = (lp, symbol, use, state = "OBOWIĄZUJE") => table(["fid", "NAZWA_JEDN", "LP", "UWAGI", "STAN", "LINK"], ["jednostki.1", symbol, lp, use, state, "https://example.org/plan-" + parseInt(lp, 10)]);
 const bAct = (id, title, from, to = "") => table(["fid", "lokalnyId", "tytul", "obowiazujeOd", "obowiazujeDo", "data"], ["aktplanowaniaprzestrzennego_id_9.1", id, title, from, to, "[Ljava.lang.String;@1"]);
 
