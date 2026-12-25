@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPogAreaUrl, parcelPogAreas, parsePogAreas, shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
-import { CITY_POG, loadPogReport, pogReport } from "../app/js/modules/dzialki/pog-info.js";
+import { buildPogAreaUrl, parcelPogAreas, parseCityAreas, parsePogAreas, shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
+import { addParcelZones, CITY_POG, loadPogReport, pogReport } from "../app/js/modules/dzialki/pog-info.js";
+import { renderAdoptedPog } from "../app/js/modules/dzialki/planning-popup.js";
+import { createFakeDom } from "./helpers/fake-dom.mjs";
 
 const PLAN = "PL.ZIPPZP.10_998877-POG_1POG_20260101T000000";
 const square = (e, n, width, height = width) => [[e, n], [e + width, n], [e + width, n + height], [e, n + height], [e, n]];
@@ -99,6 +101,30 @@ test("raport wymienia wszystkie strefy z udziałem, styk i część bez strefy",
   assert.match(text, /Obszar uzupełnienia zabudowy: źródło nie wskazało go na działce/);
   assert.deepEqual(notices, []);
   assert.match((await report({ zones: [zone("2SO", [square(900, 1900, 500)])] })).text, /Strefa 2SO – strefa testowa · cała działka/);
+});
+
+test("okienko pokazuje wszystkie strefy z udziałem, a bez granic zaznacza odczyt w punkcie", async () => {
+  const { document } = createFakeDom(), root = document.createElement("div");
+  const profile = '<app-pog:profilPodstawowy xlink:href="x" xlink:title="teren A"/><app-pog:profilPodstawowy xlink:href="y" xlink:title="teren B"/>';
+  const point = { service: "ru", source: "Rejestr", plan: { id: PLAN, tytul: "Plan A" }, infill: ["1OUZ"], zones: [{ oznaczenie: "1SU", nazwa: "STREFA USŁUGOWA", maksWysokoscZabudowy: "12 m" }] };
+  const read = fail => reader(async url => fail ? new Response(null, { status: 503 }) : new Response(url.includes("ObszarUzup") ? collection([zone("1OUZ", [square(1000, 2000, 50, 100)])])
+    : collection([zone("1SU", [square(1000, 2000, 30, 100)]), zone("2SO", [square(1030, 2000, 50, 100)], { extra: profile })])));
+  renderAdoptedPog(document, root, point);
+  assert.doesNotMatch(root.textContent, /Udział|Odczyt/);
+  renderAdoptedPog(document, root, await addParcelZones(point, "pogAdopted", read()));
+  assert.equal(root.textContent.match(/Plan A/g).length, 1, "drugi odczyt zastępuje pierwszy");
+  assert.match(root.textContent, /2SO.*Udział: ok\. 50% działki.*teren A, teren B.*1SU.*STREFA USŁUGOWA.*Udział: ok\. 30% działki, razem z klikniętym punktem.*12 m/);
+  assert.match(root.textContent, /Pozostała część \(ok\. 20% działki\).*zabudowy: 1OUZ \(ok\. 50% działki\)/);
+  for (const areas of [read(true), null]) {
+    renderAdoptedPog(document, root, await addParcelZones(point, "pogAdopted", areas));
+    assert.match(root.textContent, /1SU.*Odczyt tylko w klikniętym punkcie.*zabudowy: 1OUZ/);
+  }
+  assert.equal(await addParcelZones({ zones: [], plan: null }, "pogAdopted", read()), null);
+  const border = await addParcelZones({ ...point, zones: [...point.zones, { oznaczenie: "2SO" }] }, "pogAdopted", read());
+  assert.equal(border.zones.some(item => item.atPoint), false, "na granicy stref nie wiadomo, w której leży punkt");
+  const [local] = parsePogAreas(collection([zone("1SU", [square(0, 0, 1)], { extra: "<ms:profilpodstawowy_title>teren C</ms:profilpodstawowy_title>" })]));
+  const [city] = parseCityAreas({ features: [{ attributes: { OZNACZENIE: "1SU", PROFILDODA: "teren D,teren E" }, geometry: { rings: [] } }] });
+  assert.deepEqual([local.profilPodstawowy, city.profilDodatkowy], ["teren C", "teren D,teren E"]);
 });
 
 test("bez granic stref raport zostaje przy punkcie i mówi o tym", async () => {

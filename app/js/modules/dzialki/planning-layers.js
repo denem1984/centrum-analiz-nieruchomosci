@@ -12,7 +12,8 @@ import { installMpzpTileFallback } from "./mpzp-tiles.js";
 import { parcelContainsPoint } from "./egib.js";
 import { communesAt } from "./mpzp-municipal.js";
 import { pogDetails, pogStatusLayer } from "./planning-pog.js";
-import { municipalPogInfo } from "./pog-info.js";
+import { addParcelZones, municipalPogInfo } from "./pog-info.js";
+import { parcelPogAreas } from "./pog-parcel.js";
 import { planningCommune } from "./mpzp-local-sources.js";
 
 const HELP = {
@@ -48,6 +49,7 @@ export function mountPlanningLayers(container, options = {}) {
   const entries = new Map();
   const capabilities = new Map();
   const nationalPog = new Map();
+  const parcelZones = new Map();
   let map, L, disposed = false, viewTimer = null, coverageController = null, popupController = null, activePopupRoot = null;
   let popupBackendStatus = null;
   let activePopup = null;
@@ -399,7 +401,7 @@ export function mountPlanningLayers(container, options = {}) {
     if (typeof content === "string") root.append(node(document, "p", content));
     else root.append(content);
     activePopupRoot = root;
-    let idTask;
+    let idTask, pogAreas;
     const parcelId = () => idTask ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id) : parcelIdAt(event.latlng, signal);
     const requestOptions = { signal, fetchImpl };
@@ -454,7 +456,7 @@ export function mountPlanningLayers(container, options = {}) {
           };
           show(result, true);
           void more?.(result).then(next => {
-            if (next && !signal.aborted && !disposed && current === runs) show(next, Boolean(next.whole));
+            if (next && !signal.aborted && !disposed && current === runs) show(next, Boolean(next.whole) || next.wholeParcel !== undefined);
           }).catch(() => {});
         } catch {
           if (signal.aborted || disposed) return;
@@ -465,7 +467,7 @@ export function mountPlanningLayers(container, options = {}) {
           updatePopupLayout();
         }
       }
-      retry.addEventListener("click", () => { idTask = null; void run(); });
+      retry.addEventListener("click", () => { idTask = null; pogAreas = null; void run(); });
       signal.addEventListener("abort", () => {
         if (section.dataset.state === "loading") {
           section.dataset.state = "cancelled";
@@ -499,11 +501,23 @@ export function mountPlanningLayers(container, options = {}) {
     let pogMunicipality;
     const forPog = () => pogMunicipality ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id.slice(0, 6)) : municipalityAt(event.latlng, signal);
+    // Udziały odczytane raz dla działki służą też przy kolejnych kliknięciach.
+    async function zonesOnParcel(result, layerId) {
+      const { geometry, parcel } = selection, key = [parcel.id, layerId, result.source, result.plan?.id].join("|");
+      if (!parcelZones.has(key)) {
+        pogAreas ??= parcelPogAreas({ geometry, teryt: planningCommune(parcel.id.slice(0, 6)), ...requestOptions, loadProjection: options.loadProjection });
+        const found = await pogAreas(result, layerId);
+        if (!found?.infill) return found;
+        parcelZones.set(key, found);
+      }
+      return parcelZones.get(key);
+    }
     for (const id of POG_DETAIL_LAYERS.filter(id => enabled()[id])) {
       section(PLANNING_LAYERS[id].label, () => pogDetails(id, event.latlng, {
         ...requestOptions,
         municipal: async () => municipalVersion(await municipalPog(await forPog(), event.latlng, signal), id),
-      }), renderAdoptedPog, "Usługi nie zwróciły danych planu ogólnego w tym statusie dla tego punktu.");
+      }), renderAdoptedPog, "Usługi nie zwróciły danych planu ogólnego w tym statusie dla tego punktu.",
+      { more: result => addParcelZones(result, id, selection?.geometry && selection.parcel?.id ? zonesOnParcel : null) });
     }
     if (enabled().pogDraftGugik) section("Projektowany plan ogólny – GUGiK", async () => {
       const bounds = map.getBounds(), size = map.getSize();

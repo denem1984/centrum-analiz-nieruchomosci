@@ -1,6 +1,7 @@
 import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText } from "./pog-acts.js";
+import { infillLines, zoneNotes } from "./pog-info.js";
 import { inForceFirst, parcelPlanNotes } from "./mpzp-parcel.js";
 import { EDGE, percent } from "./pog-parcel.js";
 import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanDrawing, setPlanSymbol } from "./mpzp-symbol.js";
@@ -190,7 +191,11 @@ export function renderMpzp(document, container, data) {
   return true;
 }
 
+// Drugie wywołanie, z polem „wholeParcel”, pokazuje wszystkie strefy na działce zamiast jednej z klikniętego punktu.
 export function renderAdoptedPog(document, container, data) {
+  const whole = data?.wholeParcel;
+  if (whole !== undefined) container.replaceChildren();
+  const zones = (data?.zones ?? []).filter(zone => !whole || zone.udzial >= EDGE);
   const cancelled = data?.plan?.uniewaznienie;
   if (cancelled) {
     line(document, container, "Uwaga", cancelledText(cancelled));
@@ -200,14 +205,18 @@ export function renderAdoptedPog(document, container, data) {
   line(document, container, "", data?.plan?.uwagaDaty);
   line(document, container, "", data?.plan?.uwagaStatusu);
   if (data?.niewaznoscNieznana) line(document, container, "", "Źródło nie podało rozstrzygnięcia o nieważności, ale może go nie zawierać. Przed wyceną sprawdź dziennik urzędowy.", true);
-  for (const zone of data?.zones ?? []) {
+  for (const zone of zones) {
     line(document, container, "POG – strefa", zone.oznaczenie);
     line(document, container, "", zone.nazwa);
+    if (whole) line(document, container, "Udział", percent(zone.udzial) + (zone.atPoint && zones.length > 1 ? ", razem z klikniętym punktem" : ""));
     for (const [key, label] of [["profilPodstawowy", "Profil podstawowy"], ["profilDodatkowy", "Profil dodatkowy"],
       ["maksNadziemnaIntensywnoscZabudowy", "Maks. intensywność zabudowy"], ["maksUdzialPowierzchniZabudowy", "Maks. udział powierzchni zabudowy"],
-      ["maksWysokoscZabudowy", "Maks. wysokość zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "Min. udział powierzchni biologicznie czynnej"]]) line(document, container, label, zone[key]);
+      ["maksWysokoscZabudowy", "Maks. wysokość zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "Min. udział powierzchni biologicznie czynnej"]]) line(document, container, label, key.startsWith("profil") ? zone[key]?.replace(/,(?=\S)/g, ", ") : zone[key]);
   }
-  if (data?.infill?.length) line(document, container, "Obszar uzupełnienia zabudowy", data.infill.join(", "));
+  if (whole === false && zones.length) line(document, container, "", "Odczyt tylko w klikniętym punkcie.");
+  if (whole) for (const note of zoneNotes(data.zones)) line(document, container, "", note);
+  if (whole && data.wholeInfill) for (const note of infillLines(data)) line(document, container, "", note);
+  else if (data?.infill?.length) line(document, container, "Obszar uzupełnienia zabudowy", data.infill.join(", "));
   else if (data?.infill && data.zones?.length) line(document, container, "Obszar uzupełnienia zabudowy", "źródło nie wskazało takiego obszaru w tym punkcie");
   if (data?.plan) {
     line(document, container, "", data.plan.tytul || "Plan ogólny");

@@ -82,8 +82,9 @@ export function parsePogAreas(xml) {
   const items = [...xml.matchAll(/<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g)].map(([, item]) => {
     const get = name => item.match(new RegExp("<[\\w-]+:" + name + "(?:\\s[^>]*)?>([^<]*)<", "i"))?.[1].trim() || undefined;
     const link = (name, attribute) => item.match(new RegExp("<[\\w-]+:" + name + "\\s[^>]*xlink:" + attribute + "=\"([^\"]*)\"", "i"))?.[1];
+    const titles = name => [...item.matchAll(new RegExp("<[\\w-]+:" + name + "\\s[^>]*xlink:title=\"([^\"]*)\"", "gi"))].map(match => match[1]).join(", ") || get(name + "_title");
     const rings = posRings(item);
-    return { oznaczenie: get("oznaczenie"), nazwa: link("nazwa", "title") ?? get("nazwa_title"), layerId: pogStatusLayer(link("status", "href") ?? get("status_href")),
+    return { profilPodstawowy: titles("profilPodstawowy"), profilDodatkowy: titles("profilDodatkowy"), oznaczenie: get("oznaczenie"), nazwa: link("nazwa", "title") ?? get("nazwa_title"), layerId: pogStatusLayer(link("status", "href") ?? get("status_href")),
       plan: link("plan", "href"), id: item.match(/gml:id="([^"]*-POG_[^"]*)"/)?.[1] ?? get("id"), ended: Boolean(get("koniecWersjiObiektu")), rings,
       ...limits(get("maksWysokoscZabudowy"), get("maksNadziemnaIntensywnoscZabudowy"), get("maksUdzialPowierzchniZabudowy"), get("minUdzialPowierzchniBiologicznieCzynnej")) };
   });
@@ -93,7 +94,7 @@ export function parsePogAreas(xml) {
 
 export function parseCityAreas(data) {
   if (!Array.isArray(data?.features) || data.exceededTransferLimit) throw new Error("Niepełna odpowiedź usługi miasta.");
-  return data.features.map(({ attributes: a, geometry }) => ({ oznaczenie: a.OZNACZENIE, nazwa: a.NAZWA, layerId: pogStatusLayer(a.STATUS), ended: Boolean(a.KONIECWERS),
+  return data.features.map(({ attributes: a, geometry }) => ({ oznaczenie: a.OZNACZENIE, nazwa: a.NAZWA, profilPodstawowy: a.PROFILPODS, profilDodatkowy: a.PROFILDODA, layerId: pogStatusLayer(a.STATUS), ended: Boolean(a.KONIECWERS),
     rings: geometry.rings, ...limits(a.MAKSWYSOKO, a.MAKSNADZIE, a.MAKSUDZIAL, a.MINUDZIALP) }));
 }
 
