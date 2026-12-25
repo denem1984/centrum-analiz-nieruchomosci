@@ -1,6 +1,6 @@
 // Plan miejscowy w pięciu punktach dużej działki, gdy gmina nie udostępnia granic planów.
 import { geometryArea, parcelContainsPoint } from "./egib.js";
-import { samePlan } from "./mpzp-parcel.js";
+import { coversParcel, samePlan } from "./mpzp-parcel.js";
 import { loadMpzp } from "./planning-services.js";
 
 const LARGE = 10000, EXTRA = 4;
@@ -81,17 +81,18 @@ export function combinePoints(plans, reads) {
 }
 
 const stores = new WeakMap();
+// Punkty zastępują granice z Rejestru, ale nie usługę gminy, która akurat nie odpowiedziała.
 // Zwraca null, gdy dodatkowe punkty nie są potrzebne albo żadnego nie udało się odczytać.
 export async function loadParcelPoints({ geometry, point, parcelId, plans, detailsFailed, areas, signal, fetchImpl = globalThis.fetch }) {
-  if (!geometry || !point || !areas || areas.complete || areas.failed || detailsFailed) return null;
-  if (areas.plans.some(plan => !plan.etap && plan.udzial > 0.995) || !(geometryArea(geometry) > LARGE)) return null;
+  if (!geometry || !point || !areas || areas.complete || areas.failed && !areas.onlyRegister || detailsFailed) return null;
+  if (coversParcel(areas.plans) || !(geometryArea(geometry) > LARGE)) return null;
   if (!stores.has(fetchImpl)) stores.set(fetchImpl, { reads: new Map(), times: [] });
   const store = stores.get(fetchImpl), now = Date.now();
   let reads = store.reads.get(parcelId);
   if (!reads) {
     store.times = store.times.filter(time => now - time < WINDOW);
     if (store.times.length + EXTRA > LIMIT) return null;
-    const options = { signal, fetchImpl: sharedFetch(fetchImpl), pointOnly: true };
+    const options = { signal, fetchImpl: sharedFetch(fetchImpl), pointOnly: true, askRegister: areas.failed };
     let failures = 0;
     reads = [];
     // Po kolei, żeby nie obciążać serwera gminy.
@@ -106,5 +107,5 @@ export async function loadParcelPoints({ geometry, point, parcelId, plans, detai
     }
     if (reads.length === EXTRA) store.reads.set(parcelId, reads);
   }
-  return reads.length ? { plans: combinePoints(plans, reads), count: reads.length + 1 } : null;
+  return reads.length ? { plans: combinePoints(plans, reads), count: reads.length + 1, full: reads.length === EXTRA } : null;
 }

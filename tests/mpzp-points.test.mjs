@@ -42,13 +42,25 @@ test("dodatkowe punkty są tylko dla dużej działki bez granic planów i czytan
   for (const more of [{ geometry: small, point: middle(small) }, { areas: { ...none, complete: true } }, { areas: { ...none, failed: true } }, { detailsFailed: true },
     { areas: { ...none, plans: [{ tytul: "Plan z Rejestru", udzial: 1 }] } }, { areas: null }]) assert.equal(await load(fetchImpl, more), null);
   assert.equal(calls.length, 0);
-  assert.deepEqual(await load(fetchImpl), { plans: [], count: 5 });
+  assert.deepEqual(await load(fetchImpl), { plans: [], count: 5, full: true });
   assert.equal(calls.length, 4, "gmina odpowiedziała, więc inne źródła nie są pytane");
   await load(fetchImpl);
   assert.equal(calls.length, 4);
   for (let i = 2; i <= 10; i++) assert.equal((await load(fetchImpl, { parcelId: "998877_2.0001." + i })).count, 5);
   assert.equal(await load(fetchImpl, { parcelId: "998877_2.0001.11" }), null, "limit zapytań");
   assert.equal(calls.length, 40);
+});
+
+test("po nieudanym odczycie granic dodatkowe punkty pytają też Rejestr", async () => {
+  const calls = [], base = server(() => [], calls);
+  const feature = { properties: { "Tytuł": "Plan z Rejestru", Status: "Prawnie wiążący lub realizowany" } };
+  const fetchImpl = async url => String(url).includes("wms-mpzp") ? (calls.push(String(url)), Response.json({ type: "FeatureCollection", features: [feature] })) : base(url);
+  const areas = { ...none, failed: true, onlyRegister: true };
+  const found = await load(fetchImpl, { areas });
+  assert.deepEqual([found.full, found.plans.map(plan => [plan.tytul, plan.punkty, plan.punktow])], [true, [["Plan z Rejestru", 4, 5]]]);
+  assert.equal(calls.length, 8);
+  // Rejestr też nie odpowiada, więc nie wolno uznać punktów za sprawdzone.
+  assert.equal(await load(server(() => []), { areas }), null);
 });
 
 test("odmowa serwera przerywa sprawdzanie i liczą się tylko odczytane punkty", async () => {

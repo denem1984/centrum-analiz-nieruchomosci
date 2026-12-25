@@ -14,7 +14,7 @@ const act = (title, ring, { number = "", from = "2020-01-02", status = "prawnie 
   + "<ms:zasiegPrzestrzenny>" + posList(ring) + "</ms:zasiegPrzestrzenny><ms:tytul>" + title + "</ms:tytul><ms:obowiazujeOd>" + from + "</ms:obowiazujeOd><ms:status>" + status + "</ms:status>"
   + "<ms:numeruchwaly>" + number + "</ms:numeruchwaly>" + extra + "</ms:app.AktPlanowaniaPrzestrzennego.MPZP></wfs:member>";
 const ruAct = (title, ring, { status = "elaboration", commune = "998877" } = {}) => '<wfs:member><app-mpzp:AktPlanowaniaPrzestrzennego gml:id="PL.ZIPPZP.1_' + commune + '-MPZP_P1_20260224T000000">'
-  + "<app-mpzp:tytul>" + title + "</app-mpzp:tytul><app-mpzp:obowiazujeOd>2026-02-24</app-mpzp:obowiazujeOd>"
+  + "<app-mpzp:mapaPodkladowa><app-mpzp:MapaPodkladowa><app-mpzp:data>2024-06-20</app-mpzp:data></app-mpzp:MapaPodkladowa></app-mpzp:mapaPodkladowa><app-mpzp:tytul>" + title + "</app-mpzp:tytul><app-mpzp:obowiazujeOd>2026-02-24</app-mpzp:obowiazujeOd>"
   + '<app-mpzp:status xlink:href="http://example.org/ProcessStepGeneralValue/' + status + '" xlink:title="x"/>' + posList(ring) + "</app-mpzp:AktPlanowaniaPrzestrzennego></wfs:member>";
 const collection = items => '<wfs:FeatureCollection numberMatched="' + items.length + '" numberReturned="' + items.length + '">' + items.join("") + "</wfs:FeatureCollection>";
 // Działka 100 × 100 m; stopnie równają się tu metrom, więc odwzorowanie niczego nie zmienia.
@@ -60,6 +60,25 @@ test("działka w dwóch planach dostaje oba udziały, bez planów uchylonych i z
   assert.deepEqual(areas.plans.map(plan => [plan.tytul, Math.round(plan.udzial * 100), plan.atPoint]), [["Plan A", 60, true], ['Plan B "Park"', 10, false]]);
   assert.deepEqual([areas.complete, areas.failed, Math.round(areas.rest * 100)], [true, false, 30]);
   assert.equal(calls.length, 2, "Rejestr nie jest pytany, gdy usługa gminy podała plan");
+});
+
+test("uszkodzony wpis w Rejestrze nie blokuje pozostałych planów", async () => {
+  const register = (items, calls = []) => async url => {
+    if (!url.includes("app-mpzp/wfs")) return Response.json({ data: [] });
+    calls.push(url);
+    const query = new URL(url).searchParams;
+    if (query.get("RESULTTYPE") === "hits") return new Response('<wfs:FeatureCollection numberMatched="' + items.length + '" numberReturned="0"/>');
+    const picked = query.has("COUNT") ? [items[Number(query.get("STARTINDEX"))]] : items;
+    return picked.includes(null) ? new Response(null, { status: 400 }) : new Response(collection(picked));
+  };
+  const read = fetchImpl => loadParcelMpzp({ geometry, point: { lng: 1050, lat: 2050 }, parcelId: "998877_2.0001.1", signal, retryDelay: 0, loadProjection, fetchImpl });
+  const calls = [], part = await read(register([null, ruAct("Plan A", square(1000, 2000, 60, 100), { status: "legalForce" })], calls));
+  assert.deepEqual([part.plans.map(plan => [plan.tytul, Math.round(plan.udzial * 100), plan.data, plan.wersjaOd]), part.failed, part.onlyRegister, calls.length], [[["Plan A", 60, undefined, "2026-02-24"]], true, true, 4]);
+  assert.equal((await read(register([null, ruAct("Plan A", square(1000, 2000, 100), { status: "legalForce" })]))).failed, false, "plan na całej działce wystarcza");
+  assert.deepEqual(await read(register([null])).then(areas => [areas.plans, areas.failed]), [[], true]);
+  const many = [];
+  assert.equal((await read(register(Array(11).fill(null), many))).failed, true);
+  assert.equal(many.length, 2, "przy wielu planach nie ma pojedynczych zapytań");
 });
 
 test("bez planu gminy Rejestr podaje projekty, ale nie plany sąsiedniej gminy", async () => {
