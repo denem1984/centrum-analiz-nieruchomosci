@@ -70,10 +70,10 @@ test("plan z Rejestru dostaje datę i nieważność na żywo, a brak odpowiedzi 
   assert.equal(cancelled.plan.wejscieWZycie, "2026-04-25");
   const report = pogReport({ adopted: cancelled, pending: empty, draft: empty, draftZones: [], incomplete: false }).text;
   assert.match(report, /^UCHWAŁA Z ROZSTRZYGNIĘCIEM O NIEWAŻNOŚCI: [\s\S]*nieważność uchwały o planie ogólnym w całości: Rozstrzygnięcie nadzorcze nr 1/);
-  assert.match(popupText(cancelled), /Uwaga: stwierdzono nieważność/);
+  assert.match(popupText(cancelled), /^Uwaga: stwierdzono nieważność[\s\S]*strefa: 1SJ/, "stwierdzona nieważność zostaje na samej górze");
   const valid = await read("pogPending", collection(document(dates("2026-04-10", "2026-04-25") + target("uchwala", "2POG"), "Uchwała nr I/2/2026")));
   assert.match(valid.plan.uwagaStatusu, /już wszedł w życie/);
-  assert.match(popupText(valid), /sprawdź dziennik urzędowy[\s\S]*Obszar uzupełnienia zabudowy: 3OUZ/);
+  assert.match(popupText(valid), /^POG – strefa: 1SJ[\s\S]*Obszar uzupełnienia zabudowy: 3OUZ[\s\S]*Wejście w życie: 2026-04-25[\s\S]*już wszedł w życie[\s\S]*sprawdź w dzienniku urzędowym\.$/);
   assert.equal((await read("pogAdopted", null)).incomplete, true);
   assert.equal((await read("pogDraftRu", xml)).plan.uniewaznienie, undefined);
 });

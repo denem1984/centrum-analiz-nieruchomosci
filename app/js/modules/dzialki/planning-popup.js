@@ -201,10 +201,6 @@ export function renderAdoptedPog(document, container, data) {
     line(document, container, "Uwaga", cancelledText(cancelled));
     link(document, container, "Dokument o nieważności uchwały", cancelled.legalUrl);
   }
-  line(document, container, cancelled ? "Wejście w życie wg uchwały" : "Wejście w życie", data?.plan?.wejscieWZycie);
-  line(document, container, "", data?.plan?.uwagaDaty);
-  line(document, container, "", data?.plan?.uwagaStatusu);
-  if (data?.niewaznoscNieznana) line(document, container, "", "Źródło nie podało rozstrzygnięcia o nieważności, ale może go nie zawierać. Przed wyceną sprawdź dziennik urzędowy.", true);
   for (const zone of zones) {
     line(document, container, "POG – strefa", zone.oznaczenie);
     line(document, container, "", zone.nazwa);
@@ -220,17 +216,20 @@ export function renderAdoptedPog(document, container, data) {
   else if (data?.infill && data.zones?.length) line(document, container, "Obszar uzupełnienia zabudowy", "źródło nie wskazało takiego obszaru w tym punkcie");
   if (data?.plan) {
     line(document, container, "", data.plan.tytul || "Plan ogólny");
+    line(document, container, cancelled ? "Wejście w życie wg uchwały" : "Wejście w życie", data.plan.wejscieWZycie);
+    line(document, container, "", data.plan.uwagaDaty);
     line(document, container, "Uchwała", data.plan.nrUchwaly);
     line(document, container, "Data uchwały", data.plan.dataUchwaly);
     line(document, container, "Data publikacji", data.plan.dataPublikacji);
-
     if (!data.plan.wejscieWZycie) line(document, container, "Wersja danych od", data.plan.wersjaOd ?? data.plan.obowiazujeOd);
     line(document, container, "Status", data.plan.status);
+    line(document, container, "", data.plan.uwagaStatusu);
     link(document, container, "Rejestr Urbanistyczny", data.plan.href);
     link(document, container, "Uchwała w Dzienniku Urzędowym", data.plan.legalUrl);
     link(document, container, "Dane planu w BIP", data.plan.sourceUrl);
   }
   line(document, container, "Źródło", data?.source);
+  if (data?.niewaznoscNieznana) line(document, container, "", "Czy uchwały nie unieważniono, sprawdź w dzienniku urzędowym.", true);
   return Boolean(data?.zones?.length || data?.plan);
 }
 

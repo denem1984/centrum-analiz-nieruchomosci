@@ -975,3 +975,4 @@ Decyzja właściciela z 25.12.2026.
 - Przy kilku strefach zaznaczona jest ta, w której leży kliknięty punkt.
 - Granice odczytane raz dla działki służą kolejnym kliknięciom do zamknięcia lub odświeżenia strony.
 - Bez granic stref okienko pisze, że odczyt dotyczy tylko klikniętego punktu.
+- Strefy stoją na górze, pod nimi dane planu, a na końcu krótkie zdanie o sprawdzeniu nieważności w dzienniku urzędowym. Stwierdzona nieważność zostaje na samej górze.
