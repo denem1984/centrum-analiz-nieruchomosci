@@ -132,6 +132,15 @@ test("formularz szuka działki, rysuje obrys, ustawia kontekst i zachowuje wybó
   assert.equal(selectedLayer.options.style().fillOpacity, 0.42);
   assert.equal(selectedLayer.options.style().weight, 5);
   const map = leaflet.maps[0];
+  const halo = leaflet.geoJsonLayers.find(layer => layer.options.style?.().className === "dzialki-selected-halo");
+  assert.ok(map.hasLayer(halo) && halo.options.style().weight > 5 && halo.options.interactive === false, "biała linia pod obrysem");
+  const plan = fake.document.querySelector('[data-planning-layer="mpzp"]');
+  for (const [checked, opacity] of [[true, 0], [false, 0.42]]) {
+    plan.checked = checked;
+    plan.dispatch("change");
+    const { style } = selectedLayer.options;
+    assert.equal((typeof style === "function" ? style() : style).fillOpacity, opacity, "nad planem działka ma sam obrys");
+  }
   selectedLayer.fire("click", { latlng: map.getCenter(), originalEvent: {} });
   assert.match(map.popup.content.textContent, /Działka 289977_6\.0001\.12\/3/);
   assert.match(map.popup.content.textContent, /Grupa rejestrowa: 7 – osoby fizyczne/);
@@ -177,7 +186,7 @@ test("formularz szuka działki, rysuje obrys, ustawia kontekst i zachowuje wybó
   cleanup = mountDzialki(mountTarget, ctx);
   await flush();
   assert.equal(leaflet.maps.length, 2);
-  assert.equal(leaflet.geoJsonLayers.length, 1,"powrót nie przywraca wyczyszczonego zaznaczenia");
+  assert.equal(leaflet.geoJsonLayers.length, 2,"powrót nie przywraca wyczyszczonego zaznaczenia");
   assert.equal(getDzialkiState().selectedMapParcels.length,0);
   assert.equal(fake.document.getElementById("dzialki-search-powiat").value, "2899");
   assert.equal(fake.document.getElementById("dzialki-search-numer").value, "12/3");

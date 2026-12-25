@@ -377,7 +377,7 @@ test("lewy klik pokazuje EGiB, a osobne akcje zmieniają wielokrotne zaznaczenie
   assert.equal(getDzialkiState().selectedMapParcels.length, 0);
   controller.addSearchSelection({ parcel: { id: idA }, geometry: feature(idA).geometry });
   await controller.setSelectionAt({ lat: 53.201, lng: 16.921 }, true);
-  assert.equal(map.layers.size, 6, "dwie różne działki mogą pozostać zaznaczone");
+  assert.equal(map.layers.size, 8, "dwie różne działki mogą pozostać zaznaczone");
   assert.deepEqual(getDzialkiState().selectedMapParcels.map((item) => item.parcel.id), [idA, idB]);
   map.fire("click", { latlng: { lat: 53.2, lng: 16.9 } });
   await wait();
@@ -386,7 +386,7 @@ test("lewy klik pokazuje EGiB, a osobne akcje zmieniają wielokrotne zaznaczenie
   const requestCount = clickRequests.length;
   await controller.setSelectionAt({ lat: 53.203, lng: 16.904 }, false);
   assert.equal(clickRequests.length, requestCount, "wyszukaną działkę można odznaczyć na podstawie jej geometrii");
-  assert.equal(map.layers.size, 5, "odznaczanie usuwa tylko wskazaną działkę");
+  assert.equal(map.layers.size, 6, "odznaczanie usuwa tylko wskazaną działkę");
   assert.deepEqual(getDzialkiState().selectedMapParcels.map((item) => item.parcel.id), [idB]);
   assert.deepEqual(contextStore.get(), originalContext, "kliknięcie mapy nie zmienia DenemContext");
 });

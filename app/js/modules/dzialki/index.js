@@ -308,6 +308,7 @@ export function mountDzialki(container, ctx = {}) {
   mapLayersPanel.append(planningGroup.details);
   planningLayerController = mountPlanningLayers(planningGroup.body, {
     isMapInteractionBlocked: () => mapTools?.isMeasuring(),
+    onLayerChange: () => egibLayerController.refreshAppearance(),
     hasAdditionalPopup: () => thematicLayerController?.hasPopup(),
     extendStandalonePopup: extendMapPopup,
     onPopupOpen: popupOpened,

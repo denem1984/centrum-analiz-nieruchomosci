@@ -102,6 +102,7 @@ export function mountPlanningLayers(container, options = {}) {
     entries.set(id, entry);
     input.addEventListener("change", () => {
       writeState({ planningLayers: { ...enabled(), [id]: input.checked } });
+      options.onLayerChange?.();
       sync(entry);
       if (MUNICIPAL_POG_LAYERS.includes(id)) scheduleCoverage();
     });

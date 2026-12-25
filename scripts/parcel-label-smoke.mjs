@@ -41,7 +41,7 @@ async function scenario(rows, id, [lon, lat]) {
   const { parcelContainsPoint } = await import("/js/modules/dzialki/egib.js");
   const frame = document.querySelector("#map");
   const map = L.map(frame, { maxZoom: 22 }).setView([lat, lon], 21);
-  for (const [pane, zIndex] of [["parcels", 300], ["buildings", 310], ["selection", 450], ["labels", 650]]) {
+  for (const [pane, zIndex] of [["parcels", 300], ["buildings", 310], ["outline", 440], ["selection", 450], ["labels", 650]]) {
     map.createPane("dzialki-" + pane + "-pane").style.zIndex = zIndex;
   }
   const features = rows.map(row => ({ type: "Feature", properties: { id_dzialki: row.id }, geometry: row.geometry }));
