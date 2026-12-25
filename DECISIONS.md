@@ -948,3 +948,11 @@ Decyzja właściciela z 24.12.2026. Rozwiązanie ma działać w całej Polsce.
 - Link do uchwały, jeśli podało go źródło, stoi tuż pod polem na opis. Tak samo link „Dokument planu”, który zachowuje nazwę, bo czasem prowadzi do strony gminy.
 - iGeoMap nie podaje oznaczenia tekstem, tylko odsyła do e-mapa.net, a ten serwis odmawia aplikacjom dostępu. Automatu stamtąd nie będzie.
 - Wpis dotyczy jednej działki i trwa do zamknięcia lub odświeżenia strony, tak jak lista raportu.
+
+## D165 — Wyraźny obrys zaznaczonej działki
+
+Decyzja właściciela z 25.12.2026. Uzupełnia D37.
+
+- Przy włączonej warstwie planu miejscowego, planu ogólnego, linii zabudowy albo mapy własności zaznaczona działka ma sam obrys, bez wypełnienia. Bez tych warstw wypełnienie zostaje.
+- Obrys w kolorze zaznaczenia leży na szerszej białej linii, dzięki czemu widać go także na tle w tym samym kolorze. Kontury działek z EGiB są rysowane pod zaznaczeniem, bo wcześniej je zasłaniały.
+- Raport PDF pokazuje obrys tak samo jak mapa na ekranie.

@@ -499,7 +499,7 @@ export function mountEgibLayers(container, options = {}) {
     if (!features.length || !map || !leaflet) return;
     const collection = { type: "FeatureCollection", features };
     outlineLayer = leaflet.geoJSON(collection, {
-      pane: "dzialki-selection-pane",
+      pane: "dzialki-outline-pane",
       interactive: !options.displayOnly,
       style: () => ({
         color: readState().appearance.outlineColor,
@@ -589,6 +589,18 @@ export function mountEgibLayers(container, options = {}) {
     return features.find((feature) => matchesFeatureId(feature, id)) ?? null;
   }
 
+  // Wypełnienie zmieniałoby kolory planu i mapy własności, dlatego nad nimi działka ma sam obrys.
+  function selectionStyle() {
+    const { appearance: { selectionColor }, thematicLayers, planningLayers } = readState();
+    const outlineOnly = thematicLayers.ownership || Object.values(planningLayers).some(Boolean);
+    return { color: selectionColor, weight: 5, fillColor: selectionColor, fillOpacity: outlineOnly ? 0 : 0.42,
+      className: "dzialki-selected-parcel", bubblingMouseEvents: true };
+  }
+
+  function hideSelected({ layer, halo }) {
+    for (const item of [layer, halo]) if (map?.hasLayer(item)) map.removeLayer(item);
+  }
+
   function addSelected(selection) {
     if (!map || !leaflet || !selection?.geometry || !selection?.parcel?.id) return null;
     const id = String(selection.parcel.id);
@@ -600,13 +612,15 @@ export function mountEgibLayers(container, options = {}) {
     }
     const layer = leaflet.geoJSON(selection.geometry, {
       pane: "dzialki-selection-pane",
-      style: () => ({
-        color: readState().appearance.selectionColor, weight: 5, fillColor: readState().appearance.selectionColor,
-        fillOpacity: readState().thematicLayers.ownership ? 0 : 0.42,
-        className: "dzialki-selected-parcel", bubblingMouseEvents: true,
-      }),
+      style: selectionStyle,
     });
-    const entry = { selection, layer, popup: null };
+    // Biała linia pod kolorową oddziela obrys od tła w tym samym kolorze.
+    const halo = leaflet.geoJSON(selection.geometry, {
+      pane: "dzialki-selection-pane",
+      interactive: false,
+      style: () => ({ color: "#ffffff", weight: 11, fill: false, className: "dzialki-selected-halo" }),
+    });
+    const entry = { selection, layer, halo, popup: null };
     if (!options.displayOnly) layer.on("click", (event) => {
       if (disposed || options.isMapInteractionBlocked?.()) return;
       // The selected polygon handles this click before the general map handler.
@@ -617,7 +631,9 @@ export function mountEgibLayers(container, options = {}) {
       entry.popup = openParcelPopup(content, event, entry.selection);
     });
     selected.set(id, entry);
+    map.addLayer(halo);
     map.addLayer(layer);
+    halo.bringToBack?.();
     persistSelections();
     return layer;
   }
@@ -663,15 +679,12 @@ export function mountEgibLayers(container, options = {}) {
   }
 
   function refreshAppearance() {
-    const { appearance: { outlineColor, selectionColor }, thematicLayers } = readState();
-    outlineLayer?.setStyle({color:outlineColor});
-    for (const {layer} of selected.values()) {
-      layer.setStyle({ color: selectionColor, fillColor: selectionColor, fillOpacity: thematicLayers.ownership ? 0 : 0.42 });
-    }
+    outlineLayer?.setStyle({color:readState().appearance.outlineColor});
+    for (const {layer} of selected.values()) layer.setStyle(selectionStyle());
   }
   function clearSelections() {
     clickController?.abort();
-    for (const {layer} of selected.values()) if (map?.hasLayer(layer)) map.removeLayer(layer);
+    for (const entry of selected.values()) hideSelected(entry);
     selected.clear();persistSelections();
     map?.closePopup?.();
     setStatus("Zaznaczenie wyczyszczone.","ready");
@@ -707,7 +720,7 @@ export function mountEgibLayers(container, options = {}) {
 
   function removeSelected(id, entry) {
     entry.popup?.remove();
-    map.removeLayer(entry.layer);
+    hideSelected(entry);
     selected.delete(id);
     persistSelections();
     setStatus("Odznaczono tę działkę.", "ready");
@@ -870,7 +883,7 @@ export function mountEgibLayers(container, options = {}) {
       map.off("click", handleMapClick);
       map.getContainer?.().removeEventListener("keydown", handleMapKey);
       clearDataLayers();
-      for (const { layer } of selected.values()) if (map.hasLayer(layer)) map.removeLayer(layer);
+      for (const entry of selected.values()) hideSelected(entry);
       if (parcelWms && map.hasLayer(parcelWms)) map.removeLayer(parcelWms);
       if (buildingWms && map.hasLayer(buildingWms)) map.removeLayer(buildingWms);
     }
