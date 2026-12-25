@@ -1150,3 +1150,12 @@ Decyzja właściciela z 25.12.2026.
 - Skan bez przezroczystych miejsc zakrywa resztę, więc drugie zapytanie jest wtedy przerywane.
 - Gdy jedna część nie przyjdzie, okienko pokazuje drugą z dopiskiem „Nie wczytała się część rysunku.” i przyciskiem „Spróbuj ponownie”. Niepełny rysunek nie trafia do raportu PDF.
 - Rysunek dużej działki, składany z kilku obrazów, jest pobierany jak dotąd.
+
+## D186 — Rysunek planu wczytywany razem z odczytem planu
+
+Decyzja właściciela z 25.12.2026.
+
+- Zapytania o rysunek krajowy wychodzą zaraz po pytaniu o plan do tej samej usługi. Wcześniej czekały na koniec odczytu planu. Okienko odbiera te same zapytania i ich nie powtarza.
+- Pytanie o plan jest zawsze pierwsze, a z góry idą najwyżej dwa zapytania o rysunek. Przeglądarka utrzymuje sześć połączeń z serwerem, więc odwrotna kolejność opóźniała plan o 2 sekundy. Z tego samego powodu pytanie o kolejny punkt działki przerywa rysunek, który rusza wtedy po odczycie planu, tak jak dotąd.
+- Gdy oznaczenie terenu poda sama gmina, rysunek nie jest pobierany. Gdy poda je usługa krajowa, zapytania o rysunek są przerywane. Do zmiany karty aplikacja pamięta taką gminę i przy kolejnych działkach nie pyta o rysunek z góry.
+- Miasto z własnym serwerem planów nie dostaje takich zapytań, bo usługa krajowa nie ma jego rysunku.

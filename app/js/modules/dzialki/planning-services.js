@@ -237,7 +237,7 @@ function refusals({ fetchImpl = globalThis.fetch, refusalsOf = fetchImpl }) {
 
 export async function loadMpzp(latlng, parcelId, options = {}) {
   // „pointOnly” to kolejny punkt tej samej działki: bez opisu całej działki i bez Rejestru, jeśli podał już granice.
-  const { signal, backendAvailable = true, includeDrawing = false, pointOnly = false, askRegister = !pointOnly, nationalPatience = NATIONAL_PATIENCE_MS, onPreview, previewDelay = PREVIEW_MS, fresh = false } = options;
+  const { signal, backendAvailable = true, includeDrawing = false, pointOnly = false, askRegister = !pointOnly, nationalPatience = NATIONAL_PATIENCE_MS, onPreview, previewDelay = PREVIEW_MS, onNational, fresh = false } = options;
   let drawingSource;
   let failed = !backendAvailable;
   // Awaria jednego źródła nie ma znaczenia, gdy plan podało inne. Bez planu wynik pozostaje niepełny.
@@ -299,6 +299,8 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     const unneeded = new AbortController();
     const national = planningRequest(nationalInfoUrl(latlng), { timeout: SOURCE_TIMEOUT_MS, ...options, format: "text", signal: signal ? AbortSignal.any([signal, unneeded.signal]) : unneeded.signal })
       .then(html => { nationalPlans = nationalPointPlans(html); }).catch(() => { nationalFailed = true; }).then(() => true);
+    // Pytanie o plan jest już w kolejce przeglądarki, więc rysunek go nie wyprzedzi.
+    onNational?.();
     // Gdy usługa krajowa milczy, serwer gminy jest pytany bez dalszego czekania na nią.
     let patience;
     const answered = await Promise.race([national, new Promise(resolve => { patience = setTimeout(resolve, nationalPatience, false); })]);

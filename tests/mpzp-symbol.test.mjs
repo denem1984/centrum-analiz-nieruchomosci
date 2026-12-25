@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { NO_ZONE_NOTICE, planSymbolText, setPlanDrawing, setPlanSymbol, subscribePlanSymbols, withPlanSymbol } from "../app/js/modules/dzialki/mpzp-symbol.js";
-import { drawnInFrame, mpzpDrawing, readDrawing, readParts } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
+import { drawnInFrame, mpzpDrawing, readDrawing, readParts, startDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
 import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
 import { mountParcelPdf, setParcelReportLocation } from "../app/js/modules/dzialki/report-ui.js";
 import { createPropertyVerification } from "../app/js/location/property-verification.js";
@@ -245,6 +245,37 @@ test("rysunek krajowy pokazuje się po pierwszej części, a wynik składa skan 
   assert.deepEqual((await read([20, null], [1, EMPTY]))[1], "błąd", "pusta część i awaria drugiej to nie brak planu");
   assert.deepEqual((await read([1, null], [1, null]))[1], "błąd");
   assert.deepEqual((await read([1, EMPTY], [5, EMPTY]))[1], null);
+});
+
+test("zapytania o rysunek ruszają przed odczytem planu, a okienko ich nie powtarza", async () => {
+  const start = (shape = geometry) => {
+    const asked = [], aborted = [];
+    const early = startDrawing(shape, { fetchImpl: async (url, { signal }) => {
+      asked.push(url);
+      signal.addEventListener("abort", () => aborted.push(url));
+      return new Response(null, { status: 503 });
+    }, signal: new AbortController().signal });
+    return { asked, aborted, early };
+  };
+  const wait = () => new Promise(resolve => setTimeout(resolve, 20));
+  const used = start(), urls = mpzpDrawing(geometry).parts.map(part => part.url);
+  await wait();
+  assert.deepEqual(used.asked, urls);
+  const { root } = show({ geometry, parcelId: ID, plans: [{ tytul: "Plan testowy" }], drawingOptions: { fetchImpl: used.early.fetchImpl } });
+  used.early.finish();
+  await wait();
+  assert.deepEqual([used.asked, used.aborted], [urls, []]);
+  root.querySelectorAll("button").at(-1).click();
+  await wait();
+  assert.deepEqual(used.asked, [...urls, ...urls], "ponowienie pyta od nowa");
+  const unused = start();
+  await wait();
+  unused.early.finish();
+  assert.deepEqual(unused.aborted, urls, "niepotrzebny rysunek jest przerywany");
+  const large = { type: "Polygon", coordinates: [[[17, 53], [17.018, 53], [17.018, 53.0108], [17, 53.0108], [17, 53]]] }, big = start(large);
+  await wait();
+  assert.deepEqual(big.asked, mpzpDrawing(large).tiles.slice(0, 2).map(tile => tile.url), "z góry idą tylko dwa zapytania");
+  assert.equal(startDrawing(null), null);
 });
 
 test("przypomnienie o przeznaczeniu terenu jest przy działce na liście, a nie w okienku na mapie", async t => {

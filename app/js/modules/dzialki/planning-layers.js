@@ -15,7 +15,8 @@ import { communesAt } from "./mpzp-municipal.js";
 import { pogDetails, pogStatusLayer } from "./planning-pog.js";
 import { addParcelZones, municipalPogInfo } from "./pog-info.js";
 import { parcelPogAreas } from "./pog-parcel.js";
-import { planningCommune } from "./mpzp-local-sources.js";
+import { citySource, planningCommune } from "./mpzp-local-sources.js";
+import { startDrawing } from "./mpzp-popup-drawing.js";
 
 const HELP = {
   mpzp: "Typowe oznaczenia MPZP — dokładne znaczenie ustala konkretna uchwała: MN – zabudowa jednorodzinna; MW – wielorodzinna; MU – mieszkaniowo-usługowa; U – usługi; UC – handel wielkopowierzchniowy; UO – oświata; UZ – zdrowie; US – sport/rekreacja; P – produkcja, składy, magazyny; PU – produkcyjno-usługowa; R – rolnictwo; RM – zabudowa zagrodowa; ZL/LS – lasy; ZP – parki; ZN – zieleń nieurządzona; ZC – cmentarze; ZD – ogrody działkowe; WS – wody; KDG/KDZ/KDL/KDD – drogi; KK – kolej; KS – parkingi; E/W/K/G/C – infrastruktura techniczna.",
@@ -51,6 +52,8 @@ export function mountPlanningLayers(container, options = {}) {
   const capabilities = new Map();
   const nationalPog = new Map();
   const parcelZones = new Map();
+  // Gminy, w których ostatni odczyt podał oznaczenie tekstem. Rysunek nie jest tam potrzebny, więc nie rusza z góry.
+  const described = new Set();
   let map, L, disposed = false, viewTimer = null, coverageController = null, popupController = null, activePopupRoot = null;
   let popupBackendStatus = null;
   let activePopup = null;
@@ -402,7 +405,7 @@ export function mountPlanningLayers(container, options = {}) {
     if (typeof content === "string") root.append(node(document, "p", content));
     else root.append(content);
     activePopupRoot = root;
-    let idTask, pogAreas, planAreas, fresh = false;
+    let idTask, pogAreas, planAreas, earlyDrawing = null, fresh = false;
     // Granice planów odczytane do podglądu służą też pełnemu wynikowi. Inny punkt działki ma własny odczyt.
     const loadPlanAreas = request => request.point === event.latlng ? planAreas ??= loadParcelMpzp(request) : loadParcelMpzp(request);
     const parcelId = () => idTask ??= selection?.parcel?.id
@@ -497,6 +500,8 @@ export function mountPlanningLayers(container, options = {}) {
         parcelFailed = true;
         return null;
       });
+      earlyDrawing?.finish();
+      earlyDrawing = null;
       let backendAvailable = true;
       try {
         await backendReady(signal);
@@ -504,16 +509,26 @@ export function mountPlanningLayers(container, options = {}) {
         if (signal.aborted) throw error;
         backendAvailable = false;
       }
-      const geometry = selection?.geometry;
+      const geometry = selection?.geometry, commune = id?.slice(0, 6);
       const showPreview = data => preview("Sprawdzam oznaczenie terenu…", body => renderMpzpPreview(document, body, data));
       const onPreview = plans => {
         showPreview({ plans });
         if (geometry && id) void addParcelPlans({ plans, point: event.latlng }, wholeRequest(geometry, id)).then(next => { if (next?.whole) showPreview(next); }).catch(() => {});
       };
+      // Plan ma pierwszeństwo: pytanie o kolejny punkt działki zwalnia połączenia zajęte przez rysunek.
+      const onNational = () => {
+        if (geometry && commune && !described.has(commune) && !citySource(planningCommune(commune))?.server) earlyDrawing = startDrawing(geometry, requestOptions);
+      };
       const result = await readParcelPoint(event.latlng, id && geometry,
-        point => loadMpzp(point, id, { ...requestOptions, backendAvailable, includeDrawing: Boolean(geometry), fresh, ...(point === event.latlng ? { onPreview } : {}) }));
-      return { ...result, geometry, parcelId: id, drawingOptions: requestOptions, incomplete: result.incomplete || parcelFailed };
-    }, renderMpzp, NO_MPZP, { enableMapLink: true, more: async result => result.geometry && result.parcelId
+        point => loadMpzp(point, id, { ...requestOptions, backendAvailable, includeDrawing: Boolean(geometry), fresh, ...(point === event.latlng ? { onPreview, onNational } : { onNational: () => earlyDrawing?.finish() }) }))
+        .catch(error => { earlyDrawing?.finish(); throw error; });
+      return { ...result, geometry, parcelId: id, commune, drawingOptions: { ...requestOptions, ...(earlyDrawing && { fetchImpl: earlyDrawing.fetchImpl }) }, incomplete: result.incomplete || parcelFailed };
+    }, (page, body, data) => {
+      const found = renderMpzp(page, body, data);
+      earlyDrawing?.finish();
+      if (data.geometry && data.commune && !data.whole) described[body.querySelector("details.dzialki-mpzp-drawing") ? "delete" : "add"](data.commune);
+      return found;
+    }, NO_MPZP, { enableMapLink: true, more: async result => result.geometry && result.parcelId
       ? addParcelPlans(result, { ...wholeRequest(result.geometry, result.parcelId), readPoints: loadParcelPoints }) : null });
     let pogMunicipality;
     const forPog = () => pogMunicipality ??= selection?.parcel?.id

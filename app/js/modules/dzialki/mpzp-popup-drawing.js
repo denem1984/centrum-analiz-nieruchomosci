@@ -11,6 +11,8 @@ const START = 2;
 const MAX_RESOLUTION = 1.1, MAX_ENLARGEMENT = 2;
 // Rysunek dużej działki powstaje z 4 albo 9 obrazów usługi krajowej. Usługi gmin mają limity, więc dostają zawsze jedno zapytanie.
 const MAX_GRID = 3, MAX_WIDTH = 2480, PARALLEL = 4;
+// Przeglądarka utrzymuje sześć połączeń z serwerem. Więcej zapytań z góry blokowałoby odczyt planu i mapę.
+const EARLY = 2;
 const LOADING = "Wczytywanie rysunku…", UNAVAILABLE = "Rysunek jest teraz niedostępny.";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -176,6 +178,42 @@ export async function readParts(document, drawing, fetchImpl, signal, onPart) {
   return { ...first, report: undefined, partial: true };
 }
 
+// Bardzo duża działka zaczyna od zbliżenia, bo w całości rysunek planu jest niewidoczny.
+function firstLevel(geometry, source) {
+  let level = START;
+  while (level > 0 && !mpzpDrawing(geometry, source, SCALES[level]).visible) level -= 1;
+  return level;
+}
+
+// Wysyła pierwsze zapytania o rysunek krajowy, zanim skończy się odczyt planu. Okienko odbiera je przez „fetchImpl”,
+// a „finish” przerywa te, po które nie sięgnęło.
+export function startDrawing(geometry, { fetchImpl = globalThis.fetch, signal } = {}) {
+  if (!mpzpDrawing(geometry)) return null;
+  const { parts, tiles } = mpzpDrawing(geometry, undefined, SCALES[firstLevel(geometry)]);
+  const started = new Map((parts ?? tiles).slice(0, EARLY).map(({ url }) => {
+    const stop = new AbortController();
+    const reply = (async () => fetchImpl(url, { method: "GET", signal: signal ? AbortSignal.any([signal, stop.signal]) : stop.signal }))();
+    // Odmowę zgłasza dopiero odbiór.
+    reply.catch(() => {});
+    return [url, { reply, stop }];
+  }));
+  return {
+    fetchImpl(url, options) {
+      const early = started.get(url);
+      if (!early) return fetchImpl(url, options);
+      started.delete(url);
+      const stop = () => early.stop.abort(options.signal.reason);
+      if (options.signal.aborted) stop();
+      else options.signal.addEventListener("abort", stop, { once: true });
+      return early.reply;
+    },
+    finish() {
+      for (const { stop } of started.values()) stop.abort();
+      started.clear();
+    },
+  };
+}
+
 // Widok na całe okno przejmuje rysunek i pola z popupu, a po zamknięciu oddaje je na miejsce.
 // Obraz zostaje ten sam: na dokładniejszym serwer rysuje oznaczenia mniejsze względem okna, więc trudniej je odczytać.
 // Leży poza popupem, bo mapa wkłada treść popupu od nowa po każdym doczytanym źródle.
@@ -275,9 +313,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
 
   const images = new Map(), kept = new Map();
   const visible = scale => mpzpDrawing(geometry, source, scale).visible;
-  // Bardzo duża działka zaczyna od zbliżenia, bo w całości rysunek planu jest niewidoczny.
-  let level = START, busy = false, large = false, again = false, partial = false;
-  while (level > 0 && !visible(SCALES[level])) level -= 1;
+  let level = firstLevel(geometry, source), busy = false, large = false, again = false, partial = false;
   function refresh() {
     zoomOut.hidden = zoomIn.hidden = view.hidden;
     enlarge.hidden = view.hidden || large;
