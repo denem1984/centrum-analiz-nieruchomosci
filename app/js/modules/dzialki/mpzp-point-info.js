@@ -24,8 +24,15 @@ export function plainText(raw) {
 const fieldName = raw => plainText(raw).toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[^a-z0-9]/g, "");
 const ENGLISH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const isoDate = (day, month, year) => [year, String(month + 1).padStart(2, "0"), day.padStart(2, "0")].join("-");
+// Sosnowiec: część tekstów miasto zakodowało dwa razy, np. „KONSTANTYNĂ“W”. Litery da się odtworzyć dokładnie, a nieczytelny znak zostaje bez zmian.
+const BYTES = new Map(Array.from({ length: 256 }, (_, byte) => [new TextDecoder("windows-1250").decode(Uint8Array.of(byte)), byte]));
+const readable = text => text.replace(/[ÄĂĹ].|â€./gu, found => {
+  const bytes = [...found].map(letter => BYTES.get(letter));
+  if (bytes.includes(undefined)) return found;
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bytes)); } catch { return found; }
+});
 function fieldValue(raw) {
-  const value = plainText(raw).replace(/\s+/g, " ");
+  const value = readable(plainText(raw)).replace(/\s+/g, " ");
   // GeoServer Świdnicy zapisuje datę jako „2010 Jun 16 00:00:00”.
   const [, year, month, day] = value.match(/^(\d{4}) ([A-Z][a-z]{2}) (\d{1,2}) [\d:]{8}$/) ?? [];
   if (ENGLISH.includes(month)) return isoDate(day, ENGLISH.indexOf(month), year);
@@ -155,6 +162,29 @@ function resolutionRecords(records) {
   return records.filter(record => !joined.has(record));
 }
 
+// Sosnowiec: teren i zasięg planu to osobne wiersze. Nazwa planu bywa w nich zapisana inaczej, więc łączy je numer i rok uchwały.
+// O późniejszych zmianach planu mówi tylko nazwa zasięgu: „… wraz ze zmianą U. 480/XXXI/2026”.
+const CHANGES = "#zmiany";
+const actKey = record => record.get("nruchw")?.match(/^(\d+)\/[IVXLCDM]+\/(\d{4})$/)?.slice(1).join("/");
+function extentRecords(records) {
+  const extents = records.filter(record => record.has("nruchwd") && record.has("typoprac"));
+  const terrains = records.filter(record => record.has("nruchwd") && record.has("symbol"));
+  const joined = new Set();
+  for (const extent of extents) {
+    const [, name, changes = ""] = (extent.get("nazwa") ?? "").match(/^(.*?)(?:\s+wraz(?:\s+ze zmianą(.*))?)?$/);
+    const acts = [...new Set(changes.match(/\d+\/[IVXLCDM]+\/\d{4}/g))].map(nr => ({ nr }));
+    extent.set("nazwa", name).set("datauchwalenia", dateValue(extent.get("data")));
+    if (acts.length) extent.set(CHANGES, [{ nazwa: "Zmieniony przez", akty: acts }]);
+    for (const terrain of terrains) {
+      if (!actKey(extent) || actKey(terrain) !== actKey(extent)) continue;
+      for (const field of ["nruchw", "datauchwalenia", CHANGES]) terrain.set(field, extent.get(field));
+      if (/\ufffd|ďż˝/.test(terrain.get("nazwa") ?? "")) terrain.set("nazwa", name);
+      joined.add(extent);
+    }
+  }
+  return records.filter(record => !joined.has(record));
+}
+
 function dateValue(value = "") {
   const iso = value.match(/^(\d{4})[-/.](\d\d)[-/.](\d\d)/);
   const polish = value.match(/^(\d\d)[./-](\d\d)[./-](\d{4})/);
@@ -183,7 +213,7 @@ function knownEmpty(text) {
 export function nationalPointPlans(text) {
   if (/<(?:\w+:)?(?:ServiceException|ExceptionReport)/i.test(text)) throw new Error("Usługa planu zwróciła błąd.");
   const today = new Date().toISOString().slice(0, 10);
-  const records = /<GetFeatureInfo_Result\b/.test(text) ? rowRecords(text) : /<gml:featureMember\b/i.test(text) ? gmlRecords(text) : resolutionRecords(terrainRecords(linkedRecords(tableRecords(text), today)));
+  const records = /<GetFeatureInfo_Result\b/.test(text) ? rowRecords(text) : /<gml:featureMember\b/i.test(text) ? gmlRecords(text) : extentRecords(resolutionRecords(terrainRecords(linkedRecords(tableRecords(text), today))));
   if (!records.length) {
     if (knownEmpty(text)) return [];
     throw new Error("Nierozpoznana informacja punktowa KIMPZP.");
@@ -209,7 +239,8 @@ export function nationalPointPlans(text) {
       data: withoutTime(get(["datauchwalenia", "datauchwalenie", "uchwaladata", "datauchu", "uchwd", "zdnia"])) || enacted?.data,
       obowiazujeOd: get(["dataobowiazywania", "datawejsciawzycie"])
         || dateValue(get(["obowiazujeod", "obowiazuje", "dataobow", "dataob", "wazneod", "obowd", "datawejscia", "datawejscie", "dwejscia"])) || undefined,
-      links: LINKS.map(([label, ...names]) => ({ label, href: names.map(name => record.get(name)).find(href => href?.startsWith("https://")) })).filter(link => link.href) };
+      links: LINKS.map(([label, ...names]) => ({ label, href: names.map(name => record.get(name)).find(href => href?.startsWith("https://")) })).filter(link => link.href),
+      ...(record.get(CHANGES) ? { zmiany: record.get(CHANGES) } : {}) };
     if (tytul) plans.set(JSON.stringify([tytul, uchwala || "", zone]), plan);
     else if (zone) zonesByAct.set(act, [...(zonesByAct.get(act) ?? []), plan]);
   }
@@ -221,6 +252,14 @@ export function nationalPointPlans(text) {
     full.data ||= plan.data;
     full.obowiazujeOd ||= plan.obowiazujeOd;
     full.links.push(...plan.links.filter(link => !full.links.some(item => item.href === link.href)));
+    plans.delete(key);
+  }
+  // Punkt na granicy terenów: jeden plan z dwoma oznaczeniami, a nie dwa plany.
+  for (const [key, plan] of [...plans]) {
+    const first = plan.zone && plan.uchwala && [...plans.values()].find(other => other.zone && other.act === plan.act && other.tytul === plan.tytul && other.status === plan.status);
+    if (!first || first === plan) continue;
+    first.zone += "; " + plan.zone;
+    first.links.push(...plan.links.filter(link => !first.links.some(item => item.href === link.href)));
     plans.delete(key);
   }
   const titled = new Set([...plans.values()].map(plan => plan.act));

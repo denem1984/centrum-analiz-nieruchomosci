@@ -253,3 +253,25 @@ test("Częstochowa: nazwa i numer pochodzą z uchwały o planie, a tekst jednoli
   assert.deepEqual(nationalPointPlans(html(act(["tytul", "Plan w opracowaniu"], ["Tytuł uchwały", ""]))), []);
   assert.deepEqual(nationalPointPlans('<?xml version="1.0" encoding="utf-8"?>\n<html><body/></html>'), []);
 });
+
+const sTerrain = (number, name, symbol = "1 MN") => table(["fid", "NR_UCHW", "NAZWA", "UCHWALA", "SYMBOL", "PRZEZNACZ", "NR_UCHW_D"], ["t.1", number, name, "mpzp/2021_1_uchwala.pdf", symbol, "teren zabudowy", "x"]);
+const sExtent = (number, name, date = "2021.07.15") => table(["fid", "DATA", "NAZWA", "NR_UCHW", "NR_UCHW_D", "TYP_OPRAC", "UCHWALA"], ["z.1", date, name, number, "x", "", "mpzp/2021_1_uchwala_Z.pdf"]);
+
+test("Sosnowiec: teren i zasięg tego samego planu dają jeden wpis ze zmianami i datą uchwały", () => {
+  const plans = nationalPointPlans(sTerrain("76/XLIV/2021", "m.p.z.p. miasta dla obszaru Północ") + sExtent("76/XLV/2021", "m.p.z.p. dla obszaru PĂłĹ‚noc  wraz ze zmianÄ… U. 369/XXIII/2026 w zakresie par. 9 wraz ze zmianÄ… U. 480/XXXI/2026"));
+  assert.deepEqual(short(plans), [["m.p.z.p. miasta dla obszaru Północ", "76/XLV/2021", "1 MN – teren zabudowy"]]);
+  assert.equal(plans[0].data, "2021-07-15");
+  assert.deepEqual(plans[0].zmiany, [{ nazwa: "Zmieniony przez", akty: [{ nr: "369/XXIII/2026" }, { nr: "480/XXXI/2026" }] }]);
+});
+
+test("punkt na granicy dwóch terenów pokazuje jeden plan z oboma oznaczeniami", () => {
+  const plans = nationalPointPlans(sTerrain("76/XLV/2021", "Plan A", "1 MN") + sTerrain("76/XLV/2021", "Plan A", "2 MN") + sExtent("76/XLV/2021", "Plan A") + sTerrain("81/XLV/2021", "Plan B", "3 MN"));
+  assert.deepEqual(short(plans), [["Plan A", "76/XLV/2021", "1 MN – teren zabudowy; 2 MN – teren zabudowy"], ["Plan B", "81/XLV/2021", "3 MN – teren zabudowy"]]);
+});
+
+test("Sosnowiec: plan i jego zmiana to osobne akty, a źle zakodowane litery są odtwarzane", () => {
+  const plans = nationalPointPlans(sTerrain("82/LIX/2018", "Plan A") + sExtent("81/XLIX/2021", "zmiana m.p.z.p. dla obszaru \"BĂłr WschĂłd\" – Ĺšrodula, poĹ‚oĹĽona czÄ™Ĺ›Ä‡ ZACHĂ“D wraz"));
+  assert.deepEqual(plans.map(plan => [plan.tytul, plan.uchwala, plan.zmiany]), [["Plan A", "82/LIX/2018", undefined], ["zmiana m.p.z.p. dla obszaru \"Bór Wschód\" – Środula, położona część ZACHÓD", "81/XLIX/2021", undefined]]);
+  assert.equal(nationalPointPlans(sTerrain("7/X/2005", "m.p.z.p. dla poďż˝udniowej części") + sExtent("7/X/2005", "m.p.z.p. dla poĹ‚udniowej czÄ™Ĺ›ci"))[0].tytul, "m.p.z.p. dla południowej części");
+  assert.equal(nationalPointPlans(sExtent("9/X/2021", "m.p.z.p. dla POGOĹ?"))[0].tytul, "m.p.z.p. dla POGOĹ?");
+});
