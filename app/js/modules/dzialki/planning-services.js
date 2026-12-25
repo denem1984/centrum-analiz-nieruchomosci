@@ -221,9 +221,13 @@ async function requestOnce(url, { signal, fetchImpl = globalThis.fetch, format =
 // Ta sama warstwa aktów występuje jako lista pogrubionych pól (iGeoMap) albo jako tabela.
 const municipalPointPlans = html => /<b>tytul<\/b>/i.test(html) ? municipalPlans(html) : nationalPointPlans(html);
 
+// Pomiar z 25.12.2026: usługa krajowa podaje plan najdalej po 3 sekundach. Dłuższa cisza kończy się błędem albo brakiem odpowiedzi.
+const NATIONAL_PATIENCE_MS = 3000;
+const SOURCE_TIMEOUT_MS = 10000;
+
 export async function loadMpzp(latlng, parcelId, options = {}) {
   // „pointOnly” to kolejny punkt tej samej działki: bez opisu całej działki i bez Rejestru, jeśli podał już granice.
-  const { signal, backendAvailable = true, includeDrawing = false, pointOnly = false, askRegister = !pointOnly } = options;
+  const { signal, backendAvailable = true, includeDrawing = false, pointOnly = false, askRegister = !pointOnly, nationalPatience = NATIONAL_PATIENCE_MS } = options;
   let drawingSource;
   let failed = !backendAvailable;
   // Awaria jednego źródła nie ma znaczenia, gdy plan podało inne. Bez planu wynik pozostaje niepełny.
@@ -270,20 +274,27 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     if (pointOnly && gmina?.exists) return gminaPlans.length ? gminaPlans : registerPlans();
     if (gminaPlans.length && (!includeDrawing || gminaPlans.some(plan => typeof plan?.zone === "string" && plan.zone.trim()))) return gminaPlans;
     let nationalPlans = [], nationalFailed = false;
-    try {
-      const html = await planningRequest(nationalInfoUrl(latlng), { ...options, format: "text" });
-      nationalPlans = nationalPointPlans(html);
-      if (nationalPlans.some(plan => plan.zone)) return nationalPlans;
-    } catch { signal?.throwIfAborted(); nationalFailed = true; }
+    const unneeded = new AbortController();
+    const national = planningRequest(nationalInfoUrl(latlng), { timeout: SOURCE_TIMEOUT_MS, ...options, format: "text", signal: signal ? AbortSignal.any([signal, unneeded.signal]) : unneeded.signal })
+      .then(html => { nationalPlans = nationalPointPlans(html); }).catch(() => { nationalFailed = true; }).then(() => true);
+    // Gdy usługa krajowa milczy, serwer gminy jest pytany bez dalszego czekania na nią.
+    let patience;
+    const answered = await Promise.race([national, new Promise(resolve => { patience = setTimeout(resolve, nationalPatience, false); })]);
+    clearTimeout(patience);
+    signal?.throwIfAborted();
+    if (nationalPlans.some(plan => plan.zone)) return nationalPlans;
     if (teryt && !cityFirst) {
       const standard = municipalUrl(teryt);
+      // Wspólny limit na spis, katalog i odczyt punktu, żeby milczenie serwera gminy nie sumowało się z milczeniem usługi krajowej.
+      const limit = AbortSignal.timeout(options.timeout ?? SOURCE_TIMEOUT_MS);
+      const municipal = { ...options, signal: signal ? AbortSignal.any([signal, limit]) : limit };
       // Usługa Działki zapytała już wspólny serwer vmpzp o ten punkt.
       let checkedStandard = Boolean(gmina);
       try {
         const service = await municipalService(teryt, async (url, format) => {
           // Przeglądarka nie widzi kodu 404 z vmpzp i zgłasza awarię, a usługa Działki już ustaliła, że nie ma tam tej gminy.
           if (gmina?.exists === false && url.startsWith(standard)) throw Object.assign(new Error("Brak gminy na wspólnym serwerze planów."), { status: 404 });
-          return planningRequest(url, { ...options, format });
+          return planningRequest(url, { ...municipal, format });
         });
         if (service) {
           if (includeDrawing && service.layers.length) drawingSource = service;
@@ -293,21 +304,32 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
           else if (layers) {
             const url = pointInfoUrl(service.endpoint, layers, latlng, { format: service.infoFormat, srs: service.gison ? service.crs : undefined, count: service.count });
             checkedStandard ||= isStandard;
-            const html = await planningRequest(url, { ...options, format: "text" });
+            const html = await planningRequest(url, { ...municipal, format: "text" });
             const plans = service.gison ? gisonPlans(html) : isStandard ? municipalPlans(html) : municipalPointPlans(html);
-            if (plans.length) return plans.map(plan => ({ ...plan, source: "WMS gminy" }));
+            if (plans.length) {
+              unneeded.abort();
+              return plans.map(plan => ({ ...plan, source: "WMS gminy" }));
+            }
             municipalEmpty = true;
           } else drawingOnly = true;
         }
       } catch { signal?.throwIfAborted(); sourceFailed = true; }
       if (!checkedStandard && !municipalEmpty && !nationalPlans.length) {
         try {
-          const html = await planningRequest(municipalInfoUrl(teryt, latlng), { ...options, format: "text" });
+          const html = await planningRequest(municipalInfoUrl(teryt, latlng), { timeout: SOURCE_TIMEOUT_MS, ...options, format: "text" });
           const plans = municipalPlans(html);
-          if (plans.length) return plans.map(plan => ({ ...plan, source: "WMS gminy" }));
+          if (plans.length) {
+            unneeded.abort();
+            return plans.map(plan => ({ ...plan, source: "WMS gminy" }));
+          }
           municipalEmpty = true;
         } catch (error) { signal?.throwIfAborted(); if (error.status !== 404) sourceFailed = true; }
       }
+    }
+    if (!answered) {
+      await national;
+      signal?.throwIfAborted();
+      if (nationalPlans.some(plan => plan.zone)) return nationalPlans;
     }
     // Usługa krajowa tylko pośredniczy w planach gminy. Jej błąd nie ma znaczenia, gdy odpowiedział serwer gminy.
     if (nationalFailed && !municipalEmpty) sourceFailed = true;

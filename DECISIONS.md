@@ -1100,3 +1100,13 @@ Decyzja właściciela z 25.12.2026.
 - Nazwa pochodzi z wiersza terenu, a numer, data uchwały i późniejsze zmiany z wiersza zasięgu.
 - W każdym mieście punkt na granicy terenów tego samego planu daje jeden wpis z oboma oznaczeniami.
 - Polskie litery zakodowane przez miasto dwa razy są odtwarzane. Znak, którego nie da się odtworzyć, zostaje bez zmian. Aplikacja go nie zgaduje.
+
+## D181 — Krótsze czekanie na plan miejscowy
+
+Decyzja właściciela z 25.12.2026.
+
+- W pomiarze 136 miejsc usługa krajowa nie odpowiadała w 9 z nich, a w kilku zgłaszała błąd dopiero po 8–15 sekundach. Odpowiedzi z planem przychodziły najdalej po 3 sekundach.
+- Po 3 sekundach ciszy aplikacja pyta serwer gminy, nie przerywając pytania do usługi krajowej. Na każde z tych źródeł czeka najwyżej 10 sekund, więc milczenie obu nie sumuje się już do 40 sekund.
+- Gdy gmina nie zna planu, liczy się także spóźniona odpowiedź krajowa. Brak odpowiedzi obu źródeł nadal daje wynik niepełny, a nie „brak planu”.
+- Sosnowiec jest czytany od razu z serwera miasta, tak jak Katowice.
+- Nie ma listy wolnych gmin, bo zmienia się z dnia na dzień.
