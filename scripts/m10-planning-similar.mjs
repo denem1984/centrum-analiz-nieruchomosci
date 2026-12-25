@@ -445,8 +445,8 @@ try {
   if (olsztynDetails) {
     planningPoint = subject;
     await step("ratusz", () => checkPlanning("ratusz", encoded, olsztynMpzp
-      ? { mpzpState: ["empty", "incomplete"], mpzp: /Gminny WMS nie wskazał planu w klikniętym punkcie/ }
-      : { mpzpState: "empty", mpzp: /nie zwróciły szczegółów/, pog: /92SU.*63 m/ }));
+      ? { mpzpState: ["empty", "incomplete"], mpzp: /Źródła nie podały planu miejscowego|Gminny WMS nie wskazał planu w klikniętym punkcie/ }
+      : { mpzpState: "empty", mpzp: /Źródła nie podały planu miejscowego/, pog: /92SU.*63 m/ }));
     planningPoint = { lat: 53.78447, lon: 20.49702, crs: "EPSG:4326", role: "place" };
     parcelId = null;
     observedParcelIds.clear();

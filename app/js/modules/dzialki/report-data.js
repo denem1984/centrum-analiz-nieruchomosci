@@ -5,7 +5,7 @@ import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRow
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
 import { loadPogReport, pogReport } from "./pog-info.js";
-import { inForceFirst, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, planTitle, samePlan } from "./mpzp-parcel.js";
+import { inForceFirst, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, planTitle, samePlan, shownPlans } from "./mpzp-parcel.js";
 import { EDGE } from "./pog-parcel.js";
 import { MPZP_FIELD, NO_ZONE_NOTICE } from "./mpzp-symbol.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
@@ -64,7 +64,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const known = (planning.plans ?? []).filter(Boolean);
   // Bez granic planów zostaje opis z jednego punktu.
   const whole = areas?.plans.length ? mergeParcelPlans(known, areas) : null;
-  const plan = whole ? parcelPlanLines({ ...whole, rest: areas.rest }) : inForceFirst(known).map(item => item.etap
+  const plan = whole ? parcelPlanLines({ ...whole, rest: areas.rest }) : inForceFirst(shownPlans(known)).map(item => item.etap
     ? [item.etap + ": " + (planTitle(item.tytul) || "plan miejscowy"), item.wersjaOd && "wersja danych od " + item.wersjaOd].filter(Boolean).join(" · ")
     : [planTitle(item.tytul), item.uchwala, item.status,
     item.obowiazujeOd ? "obowiązuje od " + item.obowiazujeOd : item.data && "uchwała z dnia " + item.data,

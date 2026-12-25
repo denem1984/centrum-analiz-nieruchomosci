@@ -373,7 +373,7 @@ test("lewy klik pokazuje EGiB, a osobne akcje zmieniają wielokrotne zaznaczenie
   assert.equal(clickRequests[0], buildMapClickFeatureInfoUrl({ lat: 53.2, lng: 16.9 }));
   assert.equal(map.popup.content.textContent.includes("Powierzchnia: 0,1234 ha"), true);
   assert.equal(map.popup.content.textContent.includes("Grupa rejestrowa: 7 – osoby fizyczne"), true);
-  assert.match(map.popup.content.textContent, /Klasoużytki: RVI, B/);
+  assert.match(map.popup.content.textContent, /Klasoużytki: RVI – grunty orne, klasa VI; B – tereny mieszkaniowe/);
   assert.equal(getDzialkiState().selectedMapParcels.length, 0);
   controller.addSearchSelection({ parcel: { id: idA }, geometry: feature(idA).geometry });
   await controller.setSelectionAt({ lat: 53.201, lng: 16.921 }, true);

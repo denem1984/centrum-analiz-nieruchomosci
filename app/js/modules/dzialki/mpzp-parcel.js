@@ -122,6 +122,10 @@ export function planTitle(value) {
   return /^m\.?p\.?z\.?p/.test(title) ? title : title.replace(/^\p{Ll}/u, letter => letter.toLocaleUpperCase("pl"));
 }
 
+// Niektóre gminy podają w usłudze planów także mapę sieci. Bez uchwały i dokumentu nie jest pokazywana obok planu.
+const networkMap = plan => /^\s*wod[\s._-]*kan/i.test(plan.tytul ?? "") && !plan.uchwala && !plan.links?.some(item => item?.href);
+export const shownPlans = plans => plans.some(plan => !plan.etap && !networkMap(plan)) ? plans.filter(plan => !networkMap(plan)) : plans;
+
 // Najpierw plany obowiązujące, potem projekty.
 export const inForceFirst = plans => [...plans.filter(plan => !plan.etap), ...plans.filter(plan => plan.etap)];
 
@@ -137,7 +141,7 @@ export function parcelPlanLines({ plans, alone, rest }) {
     plan.uchwala && !(plan.tytul ?? "").includes(plan.uchwala) && "uchwała " + plan.uchwala.replace(/^uchwała\s+(?:nr\s+)?/i, ""),
     !plan.etap && plan.status, plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
     plan.udzial === undefined ? "odczyt w jednym punkcie działki" : percent(plan.udzial), plan.zone && "W punkcie: " + plan.zone].filter(Boolean).join(" · ");
-  return [...inForceFirst([...plans.filter(plan => plan.udzial >= EDGE), ...alone]).map(line), ...parcelPlanNotes({ plans, rest })];
+  return [...inForceFirst(shownPlans([...plans.filter(plan => plan.udzial >= EDGE), ...alone])).map(line), ...parcelPlanNotes({ plans, rest })];
 }
 
 const planInForce = plans => plans.some(plan => !plan.etap);

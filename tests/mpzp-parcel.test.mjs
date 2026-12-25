@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
-import { addParcelPlans, readParcelPoint, buildPlanAreaUrl, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, parsePlanAreas, planAreaEndpoint, planTitle, resolutionKey } from "../app/js/modules/dzialki/mpzp-parcel.js";
+import { addParcelPlans, readParcelPoint, buildPlanAreaUrl, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, parsePlanAreas, planAreaEndpoint, planTitle, resolutionKey, shownPlans } from "../app/js/modules/dzialki/mpzp-parcel.js";
 import { shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
 import { collectReportParcel } from "../app/js/modules/dzialki/report-data.js";
 import { isAllowedPlanningRequest } from "../scripts/planning-allowlist.mjs";
@@ -113,6 +113,23 @@ test("tytuł planu zaczyna się wielką literą i bez podwójnych odstępów tyl
   const { document } = createFakeDom(), root = document.createElement("div");
   renderMpzp(document, root, { plans: [{ tytul: raw }] });
   assert.ok(root.textContent.includes("MPZP: " + shown));
+});
+
+test("mapa sieci wod-kan bez uchwały nie stoi obok planu, ale sama nie znika", () => {
+  const network = { tytul: "Wod-kan_aktualizacja_20200929", data: "2020-09-29", links: [{ label: "Uchwała", href: "" }] };
+  const plan = { tytul: "Plan osiedla", uchwala: "XII/64/03" };
+  const titles = (...plans) => shownPlans(plans).map(item => item.tytul);
+  assert.deepEqual(titles(network, plan), ["Plan osiedla"]);
+  assert.deepEqual(titles(network), [network.tytul]);
+  assert.deepEqual(titles(network, { ...plan, etap: "PROJEKT" }), [network.tytul, "Plan osiedla"], "projekt nie zastępuje wpisu gminy");
+  assert.equal(titles({ ...network, uchwala: "I/2/2020" }, plan).length, 2);
+  assert.equal(titles({ ...network, links: [{ href: "https://example.org/u" }] }, plan).length, 2);
+  const merged = mergeParcelPlans([network, plan], { plans: [{ ...plan, udzial: 1, atPoint: true }] });
+  assert.equal(merged.alone.length, 1, "odczytane dane zostają bez zmian");
+  assert.deepEqual(parcelPlanLines({ ...merged, rest: 0 }), ["Plan osiedla · uchwała XII/64/03 · cała działka"]);
+  const { document } = createFakeDom(), root = document.createElement("div");
+  renderMpzp(document, root, { plans: [network, plan] });
+  assert.doesNotMatch(root.textContent, /Wod-kan/);
 });
 
 test("okienko bez planu w klikniętym punkcie czyta punkt z raportu, a z planem nie pyta drugi raz", async () => {

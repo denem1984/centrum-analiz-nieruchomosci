@@ -382,7 +382,8 @@ export function createSearchApi(options = {}) {
       const geometryText = await request(buildEgibGeometryUrl(parcelId), "text", scopedOptions);
       const geometry = parseEgibGeometryText(geometryText, parseWktGeometry);
       const infoText = await request(buildKiegFeatureInfoUrl(geometry), "text", scopedOptions);
-      return withBialystokGroup(parseKiegFeatureInfo(infoText, parcelId, geometry), parcelId, options?.mapGeometry, { signal: options?.signal, fetchImpl });
+      // Układ 2180 zniekształca powierzchnię, dlatego raport liczy ją z tego samego obrysu co okienko.
+      return withBialystokGroup(parseKiegFeatureInfo(infoText, parcelId, options?.mapGeometry ?? geometry), parcelId, options?.mapGeometry, { signal: options?.signal, fetchImpl });
     },
   });
 }

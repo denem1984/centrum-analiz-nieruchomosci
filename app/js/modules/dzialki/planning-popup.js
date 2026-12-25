@@ -2,7 +2,7 @@ import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText, titleText } from "./pog-acts.js";
 import { infillLines, zoneNotes } from "./pog-info.js";
-import { inForceFirst, parcelPlanNotes, planTitle } from "./mpzp-parcel.js";
+import { inForceFirst, parcelPlanNotes, planTitle, shownPlans } from "./mpzp-parcel.js";
 import { EDGE, limitText, percent } from "./pog-parcel.js";
 import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanDrawing, setPlanSymbol } from "./mpzp-symbol.js";
 
@@ -111,8 +111,8 @@ function planRows(document, container, plans) {
 }
 
 // Plan znany z punktu zachowuje swój opis, a granice dodają do niego udział.
-const wholePlans = ({ plans, alone }) => inForceFirst([...plans.filter(plan => plan.udzial >= EDGE)
-  .map(({ read, ...plan }) => read ? { ...read, udzial: plan.udzial } : plan), ...alone]);
+const wholePlans = ({ plans, alone }) => inForceFirst(shownPlans([...plans.filter(plan => plan.udzial >= EDGE)
+  .map(({ read, ...plan }) => read ? { ...read, udzial: plan.udzial } : plan), ...alone]));
 
 // Drugie wywołanie, z polem „whole”, dopisuje plany z całej działki bez ruszania rysunku i wpisanych pól.
 export function renderMpzp(document, container, data) {
@@ -126,11 +126,12 @@ export function renderMpzp(document, container, data) {
       return true;
     }
   }
-  const plans = whole ? wholePlans(whole) : Array.isArray(data?.plans) ? data.plans.filter(Boolean) : [];
+  const plans = whole ? wholePlans(whole) : Array.isArray(data?.plans) ? shownPlans(data.plans.filter(Boolean)) : [];
   const details = data?.mpzp;
   if (!plans.length && !details) {
     drawnSymbol(document, container, data, false);
-    if (data?.municipalEmpty) line(document, container, "", "Gminny WMS nie wskazał planu w klikniętym punkcie.", true);
+    // Przy komplecie odpowiedzi to samo mówi już zdanie nad rysunkiem.
+    if (data?.municipalEmpty && data.incomplete) line(document, container, "", "Gminny WMS nie wskazał planu w klikniętym punkcie.", true);
     wrosipPlanDetails(document, container, data?.countyInfoUrl);
     return false;
   }

@@ -145,7 +145,7 @@ function popupContent(document, selection, note) {
   const description = selection.egib?.groupDescription;
   root.append(element(document, "p", "Grupa rejestrowa: "
     + (group ? group + (description ? " – " + description : "") : "brak danych")));
-  const classes = selection.egib?.classUse?.map((item) => item.code).join(", ") || "brak danych";
+  const classes = selection.egib?.classUse?.map((item) => [item.code, item.description].filter(Boolean).join(" – ")).join("; ") || "brak danych";
   root.append(element(document, "p", "Klasoużytki: " + classes));
   const help = element(document, "small", note);
   help.dataset.appOnly = "";

@@ -208,7 +208,8 @@ test("popup odróżnia poprawny brak danych od niepełnego sprawdzenia źródeł
   const empty = fake.controller.extendPopup("Działka testowa", event, selection);
   await flush();
   assert.equal(empty.querySelector("section").dataset.state, "empty");
-  assert.match(empty.textContent, /Rysunek MPZP na mapie może nadal pokazywać plan/);
+  assert.match(empty.textContent, /Źródła nie podały planu miejscowego w tym punkcie, ale może go pokazywać rysunek na mapie\./);
+  assert.doesNotMatch(empty.textContent, /Gminny WMS/, "brak planu jest opisany jednym zdaniem");
   assert.equal(empty.querySelector("a").href, buildMpzpMapInfoLink([660000, 486500]));
   fail = true;
   const partial = fake.controller.extendPopup("Działka testowa", event, selection);
@@ -250,6 +251,28 @@ test("popup Olsztyna odczytuje uchwaloną strefę z RU i uzupełnia pusty wynik 
   popup = open();
   await flush();
   assert.equal(popup.querySelector("section").dataset.state, "incomplete");
+});
+
+test("statusy planu ogólnego bez danych zbiera jedno zdanie, a awaria źródła zostaje osobno", async (t) => {
+  let working = true;
+  const fake = setup(t, { fetchImpl: async (url) => {
+    if (!working) return { ok: false, status: 503 };
+    if (url.includes("wms.e-mapa.net")) return new Response(null, { status: 404 });
+    const features = url.includes("WOpracowaniu") ? [{ properties: { Tytuł: "Projekt POG" } }, { properties: { Oznaczenie: "18SU", Nazwa: "Strefa usługowa" } }] : [];
+    return { ok: true, text: async () => "brak wyniku dla wskazanego obszaru",
+      json: async () => url.includes("wms-pog") ? { type: "FeatureCollection", features } : { data: [] } };
+  } });
+  for (const id of ["pogAdopted", "pogPending", "pogDraftRu"]) fake.change(id, true);
+  const event = { latlng: { lat: 53, lng: 17 } }, selection = { parcel: { id: "998877_2.0001.12/3" } };
+  const open = async () => { const popup = fake.controller.extendPopup("Działka testowa", event, selection); await flush(); await flush(); return popup; };
+  const shown = popup => popup.querySelectorAll("section").filter(section => !section.hidden).map(section => section.children[0].textContent);
+  const popup = await open(), note = popup.querySelector("p.dzialki-planning-empty");
+  assert.deepEqual(shown(popup), ["Plan ogólny gminy – projektowany (Rejestr Urbanistyczny)"]);
+  assert.equal(note.textContent, "Źródła nie podały planu ogólnego w statusie: obowiązujący, w trakcie przyjmowania.");
+  working = false;
+  const failed = await open();
+  assert.equal(shown(failed).length, 3, "nieudany odczyt nie jest brakiem danych");
+  assert.equal(failed.querySelector("p.dzialki-planning-empty").textContent, "");
 });
 
 test("link do źródła rysunku kieruje do wskazanego punktu, w metrach EPSG:2180", () => {

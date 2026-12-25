@@ -796,6 +796,7 @@
 .dzialki-planning-popup h4 { margin: .3rem 0; }
 .dzialki-planning-popup p { margin: .3rem 0; overflow-wrap: anywhere; }
 .dzialki-planning-popup p:empty, .dzialki-thematic-popup p:empty { display: none; }
+.dzialki-planning-popup .dzialki-planning-empty { border-top: 1px solid var(--border); margin-top: .7rem; padding-top: .6rem; }
 .dzialki-planning-popup button { min-height: 2.5rem; }
 .dzialki-mpzp-drawing { margin: .55rem 0; }
 .dzialki-mpzp-drawing summary { cursor: pointer; font-weight: 650; }

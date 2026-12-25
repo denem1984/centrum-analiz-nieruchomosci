@@ -62,7 +62,7 @@ export async function inspectPlanningPresentation({ evaluate, command, sleep, ca
     popup, ownership, select,
     assertions: [
       { name: "Długi popup mieści się w małej mapie, treść ma przewijanie", pass: !!popup?.contained && popup.scrollable },
-      { name: "Brak szczegółów MPZP ma odnośnik do punktu i wyjaśnienie rysunku", pass: /Rysunek MPZP na mapie może nadal pokazywać plan/.test(popup?.message ?? "") && popup.link.includes("SRS=EPSG%3A2180") },
+      { name: "Brak szczegółów MPZP ma odnośnik do punktu i wyjaśnienie rysunku", pass: /może go pokazywać rysunek na mapie/.test(popup?.message ?? "") && popup.link.includes("SRS=EPSG%3A2180") },
       { name: "Kolor powierzchni własności odpowiada legendzie", pass: !!ownership && ownership.fill === ownership.legend && ownership.opacity === "1" },
       { name: "Lewy klik tylko pokazuje dane, menu zaznacza i odznacza", pass: popup?.selected === 0 && !!select && !!leftAgain && !!removed },
       { name: "Zaznaczenie nad własnością to obrys bez wypełnienia", pass: select?.opacity === "0" },
