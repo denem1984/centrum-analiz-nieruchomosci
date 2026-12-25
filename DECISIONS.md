@@ -1033,3 +1033,11 @@ Decyzja właściciela z 25.12.2026.
 - Rejestr Urbanistyczny odrzuca całe zapytanie o granice planów, gdy jeden z planów w okolicy ma u niego uszkodzony wpis (Kobierzyce). Aplikacja pyta wtedy o plany pojedynczo, najwyżej o 10, i pomija uszkodzony.
 - Gdy granic nie da się odczytać w całości, a żaden plan nie obejmuje całej działki, działka powyżej 1 ha jest sprawdzana w pięciu punktach (D172), także w Rejestrze. Komplet pięciu odczytów usuwa informację o niepełnych danych. Awaria usługi gminy z granicami nadal daje wynik niepełny.
 - Data podkładu mapowego z Rejestru nie jest pokazywana jako data uchwały. Zostaje data wersji danych.
+
+## D174 — Rysunek planu dla całej dużej działki
+
+Decyzja właściciela z 25.12.2026.
+
+- Usługa krajowa nie rysuje planu przy małej dokładności i nie wydaje dużych obrazów. Rysunek działki, która nie mieści się w jednym obrazie, powstaje więc z 4 albo 9 obrazów, w okienku i w raporcie. Margines wokół takiej działki jest węższy.
+- Dodatkowe zapytania idą tylko do usługi krajowej, najwyżej cztery naraz. Usługa gminy dostaje jedno, tak jak dotąd.
+- Działka za duża także na 9 obrazów zaczyna od zbliżenia.

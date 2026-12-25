@@ -122,12 +122,37 @@ test("mała działka może być oddalona, a ogromna zaczyna od widocznego zbliż
   assert.equal(mpzpDrawing(parcel(0.0003)).visible, true);
   assert.equal(mpzpDrawing(parcel(0.0003), undefined, 4).visible, true);
   assert.equal(mpzpDrawing(parcel(0.0003), undefined, 4).width, 1240);
-  assert.equal(mpzpDrawing(parcel(0.008)).visible, false);
+  assert.equal(mpzpDrawing(parcel(0.05)).visible, false);
   const asked = [];
-  show({ geometry: parcel(0.008), parcelId: ID, plans: [{ tytul: "Plan testowy" }],
+  show({ geometry: parcel(0.05), parcelId: ID, plans: [{ tytul: "Plan testowy" }],
     drawingOptions: { fetchImpl: async url => { asked.push(url); return new Response(null, { status: 503 }); } } });
   await new Promise(resolve => setTimeout(resolve, 20));
-  assert.deepEqual(asked, [mpzpDrawing(parcel(0.008), undefined, 0.25).url]);
+  assert.ok(asked.length && asked.every(url => mpzpDrawing(parcel(0.05), undefined, 0.25).tiles.some(tile => tile.url === url)));
+});
+
+test("rysunek dużej działki powstaje z części, które pokrywają ją całą", async () => {
+  const parcel = side => ({ type: "Polygon", coordinates: [[[17, 53], [17 + side, 53], [17 + side, 53 + side * 0.6], [17, 53 + side * 0.6], [17, 53]]] });
+  const box = url => new URL(url).searchParams.get("bbox").split(",").map(Number);
+  assert.equal(mpzpDrawing(parcel(0.003)).tiles.length, 1);
+  for (const [side, count] of [[0.012, 4], [0.018, 9]]) {
+    const drawing = mpzpDrawing(parcel(side)), { tiles, width, height } = drawing, across = Math.sqrt(count);
+    assert.deepEqual([tiles.length, drawing.visible, width, height], [count, true, 2480, 1680]);
+    assert.equal(tiles.reduce((area, tile) => area + tile.width * tile.height, 0), width * height, "bez przerw i nakładania");
+    for (let i = 0; i < count; i++) {
+      const [west, south, east, north] = box(tiles[i].url);
+      // Dokładność usługi krajowej: najwyżej 1,1 m na piksel.
+      assert.ok((east - west) / 1240 <= 1.1 && (north - south) / 840 <= 1.1);
+      if (i % across) assert.ok(Math.abs(west - box(tiles[i - 1].url)[2]) < 1e-6);
+      if (i >= across) assert.ok(Math.abs(north - box(tiles[i - across].url)[1]) < 1e-6);
+    }
+    const [left, top, right, bottom] = [drawing.frame[0], drawing.frame[1], width - drawing.frame[0] - drawing.frame[2], height - drawing.frame[1] - drawing.frame[3]];
+    assert.ok(Math.min(left, top, right, bottom) > 50, "działka mieści się w całości z marginesem");
+    assert.equal(mpzpDrawing(parcel(side), { endpoint: "https://wms.example.com/mpzp", layers: ["plan"], crs: "EPSG:3857" }).tiles.length, 1, "usługa gminy dostaje jedno zapytanie");
+  }
+  const asked = [], large = parcel(0.012);
+  show({ geometry: large, parcelId: ID, plans: [{ tytul: "Plan testowy" }], drawingOptions: { fetchImpl: async url => { asked.push(url); return new Response(null, { status: 503 }); } } });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(asked, [...mpzpDrawing(large).tiles, ...mpzpDrawing(large, undefined, 0.25).tiles].map(tile => tile.url), "po awarii zostaje zbliżenie w jednym obrazie");
 });
 
 test("przypomnienie o przeznaczeniu terenu jest przy działce na liście, a nie w okienku na mapie", async t => {
