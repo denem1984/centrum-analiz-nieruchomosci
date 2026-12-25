@@ -66,7 +66,7 @@ export function drawnInFrame(pixels, width, height, frame) {
   return false;
 }
 
-async function readDrawing(document, { url, width, height, frame }, fetchImpl, signal) {
+async function readDrawing(document, { url, width, height, frame, outline }, fetchImpl, signal) {
   const response = await fetchImpl(url, { method: "GET", signal });
   if (!response.ok) throw new Error("Błąd usługi rysunku.");
   const bitmap = await createImageBitmap(await response.blob());
@@ -81,7 +81,19 @@ async function readDrawing(document, { url, width, height, frame }, fetchImpl, s
     // Jednolity obraz to brak rysunku, także gdy usługa zwraca białe tło zamiast przezroczystego.
     const pixels = new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
     if (!pixels.some(pixel => pixel !== pixels[0])) return null;
-    return { url: canvas.toDataURL("image/png"), onParcel: drawnInFrame(pixels, width, height, frame) };
+    const result = { url: canvas.toDataURL("image/png"), onParcel: drawnInFrame(pixels, width, height, frame) };
+    if (result.onParcel) {
+      // W raporcie obrys jest częścią obrazu, a tło jest białe.
+      ctx.setTransform(width / WIDTH, 0, 0, height / HEIGHT, 0, 0);
+      ctx.strokeStyle = "#0069c6";
+      ctx.lineWidth = 2;
+      ctx.stroke(new Path2D(outline));
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      result.report = canvas.toDataURL("image/png");
+    }
+    return result;
   } finally { bitmap.close(); }
 }
 
@@ -120,7 +132,7 @@ function openLarge(document, nodes, onClose) {
 }
 
 // „planKnown” oznacza, że źródła podały plan. Bez tego pusty rysunek niczego nie wnosi i blok pozostaje ukryty.
-export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, form, onShown = () => {} } = {}) {
+export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, form, onShown = () => {}, onDrawing = () => {} } = {}) {
   // Kolejność jak na mapie: rysunek krajowy ma oznaczenia terenów, a skan z gminy często ich nie pokazuje.
   const sources = source ? [undefined, source] : [undefined];
   if (!mpzpDrawing(geometry, source)) return false;
@@ -169,6 +181,9 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
   stage.append(status, view, tools);
   details.append(title, stage);
   container.append(details);
+  // Zwinięty rysunek nie trafia do raportu.
+  let forReport = null;
+  details.addEventListener("toggle", () => { if (forReport) onDrawing(details.open ? forReport : null); });
 
   const images = new Map();
   const visible = scale => mpzpDrawing(geometry, source, scale).visible;
@@ -207,7 +222,8 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
         try {
           const result = await readDrawing(document, drawing, fetchImpl, stop ? AbortSignal.any([stop, timeout]) : timeout);
           if (!result) continue;
-          if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline });
+          if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline,
+            report: result.report && { image: result.report, source: item ? "usługa mapowa gminy" : "GUGiK / Geoportal" } });
           if (result.onParcel) break;
         } catch { failed = true; if (stop?.aborted) break; }
       }
@@ -220,6 +236,10 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
         view.hidden = details.hidden = false;
         status.textContent = "";
         onShown();
+        if (found.report) {
+          forReport = found.report;
+          if (details.open) onDrawing(forReport);
+        }
         return;
       }
       status.textContent = failed ? "Nie udało się wczytać rysunku." : "Usługa nie pokazuje tu rysunku planu" + (view.hidden ? "." : " w tej skali.");

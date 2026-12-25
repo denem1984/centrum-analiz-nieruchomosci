@@ -2,7 +2,7 @@ import { encodeContext } from "../../context.js";
 import { propertyVerification } from "../../location/property-verification.js";
 import { getDzialkiState } from "./state.js";
 import { collectReportParcel, parcelUnitReport, reportMapLayers, reportMapLegends } from "./report-data.js";
-import { subscribePlanSymbols, withPlanSymbol } from "./mpzp-symbol.js";
+import { planDrawing, subscribePlanSymbols, withPlanSymbol } from "./mpzp-symbol.js";
 import { captureReportMap } from "./report-snapshot.js";
 import { downloadParcelPdf } from "./report-pdf.js";
 import { waitForReportLayers } from "./report-readiness.js";
@@ -329,7 +329,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
           state: "warning" };
       }
       const reasons = [...new Set([...map.notices, ...notices])];
-      snapshots.push({ ...map, notices: reasons, layers: reportMapLayers(state, map),
+      snapshots.push({ ...map, planDrawing: planDrawing(map.drawingParcelId), notices: reasons, layers: reportMapLayers(state, map),
         legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers, map.slopeStep, map.ownership) });
       return reasons.length
         ? { message: "Dodano widok mapy. " + reasons[0], state: "warning" }

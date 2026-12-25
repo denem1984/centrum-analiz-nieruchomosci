@@ -4,6 +4,7 @@ export const MPZP_SYMBOL_LABEL = "Oznaczenie z rysunku planu";
 export const NO_ZONE_NOTICE = "Źródła podały plan miejscowy, ale nie przeznaczenie terenu. Sprawdź rysunek planu na mapie.";
 
 const symbols = new Map();
+const drawings = new Map();
 const listeners = new Set();
 const clean = value => String(value ?? "").trim().replace(/\s+/g, " ");
 
@@ -18,16 +19,24 @@ export function setPlanSymbol(id, { symbol = "", opis = "" }) {
   else symbols.delete(id);
   for (const listener of listeners) listener(id);
 }
+// Rysunek planu w skali wybranej w popupie. Trafia do raportu w całości, pod danymi działki.
+export const planDrawing = id => drawings.get(id) ?? null;
+export function setPlanDrawing(id, drawing) {
+  if (!id || !drawing && !drawings.has(id)) return;
+  if (drawing) drawings.set(id, { id, ...drawing });
+  else drawings.delete(id);
+  for (const listener of listeners) listener(id);
+}
 export function subscribePlanSymbols(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-// Wpis dochodzi przy każdym użyciu danych działki, więc działa także po dodaniu działki do raportu.
+// Wpis i rysunek dochodzą przy każdym użyciu danych działki, więc działają także po dodaniu działki do raportu.
 export function withPlanSymbol(parcel) {
-  const text = planSymbolText(parcel.id);
-  if (!text) return parcel;
-  return { ...parcel,
+  const text = planSymbolText(parcel.id), drawing = planDrawing(parcel.id);
+  if (!text) return drawing ? { ...parcel, planDrawing: drawing } : parcel;
+  return { ...parcel, ...(drawing && { planDrawing: drawing }),
     notices: parcel.notices?.filter(notice => notice !== NO_ZONE_NOTICE),
     fields: parcel.fields?.map(([label, value]) => [label,
       label === MPZP_FIELD ? [value, MPZP_SYMBOL_LABEL + ": " + text].filter(Boolean).join("\n") : value]) };

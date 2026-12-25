@@ -29,6 +29,15 @@ function loadFont() {
   return fontTask;
 }
 
+// Rysunek planu wypełnia wolne miejsce na stronie, ale nie jest mniejszy niż 115 mm.
+export const PLAN_CAPTION = 5.2;
+export function planDrawingSize(room, ratio = 420 / 620) {
+  const available = (room - PLAN_CAPTION) / ratio;
+  const width = available >= 115 ? Math.min(160, available) : 160;
+  return { width, height: width * ratio };
+}
+export const planCaption = ({ id, source }) => "Rysunek planu miejscowego z obrysem działki " + id + " · " + source;
+
 export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date(), unitReport = null) {
   const doc = new JsPDF({ unit: "mm", format: "a4", compress: true, putOnlyUsedFonts: true });
   doc.setProperties({ title: "Raport o nieruchomości", author: "Centrum Analiz Nieruchomości" });
@@ -37,13 +46,16 @@ export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date
 }
 
 // Raport zbiorczy podaje w `page` miejsce na swojej stronie i dopisuje tylko widoki mapy z legendami.
-export function writeParcelPdf(doc, font, { parcels = [], snapshots, date = new Date(), unitReport = null }, page = null) {
+// `drawn` wymienia działki, których rysunek planu jest już w raporcie.
+export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [], date = new Date(), unitReport = null }, page = null) {
   if (!parcels.length && !snapshots.length) throw new Error("Raport jest pusty.");
   doc.addFileToVFS(FONT_FILE, font);
   doc.addFont(FONT_FILE, "NotoSans", "normal");
   doc.setFont("NotoSans", "normal");
   const margin = 16, width = 178, bottom = page?.bottom ?? 278;
   const heading = page ? { size: 11, color: "#075b70" } : { size: 15, color: "#084b5b" };
+  const top = page?.top ?? 16;
+  const drawings = new Set(drawn), described = new Set();
   let y = page?.y ?? 16;
   const dateLabel = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeStyle: "short" }).format(date);
   function nextPage() {
@@ -69,6 +81,14 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, date = new 
       y += lineHeight;
     }
     y += 1.4;
+  }
+  function planDrawing(drawing) {
+    drawings.add(drawing.id);
+    const size = planDrawingSize(bottom - y);
+    ensureSpace(size.height + PLAN_CAPTION);
+    paragraph(planCaption(drawing), { size: 8, color: "#4c606c" });
+    doc.addImage(drawing.image, "PNG", margin, y, size.width, size.height);
+    y += size.height + 3;
   }
   function title(label) {
     ensureSpace(16);
@@ -118,6 +138,7 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, date = new 
       ensureSpace(40);
       paragraph(parcel.id, { size: 13, color: "#084b5b" });
       for (const [label, value] of parcel.fields) paragraph(label + ": " + (value || "Brak danych"));
+      if (parcel.planDrawing) planDrawing(parcel.planDrawing);
       y += 5;
     }
   }
@@ -135,20 +156,31 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, date = new 
   }
   for (const [index, map] of snapshots.entries()) {
     const label = "Widok mapy " + (index + 1), layerList = "Włączone warstwy: " + map.layers.join(", ");
-    const legends = map.legends.map(layoutLegend);
+    // Ta sama legenda jest w raporcie raz, przy pierwszej mapie, której dotyczy.
+    const unseen = item => item.legends.filter(legend => !described.has(JSON.stringify(legend)));
+    const fresh = unseen(map), legends = fresh.map(layoutLegend);
+    for (const legend of fresh) described.add(JSON.stringify(legend));
+    const next = snapshots[index + 1];
+    const paired = !fresh.length && next && !unseen(next).length;
     const captionHeight = map.attributions ? paragraphHeight(map.attributions, 8, width) : 0;
     const first = legends[0];
-    if (page) {
-      // Mapa staje na bieżącej stronie, jeśli mieści się w pełnym rozmiarze razem z legendą.
-      const height = paragraphHeight(label, heading.size, width) + paragraphHeight(layerList, 9, width)
-        + map.height * Math.min(width / map.width, 131 / map.height) + captionHeight + 7 + (first?.height ?? 0);
-      if (y + height > bottom && y > page.top + 25) nextPage();
-    } else if (parcels.length || unitReport || index > 0) nextPage();
+    const full = Math.min(131, map.height * width / map.width);
+    const around = paragraphHeight(label, heading.size, width) + paragraphHeight(layerList, 9, width) + captionHeight + 7;
+    // Dwie mapy bez nowej legendy dzielą stronę na pół.
+    const half = Math.min(full, (bottom - top) / 2 - around);
+    let limit = full;
+    if (!page && index === 0) { if (parcels.length || unitReport) nextPage(); }
+    else {
+      const room = bottom - y - around - (first?.height ?? 0);
+      if (room >= half - 0.5) limit = Math.min(full, room);
+      else if (y > top + 25) nextPage();
+    }
+    if (paired && y <= top + 25) limit = half;
     title(label);
     paragraph(layerList, { size: 9 });
     const imageLimit = first?.columns.length > 1
       ? Math.min(131, Math.max(60, bottom - y - 7 - captionHeight - first.height - 0.1))
-      : 131;
+      : limit;
     const scale = Math.min(width / map.width, imageLimit / map.height);
     const imageWidth = map.width * scale, imageHeight = map.height * scale;
     ensureSpace(imageHeight + captionHeight + 7);
@@ -157,6 +189,8 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, date = new 
     if (map.attributions) paragraph(map.attributions, { size: 8, color: "#4c606c" });
     y += 4;
     for (const legend of legends) legendBlock(legend);
+    // Rysunek z otwartego popupu, gdy samej działki nie ma na liście raportu.
+    if (map.planDrawing && !drawings.has(map.planDrawing.id)) planDrawing(map.planDrawing);
   }
   if (page) return;
   const lastPage = doc.getNumberOfPages();

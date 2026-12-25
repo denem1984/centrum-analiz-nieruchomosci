@@ -402,9 +402,10 @@ test("PDF ma jedną numerację stron, a krótkie bloki wypełniają miejsce prze
   store.useLocation(at);
   store.save(at, "rcn", transactionReport(at, { city: at.place.name, teryt: "020101" }, { count: 30, price_m2_count: 30, avg_price_m2: 8450 },
     { property: "lokale", rateLabel: "Ceny", records: rows, subjectRate: 8000 }));
-  const view = { image, width: 900, height: 600, layers: ["OpenStreetMap"], attributions: "OpenStreetMap", notices: [], legends: [] };
+  const planDrawing = { id: location.parcel.id, image, source: "GUGiK / Geoportal" };
+  const view = { image, width: 900, height: 600, layers: ["OpenStreetMap"], attributions: "OpenStreetMap", notices: [], legends: [], planDrawing };
   store.save(at, "dzialki", { state: "ready", appendix: { snapshots: [view, view], unitReport: null,
-    parcels: [{ id: location.parcel.id, fields: [["Powierzchnia", "450 m²"], ["Plan ogólny gminy (POG)", "UCHWALONY: Plan A\nStrefa 1SJ\n\nPROJEKT: Plan B"]] }] } });
+    parcels: [{ id: location.parcel.id, planDrawing, fields: [["Powierzchnia", "450 m²"], ["Plan ogólny gminy (POG)", "UCHWALONY: Plan A\nStrefa 1SJ\n\nPROJEKT: Plan B"]] }] } });
   const pages = [];
   const doc = createCombinedPdf(function (options) {
     const pdf = new jsPDF(options), write = pdf.text;
@@ -418,6 +419,7 @@ test("PDF ma jedną numerację stron, a krótkie bloki wypełniają miejsce prze
   assert.ok(pageOf("Najbliższe transakcje") < pageOf("Rozmieszczenie adresów transakcji"));
   assert.ok(pageOf("Widok mapy 1") >= pageOf("Działka " + location.parcel.id + "|Pozycja"));
   assert.equal(pageOf("Widok mapy 2"), count - 1);
+  assert.equal(printed.join("|").split("Rysunek planu miejscowego z obrysem działki").length, 2, "rysunek planu jest raz, przy danych działki");
   // Każdy plan zaczyna się w osobnym wierszu.
   assert.match(printed.join("|"), /\|UCHWALONY: Plan A\|Strefa 1SJ\|PROJEKT: Plan B\|/);
 });

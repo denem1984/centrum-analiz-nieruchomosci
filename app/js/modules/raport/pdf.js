@@ -1,5 +1,5 @@
 import { locationLine, sharedSubject } from "../../location/shared.js";
-import { loadPdfResources, writeParcelPdf } from "../dzialki/report-pdf.js";
+import { loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, writeParcelPdf } from "../dzialki/report-pdf.js";
 import { reportComparisonRows, reportNumber, wholeAmount } from "../../location/combined-report.js";
 import { CHART_HEIGHT, CHART_WIDTH } from "../rcn/price-chart.js";
 import { loadTransactionBasemap, transactionMapLayout } from "./transaction-map.js";
@@ -291,14 +291,21 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
 
   // Opis działek i lokalu z Analizy działki, a na końcu widoki mapy.
   function parcelAppendix({ parcels, snapshots, unitReport }) {
-    const facts = parcels.map(({ id, fields }) => ({ title: "Działka " + id, rows: fields.map(([label, value]) => [label, value || "Brak danych"]) }));
+    const facts = parcels.map(({ id, fields, planDrawing }) => ({ planDrawing, title: "Działka " + id, rows: fields.map(([label, value]) => [label, value || "Brak danych"]) }));
     sectionHeader({ label: "Analiza działki", facts: facts[0]?.rows });
-    for (const { title, rows } of facts) {
+    for (const { title, rows, planDrawing } of facts) {
       ensureSpace(30);
       body(title, 11, accent);
       y += 1;
       if (rows.length) table(rows);
       y += 3;
+      if (planDrawing) {
+        const size = planDrawingSize(bottom - y - 2);
+        ensureSpace(size.height + PLAN_CAPTION + 2);
+        body(planCaption(planDrawing), 8.5, muted);
+        doc.addImage(planDrawing.image, "PNG", x, y, size.width, size.height);
+        y += size.height + 5;
+      }
     }
     if (unitReport) {
       const { address, climateTitle, climate, energy } = unitReport;
@@ -308,7 +315,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       for (const row of ["Adres: " + address, climateTitle, ...climate, ...energy]) body(row);
       y += 5;
     }
-    if (snapshots.length) writeParcelPdf(doc, font, { snapshots }, { y, bottom, top: innerHeader + 10, newPage() { newPage(); return y; } });
+    if (snapshots.length) writeParcelPdf(doc, font, { snapshots, drawn: parcels.filter(parcel => parcel.planDrawing).map(({ id }) => id) }, { y, bottom, top: innerHeader + 10, newPage() { newPage(); return y; } });
   }
 
   const { location, sections: reportSections } = report;
