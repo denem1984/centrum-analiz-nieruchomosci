@@ -1140,3 +1140,13 @@ Decyzja właściciela z 25.12.2026.
 - Gdy serwer gminy i usługa krajowa zwróciły przed chwilą błąd, okienko od razu pisze „Rysunek jest teraz niedostępny.” i pokazuje przycisk „Spróbuj ponownie”. Wcześniej czekało na to około 8 sekund.
 - Serwer gminy nie jest wtedy pytany o rysunek. Usługa krajowa jest sprawdzana w tle, bo na granicy gmin rysuje też plan sąsiedniej gminy, a platforma może w każdej chwili wrócić. Taki rysunek pojawia się sam.
 - Przycisk pyta oba źródła tak jak dotąd.
+
+## D185 — Szybszy rysunek planu z usługi krajowej
+
+Decyzja właściciela z 25.12.2026.
+
+- Okienko pyta usługę krajową osobno o skany planów i osobno o warstwy wektorowe. Pokazuje tę część, która przyjdzie pierwsza, a potem składa obie. Skan leży na wierzchu.
+- W pomiarze 15 miejsc złożony obraz był identyczny co do piksela z obrazem pobieranym dotąd w całości.
+- Skan bez przezroczystych miejsc zakrywa resztę, więc drugie zapytanie jest wtedy przerywane.
+- Gdy jedna część nie przyjdzie, okienko pokazuje drugą z dopiskiem „Nie wczytała się część rysunku.” i przyciskiem „Spróbuj ponownie”. Niepełny rysunek nie trafia do raportu PDF.
+- Rysunek dużej działki, składany z kilku obrazów, jest pobierany jak dotąd.
