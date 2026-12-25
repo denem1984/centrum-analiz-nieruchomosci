@@ -5,7 +5,8 @@ import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRow
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
 import { loadPogReport, pogReport } from "./pog-info.js";
-import { inForceFirst, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, planTitle, samePlan, shownPlans } from "./mpzp-parcel.js";
+import { inForceFirst, loadParcelMpzp, mergeParcelPlans, otherZones, parcelPlanLines, planTitle, readScope, samePlan, shownPlans } from "./mpzp-parcel.js";
+import { loadParcelPoints } from "./mpzp-points.js";
 import { EDGE, isFragment } from "./pog-parcel.js";
 import { lowered } from "./pog-acts.js";
 import { MPZP_FIELD, NO_ZONE_NOTICE } from "./mpzp-symbol.js";
@@ -62,14 +63,17 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   ]);
   signal?.throwIfAborted();
   onEgib?.(egib);
-  const known = (planning.plans ?? []).filter(Boolean);
+  const inPoint = (planning.plans ?? []).filter(Boolean);
+  const points = planning.plans && await loadParcelPoints({ geometry, point: position, parcelId: id, plans: inPoint, detailsFailed: planning.detailsFailed, areas, signal, fetchImpl });
+  signal?.throwIfAborted();
+  const known = points?.plans ?? inPoint;
   // Bez granic planów zostaje opis z jednego punktu.
   const whole = areas?.plans.length ? mergeParcelPlans(known, areas) : null;
   const plan = whole ? parcelPlanLines({ ...whole, rest: areas.rest }) : inForceFirst(shownPlans(known)).map(item => item.etap
     ? [item.etap + ": " + (planTitle(item.tytul) || "plan miejscowy"), item.wersjaOd && "wersja danych od " + item.wersjaOd].filter(Boolean).join(" · ")
     : [planTitle(item.tytul), item.uchwala, lowered(item.status),
     item.obowiazujeOd ? "obowiązuje od " + item.obowiazujeOd : item.data && "uchwała z dnia " + item.data,
-    item.zone && "W punkcie: " + item.zone].filter(Boolean).join(" · "));
+    item.punkty && readScope(item), item.zone && "W punkcie: " + item.zone, otherZones(item)].filter(Boolean).join(" · "));
   if (planning.mpzp?.nazwaAktu && ![...known, ...(whole?.plans ?? [])].some(item => item.tytul?.trim() === planning.mpzp.nazwaAktu.trim() || samePlan(item, { tytul: planning.mpzp.nazwaAktu }))) {
     plan.push(planTitle(planning.mpzp.nazwaAktu));
   }
@@ -86,7 +90,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   // Tylko komplet odpowiedzi pozwala napisać, że źródła nie wskazały planu.
   const fragment = Boolean(whole?.plans.some(item => !item.etap && isFragment(item)));
   if (!inForce && !incomplete && (areas?.complete || !planning.drawingOnly)) plan[fragment ? "push" : "unshift"]("Sprawdzone źródła nie wskazały " + (plan.length ? "obowiązującego " : "")
-    + "planu miejscowego " + (areas?.complete ? fragment ? "na pozostałej części działki" : "na działce" : "w tym miejscu (odczyt w jednym punkcie działki)"));
+    + "planu miejscowego " + (areas?.complete ? fragment ? "na pozostałej części działki" : "na działce" : points ? "w " + points.count + " punktach działki" : "w tym miejscu (odczyt w jednym punkcie działki)"));
   const notices = [];
   if (!egib) notices.push("Nie udało się odczytać danych ewidencyjnych działki.");
   if (incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");

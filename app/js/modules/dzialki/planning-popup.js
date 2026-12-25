@@ -2,7 +2,7 @@ import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText, lowered, titleText } from "./pog-acts.js";
 import { infillLines, zoneNotes, zoneShare } from "./pog-info.js";
-import { inForceFirst, parcelPlanNotes, planTitle, shownPlans } from "./mpzp-parcel.js";
+import { inForceFirst, parcelPlanNotes, planTitle, readScope, shownPlans } from "./mpzp-parcel.js";
 import { EDGE, isEdge, isFragment, limitText, percent } from "./pog-parcel.js";
 import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanDrawing, setPlanSymbol } from "./mpzp-symbol.js";
 
@@ -113,6 +113,8 @@ function planRows(document, container, plans) {
     line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
     if (plan.etap) line(document, container, "Wersja danych od", plan.wersjaOd);
     if (plan.udzial) line(document, container, "Udział", percent(plan.udzial));
+    else if (plan.punkty) line(document, container, "", readScope(plan).replace(/^w/, "W"));
+    line(document, container, "Oznaczenie w innej części działki", plan.inneStrefy?.join("; "));
   }
 }
 
@@ -132,8 +134,10 @@ export function renderMpzp(document, container, data) {
     const list = container.querySelector("div.dzialki-mpzp-plans");
     (list ?? container).replaceChildren();
     if (list) {
-      planRows(document, list, wholePlans(whole));
+      const shown = wholePlans(whole);
+      planRows(document, list, shown);
       wholeNotes(document, list, whole);
+      for (const plan of shown) if (plan.innaCzesc) for (const item of plan.links ?? []) link(document, list, item.label, item.href);
       return true;
     }
   }

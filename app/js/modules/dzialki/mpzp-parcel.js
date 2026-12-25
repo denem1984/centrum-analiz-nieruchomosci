@@ -101,9 +101,11 @@ export function samePlan(a, b) {
 }
 
 // Odczyt w punkcie podaje przeznaczenie terenu, a granice podają udział. Ten sam plan z obu źródeł daje jeden wpis.
-export function mergeParcelPlans(pointPlans, areas) {
+export function mergeParcelPlans(allPlans, areas) {
+  const pointPlans = allPlans.filter(plan => !plan.innaCzesc);
   const plans = areas.plans.map(plan => ({ ...plan, zones: [] })), alone = [];
-  const join = (plan, other) => { plan.read ??= other; plan.uchwala ||= other.uchwala; plan.data ||= other.data; if (other.zone && !plan.zones.includes(other.zone)) plan.zones.push(other.zone); };
+  const join = (plan, other) => { plan.read ??= other; plan.uchwala ||= other.uchwala; plan.data ||= other.data; if (other.zone && !plan.zones.includes(other.zone)) plan.zones.push(other.zone); addZones(plan, other); };
+  const addZones = (plan, other) => { if (other.inneStrefy) plan.inneStrefy = [...new Set([...(plan.inneStrefy ?? []), ...other.inneStrefy])]; };
   for (const other of pointPlans) {
     const plan = plans.find(item => item.atPoint && samePlan(item, other)) ?? plans.find(item => samePlan(item, other));
     if (plan) join(plan, other); else alone.push(other);
@@ -112,7 +114,14 @@ export function mergeParcelPlans(pointPlans, areas) {
   const free = plans.filter(plan => plan.atPoint && !plan.read);
   const single = alone.length === 1 && free.length === 1 && !contradicts(free[0], alone[0]);
   if (single) join(free[0], alone[0]);
-  return { plans: plans.map(({ atPoint, zones, ...plan }) => ({ ...plan, zone: zones.join("; ") })), alone: single ? [] : alone };
+  const others = single ? [] : alone;
+  // Plan z dodatkowego punktu działki dochodzi osobno, chyba że podały go już granice.
+  for (const other of allPlans) {
+    if (!other.innaCzesc) continue;
+    const plan = plans.find(item => samePlan(item, other) || item.read && samePlan(item.read, other));
+    if (plan) addZones(plan, other); else others.push(other);
+  }
+  return { plans: plans.map(({ atPoint, zones, ...plan }) => ({ ...plan, zone: zones.join("; ") })), alone: others };
 }
 
 // Tylko do wyświetlania. Porównywanie planów korzysta z tytułu dokładnie takiego, jaki podało źródło.
@@ -140,11 +149,14 @@ export function parcelPlanNotes({ plans, rest }) {
   return lines;
 }
 
+export const readScope = plan => plan.punkty ? "wskazany w " + plan.punkty + " z " + plan.punktow + " sprawdzonych punktów działki" : "odczyt w jednym punkcie działki";
+export const otherZones = plan => plan.inneStrefy?.length ? "w innej części działki: " + plan.inneStrefy.join("; ") : "";
+
 export function parcelPlanLines({ plans, alone, rest }) {
   const line = plan => [plan.etap ? plan.etap + ": " + (planTitle(plan.tytul) || "plan miejscowy") : planTitle(plan.tytul) || "Plan miejscowy",
     plan.uchwala && !(plan.tytul ?? "").includes(plan.uchwala) && "uchwała " + plan.uchwala.replace(/^uchwała\s+(?:nr\s+)?/i, ""),
     !plan.etap && lowered(plan.status), plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
-    plan.udzial === undefined ? "odczyt w jednym punkcie działki" : percent(plan.udzial), plan.zone && "W punkcie: " + plan.zone].filter(Boolean).join(" · ");
+    plan.udzial === undefined ? readScope(plan) : percent(plan.udzial), plan.zone && "W punkcie: " + plan.zone, otherZones(plan)].filter(Boolean).join(" · ");
   return [...inForceFirst(shownPlans([...plans.filter(plan => plan.udzial >= EDGE), ...alone])).map(line), ...parcelPlanNotes({ plans, rest })];
 }
 
@@ -160,8 +172,10 @@ export async function readParcelPoint(point, geometry, read) {
 }
 
 // Dokłada do odczytu z punktu plany z całej działki. Zwraca null, gdy granice niczego nie zmieniają.
-export async function addParcelPlans(result, request) {
-  const areas = await loadParcelMpzp({ ...request, point: result.point }).catch(() => { request.signal?.throwIfAborted(); return { plans: [], failed: true }; });
+export async function addParcelPlans(read, { readPoints, ...request }) {
+  const areas = await loadParcelMpzp({ ...request, point: read.point }).catch(() => { request.signal?.throwIfAborted(); return { plans: [], failed: true }; });
+  const points = await readPoints?.({ ...request, point: read.point, plans: read.plans, detailsFailed: read.detailsFailed, areas });
+  const result = points ? { ...read, plans: points.plans } : read;
   const covering = areas.plans.filter(plan => plan.udzial >= EDGE), known = planInForce(result.plans) || result.mpzp;
   // Usługa gminy sprawdziła całą działkę, więc awaria odczytu krajowego w punkcie nie podważa wyniku.
   const checked = areas.complete && !areas.failed;
@@ -170,6 +184,8 @@ export async function addParcelPlans(result, request) {
     const none = checked && !incomplete && !known && !planInForce(areas.plans.filter(plan => plan.udzial >= EDGE || isFragment(plan)));
     return { ...result, whole: { ...mergeParcelPlans(result.plans, areas), rest: areas.rest, none }, incomplete };
   }
+  if (points && planInForce(result.plans)) return { ...result, whole: { plans: [], alone: result.plans, rest: 0 } };
+  if (points) return { ...result, emptyText: "Źródła nie podały planu miejscowego w " + points.count + " sprawdzonych punktach działki, ale może go pokazywać rysunek na mapie." };
   if (result.incomplete && !incomplete) return { ...result, incomplete };
   return areas.failed && !known && !result.incomplete ? { ...result, incomplete: true } : null;
 }

@@ -199,7 +199,7 @@ function squareDegree(lat) {
   return (111132.954 - 559.822 * Math.cos(2 * phi)) * (111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi));
 }
 
-function geometryArea(geometry) {
+export function geometryArea(geometry) {
   const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
   let result = 0;
   for (const polygon of polygons) {
