@@ -66,6 +66,16 @@ export function planningSmokeFixture(raw, { planningReview = false, transparentK
       { properties: { Oznaczenie: zone, Nazwa: "Strefa fikcyjna" } },
     ] });
   }
+  // Granice stref obejmują całą pytaną działkę, więc odczyt planu ogólnego jest w próbie kompletny.
+  if (request === "getfeature" && url.pathname.endsWith("/app-pog/wfs") && params.get("TYPENAMES") === "app-pog:StrefaPlanistyczna") {
+    const [south, west, north, east] = params.get("BBOX").split(",").map(Number);
+    const ring = [south - 10, west - 10, south - 10, east + 10, north + 10, east + 10, north + 10, west - 10, south - 10, west - 10].join(" ");
+    const zones = [["17SW", "legalForce"], ["77SU", "adoption"], ["3SJ", "elaboration"]];
+    return result("text/xml", '<wfs:FeatureCollection numberMatched="3" numberReturned="3">' + zones.map(([symbol, status]) =>
+      "<wfs:member><app-pog:StrefaPlanistyczna><app-pog:oznaczenie>" + symbol + "</app-pog:oznaczenie>"
+      + '<app-pog:nazwa xlink:href="x" xlink:title="strefa fikcyjna"/><app-pog:status xlink:href="https://example.org/ProcessStepGeneralValue/' + status + '"/>'
+      + "<app-pog:geometria><gml:posList>" + ring + "</gml:posList></app-pog:geometria></app-pog:StrefaPlanistyczna></wfs:member>").join("") + "</wfs:FeatureCollection>");
+  }
   // Poprawne odpowiedzi bez wpisów: spis usług gmin i granice planów z Rejestru.
   if (url.pathname.includes("/eziudp/")) return json({ data: [] });
   if (request === "getfeature" && /\/app-(?:mpzp|pog)\/wfs/.test(url.pathname)) return result("text/xml", '<wfs:FeatureCollection numberMatched="0" numberReturned="0"></wfs:FeatureCollection>');

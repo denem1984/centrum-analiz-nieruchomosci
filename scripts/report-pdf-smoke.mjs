@@ -285,5 +285,5 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
       mobile.body <= mobile.viewport + 1 && !mobileNotice.hidden && mobileNotice.centered },
     { name: "Odświeżenie usuwa roboczy raport", pass: reloaded.parcels === 0 && reloaded.maps === 0 && reloaded.saveDisabled },
   );
-  return { assertions, filename, bytes: pdf?.length ?? 0, captured, mobile, planning };
+  return { assertions, filename, bytes: pdf?.length ?? 0, captured, mobile, planning, notices: { parcelProgress, parcelNotice, mapProgress, mapNotice } };
 }
