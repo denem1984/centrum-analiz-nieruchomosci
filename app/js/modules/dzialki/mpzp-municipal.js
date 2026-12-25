@@ -7,10 +7,10 @@ const MUNICIPAL_WMS = "https://vmpzp.igeomap.pl/cgi-bin/plany/";
 const DRAWING = "app.RysunkiAktuPlanowania.MPZP";
 const ACT = "app.AktPlanowaniaPrzestrzennego.MPZP";
 const DRAWING_LAYERS = [DRAWING, "str", "pow", "lin", "pkt", "lzb", "gra"];
-// Gdynia i Bielsko-Biała: nazwy warstw to numery albo daty wydania, więc warstwy rozpoznajemy po opisie.
-const ACT_TITLE = /^AktPlanowaniaPrzestrzennego(?:\.MPZP$|_Zbiór APP\b)/i;
-const TERRAIN_TITLE = /^Obowiązujące jednostki planów\b/i;
-const DRAWING_TITLE = /^(?:LU\.ZoningElement|Przeznaczenia MPZP\b|Miejscowy Plan Zagospodarowania\b|Rysun(?:ek|ki) (?:MPZP|planu miejscowego)\b|RysunkiAktowPlanowaniaPrzestrzennegoMPZP$)/i;
+// Gdynia, Bielsko-Biała, Częstochowa, Rzeszów i Świdnica: nazwy warstw to numery albo daty wydania, więc warstwy rozpoznajemy po opisie.
+const ACT_TITLE = /^(?:(?:APP\.)?AktPlanowaniaPrzestrzennego(?:\.MPZP$|_Zbiór APP\b)|GRANICA MPZP$|Plany_miejscowe$)/i;
+const TERRAIN_TITLE = /^(?:Obowiązujące jednostki planów\b|PRZEZNACZENIE MPZP$|Przeznaczenie_terenow$)/i;
+const DRAWING_TITLE = /^(?:LU\.ZoningElement|Przeznaczenia MPZP\b|Miejscowy Plan Zagospodarowania\b|Rysun(?:ek|ki) (?:MPZP|planu miejscowego)\b|RysunkiAktowPlanowaniaPrzestrzennegoMPZP$|APP\.RysunkiAktuPlanowania\.MPZP$)/i;
 
 export function municipalUrl(code) {
   if (!/^\d{6}$/.test(code)) throw new TypeError("Nieprawidłowy kod gminy.");
@@ -117,7 +117,8 @@ export function municipalDrawingLayers(xml, Parser = globalThis.DOMParser) {
     const layers = [...DRAWING_LAYERS.filter(n => names.includes(n)), ...names.filter(n => !DRAWING_LAYERS.includes(n))];
     const infoLayers = allNames.has(ACT) ? [ACT] : acts.length ? [...terrains.filter(n => names.includes(n)), ...acts] : names.includes("LU.ZoningElement") && allNames.has("LU.SpatialPlan")
       ? ["LU.ZoningElement","LU.SpatialPlan"] : layers.join() === "mpzp" ? [] : layers; // „mpzp” z geoportal2 to sam rysunek, bez opisu
-    return { crs, layers, infoLayers };
+    // Miasta podają w punkcie także dawne wersje planów i terenów, więc potrzeba więcej wierszy niż zwykle.
+    return { crs, layers, infoLayers, ...(infoLayers.some(name => acts.includes(name)) ? { count: 30 } : {}) };
   }
   return null;
 }
@@ -136,11 +137,11 @@ export function registeredMapUrl(service, nationalUrl, box) {
   return serviceUrl(service.endpoint, params);
 }
 
-export function pointInfoUrl(endpoint, layers, { lat, lng }, { format = "text/html", srs = "EPSG:4326" } = {}) {
+export function pointInfoUrl(endpoint, layers, { lat, lng }, { format = "text/html", srs = "EPSG:4326", count = 8 } = {}) {
   const delta = 0.00005;
   return serviceUrl(endpoint, new URLSearchParams({ SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetFeatureInfo",
     LAYERS: layers, QUERY_LAYERS: layers, SRS: srs, BBOX: [lng-delta, lat-delta, lng+delta, lat+delta].map(v=>v.toFixed(8)).join(","),
-    WIDTH: "101", HEIGHT: "101", X: "50", Y: "50", INFO_FORMAT: format, FEATURE_COUNT: "8", FORMAT: "image/png", STYLES: "" }));
+    WIDTH: "101", HEIGHT: "101", X: "50", Y: "50", INFO_FORMAT: format, FEATURE_COUNT: String(count), FORMAT: "image/png", STYLES: "" }));
 }
 export function municipalInfoUrl(code, point) {
   return pointInfoUrl(municipalUrl(code), ACT, point);

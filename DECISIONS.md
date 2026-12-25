@@ -1080,3 +1080,14 @@ Decyzja właściciela z 25.12.2026.
 - Gdynia podaje nazwę planu, datę obowiązywania i rysunek. Numer i data uchwały pochodzą z końca tytułu. Oznaczenie terenu widać tylko na rysunku.
 - Usługa bez żadnej warstwy w spisie (Leszno) oznacza wynik niepełny, a nie brak planu.
 - Błąd usługi krajowej nie czyni wyniku niepełnym, gdy odpowiedział serwer gminy, bo usługa krajowa tylko pośredniczy w planach gmin.
+
+## D179 — Plany miejscowe Częstochowy, Rzeszowa i Świdnicy
+
+Decyzja właściciela z 25.12.2026.
+
+- Częstochowa jest czytana z serwera miasta. Nazwa, numer i data planu pochodzą z pola z uchwałą o planie, bo tytuł bywa uchwałą o przystąpieniu do sporządzenia planu. Pole „data” to data podkładu mapowego i nie jest pokazywane.
+- Tekst jednolity nie jest osobnym planem. Jest odnośnikiem przy planie, którego dotyczy.
+- Wpis bez uchwały o planie jest dopiero przygotowywany, więc nie jest pokazywany jako plan.
+- Świdnica podaje w punkcie także dawne wersje terenów. Pokazywane jest tylko bieżące oznaczenie. Miasto nie podaje opisu przeznaczenia.
+- Rzeszów podaje komplet przez usługę krajową. Zmienił się tylko odczyt: pełna nazwa planu, daty i opis terenu.
+- Dane są czytane na żywo. Niczego nie trzeba aktualizować ręcznie.
