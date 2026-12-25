@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
-import { addParcelPlans, readParcelPoint, buildPlanAreaUrl, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, parsePlanAreas, planAreaEndpoint, resolutionKey } from "../app/js/modules/dzialki/mpzp-parcel.js";
+import { addParcelPlans, readParcelPoint, buildPlanAreaUrl, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, parsePlanAreas, planAreaEndpoint, planTitle, resolutionKey } from "../app/js/modules/dzialki/mpzp-parcel.js";
 import { shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
 import { collectReportParcel } from "../app/js/modules/dzialki/report-data.js";
 import { isAllowedPlanningRequest } from "../scripts/planning-allowlist.mjs";
@@ -90,7 +90,7 @@ test("ten sam plan z punktu i z granic daje jeden wpis z przeznaczeniem i udzia�
   const areas = { plans: [{ tytul: "w sprawie planu osiedla", uchwala: "V/31/2003", obowiazujeOd: "2003-04-24", udzial: 0.6, atPoint: true }, { tytul: "Plan B", uchwala: "I/2/2010", udzial: 0.4, atPoint: false }] };
   const lines = known => parcelPlanLines({ ...mergeParcelPlans(known, areas), rest: 0 });
   assert.deepEqual(lines([{ tytul: "MPZP Osiedle", uchwala: "31/V/2003", zone: "1MN – teren zabudowy" }]),
-    ["w sprawie planu osiedla · uchwała V/31/2003 · obowiązuje od 2003-04-24 · ok. 60% działki · W punkcie: 1MN – teren zabudowy", "Plan B · uchwała I/2/2010 · ok. 40% działki"]);
+    ["W sprawie planu osiedla · uchwała V/31/2003 · obowiązuje od 2003-04-24 · ok. 60% działki · W punkcie: 1MN – teren zabudowy", "Plan B · uchwała I/2/2010 · ok. 40% działki"]);
   assert.match(lines([{ tytul: "Osiedle", zone: "1MN" }])[0], /W punkcie: 1MN$/, "jedyny plan w punkcie");
   const other = lines([{ tytul: "MPZP Osiedle", uchwala: "IX/99/2019", zone: "1MN" }]);
   assert.equal(other.length, 3);
@@ -98,6 +98,21 @@ test("ten sam plan z punktu i z granic daje jeden wpis z przeznaczeniem i udzia�
   assert.deepEqual(parcelPlanLines({ plans: [{ tytul: "Nowy", etap: "PROJEKT", udzial: 1 }], alone: [{ tytul: "Stary" }], rest: 0 }).map(line => line.split(" · ")[0]),
     ["Stary", "PROJEKT: Nowy"], "projekt stoi za planem obowiązującym");
   assert.match(parcelPlanLines({ plans: [{ tytul: "Plan C", udzial: 0.004 }], alone: [], rest: 0 })[0], /^Styk z planem: Plan C \(poniżej 1%/);
+});
+
+test("tytuł planu zaczyna się wielką literą i bez podwójnych odstępów tylko przy wyświetlaniu", () => {
+  const raw = "w sprawie uchwalenia zmian  miejscowego planu Gminy Testowa", shown = "W sprawie uchwalenia zmian miejscowego planu Gminy Testowa";
+  assert.equal(planTitle(raw), shown);
+  assert.equal(planTitle(shown), shown);
+  assert.equal(planTitle("mpzp Śródmieście"), "mpzp Śródmieście");
+  assert.equal(planTitle("„Osiedle” – plan"), "„Osiedle” – plan");
+  assert.equal(planTitle(undefined), "");
+  const merged = mergeParcelPlans([{ tytul: raw }], { plans: [{ tytul: raw, udzial: 1, atPoint: true }] });
+  assert.equal(merged.plans[0].tytul, raw, "dane planu zostają takie, jak podało źródło");
+  assert.deepEqual(parcelPlanLines({ ...merged, rest: 0 }), [shown + " · cała działka"]);
+  const { document } = createFakeDom(), root = document.createElement("div");
+  renderMpzp(document, root, { plans: [{ tytul: raw }] });
+  assert.ok(root.textContent.includes("MPZP: " + shown));
 });
 
 test("okienko bez planu w klikniętym punkcie czyta punkt z raportu, a z planem nie pyta drugi raz", async () => {
