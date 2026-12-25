@@ -122,17 +122,17 @@ try {
     + "const shot=await capture(),same=before===place();"
     + "const img=new Image();img.src=planDrawing(id).image;await img.decode();"
     + "const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);"
-    + "const data=ctx.getImageData(0,0,c.width,c.height).data;let blue=0,clear=0;"
-    + "for(let i=0;i<data.length;i+=4){if(data[i]<20&&data[i+1]>75&&data[i+1]<130&&data[i+2]>155)blue++;if(data[i+3]<255)clear++;}"
+    + "const data=ctx.getImageData(0,0,c.width,c.height).data;let red=0,clear=0;"
+    + "for(let i=0;i<data.length;i+=4){if(data[i]===220&&data[i+1]===38&&data[i+2]===38)red++;if(data[i+3]<255)clear++;}"
     + "await toggle(false);const closed=planDrawing(id),closedId=(await capture()).drawingParcelId??null;await toggle(true);"
-    + "return {map:shot.image,same,id:shot.drawingParcelId,size:[img.width,img.height],blue,clear,closed,closedId,again:Boolean(planDrawing(id))};})()", true);
+    + "return {map:shot.image,same,id:shot.drawingParcelId,size:[img.width,img.height],red,clear,closed,closedId,again:Boolean(planDrawing(id))};})()", true);
   await writeFile(join(out, "02c-mapa-w-raporcie.png"), Buffer.from(saved.map.split(",")[1], "base64"));
   delete saved.map;
   assert.ok(saved.same, "zapis mapy nie zmienia popupu na ekranie");
   assert.equal(saved.id, "998877_2.0001.12/3");
   assert.deepEqual([saved.size, saved.clear, saved.closed, saved.closedId, saved.again], [[620, 420], 0, null, null, true],
     "cały rysunek trafia do raportu, a zwinięty jest pomijany");
-  assert.ok(saved.blue > 100, "obrys działki jest częścią rysunku w raporcie");
+  assert.ok(saved.red > 100, "obrys działki jest częścią rysunku w raporcie");
   await evaluate('(()=>{const root=document.querySelector(".dzialki-planning-popup");for(let i=0;i<38;i++){'
     + 'const p=document.createElement("p");p.textContent="Fikcyjna treść do pomiaru wysokości "+i;root.append(p);}return true;})()');
   const metrics = () => evaluate('(()=>{const b=document.querySelector(".leaflet-popup-content"),p=b.closest(".leaflet-popup").getBoundingClientRect();'

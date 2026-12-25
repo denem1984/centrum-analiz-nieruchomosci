@@ -956,3 +956,4 @@ Decyzja właściciela z 25.12.2026. Uzupełnia D37.
 - Przy włączonej warstwie planu miejscowego, planu ogólnego, linii zabudowy albo mapy własności zaznaczona działka ma sam obrys, bez wypełnienia. Bez tych warstw wypełnienie zostaje.
 - Obrys w kolorze zaznaczenia leży na szerszej białej linii, dzięki czemu widać go także na tle w tym samym kolorze. Kontury działek z EGiB są rysowane pod zaznaczeniem, bo wcześniej je zasłaniały.
 - Raport PDF pokazuje obrys tak samo jak mapa na ekranie.
+- Rysunek planu w okienku działki, na całym oknie i w raporcie ma taki sam czerwony obrys na białej linii.
