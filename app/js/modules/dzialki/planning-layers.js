@@ -7,6 +7,7 @@ import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP,buildEmapaCapabilitie
   buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
 import { addParcelPlans, readParcelPoint } from "./mpzp-parcel.js";
+import { loadParcelPoints } from "./mpzp-points.js";
 import { mapPopupOptions, updateMapPopup } from "../../location/map-popup.js";
 import { installMpzpTileFallback } from "./mpzp-tiles.js";
 import { parcelContainsPoint } from "./egib.js";
@@ -449,7 +450,7 @@ export function mountPlanningLayers(container, options = {}) {
             if (draw) found = render(document, body, data);
             const incomplete = data?.incomplete;
             section.dataset.state = incomplete ? "incomplete" : found ? "ready" : "empty";
-            status.textContent = incomplete ? "Nie udało się sprawdzić wszystkich źródeł planu. Wynik jest niepełny." : found ? "" : empty;
+            status.textContent = incomplete ? "Nie udało się sprawdzić wszystkich źródeł planu. Wynik jest niepełny." : found ? "" : data?.emptyText ?? empty;
             if (draw && enableMapLink && !found) appendMapLink();
             retry.hidden = !incomplete;
             if (onEmpty) onEmpty(section.hidden = section.dataset.state === "empty");
@@ -498,7 +499,7 @@ export function mountPlanningLayers(container, options = {}) {
         point => loadMpzp(point, id, { ...requestOptions, backendAvailable, includeDrawing: Boolean(geometry) }));
       return { ...result, geometry, parcelId: id, drawingOptions: requestOptions, incomplete: result.incomplete || parcelFailed };
     }, renderMpzp, NO_MPZP, { enableMapLink: true, more: async result => result.geometry && result.parcelId
-      ? addParcelPlans(result, { ...requestOptions, geometry: result.geometry, parcelId: result.parcelId, loadProjection: options.loadProjection }) : null });
+      ? addParcelPlans(result, { ...requestOptions, geometry: result.geometry, parcelId: result.parcelId, loadProjection: options.loadProjection, readPoints: loadParcelPoints }) : null });
     let pogMunicipality;
     const forPog = () => pogMunicipality ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id.slice(0, 6)) : municipalityAt(event.latlng, signal);

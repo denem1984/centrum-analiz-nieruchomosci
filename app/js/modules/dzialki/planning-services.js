@@ -221,7 +221,8 @@ async function requestOnce(url, { signal, fetchImpl = globalThis.fetch, format =
 const municipalPointPlans = html => /<b>tytul<\/b>/i.test(html) ? municipalPlans(html) : nationalPointPlans(html);
 
 export async function loadMpzp(latlng, parcelId, options = {}) {
-  const { signal, backendAvailable = true, includeDrawing = false } = options;
+  // „pointOnly” to kolejny punkt tej samej działki: bez opisu całej działki i bez Rejestru, który podał już granice.
+  const { signal, backendAvailable = true, includeDrawing = false, pointOnly = false } = options;
   let drawingSource;
   let failed = !backendAvailable;
   // Awaria jednego źródła nie ma znaczenia, gdy plan podało inne. Bez planu wynik pozostaje niepełny.
@@ -243,7 +244,9 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     }
     const gmina = teryt && backendAvailable ? await read(buildMpzpInfoUrl(latlng, teryt)) : null;
     if (gmina && (!Array.isArray(gmina.plans) || gmina.error || gmina.exists === null)) sourceFailed = true;
+    if (pointOnly && sourceFailed) throw new Error("Usługa Działki nie odczytała tego punktu.");
     const gminaPlans = Array.isArray(gmina?.plans) ? gmina.plans : [];
+    if (pointOnly && gmina?.exists) return gminaPlans;
     if (gminaPlans.length && (!includeDrawing || gminaPlans.some(plan => typeof plan?.zone === "string" && plan.zone.trim()))) return gminaPlans;
     let nationalPlans = [];
     try {
@@ -287,13 +290,14 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     }
     if (gminaPlans.length) return gminaPlans;
     if (nationalPlans.length) return nationalPlans;
+    if (pointOnly) return [];
     try {
       const { plans } = await loadRuPlanInfo("mpzp", latlng, options);
       return [...plans.filter(plan => !plan.etap), ...plans.filter(plan => plan.etap)];
     } catch { signal?.throwIfAborted(); sourceFailed = true; }
     return [];
   })();
-  const [plans, details] = await Promise.all([plansTask, backendAvailable && parcelId ? read(buildDzinfoUrl(parcelId)).then(data => { failed ||= data === null; return data; }) : null]);
+  const [plans, details] = await Promise.all([plansTask, backendAvailable && parcelId && !pointOnly ? read(buildDzinfoUrl(parcelId)).then(data => { failed ||= data === null; return data; }) : null]);
   if (details?.error) failed = true;
   // Sam projekt nie zastępuje odpowiedzi źródła, które mogło znać plan obowiązujący.
   const result = { plans, mpzp: details?.mpzp ?? null, incomplete: failed || (sourceFailed && !plans.some(plan => !plan?.etap)), municipalEmpty };

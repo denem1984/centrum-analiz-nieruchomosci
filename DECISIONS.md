@@ -1017,3 +1017,11 @@ Decyzja właściciela z 25.12.2026. Uzupełnia D170, zapytania o plany zostają 
 
 - Mały fragment strefy planu ogólnego ma w okienku i raporcie nazwę strefy, powierzchnię i limity zabudowy, tak jak większa strefa. Okienko pomija przy nim profile.
 - Pasek węższy średnio niż 3 m zachowuje dopisek o niedokładności granic bez względu na powierzchnię. Dotyczy to stref, obszarów uzupełnienia zabudowy i planów miejscowych.
+
+## D172 — Plan miejscowy w pięciu punktach dużych działek
+
+Decyzja właściciela z 25.12.2026.
+
+- Gdy gmina nie udostępnia granic planów miejscowych, a działka ma ponad 1 ha, okienko i raport sprawdzają plan w pięciu punktach rozłożonych po działce. Przy każdym planie jest liczba punktów, w których go wskazano. To nie jest udział w powierzchni.
+- Dodatkowe punkty są odczytywane po kolei z tych samych źródeł co pierwszy, więc w gminach na platformie iGeoMap także z niej, przez usługę Działki. Nieudany odczyt przerywa sprawdzanie, a raport podaje liczbę punktów, które odpowiedziały.
+- Limit wynosi 40 dodatkowych punktów w ciągu 10 minut. Po jego przekroczeniu zostaje odczyt w jednym punkcie.
