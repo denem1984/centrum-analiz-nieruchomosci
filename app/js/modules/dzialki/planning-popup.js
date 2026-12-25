@@ -3,7 +3,7 @@ import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText } from "./pog-acts.js";
 import { infillLines, zoneNotes } from "./pog-info.js";
 import { inForceFirst, parcelPlanNotes } from "./mpzp-parcel.js";
-import { EDGE, percent } from "./pog-parcel.js";
+import { EDGE, limitText, percent } from "./pog-parcel.js";
 import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanDrawing, setPlanSymbol } from "./mpzp-symbol.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
@@ -205,9 +205,9 @@ export function renderAdoptedPog(document, container, data) {
     line(document, container, "POG – strefa", zone.oznaczenie);
     line(document, container, "", zone.nazwa);
     if (whole) line(document, container, "Udział", percent(zone.udzial) + (zone.atPoint && zones.length > 1 ? ", razem z klikniętym punktem" : ""));
-    for (const [key, label] of [["profilPodstawowy", "Profil podstawowy"], ["profilDodatkowy", "Profil dodatkowy"],
-      ["maksNadziemnaIntensywnoscZabudowy", "Maks. intensywność zabudowy"], ["maksUdzialPowierzchniZabudowy", "Maks. udział powierzchni zabudowy"],
-      ["maksWysokoscZabudowy", "Maks. wysokość zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "Min. udział powierzchni biologicznie czynnej"]]) line(document, container, label, key.startsWith("profil") ? zone[key]?.replace(/,(?=\S)/g, ", ") : zone[key]);
+    for (const [key, label] of [["maksWysokoscZabudowy", "Maks. wysokość zabudowy"], ["maksNadziemnaIntensywnoscZabudowy", "Maks. intensywność zabudowy"],
+      ["maksUdzialPowierzchniZabudowy", "Maks. udział powierzchni zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "Min. udział powierzchni biologicznie czynnej"]]) line(document, container, label, limitText(key, zone[key]));
+    for (const [key, label] of [["profilPodstawowy", "Profil podstawowy"], ["profilDodatkowy", "Profil dodatkowy"]]) line(document, container, label, zone[key]?.replace(/,(?=\S)/g, ", "));
   }
   if (whole === false && zones.length) line(document, container, "", "Odczyt tylko w klikniętym punkcie.");
   if (whole) for (const note of zoneNotes(data.zones)) line(document, container, "", note);

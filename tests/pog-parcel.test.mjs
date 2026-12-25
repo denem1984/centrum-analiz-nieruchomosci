@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPogAreaUrl, parcelPogAreas, parseCityAreas, parsePogAreas, shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
+import { buildPogAreaUrl, limitText, parcelPogAreas, parseCityAreas, parsePogAreas, shareCalculator } from "../app/js/modules/dzialki/pog-parcel.js";
 import { addParcelZones, CITY_POG, loadPogReport, pogReport } from "../app/js/modules/dzialki/pog-info.js";
 import { renderAdoptedPog } from "../app/js/modules/dzialki/planning-popup.js";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
@@ -125,6 +125,16 @@ test("okienko pokazuje wszystkie strefy z udziałem, a bez granic zaznacza odczy
   const [local] = parsePogAreas(collection([zone("1SU", [square(0, 0, 1)], { extra: "<ms:profilpodstawowy_title>teren C</ms:profilpodstawowy_title>" })]));
   const [city] = parseCityAreas({ features: [{ attributes: { OZNACZENIE: "1SU", PROFILDODA: "teren D,teren E" }, geometry: { rings: [] } }] });
   assert.deepEqual([local.profilPodstawowy, city.profilDodatkowy], ["teren C", "teren D,teren E"]);
+});
+
+test("limity zabudowy mają jeden zapis i stoją przed profilami", () => {
+  const written = [["maksWysokoscZabudowy", "15m", "15 m"], ["maksWysokoscZabudowy", "12", "12 m"], ["maksNadziemnaIntensywnoscZabudowy", "1.0", "1"],
+    ["maksNadziemnaIntensywnoscZabudowy", "0.75", "0,75"], ["maksUdzialPowierzchniZabudowy", "50.0%", "50%"], ["maksWysokoscZabudowy", "9 m, a dla dachów płaskich 7 m", "9 m, a dla dachów płaskich 7 m"],
+    ["maksWysokoscZabudowy", "nie określa się", "nie określa się"], ["maksWysokoscZabudowy", undefined, ""]];
+  for (const [key, value, expected] of written) assert.equal(limitText(key, value), expected);
+  const { document } = createFakeDom(), root = document.createElement("div");
+  renderAdoptedPog(document, root, { zones: [{ oznaczenie: "1SU", profilPodstawowy: "teren usług", maksWysokoscZabudowy: "15m", minUdzialPowierzchniBiologicznieCzynnej: "30.0%" }] });
+  assert.match(root.textContent, /1SU.*wysokość zabudowy: 15 m.*biologicznie czynnej: 30%.*Profil podstawowy: teren usług/);
 });
 
 test("bez granic stref raport zostaje przy punkcie i mówi o tym", async () => {
