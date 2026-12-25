@@ -2,7 +2,7 @@ import { encodeContext } from "../../context.js";
 import { propertyVerification } from "../../location/property-verification.js";
 import { getDzialkiState } from "./state.js";
 import { collectReportParcel, parcelUnitReport, reportMapLayers, reportMapLegends } from "./report-data.js";
-import { planDrawing, subscribePlanSymbols, withPlanSymbol } from "./mpzp-symbol.js";
+import { NO_ZONE_NOTICE, planDrawing, subscribePlanSymbols, withPlanSymbol } from "./mpzp-symbol.js";
 import { captureReportMap } from "./report-snapshot.js";
 import { downloadParcelPdf } from "./report-pdf.js";
 import { waitForReportLayers } from "./report-readiness.js";
@@ -257,7 +257,8 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       if (!storeEntry(parcel)) {
         return { message: "Część źródeł nie odpowiedziała. W raporcie zostały poprzednie dane działki " + parcel.id + ".", state: "warning" };
       }
-      const { notices } = withPlanSymbol(parcel);
+      // Przypomnienie o przeznaczeniu terenu zostaje przy działce na liście i nie zatrzymuje okienka na mapie.
+      const notices = withPlanSymbol(parcel).notices?.filter(notice => notice !== NO_ZONE_NOTICE);
       return {
         message: "Działka " + parcel.id + " jest na liście raportu." + (notices?.length ? " " + notices[0] : ""),
         state: notices?.length ? "warning" : "success",
