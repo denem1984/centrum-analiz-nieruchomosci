@@ -526,7 +526,7 @@ export function mountPlanningLayers(container, options = {}) {
     }, (page, body, data) => {
       const found = renderMpzp(page, body, data);
       earlyDrawing?.finish();
-      if (data.geometry && data.commune && !data.whole) described[body.querySelector("details.dzialki-mpzp-drawing") ? "delete" : "add"](data.commune);
+      if (data.geometry && data.commune && !data.whole) described[body.querySelector("details.dzialki-mpzp-drawing") && !data.drawingSource?.ownDrawing ? "delete" : "add"](data.commune);
       return found;
     }, NO_MPZP, { enableMapLink: true, more: async result => result.geometry && result.parcelId
       ? addParcelPlans(result, { ...wholeRequest(result.geometry, result.parcelId), readPoints: loadParcelPoints }) : null });
