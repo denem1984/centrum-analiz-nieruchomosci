@@ -986,3 +986,4 @@ Decyzja właściciela z 25.12.2026.
 - Gdy inne źródło pokazuje uchwalony plan jeszcze jako projekt, z tymi samymi strefami, udziałami i limitami na działce, raport zastępuje opis projektu zdaniem „Rejestr Urbanistyczny nadal oznacza ten plan jako projekt.”
 - Pełny opis zostaje, gdy projekt czymś się różni, dotyczy zmiany planu, pochodzi z tego samego źródła co plan uchwalony, odczytano go tylko w punkcie albo uchwałę unieważniono.
 - Opis jednej strefy nie dzieli się między strony. Gdy się nie mieści, przechodzi na nową stronę w całości, w raporcie działki i w raporcie zbiorczym.
+- Gdy opis działki przechodzi na kolejną stronę, na jej górze stoi numer działki z dopiskiem „(cd.)”.
