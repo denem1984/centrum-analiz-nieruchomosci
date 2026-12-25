@@ -317,6 +317,43 @@ test("plan z Rejestru jest w okienku, zanim odpowie milcząca usługa, a pełny 
   }
 });
 
+test("rysunek rusza zaraz po pytaniu o plan, chyba że oznaczenie jest znane z tekstu", async (t) => {
+  const geometry = { type: "Polygon", coordinates: [[[17, 53], [17.001, 53], [17.001, 53.001], [17, 53.001], [17, 53]]] };
+  const terrain = "<table><tr><th >fid</th><th >SYMBOL_TER</th><th >OPIS_PRZEZ</th></tr><tr><td>1</td><td>14RN</td><td>RN - teren rolny</td></tr></table>";
+  let zone = "", national = "brak wyniku dla wskazanego obszaru", calls = [], aborted = 0, run = 0;
+  const fake = setup(t, { fetchImpl: async (url, { signal } = {}) => {
+    if (url.startsWith(MPZP) && url.includes("GetMap")) {
+      const own = run;
+      calls.push("rysunek");
+      signal.addEventListener("abort", () => { if (own === run) aborted += 1; });
+      return new Response(null, { status: 503 });
+    }
+    if (url.startsWith(MPZP)) { calls.push("krajowa"); return new Response(national); }
+    if (url.includes("mpzp-gmina")) { calls.push("gmina"); return Response.json({ exists: true, plans: zone === null ? [] : [{ tytul: "Plan A", zone }] }); }
+    if (url.includes("/dzinfo")) return Response.json({ mpzp: null });
+    if (url.includes("/eziudp/")) { calls.push("spis"); return Response.json({ data: [] }); }
+    if (url.includes("rejestr-urbanistyczny")) return Response.json({ type: "FeatureCollection", features: [] });
+    return new Response(null, { status: 404 });
+  } });
+  updateDzialkiState({ planningLayers: { mpzp: true } });
+  const click = async parcel => {
+    calls = []; aborted = 0; run += 1;
+    const popup = fake.controller.extendPopup("Działka testowa", { latlng: PLACE }, { parcel: { id: parcel }, geometry });
+    for (let i = 0; i < 100 && popup.querySelector("section").dataset.state === "loading"; i++) await new Promise(resolve => setTimeout(resolve, 10));
+    return [calls, aborted, Boolean(popup.querySelector("details.dzialki-mpzp-drawing"))];
+  };
+  const early = ["gmina", "krajowa", "rysunek", "rysunek"];
+  assert.deepEqual(await click("998877_2.0001.12/3"), [[...early, "spis"], 0, true], "rysunek nie czeka na koniec odczytu i nie jest powtarzany");
+  zone = "3MN";
+  assert.deepEqual(await click("998877_2.0001.12/4"), [["gmina"], 0, false]);
+  zone = null;
+  const [order, stopped] = await click("998875_2.0001.12/3");
+  assert.deepEqual([order.slice(0, 7), stopped], [[...early, "spis", "gmina", "krajowa"], 2], "drugi punkt działki przerywa rysunek, żeby nie czekać za nim w kolejce");
+  zone = ""; national = terrain;
+  assert.deepEqual(await click("998876_2.0001.12/3"), [early, 2, false], "niepotrzebny rysunek jest przerywany");
+  assert.deepEqual(await click("998876_2.0001.12/4"), [["gmina", "krajowa"], 0, false], "druga działka tej gminy już o niego nie pyta");
+});
+
 test("gmina, która zwróciła błąd, nie jest zaraz pytana ponownie, chyba że na wyraźne życzenie", async () => {
   const { calls, fetchImpl } = brokenPlatform();
   const read = options => loadMpzp(PLACE, PARCEL, { fetchImpl, includeDrawing: true, ...options });
