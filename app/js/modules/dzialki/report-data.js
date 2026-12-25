@@ -6,7 +6,8 @@ import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
 import { loadMpzp, planningRequest, PLANNING_LAYERS } from "./planning-services.js";
 import { loadPogReport, pogReport } from "./pog-info.js";
 import { inForceFirst, loadParcelMpzp, mergeParcelPlans, parcelPlanLines, planTitle, samePlan, shownPlans } from "./mpzp-parcel.js";
-import { EDGE } from "./pog-parcel.js";
+import { EDGE, isFragment } from "./pog-parcel.js";
+import { lowered } from "./pog-acts.js";
 import { MPZP_FIELD, NO_ZONE_NOTICE } from "./mpzp-symbol.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { withBialystokGroup } from "./bialystok-group.js";
@@ -66,7 +67,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const whole = areas?.plans.length ? mergeParcelPlans(known, areas) : null;
   const plan = whole ? parcelPlanLines({ ...whole, rest: areas.rest }) : inForceFirst(shownPlans(known)).map(item => item.etap
     ? [item.etap + ": " + (planTitle(item.tytul) || "plan miejscowy"), item.wersjaOd && "wersja danych od " + item.wersjaOd].filter(Boolean).join(" · ")
-    : [planTitle(item.tytul), item.uchwala, item.status,
+    : [planTitle(item.tytul), item.uchwala, lowered(item.status),
     item.obowiazujeOd ? "obowiązuje od " + item.obowiazujeOd : item.data && "uchwała z dnia " + item.data,
     item.zone && "W punkcie: " + item.zone].filter(Boolean).join(" · "));
   if (planning.mpzp?.nazwaAktu && ![...known, ...(whole?.plans ?? [])].some(item => item.tytul?.trim() === planning.mpzp.nazwaAktu.trim() || samePlan(item, { tytul: planning.mpzp.nazwaAktu }))) {
@@ -80,11 +81,12 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   }
   const areaInForce = Boolean(whole?.plans.some(item => !item.etap && item.udzial >= EDGE));
   const inForce = Boolean(planning.mpzp) || areaInForce || (whole?.alone ?? known).some(item => !item.etap);
-  // Awaria odczytu w punkcie nie ma znaczenia, gdy plan podała usługa z granicami.
-  const incomplete = Boolean(areas?.failed || (areaInForce && planning.plans ? planning.detailsFailed : planning.incomplete));
+  // Awaria odczytu w punkcie nie ma znaczenia, gdy plan podała usługa z granicami albo usługa gminy sprawdziła całą działkę.
+  const incomplete = Boolean(areas?.failed || ((areaInForce || areas?.complete) && planning.plans ? planning.detailsFailed : planning.incomplete));
   // Tylko komplet odpowiedzi pozwala napisać, że źródła nie wskazały planu.
-  if (!inForce && !incomplete && (areas?.complete || !planning.drawingOnly)) plan.unshift("Sprawdzone źródła nie wskazały " + (plan.length ? "obowiązującego " : "")
-    + "planu miejscowego " + (areas?.complete ? "na działce" : "w tym miejscu (odczyt w jednym punkcie działki)"));
+  const fragment = Boolean(whole?.plans.some(item => !item.etap && isFragment(item)));
+  if (!inForce && !incomplete && (areas?.complete || !planning.drawingOnly)) plan[fragment ? "push" : "unshift"]("Sprawdzone źródła nie wskazały " + (plan.length ? "obowiązującego " : "")
+    + "planu miejscowego " + (areas?.complete ? fragment ? "na pozostałej części działki" : "na działce" : "w tym miejscu (odczyt w jednym punkcie działki)"));
   const notices = [];
   if (!egib) notices.push("Nie udało się odczytać danych ewidencyjnych działki.");
   if (incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");
@@ -111,7 +113,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
       ["Numer działki", selection?.parcel.number || parts.number],
       ["Powierzchnia", area],
       ["Grupa rejestrowa", [egib?.group, egib?.groupDescription].filter(Boolean).join(" - ")],
-      ["Klasoużytki", egib?.classUse?.map(item => [item.code, item.description].filter(Boolean).join(" - ")).join(", ")],
+      ["Klasoużytki", egib?.classUse?.map(item => [item.code, item.description].filter(Boolean).join(" - ")).join("; ")],
       [MPZP_FIELD, plan.filter(Boolean).join("\n")],
       ["Plan ogólny gminy (POG)", general?.text],
     ],

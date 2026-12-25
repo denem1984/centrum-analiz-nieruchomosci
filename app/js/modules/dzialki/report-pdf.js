@@ -38,6 +38,9 @@ export function planDrawingSize(room, ratio = 420 / 620) {
 }
 export const planCaption = ({ id, source }) => "Rysunek planu miejscowego z obrysem działki " + id + " · " + source;
 
+// Liczba nie rozdziela się od jednostki ani od „ok.” na końcu wiersza.
+export const keepUnits = value => value.replace(/(\d) (?=(?:zł|m|km|m²|ha)(?![\p{L}\d]))/gu, "$1\u00a0").replace(/(?<!\p{L})(ok\.) (?=\d)/gu, "$1\u00a0").replace(/% (?=działki)/g, "%\u00a0");
+
 export const continuedLabel = id => "Działka " + id + " (cd.)";
 
 export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date(), unitReport = null) {
@@ -69,7 +72,7 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [],
   function ensureSpace(height) { if (y + height > bottom) nextPage(); }
   function wrap(value, size, availableWidth) {
     doc.setFontSize(size);
-    return doc.splitTextToSize(String(value).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").replace(/[–—]/g, "-"), availableWidth);
+    return doc.splitTextToSize(keepUnits(String(value).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").replace(/[–—]/g, "-")), availableWidth);
   }
   function paragraphHeight(value, size, availableWidth) {
     return wrap(value, size, availableWidth).length * (size * 0.46) + 1.4;

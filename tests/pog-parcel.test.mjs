@@ -29,6 +29,7 @@ test("tytuł i status planu pisane wielkimi literami okienko zapisuje zwykłymi,
     assert.equal(titleText(title.toLocaleUpperCase("pl")), title);
     assert.equal(titleText(title), title);
   }
+  for (const title of ["MPZP dla części dzielnicy Jazy w Niepołomicach", "MPZP Wola Batorska I", "MPZP terenu PKP przy ul. Długiej i Krótkiej"]) assert.equal(titleText(title.toLocaleUpperCase("pl")), title);
   assert.equal(titleText("Plan Ogólny MIASTA"), "Plan Ogólny MIASTA", "zapis mieszany zostaje bez zmian");
   assert.equal(titleText(undefined), "");
   const none = { zones: [], plan: null };
@@ -114,7 +115,7 @@ const report = async ({ zones, fail = false }) => pogReport(await loadPogReport(
 test("raport wymienia wszystkie strefy z udziałem, styk i część bez strefy", async () => {
   const { text, notices } = await report({ zones: [zone("1SU", [square(1000, 2000, 30, 100)]), zone("2SO", [square(1030, 2000, 50, 100)]), zone("3SN", [square(1080, 2000, 0.5, 100)])] });
   assert.match(text, /Strefa 2SO – strefa testowa · ok\. 50% działki · maks\. wysokość zabudowy 10 m[\s\S]*Strefa 1SU – strefa testowa · ok\. 30% działki/);
-  assert.match(text, /Styk ze strefami: 3SN \(poniżej 1% działki/);
+  assert.match(text, /Styk ze strefami: 3SN – ok\. 50 m² \(poniżej 1% działki, może wynikać z niedokładności granic\)/);
   assert.match(text, /Pozostała część \(ok\. (19|20)% działki\): źródło nie podaje strefy/);
   assert.match(text, /Obszar uzupełnienia zabudowy: źródło nie wskazało go na działce/);
   assert.deepEqual(notices, []);
@@ -143,6 +144,27 @@ test("okienko pokazuje wszystkie strefy z udziałem, a bez granic zaznacza odczy
   const [local] = parsePogAreas(collection([zone("1SU", [square(0, 0, 1)], { extra: "<ms:profilpodstawowy_title>teren C</ms:profilpodstawowy_title>" })]));
   const [city] = parseCityAreas({ features: [{ attributes: { OZNACZENIE: "1SU", PROFILDODA: "teren D,teren E" }, geometry: { rings: [] } }] });
   assert.deepEqual([local.profilPodstawowy, city.profilDodatkowy], ["teren C", "teren D,teren E"]);
+});
+
+test("fragment wielkości działki budowlanej na dużej działce ma powierzchnię, a nie dopisek o niedokładności", async () => {
+  // 1000 × 1000 m: strefa 30 × 40 m to 0,12%, 15 × 15 m to 0,02%, a pas 0,05 × 1000 m to błąd granic.
+  const large = { type: "Polygon", coordinates: [square(1000, 2000, 1000)] };
+  const read = parcelPogAreas({ geometry: large, teryt: "998877", signal, loadProjection, fetchImpl: async url => new Response(url.includes("ObszarUzup")
+    ? collection([zone("7OUZ", [square(1000, 2000, 30, 40)])])
+    : collection([zone("1SO", [square(900, 1900, 2000)]), zone("2SJ", [square(1000, 2000, 30, 40)]), zone("3SU", [square(1500, 2500, 15)]), zone("4SN", [square(1000, 2000, 0.6, 1000)]), zone("5SK", [square(1000, 2000, 0.05, 1000)])])) });
+  const found = await read(adopted, "pogAdopted");
+  assert.deepEqual(found.zones.map(item => item.oznaczenie), ["1SO", "2SJ", "4SN", "3SU"], "ślad poniżej 100 m² i 0,05% zostaje pominięty");
+  const none = { zones: [], plan: null }, item = { ...found, source: "Rejestr", wholeParcel: true, wholeInfill: true, plan: { tytul: "Plan A" } };
+  const { text } = pogReport({ adopted: item, pending: none, draft: none, draftZones: [] });
+  assert.match(text, /\nMały fragment działki w strefie 2SJ: ok\. 1200 m² \(poniżej 1% działki\)\n/);
+  assert.match(text, /w strefie 3SU: ok\. 2[23]0 m²/);
+  assert.match(text, /Obszar uzupełnienia zabudowy: 7OUZ \(ok\. 1200 m², poniżej 1% działki\)/);
+  assert.doesNotMatch(text, /Styk|niedokładności/);
+  const { document } = createFakeDom(), root = document.createElement("div");
+  renderAdoptedPog(document, root, item);
+  assert.match(root.textContent, /Mały fragment działki w strefie 2SJ: ok\. 1200 m²/);
+  const other = { ...item, plan: { tytul: "PLAN A" }, zones: item.zones.map(area => ({ ...area, obszar: area.obszar + 20 })) };
+  assert.doesNotMatch(pogReport({ adopted: item, pending: other, draft: none, draftZones: [] }).text, /W TRAKCIE/, "różnica kilku metrów nie rozdziela tego samego planu");
 });
 
 test("limity zabudowy mają jeden zapis i stoją przed profilami", () => {

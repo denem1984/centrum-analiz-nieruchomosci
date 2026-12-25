@@ -3,10 +3,10 @@ import { registryUrl } from "./mpzp-municipal.js";
 import { planningCommune } from "./mpzp-local-sources.js";
 import { GENERIC_TITLE, plainText } from "./mpzp-point-info.js";
 import { MPZP_RU_WFS, mpzpStage, planningRequest } from "./planning-services.js";
-import { polishToday, readRuPages } from "./pog-acts.js";
+import { lowered, polishToday, readRuPages, titleText } from "./pog-acts.js";
 import { pogStatusLayer } from "./planning-pog.js";
 import { interiorPoint } from "./egib.js";
-import { EDGE, parcelFrame, percent, posRings, ringsContain, RU_CRS } from "./pog-parcel.js";
+import { EDGE, isFragment, isShown, parcelFrame, percent, posRings, ringsContain, RU_CRS, squareMetres } from "./pog-parcel.js";
 
 // iGeoMap też ma granice planów, ale po przekroczeniu limitu zapytań blokuje łącze na długo, dlatego nie jest tu używany (D163).
 const GISON = /^https:\/\/administracja\.gison\.pl\/zasiegi_mpzp_wfs_nazwa\/[\w-]+$/;
@@ -62,8 +62,10 @@ export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchI
       if (!groups.has(key)) groups.set(key, { plan, parts: [] });
       groups.get(key).parts.push(rings);
     }
-    return [...groups.values()].map(({ plan, parts }) => ({ ...plan, parts, udzial: share(...parts), atPoint: Boolean(place && parts.some(rings => ringsContain(rings, place))) }))
-      .filter(plan => plan.udzial > 0.0005);
+    return [...groups.values()].map(({ plan, parts }) => {
+      const udzial = share(...parts);
+      return { ...plan, parts, udzial, obszar: udzial * share.area, atPoint: Boolean(place && parts.some(rings => ringsContain(rings, place))) };
+    }).filter(isShown);
   };
   let local = null, failed = false;
   try {
@@ -118,7 +120,7 @@ export function mergeParcelPlans(pointPlans, areas) {
 
 // Tylko do wyświetlania. Porównywanie planów korzysta z tytułu dokładnie takiego, jaki podało źródło.
 export function planTitle(value) {
-  const title = String(value ?? "").trim().replace(/\s+/g, " ");
+  const title = titleText(String(value ?? "").replace(/\s+/g, " "));
   return /^m\.?p\.?z\.?p/.test(title) ? title : title.replace(/^\p{Ll}/u, letter => letter.toLocaleUpperCase("pl"));
 }
 
@@ -132,14 +134,19 @@ export const inForceFirst = plans => [...plans.filter(plan => !plan.etap), ...pl
 export function parcelPlanNotes({ plans, rest }) {
   const lines = [];
   if (rest >= EDGE) lines.push("Pozostała część (" + percent(rest) + "): źródło gminy nie wskazuje planu miejscowego");
-  for (const plan of plans) if (plan.udzial < EDGE) lines.push("Styk z planem: " + [planTitle(plan.tytul) || "plan miejscowy", plan.uchwala].filter(Boolean).join(" · ") + " (poniżej 1% działki, może wynikać z niedokładności granic)");
+  for (const plan of plans) {
+    if (!(plan.udzial < EDGE)) continue;
+    const fragment = isFragment(plan);
+    lines.push((fragment ? "Mały fragment działki w planie: " : "Styk z planem: ") + [plan.etap, planTitle(plan.tytul) || "plan miejscowy", plan.uchwala, plan.obszar && squareMetres(plan.obszar)].filter(Boolean).join(" · ")
+      + (fragment ? " (poniżej 1% działki)" : " (poniżej 1% działki, może wynikać z niedokładności granic)"));
+  }
   return lines;
 }
 
 export function parcelPlanLines({ plans, alone, rest }) {
   const line = plan => [plan.etap ? plan.etap + ": " + (planTitle(plan.tytul) || "plan miejscowy") : planTitle(plan.tytul) || "Plan miejscowy",
     plan.uchwala && !(plan.tytul ?? "").includes(plan.uchwala) && "uchwała " + plan.uchwala.replace(/^uchwała\s+(?:nr\s+)?/i, ""),
-    !plan.etap && plan.status, plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
+    !plan.etap && lowered(plan.status), plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
     plan.udzial === undefined ? "odczyt w jednym punkcie działki" : percent(plan.udzial), plan.zone && "W punkcie: " + plan.zone].filter(Boolean).join(" · ");
   return [...inForceFirst(shownPlans([...plans.filter(plan => plan.udzial >= EDGE), ...alone])).map(line), ...parcelPlanNotes({ plans, rest })];
 }
@@ -158,9 +165,14 @@ export async function readParcelPoint(point, geometry, read) {
 // Dokłada do odczytu z punktu plany z całej działki. Zwraca null, gdy granice niczego nie zmieniają.
 export async function addParcelPlans(result, request) {
   const areas = await loadParcelMpzp({ ...request, point: result.point }).catch(() => { request.signal?.throwIfAborted(); return { plans: [], failed: true }; });
-  const covering = areas.plans.filter(plan => plan.udzial >= EDGE);
-  if (covering.length) return { ...result, whole: { ...mergeParcelPlans(result.plans, areas), rest: areas.rest },
-    incomplete: planInForce(covering) ? Boolean(result.detailsFailed) : result.incomplete };
-  const known = planInForce(result.plans) || result.mpzp;
+  const covering = areas.plans.filter(plan => plan.udzial >= EDGE), known = planInForce(result.plans) || result.mpzp;
+  // Usługa gminy sprawdziła całą działkę, więc awaria odczytu krajowego w punkcie nie podważa wyniku.
+  const checked = areas.complete && !areas.failed;
+  const incomplete = planInForce(covering) || checked ? Boolean(result.detailsFailed) : result.incomplete;
+  if (covering.length || !result.plans.length && !result.mpzp && areas.plans.some(isFragment)) {
+    const none = checked && !incomplete && !known && !planInForce(areas.plans.filter(plan => plan.udzial >= EDGE || isFragment(plan)));
+    return { ...result, whole: { ...mergeParcelPlans(result.plans, areas), rest: areas.rest, none }, incomplete };
+  }
+  if (result.incomplete && !incomplete) return { ...result, incomplete };
   return areas.failed && !known && !result.incomplete ? { ...result, incomplete: true } : null;
 }

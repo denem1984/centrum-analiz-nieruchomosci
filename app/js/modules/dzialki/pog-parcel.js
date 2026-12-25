@@ -5,9 +5,15 @@ import { pogStatusLayer } from "./planning-pog.js";
 import { loadPlanningProjection } from "./planning-projection.js";
 
 export const RU_CRS = "http://www.opengis.net/def/crs/EPSG/0/2180";
-const LINES = 400;
-// Udział poniżej 1% może wynikać z niedokładności granic.
+// Udział poniżej 1% może wynikać z niedokładności granic, ale na dużej działce to bywa powierzchnia działki budowlanej.
 export const EDGE = 0.01;
+const FRAGMENT = 100, TRACE = 0.0005;
+export const isFragment = item => item.udzial < EDGE && item.obszar >= FRAGMENT;
+export const isShown = item => item.udzial > TRACE || item.obszar >= FRAGMENT;
+export const squareMetres = area => {
+  const step = area >= 10000 ? 100 : area >= 100 ? 10 : 1;
+  return "ok. " + Math.max(1, Math.round(area / step) * step).toLocaleString("pl-PL") + " m²";
+};
 export const percent = share => share > 0.995 ? "cała działka" : "ok. " + Math.max(1, Math.round(share * 100)) + "% działki";
 
 function spans(rings, y) {
@@ -34,13 +40,14 @@ function united(parts) {
 }
 
 // Kilka obszarów podanych razem daje udział ich sumy, bez podwójnego liczenia części wspólnej.
-// Udział liczony na 400 liniach przecinających działkę. Otwory i kilka części obsługuje parzystość przecięć.
+// Udział liczony na liniach przecinających działkę: co metr, ale nie mniej niż 400 i nie więcej niż 1600. Otwory i kilka części obsługuje parzystość przecięć.
 export function shareCalculator(parcel) {
-  const ys = parcel.flat().map(point => point[1]), low = Math.min(...ys), step = (Math.max(...ys) - low) / LINES;
-  const rows = Array.from({ length: LINES }, (_, i) => low + (i + 0.5) * step).map(y => ({ y, parts: spans(parcel, y) }));
+  const ys = parcel.flat().map(point => point[1]), low = Math.min(...ys), height = Math.max(...ys) - low;
+  const count = Math.min(1600, Math.max(400, Math.ceil(height) || 0)), step = height / count;
+  const rows = Array.from({ length: count }, (_, i) => low + (i + 0.5) * step).map(y => ({ y, parts: spans(parcel, y) }));
   const total = rows.reduce((sum, { parts }) => sum + parts.reduce((length, [a, b]) => length + b - a, 0), 0);
   if (!(total > 0)) throw new Error("Nieprawidłowa granica działki.");
-  return (...areas) => {
+  const share = (...areas) => {
     let common = 0;
     for (const { y, parts } of rows) {
       if (!parts.length) continue;
@@ -49,6 +56,7 @@ export function shareCalculator(parcel) {
     }
     return common / total;
   };
+  return Object.assign(share, { area: total * step });
 }
 
 // Kolejność osi w usługach: północ, wschód.
@@ -133,8 +141,10 @@ export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, retryDelay,
       const found = (await requests.get(url)).filter(item => item.oznaczenie && !item.ended && item.layerId === layerId
         // Na granicy gmin Rejestr zwraca też strefy sąsiedniego planu.
         && (service !== "ru" || !item.plan || (key ? (item.plan + "/").includes("/" + key + "/") : !teryt || item.plan.includes("/" + teryt + "-POG/"))));
-      return found.map(({ rings, layerId: _layer, plan: _plan, id: _id, ended: _ended, ...item }) => ({ ...item, udzial: share(rings) }))
-        .filter(item => item.udzial > 0.0005).sort((a, b) => b.udzial - a.udzial);
+      return found.map(({ rings, layerId: _layer, plan: _plan, id: _id, ended: _ended, ...item }) => {
+        const udzial = share(rings);
+        return { ...item, udzial, obszar: udzial * share.area };
+      }).filter(isShown).sort((a, b) => b.udzial - a.udzial);
     };
     const [zones, infill] = await Promise.all([read("StrefaPlanistyczna"), read("ObszarUzupelnieniaZabudowy").catch(() => null)]);
     return zones.length ? { zones, infill } : null;

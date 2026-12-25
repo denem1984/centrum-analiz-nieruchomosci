@@ -66,7 +66,7 @@ test("raport pisze o braku wskazań planu miejscowego tylko po komplecie odpowie
   assert.doesNotMatch(empty.notices, /miejscow/);
   assert.deepEqual(empty.missing, []);
   const draft = { properties: { Tytuł: "PLAN TESTOWY", Status: "W OPRACOWANIU", "Wersja obowiązuje od": "24.02.2026" } };
-  assert.match((await read({ features: [draft] })).text, /^Sprawdzone źródła nie wskazały obowiązującego planu .*\nPROJEKT – nie obowiązuje: PLAN TESTOWY · wersja danych od 24\.02\.2026$/);
+  assert.match((await read({ features: [draft] })).text, /^Sprawdzone źródła nie wskazały obowiązującego planu .*\nPROJEKT – nie obowiązuje: Plan Testowy · wersja danych od 24\.02\.2026$/);
   const down = await read({ nationalDown: true });
   assert.equal(down.text, "");
   assert.match(down.notices, /Część informacji o planie miejscowym jest niedostępna/);
