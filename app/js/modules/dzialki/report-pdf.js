@@ -71,14 +71,19 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [],
     return wrap(value, size, availableWidth).length * (size * 0.46) + 1.4;
   }
   function paragraph(value, { size = 10, color = "#172b3a", indent = 0, swatch = null, x = margin, availableWidth = width } = {}) {
-    const lines = wrap(value, size, availableWidth - indent);
-    doc.setTextColor(color);
+    // Każdy wiersz źródłowy, np. opis jednej strefy, przechodzi na nową stronę w całości.
+    const rows = String(value).split("\n").map(row => wrap(row, size, availableWidth - indent));
     const lineHeight = size * 0.46;
-    for (const [index, line] of lines.entries()) {
-      ensureSpace(lineHeight);
-      if (swatch && index === 0) { doc.setFillColor(swatch); doc.rect(x, y + 0.5, 3, 3, "F"); }
-      doc.text(line, x + indent, y, { baseline: "top" });
-      y += lineHeight;
+    for (const [part, lines] of rows.entries()) {
+      if (lines.length * lineHeight <= bottom - top) ensureSpace(lines.length * lineHeight);
+      for (const [index, line] of lines.entries()) {
+        ensureSpace(lineHeight);
+        if (swatch && !part && !index) { doc.setFillColor(swatch); doc.rect(x, y + 0.5, 3, 3, "F"); }
+        doc.setFontSize(size);
+        doc.setTextColor(color);
+        doc.text(line, x + indent, y, { baseline: "top" });
+        y += lineHeight;
+      }
     }
     y += 1.4;
   }

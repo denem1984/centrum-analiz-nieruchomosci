@@ -99,6 +99,19 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
     const widths = columnWidths(headings, sizes);
     return rows.reduce((sum, row) => sum + lineCount(rowLines(row, widths)) * lineHeight + rowInset, 10);
   };
+  // Numery linii, przed którymi wolno przerwać wiersz tabeli bez dzielenia np. opisu jednej strefy.
+  function rowBreaks(row, widths) {
+    const columns = row.map((value, index) => {
+      let line = 0;
+      const starts = new Set(text(value).split("\n").map(part => {
+        const start = line;
+        line += lines(part, 9.5, widths[index] - 2 * padding).length;
+        return start;
+      }));
+      return { starts, line };
+    });
+    return at => columns.every(({ starts, line }) => at >= line || starts.has(at));
+  }
   function table(facts, headings = ["Pozycja", "Wartość"], sizes = 66) {
     const widths = columnWidths(headings, sizes);
     const columnX = index => x + padding + widths.slice(0, index).reduce((sum, size) => sum + size, 0);
@@ -121,13 +134,21 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
         newPage();
         tableHeader();
       }
+      const canBreak = fullHeight > bottom - 50 ? rowBreaks(row, widths) : null;
       for (let first = 0; first < count;) {
         if (y + lineHeight + rowInset > bottom) {
           newPage();
           tableHeader();
         }
         const available = Math.floor((bottom - y - rowInset + 1e-6) / lineHeight);
-        const end = Math.min(count, first + available);
+        let end = Math.min(count, first + available);
+        if (canBreak && end < count && !canBreak(end)) {
+          let cut = end, next = end;
+          while (cut > first && !canBreak(cut)) cut--;
+          while (next < count && !canBreak(next)) next++;
+          if (cut > first) end = cut;
+          else if ((next - first) * lineHeight + rowInset <= bottom - 50) { newPage(); tableHeader(); continue; }
+        }
         const height = (end - first) * lineHeight + rowInset;
         doc.setFillColor(index % 2 ? "#f2f6f7" : "#ffffff");
         doc.rect(x, y, width, height, "F");
