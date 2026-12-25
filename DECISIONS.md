@@ -943,7 +943,8 @@ Decyzja właściciela z 24.12.2026. Rozwiązanie ma działać w całej Polsce.
 - Rysunek pojawia się także wtedy, gdy źródła nie podały nazwy planu, ale mają jego obraz. Bez planu i bez obrazu blok jest ukryty.
 - Wpis trafia do raportu PDF w wierszu „Zagospodarowanie (MPZP)” z podpisem „Oznaczenie z rysunku planu”. Działa przed dodaniem działki do raportu i po nim. Aplikacja niczego nie podpowiada ani nie uzupełnia.
 - Rysunek planu w skali wybranej w popupie trafia do raportu PDF w całości, pod dane działki, a nie jako wycinek popupu na mapie. Zmienia to D81. Zwinięty rysunek jest pomijany. Rysunek jest w raporcie tylko wtedy, gdy popup działki był otwarty, dlatego raport nie wysyła dodatkowych zapytań.
-- Na widoku mapy w raporcie popup nie ma przycisków, podpowiedzi ani rysunku i stoi nad wskazanym punktem. Ta sama legenda jest w raporcie raz. Projekty planów stoją za planami obowiązującymi, a każda data ma opis.
+- Gdy działka jest na liście raportu, jej popup nie jest rysowany na widoku mapy, bo te same dane są w opisie działki. Kolejność dodawania nie ma znaczenia (decyzja właściciela z 25.12.2026, zmienia D81).
+- W pozostałych przypadkach popup na widoku mapy w raporcie nie ma przycisków, podpowiedzi ani rysunku i stoi nad wskazanym punktem. Ta sama legenda jest w raporcie raz. Projekty planów stoją za planami obowiązującymi, a każda data ma opis.
 - Link do uchwały, jeśli podało go źródło, stoi tuż pod polem na opis. Tak samo link „Dokument planu”, który zachowuje nazwę, bo czasem prowadzi do strony gminy.
 - iGeoMap nie podaje oznaczenia tekstem, tylko odsyła do e-mapa.net, a ten serwis odmawia aplikacjom dostępu. Automatu stamtąd nie będzie.
 - Wpis dotyczy jednej działki i trwa do zamknięcia lub odświeżenia strony, tak jak lista raportu.

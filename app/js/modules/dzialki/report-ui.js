@@ -87,7 +87,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   exportNotice.className = "dzialki-help";
   root.append(exportNotice);
   const save = button(root, "dzialki-pdf-save", "Pobierz PDF", () => run("Tworzenie PDF…", async () => {
-    await download(parcels.map(withPlanSymbol), snapshots, lifetime.signal, currentUnit());
+    await download(parcels.map(withPlanSymbol), reportViews(), lifetime.signal, currentUnit());
     return { message: "PDF gotowy do pobrania." };
   }, "Nie udało się utworzyć PDF. Spróbuj ponownie."));
   save.setAttribute("aria-describedby", exportNotice.id);
@@ -177,8 +177,11 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     return !unitBlock.hidden && includeUnit.checked ? parcelUnitReport(location, state) : null;
   }
   const hasDraft = () => parcels.length > 0 || snapshots.length > 0;
+  // Popup działki z listy powtarzałby jej dane i zasłaniał ją na mapie, także gdy trafiła na listę później.
+  const reportViews = () => snapshots.map(({ plainImage, ...map }) =>
+    plainImage && parcels.some(parcel => parcel.id === map.popupParcelId) ? { ...map, image: plainImage } : map);
   function publishDraft() {
-    onDraft(hasDraft() ? { parcels: parcels.map(withPlanSymbol), snapshots, unitReport: currentUnit() } : null);
+    onDraft(hasDraft() ? { parcels: parcels.map(withPlanSymbol), snapshots: reportViews(), unitReport: currentUnit() } : null);
   }
   function render() {
     add.disabled = busy || !getDzialkiState().selectedParcel;

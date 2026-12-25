@@ -78,6 +78,7 @@ function readPopup(popup, wrapper, content, frame) {
   }
   const tip = popup.querySelector(".leaflet-popup-tip");
   return { box: position(wrapper, frame), clip, words, tip: tip ? position(tip, frame) : null,
+    parcelId: content.querySelector(".dzialki-egib-popup")?.dataset.parcelId,
     drawingParcelId: content.querySelector(".dzialki-mpzp-drawing[open]:not([hidden])")?.dataset.parcelId };
 }
 
@@ -306,6 +307,8 @@ export async function captureReportMap(mapNode, signal) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(split - 0.5, 0, 1, frame.height);
   }
+  // Raport wybiera obraz bez popupu, gdy ta sama działka jest na jego liście.
+  const plainImage = popup?.parcelId ? canvas.toDataURL("image/png") : null;
   if (popup) drawPopup(ctx, popup);
   if (blankOrtho) notices.push("Ortofotomapa GUGiK HD – kafelki bez obrazu: " + blankOrtho + ".");
   else if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
@@ -318,5 +321,6 @@ export async function captureReportMap(mapNode, signal) {
   const slopeStep = visiblePlanningLayers.includes("slope")
     ? items.find(item => item.planningLayer === "slope")?.slopeStep : null;
   return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"),
-    drawingParcelId: popup?.drawingParcelId, attributions, notices, visiblePlanningLayers, ownership, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
+    plainImage, popupParcelId: popup?.parcelId, drawingParcelId: popup?.drawingParcelId,
+    attributions, notices, visiblePlanningLayers, ownership, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
 }
