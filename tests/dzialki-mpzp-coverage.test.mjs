@@ -275,3 +275,52 @@ test("Sosnowiec: plan i jego zmiana to osobne akty, a źle zakodowane litery są
   assert.equal(nationalPointPlans(sTerrain("7/X/2005", "m.p.z.p. dla poďż˝udniowej części") + sExtent("7/X/2005", "m.p.z.p. dla poĹ‚udniowej czÄ™Ĺ›ci"))[0].tytul, "m.p.z.p. dla południowej części");
   assert.equal(nationalPointPlans(sExtent("9/X/2021", "m.p.z.p. dla POGOĹ?"))[0].tytul, "m.p.z.p. dla POGOĹ?");
 });
+
+// Usługa krajowa milczy, dopóki zapytanie nie zostanie przerwane albo nie minie „answer” milisekund.
+const quietNational = async ({ answer, city, parcel = "146501_8.0001.1" }) => {
+  const calls = [];
+  let aborted = false;
+  const keepAlive = setTimeout(() => {}, 5000);
+  const result = await loadMpzp({ lat: 52.2, lng: 21 }, parcel, { includeDrawing: true, nationalPatience: 10, timeout: 300, fetchImpl: async (address, { signal }) => {
+    const url = new URL(address);
+    calls.push(url.searchParams.get("source") ?? url.hostname);
+    if (url.pathname === "/api/mpzp-gmina-info") return Response.json({ exists: false, plans: [] });
+    if (url.pathname === "/api/dzinfo") return Response.json({ mpzp: null });
+    if (url.hostname === "mapy.geoportal.gov.pl") return new Promise((resolve, reject) => {
+      if (answer) setTimeout(() => resolve(new Response(table(["SYMBOL_TER", "OPIS_PRZEZ"], ["U", "usługi krajowe"]))), answer);
+      signal.addEventListener("abort", () => { aborted = true; reject(signal.reason); });
+    });
+    if (url.hostname === "wms.um.warszawa.pl" || url.searchParams.get("source") === "sosnowiec") return city(signal);
+    return Response.json({ type: "FeatureCollection", features: [] });
+  } });
+  clearTimeout(keepAlive);
+  return { result, calls, aborted };
+};
+const warsaw = (...rows) => new Response("<GetFeatureInfo_Result>" + rows.map(row => "<ROW>" + row + "</ROW>").join("") + "</GetFeatureInfo_Result>");
+
+test("milcząca usługa krajowa nie wstrzymuje planu z serwera gminy", async () => {
+  const { result, aborted } = await quietNational({ city: () => warsaw("<FUN_SYMB>U</FUN_SYMB><FUN_NAZWA>usługi</FUN_NAZWA>") });
+  assert.deepEqual([result.plans.length, result.plans[0].source, result.incomplete, aborted], [1, "WMS gminy", false, true]);
+});
+
+test("gdy gmina nie zna planu, spóźniona odpowiedź krajowa nadal się liczy, a jej brak po awarii gminy daje wynik niepełny", async () => {
+  const late = await quietNational({ answer: 60, city: () => warsaw() });
+  assert.deepEqual([late.result.plans[0].zone, late.result.incomplete], ["U – usługi krajowe", false]);
+  const none = await quietNational({ city: () => new Response("", { status: 502 }) });
+  assert.deepEqual([none.result.plans, none.result.incomplete], [[], true]);
+  const empty = await quietNational({ city: () => warsaw() });
+  assert.deepEqual([empty.result.plans, empty.result.incomplete], [[], false]);
+});
+
+test("milczenie obu serwerów kończy się po wspólnym limicie wynikiem niepełnym", async () => {
+  const start = Date.now();
+  const { result } = await quietNational({ city: signal => new Promise((resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))) });
+  assert.deepEqual([result.plans, result.incomplete], [[], true]);
+  assert.ok(Date.now() - start < 550, "limity się nie sumują");
+});
+
+test("Sosnowiec jest czytany od razu z serwera miasta", async () => {
+  const { result, calls } = await quietNational({ parcel: "247501_1.0010.2489", city: () => new Response(sTerrain("76/XLV/2021", "Plan A") + sExtent("76/XLV/2021", "Plan A")) });
+  assert.deepEqual([short(result.plans), result.plans[0].source, result.drawingSource?.layers], [[["Plan A", "76/XLV/2021", "1 MN – teren zabudowy"]], "WMS gminy", ["mpzp"]]);
+  assert.ok(!calls.includes("mapy.geoportal.gov.pl"));
+});
