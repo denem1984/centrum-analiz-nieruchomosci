@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GENERIC_TITLE, gisonPlans, nationalPointPlans } from "../app/js/modules/dzialki/mpzp-point-info.js";
 import { citySource, gisonSource, planningCommune, relayedSource } from "../app/js/modules/dzialki/mpzp-local-sources.js";
-import { municipalService, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
+import { municipalDrawingLayers, municipalService, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 import { loadMpzp } from "../app/js/modules/dzialki/planning-services.js";
+import { mergeParcelPlans, parcelPlanLines } from "../app/js/modules/dzialki/mpzp-parcel.js";
 
 const pair = (name, value) => "<TR><TH>" + name + "</TH><TD>" + value + "</TD></TR>";
 const vertical = (layer, ...fields) => "<TABLE border=1><TR><TH width=25%>Layer</TH><TD>" + layer + "</TD></TR></BR>"
@@ -149,4 +150,65 @@ test("Katowice są czytane przed usługą krajową, a po awarii miasta wraca dot
   assert.deepEqual([empty.result.plans, empty.result.incomplete, empty.result.municipalEmpty], [[], false, true]);
   const failed = await run(() => new Response("przerwa", { status: 502 }));
   assert.deepEqual([failed.result.plans[0].zone, failed.result.incomplete, failed.calls.filter(call => call === "katowice").length > 0], ["U – usługi", false, true]);
+});
+
+// Katalog WMS z warstwami podanymi jako [nazwa, opis, układ].
+const catalogue = layers => class {
+  parseFromString() {
+    return { documentElement: { localName: "WMT_MS_Capabilities" }, querySelectorAll: () => layers.map(([name, title, crs]) => ({ localName: "Layer",
+      querySelector: selector => ({ ":scope > Name": name && { textContent: name }, ":scope > Title": { textContent: title } })[selector] ?? null,
+      querySelectorAll: () => [{ textContent: crs }] })) };
+  }
+};
+
+test("warstwy Bielska-Białej i Gdyni są rozpoznawane po opisie, a pusty katalog nie oznacza gminy bez planów", () => {
+  assert.deepEqual(municipalDrawingLayers("", catalogue([["jednostki010130_id_7", "Obowiązujące jednostki planów 01_01_30", "EPSG:3857"],
+    ["akt_id_9", "AktPlanowaniaPrzestrzennego_Zbiór APP od 01_01_2030", "EPSG:3857"], ["dok_id_9", "DokumentFormalny_Zbiór APP od 01_01_2030_1", "EPSG:3857"]])),
+  { crs: "EPSG:3857", layers: ["jednostki010130_id_7"], infoLayers: ["jednostki010130_id_7", "akt_id_9"] });
+  assert.deepEqual(municipalDrawingLayers("", catalogue([[null, "MPZP", "EPSG:2180"], ["0", "RysunkiAktowPlanowaniaPrzestrzennegoMPZP", "EPSG:4326"], ["1", "AktPlanowaniaPrzestrzennego.MPZP", "EPSG:4326"]])),
+    { crs: "EPSG:4326", layers: ["0"], infoLayers: ["1"] });
+  assert.equal(municipalDrawingLayers("", catalogue([["drogi", "Drogi", "EPSG:3857"]])), null);
+  assert.throws(() => municipalDrawingLayers("", catalogue([[null, "MapProxy", "EPSG:3857"]])));
+});
+
+const bTerrain = (lp, symbol, use, state = "OBOWIĄZUJE") => table(["fid", "NAZWA_JEDN", "LP", "UWAGI", "STAN", "LINK"], ["jednostki.1", symbol, lp, use, state, "https://example.org/plan-" + parseInt(lp, 10)]);
+const bAct = (id, title, from, to = "") => table(["fid", "lokalnyId", "tytul", "obowiazujeOd", "obowiazujeDo", "data"], ["aktplanowaniaprzestrzennego_id_9.1", id, title, from, to, "[Ljava.lang.String;@1"]);
+
+test("Bielsko-Biała: teren trafia do planu o swoim numerze, a dawna wersja i plan bez daty odpadają", () => {
+  const plans = nationalPointPlans(bTerrain("51, 190", "P,U-02", "TEREN  PRZEMYSŁU, USŁUG") + bAct("051_G_2", "Plan A", "2020-01-02") + bAct("051_G_1", "Plan A", "2010-01-02", "2020-01-01")
+    + bAct("303_G_3", "Zmiana planu", "2021-01-02") + bAct("290_G_1", "Plan w przygotowaniu", ""));
+  assert.deepEqual(short(plans), [["Plan A", undefined, "P,U-02 – teren przemysłu, usług"], ["Zmiana planu", undefined, ""]]);
+  assert.deepEqual([plans[0].status, plans[0].obowiazujeOd, plans[0].data, plans[0].links], ["obowiązujący", "2020-01-02", undefined, [{ label: "Dokument planu", href: "https://example.org/plan-51" }]]);
+  assert.deepEqual(nationalPointPlans(bAct("290_G_1", "Plan w przygotowaniu", "")), []);
+  assert.deepEqual(short(nationalPointPlans(bTerrain("7", "MN-1", "-"))), [[GENERIC_TITLE, undefined, "MN-1"]]);
+  assert.deepEqual(nationalPointPlans(bTerrain("7", "MN-1", "-", "NIE OBOWIĄZUJE")), []);
+});
+
+test("Gdynia: numer i data uchwały pochodzą z końca tytułu", () => {
+  const act = title => nationalPointPlans(table(["STATUS", "tytul", "obowiazujeOd"], ["prawnie wiążący lub realizowany", title, "02.06.2011"]))[0];
+  const plan = act("Miejscowy plan części Śródmieścia w Gdyni, rejon ulic A i B uchwalony uchwałą nr VI/92/11 Rady Miasta Gdyni z dnia 3 marca 2011 r.");
+  assert.deepEqual([plan.tytul, plan.uchwala, plan.data, plan.obowiazujeOd], ["Miejscowy plan części Śródmieścia w Gdyni, rejon ulic A i B", "VI/92/11", "2011-03-03", "2011-06-02"]);
+  const changed = "Plan uchwalony uchwałą nr I/1/11 Rady Miasta z dnia 3 marca 2011 r. ze zmianami";
+  assert.deepEqual([act(changed).tytul, act(changed).uchwala], [changed, undefined]);
+});
+
+test("błąd usługi krajowej nie czyni wyniku niepełnym, gdy odpowiedział serwer gminy", async () => {
+  const run = city => loadMpzp({ lat: 54.4, lng: 18.6 }, "226101_1.0001.1/2", { fetchImpl: async address => {
+    const url = new URL(address);
+    if (url.pathname === "/api/mpzp-gmina-info") return Response.json({ exists: false, plans: [] });
+    if (url.pathname === "/api/dzinfo") return Response.json({ mpzp: null });
+    if (url.hostname === "mapy.geoportal.gov.pl") return new Response("brak serwisu dla wskazanego obszaru");
+    if (url.hostname === "rejestr-urbanistyczny.gov.pl") return Response.json({ type: "FeatureCollection", features: [] });
+    return city();
+  } });
+  const answered = await run(() => new Response('<html xmlns:esri_wms="http://www.esri.com/wms"><body></body></html>'));
+  assert.deepEqual([answered.plans, answered.incomplete, answered.municipalEmpty], [[], false, true]);
+  assert.equal((await run(() => new Response("przerwa", { status: 404 }))).incomplete, true);
+});
+
+test("data obowiązywania podana przez miasto zastępuje datę wersji danych z Rejestru", () => {
+  const areas = { rest: 0, plans: [{ tytul: "Plan A", status: "prawnie wiążący", wersjaOd: "2020-01-02", udzial: 1, atPoint: true }] };
+  const [line] = parcelPlanLines(mergeParcelPlans([{ tytul: "Plan A", zone: "1MN", obowiazujeOd: "2020-01-02" }], areas));
+  assert.match(line, /obowiązuje od 2020-01-02/);
+  assert.doesNotMatch(line, /wersja danych/);
 });

@@ -1,5 +1,7 @@
 // Odczyt odpowiedzi GetFeatureInfo o planie miejscowym. Usługi zwracają te same treści w różnych układach i pod różnymi nazwami pól.
 // Wyłącznie tekst i adresy https; obcy HTML nigdy nie trafia na stronę.
+import { lowered } from "./pog-acts.js";
+
 export const GENERIC_TITLE = "Miejscowy plan zagospodarowania przestrzennego";
 
 const TITLE = ["nazwampzp", "nazwaplanu", "nazwapelnaplan", "nazwaoficjalna", "tytul", "nazwaplan", "tytulakt"];
@@ -81,6 +83,30 @@ function linkedRecords(records, today) {
   }), ...records.filter(record => !record.has(REPLACED) && !known.has(record.get("planid")))];
 }
 
+// Bielsko-Biała: teren podaje numer planu („51, 190” to plan i jego zmiana), a akt ma ten numer w identyfikatorze „051_G_2”.
+// Akt bez daty obowiązywania jest dopiero przygotowywany.
+function terrainRecords(records) {
+  const acts = records.filter(record => record.get("fid")?.startsWith("aktplanowaniaprzestrzennego"));
+  const terrains = records.filter(record => record.has("nazwajedn"));
+  for (const act of acts) if (!act.get("obowiazujeod")) act.set("status", "projekt");
+  for (const terrain of terrains) {
+    const use = terrain.get("uwagi");
+    terrain.set("oznaczenie", terrain.get("nazwajedn")).set("status", terrain.get("stan")).set("przeznaczenie", /\p{L}{3}/u.test(use ?? "") ? lowered(use) : "");
+  }
+  const numbers = terrain => (terrain.get("lp") ?? "").split(/\D+/).filter(Boolean).map(Number);
+  const own = act => act.get("status") ? [] : terrains.filter(terrain => numbers(terrain).includes(parseInt(act.get("lokalnyid"), 10)));
+  const joined = new Set(acts.flatMap(own));
+  return [...acts.flatMap(act => own(act).length ? own(act).map(terrain => new Map([...terrain, ...act])) : [act]), ...records.filter(record => !acts.includes(record) && !joined.has(record))];
+}
+
+// Gdynia: numer i data uchwały są tylko na końcu tytułu planu.
+const MONTHS = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+function enactedTitle(title = "") {
+  const [, name, number, day, month, year] = title.match(/^(.+?),?\s+uchwalon\p{L}+\s+uchwałą\s+nr\s+(\S+)\s+Rady\s.+?\sz dnia\s+(\d{1,2})\s+(\p{L}+)\s+(\d{4})\s*r\.?$/iu) ?? [];
+  const index = MONTHS.indexOf(month?.toLowerCase());
+  return index < 0 ? null : { tytul: name, uchwala: number, data: [year, String(index + 1).padStart(2, "0"), day.padStart(2, "0")].join("-") };
+}
+
 function dateValue(value = "") {
   const iso = value.match(/^(\d{4})[-/.](\d\d)[-/.](\d\d)/);
   const polish = value.match(/^(\d\d)[./-](\d\d)[./-](\d{4})/);
@@ -109,7 +135,7 @@ function knownEmpty(text) {
 export function nationalPointPlans(text) {
   if (/<(?:\w+:)?(?:ServiceException|ExceptionReport)/i.test(text)) throw new Error("Usługa planu zwróciła błąd.");
   const today = new Date().toISOString().slice(0, 10);
-  const records = /<GetFeatureInfo_Result\b/.test(text) ? rowRecords(text) : /<gml:featureMember\b/i.test(text) ? gmlRecords(text) : linkedRecords(tableRecords(text), today);
+  const records = /<GetFeatureInfo_Result\b/.test(text) ? rowRecords(text) : /<gml:featureMember\b/i.test(text) ? gmlRecords(text) : terrainRecords(linkedRecords(tableRecords(text), today));
   if (!records.length) {
     if (knownEmpty(text)) return [];
     throw new Error("Nierozpoznana informacja punktowa KIMPZP.");
@@ -118,20 +144,21 @@ export function nationalPointPlans(text) {
   let ignored = 0;
   for (const record of records) {
     const get = names => names.map(name => record.get(name)).find(Boolean);
-    const status = /\p{L}{3}/u.test(get(STATUS) ?? "") ? get(STATUS).replace(/^obowiazujacy$/i, "obowiązujący") : undefined;
+    const status = /\p{L}{3}/u.test(get(STATUS) ?? "") ? get(STATUS).replace(/^obowi[aą]zuj(?:[aą]cy|e)$/i, "obowiązujący") : undefined;
     const end = dateValue(get(["obowiazujedo", "waznedo", "datawygasniecia"]));
     // „dod_info” to dodatkowe strefy (np. ochrona wód), a nie przeznaczenie terenu.
-    if (/^dod_info/.test(record.get("layer") ?? "") || (end && end < today) || /nieobowi|uchylon|archiw|nieaktual|projekt|opracow/i.test(status ?? "")) { ignored++; continue; }
+    if (/^dod_info/.test(record.get("layer") ?? "") || (end && end < today) || /nie\s?obowi|uchylon|archiw|nieaktual|projekt|opracow/i.test(status ?? "")) { ignored++; continue; }
+    const enacted = enactedTitle(get(TITLE));
     const uchwala = ACT.map(name => record.get(name)).find(value => /\d/.test(value ?? "") && !/\.\w{3,4}$|^https?:/i.test(value))
       || get(["dokumentuchwalajacy"])?.match(/\bnr\s+([A-Z\d][A-Z\d/.-]+)/i)?.[1]
-      || (/^[IVXLCDM]+\/\d+/.test(record.get("numer") ?? "") ? record.get("numer") : undefined);
+      || (/^[IVXLCDM]+\/\d+/.test(record.get("numer") ?? "") ? record.get("numer") : undefined) || enacted?.uchwala;
     const name = uchwala && record.get("nazwa");
-    const tytul = get(TITLE) || (name && !/plan|m\.?p\.?z\.?p/i.test(name) ? "Miejscowy plan – " + name : name) || undefined;
+    const tytul = enacted?.tytul || get(TITLE) || (name && !/plan|m\.?p\.?z\.?p/i.test(name) ? "Miejscowy plan – " + name : name) || undefined;
     const use = get(USE) || (record.get("layer") === "mpzp" ? record.get("opis") : "");
     const zone = zoneText(get(SYMBOL), use);
     const act = JSON.stringify([uchwala, record.get("numerplanu")]);
     const plan = { act, tytul, uchwala, zone, status,
-      data: withoutTime(get(["datauchwalenia", "datauchwalenie", "uchwaladata", "datauchu", "uchwd"])),
+      data: withoutTime(get(["datauchwalenia", "datauchwalenie", "uchwaladata", "datauchu", "uchwd"])) || enacted?.data,
       obowiazujeOd: get(["dataobowiazywania", "datawejsciawzycie"])
         || dateValue(get(["obowiazujeod", "obowiazuje", "dataobow", "dataob", "wazneod", "obowd", "datawejscia", "datawejscie"])) || undefined,
       links: LINKS.map(([label, ...names]) => ({ label, href: names.map(name => record.get(name)).find(href => href?.startsWith("https://")) })).filter(link => link.href) };

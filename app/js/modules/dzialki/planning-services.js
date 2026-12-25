@@ -269,12 +269,12 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     const gminaPlans = Array.isArray(gmina?.plans) ? gmina.plans : [];
     if (pointOnly && gmina?.exists) return gminaPlans.length ? gminaPlans : registerPlans();
     if (gminaPlans.length && (!includeDrawing || gminaPlans.some(plan => typeof plan?.zone === "string" && plan.zone.trim()))) return gminaPlans;
-    let nationalPlans = [];
+    let nationalPlans = [], nationalFailed = false;
     try {
       const html = await planningRequest(nationalInfoUrl(latlng), { ...options, format: "text" });
       nationalPlans = nationalPointPlans(html);
       if (nationalPlans.some(plan => plan.zone)) return nationalPlans;
-    } catch { signal?.throwIfAborted(); sourceFailed = true; }
+    } catch { signal?.throwIfAborted(); nationalFailed = true; }
     if (teryt && !cityFirst) {
       const standard = municipalUrl(teryt);
       // Usługa Działki zapytała już wspólny serwer vmpzp o ten punkt.
@@ -309,6 +309,8 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
         } catch (error) { signal?.throwIfAborted(); if (error.status !== 404) sourceFailed = true; }
       }
     }
+    // Usługa krajowa tylko pośredniczy w planach gminy. Jej błąd nie ma znaczenia, gdy odpowiedział serwer gminy.
+    if (nationalFailed && !municipalEmpty) sourceFailed = true;
     if (gminaPlans.length) return gminaPlans;
     if (nationalPlans.length) return nationalPlans;
     return registerPlans();

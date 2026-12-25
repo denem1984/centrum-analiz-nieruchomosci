@@ -139,7 +139,7 @@ export function samePlan(a, b) {
 export function mergeParcelPlans(allPlans, areas) {
   const pointPlans = allPlans.filter(plan => !plan.innaCzesc);
   const plans = areas.plans.map(plan => ({ ...plan, zones: [] })), alone = [];
-  const join = (plan, other) => { plan.read ??= other; plan.uchwala ||= other.uchwala; plan.data ||= other.data; if (other.zone && !plan.zones.includes(other.zone)) plan.zones.push(other.zone); addZones(plan, other); };
+  const join = (plan, other) => { plan.read ??= other; plan.uchwala ||= other.uchwala; plan.data ||= other.data; plan.obowiazujeOd ||= other.obowiazujeOd; if (other.zone && !plan.zones.includes(other.zone)) plan.zones.push(other.zone); addZones(plan, other); };
   const addZones = (plan, other) => { if (other.inneStrefy) plan.inneStrefy = [...new Set([...(plan.inneStrefy ?? []), ...other.inneStrefy])]; };
   for (const other of pointPlans) {
     const plan = plans.find(item => item.atPoint && samePlan(item, other)) ?? plans.find(item => samePlan(item, other));
