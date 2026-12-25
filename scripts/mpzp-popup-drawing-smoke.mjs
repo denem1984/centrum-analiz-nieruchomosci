@@ -20,7 +20,7 @@ assert.ok(await budget.reserveLaunch());
 const fake = { type: "Polygon", coordinates: [[[16.7375,53.1498],[16.7385,53.1498],[16.7385,53.1508],[16.7375,53.1508],[16.7375,53.1498]]] };
 const geometry = publicData ? JSON.parse(await readFile(publicData, "utf8")).geometry : fake;
 const source = { endpoint: "https://mpzp.igeomap.pl/cgi-bin/281803", layers: ["app.RysunkiAktuPlanowania.MPZP"], crs: "EPSG:4326" };
-const drawing = mpzpDrawing(geometry, source), largeDrawing = mpzpDrawing(geometry, source, 1, 2);
+const drawing = mpzpDrawing(geometry, source);
 const server = createStaticServer({ cspMode: "report-only" });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
@@ -65,7 +65,7 @@ try {
     try {
       if (request.url === origin + "/fixture") return await reply(requestId, fixturePage, "text/html; charset=utf-8");
       if (new URL(request.url).origin === origin) return await page.command("Fetch.continueRequest", { requestId });
-      if (request.method === "GET" && [drawing.url, largeDrawing.url].includes(request.url)) {
+      if (request.method === "GET" && request.url === drawing.url) {
         requests++;
         if (publicData && await budget.reserveRequest(request.url)) return await page.command("Fetch.continueRequest", { requestId });
         return await page.command("Fetch.fulfillRequest", { requestId, ...planningSmokeFixture(request.url) });
@@ -103,16 +103,15 @@ try {
   await screenshot("02-rysunek-i-obrys.png");
   const large = expression => evaluate("(()=>{const dialog=document.querySelector(\"dialog.dzialki-mpzp-large\"),popup=document.querySelector(\".dzialki-planning-popup\");return " + expression + ";})()");
   await evaluate('document.querySelector(".dzialki-mpzp-drawing-view img").click()');
-  await waitFor('document.querySelector("dialog.dzialki-mpzp-large img")?.naturalWidth===1240');
-  assert.equal(requests, 2, "duży widok pobiera jeden dokładniejszy obraz");
+  await waitFor('Boolean(document.querySelector("dialog.dzialki-mpzp-large img")?.naturalWidth)');
   assert.ok(await large("dialog.open&&dialog.scrollHeight<=dialog.clientHeight&&dialog.querySelectorAll(\"input\").length===2&&!popup.querySelector(\"input\")"),
     "rysunek i pola mieszczą się w oknie bez przewijania");
   await screenshot("02b-cale-okno.png");
   await large("(()=>{const input=dialog.querySelector(\"input\");input.value=\"3MN\";input.dispatchEvent(new Event(\"input\",{bubbles:true}));input.focus();})()");
   for (const type of ["keyDown", "keyUp"]) await page.command("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  await waitFor('!document.querySelector("dialog")&&document.querySelector(".dzialki-mpzp-drawing-view img")?.naturalWidth===620');
+  await waitFor('!document.querySelector("dialog")');
   assert.equal(await large("popup.querySelector(\"input\").value"), "3MN", "Escape zamyka okno, a popup i wpis zostają");
-  assert.equal(requests, 2, "mniejszy obraz jest już pobrany");
+  assert.equal(requests, 1, "duży widok nie pobiera obrazu ponownie");
   const countBlue = async () => await evaluate("(async () => {"
     + "const { captureReportMap } = await import('/js/modules/dzialki/report-snapshot.js');"
     + "const shot = await captureReportMap(document.getElementById('map'), new AbortController().signal);"
