@@ -223,6 +223,13 @@ function mergedPlan(adopted, pending) {
   return { ...adopted, plan: { ...a, ...filled }, source: [...new Set([adopted.source, pending.source])].filter(Boolean).join(", ") };
 }
 
+// Inne źródło bywa opóźnione i pokazuje uchwalony plan jeszcze jako projekt. Projekt zmiany planu to osobny dokument.
+function staleDraft({ adopted, pending, draft }) {
+  if (!adopted.wholeParcel || !draft.wholeParcel || !draft.source || adopted.plan?.uniewaznienie) return false;
+  if ([adopted, pending].some(item => item.source === draft.source) || /zmian/i.test(draft.plan?.tytul ?? "")) return false;
+  return zoneLines(adopted).join("\n") === zoneLines(draft).join("\n");
+}
+
 function planLines(label, item, draft = false) {
   const { plan, zones, source } = item;
   if (!plan && !zones.length) return [];
@@ -244,9 +251,10 @@ export function pogReport(data, today = polishToday()) {
   const repeated = !data.pending.plan && data.pending.zones.length && data.pending.zones.every(zone => data.adopted.zones.some(other => other.oznaczenie === zone.oznaczenie));
   const merged = mergedPlan(data.adopted, data.pending), adopted = merged ?? data.adopted;
   const label = (item, usual) => item.plan?.wejscieWZycie > today ? "UCHWALONY – jeszcze nie obowiązuje" : usual;
-  const plans = [planLines(label(adopted, "UCHWALONY"), adopted),
+  const stale = staleDraft(data);
+  const plans = [[...planLines(label(adopted, "UCHWALONY"), adopted), ...(stale ? [data.draft.source + " nadal oznacza ten plan jako projekt."] : [])],
     planLines(label(data.pending, "UCHWALONY LUB W TRAKCIE PRZYJMOWANIA – sprawdź datę wejścia w życie"), repeated || merged ? { zones: [], plan: null } : data.pending),
-    planLines("PROJEKT – nie obowiązuje", data.draft, true)];
+    planLines("PROJEKT – nie obowiązuje", stale ? { zones: [], plan: null } : data.draft, true)];
   const draftLines = [];
   for (const zone of data.draftZones) draftLines.push("PROJEKT – nie obowiązuje: " + [zone.Oznaczenie || zone.Symbol, zone.Nazwa].filter(Boolean).join(" – ") + " · " + ONE_POINT + " · Źródło: GUGiK");
   const blocks = [...plans, draftLines].filter(lines => lines.length);
