@@ -84,7 +84,7 @@ function drawnSymbol(document, container, data, planKnown) {
   showRow();
   container.append(row);
   const drawn = renderMpzpDrawing(document, container, data.geometry, data.drawingSource,
-    { ...data.drawingOptions, planKnown, onShown() { form.hidden = !id; } });
+    { ...data.drawingOptions, planKnown, form, onShown() { form.hidden = !id; } });
   container.append(form);
   return { drawn, form };
 }

@@ -48,7 +48,7 @@ export function planningSmokeFixture(raw, { planningReview = false, transparentK
     const height = Number(params.get("height") ?? params.get("HEIGHT")) || 256;
     const transparent = (planningReview && url.pathname.includes("KrajowaIntegracjaEwidencjiGruntow"))
       || (transparentKiut && url.pathname.endsWith("/KrajowaIntegracjaUzbrojeniaTerenu"));
-    return result("image/png", png(Math.min(1200, width), Math.min(1200, height), transparent));
+    return result("image/png", png(Math.min(1240, width), Math.min(1240, height), transparent));
   }
   if (url.pathname === "/api/wfs" || url.pathname === "/api/ownership-national") return json({ type: "FeatureCollection", features: [{ type: "Feature", properties: { id_dzialki: id, GRUPA_REJESTROWA:"7" }, geometry: {
     type: "Polygon", coordinates: [[[16.7375,53.1498],[16.7395,53.1498],[16.7395,53.1518],[16.7375,53.1518],[16.7375,53.1498]]],

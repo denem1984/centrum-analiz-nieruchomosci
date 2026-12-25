@@ -14,7 +14,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // Bez warstw z samymi granicami planów i gmin, które nie są rysunkiem. Oznaczenia terenów są w warstwach wektorowych.
 const NATIONAL = { endpoint: MPZP_WMS, layers: ["raster", "wektor-str", "wektor-lzb", "wektor-pow", "wektor-lin", "wektor-pkt"], crs: "EPSG:3857" };
 
-export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
+// „detail” 2 daje obraz dwa razy dokładniejszy, używany w widoku na całe okno.
+export function mpzpDrawing(geometry, source = NATIONAL, scale = 1, detail = 1) {
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates;
   if (!polygons?.length || !["Polygon", "MultiPolygon"].includes(geometry.type)) return null;
   const rings = polygons.flat();
@@ -45,7 +46,7 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const box = [centerX - halfX, centerY - halfY, centerX + halfX, centerY + halfY];
   const layers = source.layers.includes("app.RysunkiAktuPlanowania.MPZP") ? ["app.RysunkiAktuPlanowania.MPZP"] : source.layers;
   const resolution = halfY * 2 / HEIGHT * (projected ? 1 : MERCATOR_RADIUS * POINTS_PER_DEGREE / latitudeScale);
-  const enlargement = Math.min(MAX_ENLARGEMENT, Math.max(1, Math.ceil(resolution / MAX_RESOLUTION)));
+  const enlargement = Math.min(MAX_ENLARGEMENT, Math.max(detail, Math.ceil(resolution / MAX_RESOLUTION)));
   const width = WIDTH * enlargement, height = HEIGHT * enlargement;
   const url = registeredMapUrl({ ...source, layers }, buildPlanningGetMapUrl("mpzp", box, width, height), box);
   const outline = coordinates.map(ring => ring.map(([x, y], i) => (i ? "L" : "M")
@@ -85,8 +86,41 @@ async function readDrawing(document, { url, width, height, frame }, fetchImpl, s
   } finally { bitmap.close(); }
 }
 
+// Widok na całe okno przejmuje rysunek i pola z popupu, a po zamknięciu oddaje je na miejsce.
+// Leży poza popupem, bo mapa wkłada treść popupu od nowa po każdym doczytanym źródle.
+function openLarge(document, nodes, onClose) {
+  const win = document.defaultView;
+  const dialog = document.createElement("dialog");
+  dialog.className = "dzialki-mpzp-large";
+  dialog.setAttribute("aria-label", "Rysunek planu z obrysem działki");
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "Zamknij";
+  close.addEventListener("click", () => dialog.close());
+  // Puste miejsce tej samej wysokości utrzymuje rozmiar i przewinięcie popupu.
+  const gaps = nodes.map(node => {
+    const gap = document.createElement("div");
+    gap.style.height = node.offsetHeight + "px";
+    node.replaceWith(gap);
+    return gap;
+  });
+  dialog.append(...nodes, close);
+  const leave = () => dialog.close();
+  win.addEventListener("popstate", leave);
+  dialog.addEventListener("keydown", event => event.stopPropagation());
+  dialog.addEventListener("close", () => {
+    win.removeEventListener("popstate", leave);
+    gaps.forEach((gap, i) => gap.replaceWith(nodes[i]));
+    dialog.remove();
+    onClose();
+  }, { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  close.focus();
+}
+
 // „planKnown” oznacza, że źródła podały plan. Bez tego pusty rysunek niczego nie wnosi i blok pozostaje ukryty.
-export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, onShown = () => {} } = {}) {
+export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, form, onShown = () => {} } = {}) {
   // Kolejność jak na mapie: rysunek krajowy ma oznaczenia terenów, a skan z gminy często ich nie pokazuje.
   const sources = source ? [undefined, source] : [undefined];
   if (!mpzpDrawing(geometry, source)) return false;
@@ -125,41 +159,63 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
   // Zmiana skali na życzenie działa też po przesunięciu mapy, które przerywa pozostałe zapytania popupu.
   const zoomOut = button("Oddal", () => load(level + 1));
   const zoomIn = button("Przybliż", () => load(level - 1));
+  const enlarge = button("Na całe okno", showLarge);
   const retry = button("Spróbuj ponownie", () => load(level));
+  image.addEventListener("click", showLarge);
   // Enter na przycisku nie może otworzyć informacji o środku mapy.
   tools.addEventListener("keydown", event => { if (event.key !== "Escape") event.stopPropagation(); });
-  details.append(title, status, view, tools);
+  const stage = document.createElement("div");
+  stage.className = "dzialki-mpzp-drawing-stage";
+  stage.append(status, view, tools);
+  details.append(title, stage);
   container.append(details);
 
   const images = new Map();
   const visible = scale => mpzpDrawing(geometry, source, scale).visible;
   // Bardzo duża działka zaczyna od zbliżenia, bo w całości rysunek planu jest niewidoczny.
-  let level = START, busy = false;
+  let level = START, busy = false, large = false;
   while (level > 0 && !visible(SCALES[level])) level -= 1;
   function refresh() {
     zoomOut.hidden = zoomIn.hidden = view.hidden;
+    enlarge.hidden = view.hidden || large;
     zoomOut.disabled = busy || level === SCALES.length - 1 || !visible(SCALES[level + 1]);
     zoomIn.disabled = busy || level === 0;
+  }
+  function showLarge(event) {
+    if (large) return;
+    // Rysunek opuszcza popup, więc mapa uznałaby to kliknięcie za własne i zamknęła popup.
+    event.stopPropagation();
+    large = true;
+    refresh();
+    openLarge(document, form ? [stage, form] : [stage], () => {
+      large = false;
+      refresh();
+      enlarge.focus({ preventScroll: true });
+      void load(level);
+    });
+    void load(level);
   }
   async function load(next, stop) {
     if (busy) return;
     busy = true;
+    const wanted = large, detail = large ? 2 : 1;
+    const key = mpzpDrawing(geometry, undefined, SCALES[next], detail).url;
     retry.hidden = true;
     status.textContent = "Wczytywanie rysunku…";
     refresh();
     let failed = false;
     try {
-      for (const item of images.has(next) ? [] : sources) {
-        const drawing = mpzpDrawing(geometry, item, SCALES[next]);
+      for (const item of images.has(key) ? [] : sources) {
+        const drawing = mpzpDrawing(geometry, item, SCALES[next], detail);
         const timeout = AbortSignal.timeout(12000);
         try {
           const result = await readDrawing(document, drawing, fetchImpl, stop ? AbortSignal.any([stop, timeout]) : timeout);
           if (!result) continue;
-          if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline });
+          if (result.onParcel || !images.has(key)) images.set(key, { url: result.url, outline: drawing.outline });
           if (result.onParcel) break;
         } catch { failed = true; if (stop?.aborted) break; }
       }
-      const found = images.get(next);
+      const found = images.get(key);
       if (found) {
         image.src = found.url;
         await image.decode();
@@ -178,6 +234,8 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
     } finally {
       busy = false;
       refresh();
+      // Okno otwarte lub zamknięte w trakcie pobierania potrzebuje obrazu o innej dokładności.
+      if (wanted !== large) void load(level);
     }
   }
   void load(level, signal);
