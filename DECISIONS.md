@@ -1070,3 +1070,13 @@ Decyzja właściciela z 25.12.2026.
 - Gdy w jednym punkcie są stary plan i jego obowiązujący następca, aplikacja pokazuje tylko następcę.
 - Rysunek pozostaje krajowy, bo rysunek miasta nie ma oznaczeń terenów.
 - Dane są czytane na żywo. Niczego nie trzeba aktualizować ręcznie.
+
+## D178 — Plany miejscowe Bielska-Białej i Gdyni oraz nieczytelny spis warstw
+
+Decyzja właściciela z 25.12.2026.
+
+- Oba miasta są czytane z ich adresów w spisie EZiUDP. Warstwy rozpoznajemy po opisie, bo ich nazwy to numery albo daty wydania i zmieniają się przy aktualizacji. Niczego nie trzeba aktualizować ręcznie.
+- Bielsko-Biała podaje oznaczenie i przeznaczenie terenu, nazwę planu, datę obowiązywania i stronę planu. Teren łączy się z planem po numerze planu. Akt bez daty obowiązywania jest dopiero przygotowywany, więc nie jest pokazywany jako plan.
+- Gdynia podaje nazwę planu, datę obowiązywania i rysunek. Numer i data uchwały pochodzą z końca tytułu. Oznaczenie terenu widać tylko na rysunku.
+- Usługa bez żadnej warstwy w spisie (Leszno) oznacza wynik niepełny, a nie brak planu.
+- Błąd usługi krajowej nie czyni wyniku niepełnym, gdy odpowiedział serwer gminy, bo usługa krajowa tylko pośredniczy w planach gmin.

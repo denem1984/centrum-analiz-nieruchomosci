@@ -7,6 +7,10 @@ const MUNICIPAL_WMS = "https://vmpzp.igeomap.pl/cgi-bin/plany/";
 const DRAWING = "app.RysunkiAktuPlanowania.MPZP";
 const ACT = "app.AktPlanowaniaPrzestrzennego.MPZP";
 const DRAWING_LAYERS = [DRAWING, "str", "pow", "lin", "pkt", "lzb", "gra"];
+// Gdynia i Bielsko-Biała: nazwy warstw to numery albo daty wydania, więc warstwy rozpoznajemy po opisie.
+const ACT_TITLE = /^AktPlanowaniaPrzestrzennego(?:\.MPZP$|_Zbiór APP\b)/i;
+const TERRAIN_TITLE = /^Obowiązujące jednostki planów\b/i;
+const DRAWING_TITLE = /^(?:LU\.ZoningElement|Przeznaczenia MPZP\b|Miejscowy Plan Zagospodarowania\b|Rysun(?:ek|ki) (?:MPZP|planu miejscowego)\b|RysunkiAktowPlanowaniaPrzestrzennegoMPZP$)/i;
 
 export function municipalUrl(code) {
   if (!/^\d{6}$/.test(code)) throw new TypeError("Nieprawidłowy kod gminy.");
@@ -86,13 +90,14 @@ export function municipalDrawingLayers(xml, Parser = globalThis.DOMParser) {
   const doc = new Parser().parseFromString(xml, "text/xml");
   if (!["WMT_MS_Capabilities", "WMS_Capabilities"].includes(doc.documentElement.localName)) throw new Error("Niepoprawny katalog MPZP.");
   const byCrs = new Map([["EPSG:3857", []], ["EPSG:4326", []]]);
-  const allNames = new Set();
+  const allNames = new Set(), acts = [], terrains = [];
   for (const layer of doc.querySelectorAll("Layer")) {
     const name = layer.querySelector(":scope > Name")?.textContent.trim();
     allNames.add(name);
     const title = layer.querySelector(":scope > Title")?.textContent.trim() || "";
-    if (!name || (!DRAWING_LAYERS.includes(name) && !/^(?:LU\.ZoningElement|Przeznaczenia MPZP\b|Miejscowy Plan Zagospodarowania\b|Rysun(?:ek|ki) (?:MPZP|planu miejscowego)\b)/i.test(title)
-        && name !== "LU.ZoningElement")) continue;
+    if (name && ACT_TITLE.test(title)) acts.push(name);
+    if (name && TERRAIN_TITLE.test(title)) terrains.push(name);
+    if (!name || (!DRAWING_LAYERS.includes(name) && !DRAWING_TITLE.test(title) && !TERRAIN_TITLE.test(title) && name !== "LU.ZoningElement")) continue;
     const supported = new Set();
     for (let parent = layer; parent?.localName === "Layer"; parent = parent.parentElement) {
       if (/projekt|archiw|nieobowi|uchylon|w opracowaniu/i.test(parent.querySelector(":scope > Title")?.textContent ?? "")) {
@@ -105,10 +110,12 @@ export function municipalDrawingLayers(xml, Parser = globalThis.DOMParser) {
     }
     for (const [crs, layers] of byCrs) if (supported.has(crs)) layers.push(name);
   }
+  // Katalog bez żadnej warstwy to usługa, która nie działa, a nie gmina bez planów.
+  if (![...allNames].some(Boolean)) throw new Error("Pusty katalog MPZP.");
   for (const [crs, names] of byCrs) {
     if (!names.length) continue;
     const layers = [...DRAWING_LAYERS.filter(n => names.includes(n)), ...names.filter(n => !DRAWING_LAYERS.includes(n))];
-    const infoLayers = allNames.has(ACT) ? [ACT] : names.includes("LU.ZoningElement") && allNames.has("LU.SpatialPlan")
+    const infoLayers = allNames.has(ACT) ? [ACT] : acts.length ? [...terrains.filter(n => names.includes(n)), ...acts] : names.includes("LU.ZoningElement") && allNames.has("LU.SpatialPlan")
       ? ["LU.ZoningElement","LU.SpatialPlan"] : layers.join() === "mpzp" ? [] : layers; // „mpzp” z geoportal2 to sam rysunek, bez opisu
     return { crs, layers, infoLayers };
   }
