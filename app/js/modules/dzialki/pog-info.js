@@ -133,6 +133,23 @@ export function draftZoneUrlAt({ lat, lng }) {
   return buildDraftZoneInfoUrl({ bbox: [x - 50, y - 50, x + 50, y + 50], size: { x: 101, y: 101 }, pixel: { x: 50, y: 50 } });
 }
 
+// Null oznacza, że źródło nie podaje granic stref i zostaje odczyt w jednym punkcie.
+async function withZones(result, layerId, areas) {
+  const found = await areas(result, layerId);
+  return found && { ...result, zones: found.zones, infill: found.infill ?? result.infill, wholeParcel: true, wholeInfill: Boolean(found.infill) };
+}
+
+// Strefa z klikniętego punktu zachowuje swój opis, a granice dodają udział i pozostałe strefy na działce.
+export async function addParcelZones(result, layerId, areas) {
+  if (!result.plan && !result.zones.length) return null;
+  const whole = areas ? await withZones(result, layerId, areas).catch(() => null) : null;
+  if (!whole) return { ...result, wholeParcel: false };
+  return { ...whole, zones: whole.zones.map(zone => {
+    const read = result.zones.find(item => item.oznaczenie === zone.oznaczenie);
+    return { ...zone, ...Object.fromEntries(Object.entries(read ?? {}).filter(([, value]) => value)), atPoint: Boolean(read) && result.zones.length === 1 };
+  }) };
+}
+
 // Trzy statusy są zbierane osobno, żeby projekt nigdy nie wyglądał jak plan obowiązujący.
 export async function loadPogReport(latlng, parcelId, { signal, fetchImpl = globalThis.fetch, loadProjection, DOMParser = globalThis.DOMParser, geometry, retryDelay = 3000 } = {}) {
   signal ??= new AbortController().signal;
@@ -152,8 +169,7 @@ export async function loadPogReport(latlng, parcelId, { signal, fetchImpl = glob
   const readParcel = async layerId => {
     const result = await read(layerId);
     if (!areas || !(result.plan || result.zones.length)) return result;
-    const found = await areas(result, layerId).catch(() => { signal.throwIfAborted(); return null; });
-    return found ? { ...result, zones: found.zones, infill: found.infill ?? result.infill, wholeParcel: true, wholeInfill: Boolean(found.infill) } : result;
+    return await withZones(result, layerId, areas).catch(() => { signal.throwIfAborted(); return null; }) ?? result;
   };
   const [adopted, pending, draft] = await Promise.all(["pogAdopted", "pogPending", "pogDraftRu"].map(readParcel));
   const known = item => Boolean(item.plan || item.zones.length);
@@ -173,7 +189,7 @@ const LIMITS = [["maksWysokoscZabudowy", "maks. wysokość zabudowy"], ["maksNad
 const joined = (...parts) => parts.filter(Boolean).join(" · ");
 const ONE_POINT = "odczyt w jednym punkcie działki";
 const edgeLine = (label, items) => items.length ? [label + ": " + items.map(item => item.oznaczenie).join(", ") + " (poniżej 1% działki, może wynikać z niedokładności granic)"] : [];
-function infillLines({ zones, infill, wholeInfill }) {
+export function infillLines({ zones, infill, wholeInfill }) {
   if (!infill || !infill.length && !zones.length) return [];
   const label = "Obszar uzupełnienia zabudowy";
   if (!wholeInfill) return [label + ": " + (infill.length ? joined(infill.join(", "), ONE_POINT) : "źródło nie wskazało go w tym punkcie")];
@@ -181,16 +197,17 @@ function infillLines({ zones, infill, wholeInfill }) {
   return [label + ": " + (main.map(item => item.oznaczenie + " (" + percent(item.udzial) + ")").join(", ") || "źródło nie wskazało go na działce"),
     ...edgeLine("Styk z obszarem uzupełnienia zabudowy", infill.filter(item => item.udzial < EDGE))];
 }
+export function zoneNotes(zones) {
+  const missing = 1 - zones.reduce((sum, item) => sum + item.udzial, 0);
+  return [...edgeLine("Styk ze strefami", zones.filter(item => item.udzial < EDGE)),
+    ...(missing >= EDGE ? ["Pozostała część (" + percent(missing) + "): źródło nie podaje strefy"] : [])];
+}
 function zoneLines({ zones, infill, wholeParcel, wholeInfill }) {
   const lines = [];
   for (const zone of wholeParcel ? zones.filter(item => item.udzial >= EDGE) : zones) lines.push("Strefa " + joined([zone.oznaczenie, zone.nazwa?.toLocaleLowerCase("pl")].filter(Boolean).join(" – "),
     wholeParcel ? percent(zone.udzial) : ONE_POINT,
     ...LIMITS.map(([key, name]) => /\d/.test(zone[key] ?? "") && name + " " + String(zone[key]).trim())));
-  if (wholeParcel) {
-    lines.push(...edgeLine("Styk ze strefami", zones.filter(item => item.udzial < EDGE)));
-    const missing = 1 - zones.reduce((sum, item) => sum + item.udzial, 0);
-    if (missing >= EDGE) lines.push("Pozostała część (" + percent(missing) + "): źródło nie podaje strefy");
-  }
+  if (wholeParcel) lines.push(...zoneNotes(zones));
   return [...lines, ...infillLines({ zones, infill, wholeInfill })];
 }
 

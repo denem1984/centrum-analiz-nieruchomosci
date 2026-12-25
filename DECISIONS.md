@@ -966,3 +966,12 @@ Decyzja właściciela z 25.12.2026. Uzupełnia D162.
 - Okienko od razu pokazuje odczyt z punktu. Granice planów czyta w tle i dopisuje udział w działce oraz plany, których punkt nie wskazał. Rysunek i wpisane oznaczenie zostają bez zmian.
 - Awaria odczytu granic nie wywołuje komunikatu, jeśli obowiązujący plan jest już znany z punktu.
 - Gdy gmina nie udostępnia granic, a działka leży w kilku planach, okienko pokazuje plan z klikniętego punktu.
+
+## D167 — Wszystkie strefy planu ogólnego w okienku
+
+Decyzja właściciela z 25.12.2026.
+
+- Okienko od razu pokazuje strefę z klikniętego punktu, a po odczycie granic wszystkie strefy na działce z udziałami, tak jak raport. Korzysta z tych samych źródeł co raport.
+- Przy kilku strefach zaznaczona jest ta, w której leży kliknięty punkt.
+- Granice odczytane raz dla działki służą kolejnym kliknięciom do zamknięcia lub odświeżenia strony.
+- Bez granic stref okienko pisze, że odczyt dotyczy tylko klikniętego punktu.
