@@ -9,6 +9,8 @@ const SCALES = [0.25, 0.5, 1, 2, 4];
 const START = 2;
 // Usługa krajowa zwraca pusty obraz przy mniejszej dokładności (metry na piksel) i przy obrazie szerszym niż około 1240 pikseli.
 const MAX_RESOLUTION = 1.1, MAX_ENLARGEMENT = 2;
+// Rysunek dużej działki powstaje z 4 albo 9 obrazów usługi krajowej. Usługi gmin mają limity, więc dostają zawsze jedno zapytanie.
+const MAX_GRID = 3, MAX_WIDTH = 2480, PARALLEL = 4;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 // Bez warstw z samymi granicami planów i gmin, które nie są rysunkiem. Oznaczenia terenów są w warstwach wektorowych.
@@ -40,19 +42,33 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const latitudeScale = Math.cos(latitude);
   const xScale = projected ? 1 : latitudeScale;
   const minimum = projected ? 60 / latitudeScale : 60 / (MERCATOR_RADIUS * POINTS_PER_DEGREE);
-  const halfY = scale * Math.max(minimum, (north - south) * 0.85, (east - west) * xScale * HEIGHT / WIDTH * 0.85);
+  const metres = projected ? 1 : MERCATOR_RADIUS * POINTS_PER_DEGREE / latitudeScale;
+  const parcelY = Math.max(north - south, (east - west) * xScale * HEIGHT / WIDTH);
+  let halfY = scale * Math.max(minimum, parcelY * 0.85);
+  // Duża działka ma węższy margines, żeby wystarczyło mniej obrazów.
+  if (scale >= 1 && halfY * 2 / HEIGHT * metres / MAX_ENLARGEMENT > MAX_RESOLUTION) halfY = scale * Math.max(minimum, parcelY * 0.55);
   const halfX = halfY * WIDTH / HEIGHT / xScale;
   const box = [centerX - halfX, centerY - halfY, centerX + halfX, centerY + halfY];
   const layers = source.layers.includes("app.RysunkiAktuPlanowania.MPZP") ? ["app.RysunkiAktuPlanowania.MPZP"] : source.layers;
-  const resolution = halfY * 2 / HEIGHT * (projected ? 1 : MERCATOR_RADIUS * POINTS_PER_DEGREE / latitudeScale);
+  const resolution = halfY * 2 / HEIGHT * metres;
   const enlargement = Math.min(MAX_ENLARGEMENT, Math.max(1, Math.ceil(resolution / MAX_RESOLUTION)));
-  const width = WIDTH * enlargement, height = HEIGHT * enlargement;
-  const url = registeredMapUrl({ ...source, layers }, buildPlanningGetMapUrl("mpzp", box, width, height), box);
+  const needed = Math.max(1, Math.ceil(resolution / enlargement / MAX_RESOLUTION));
+  const grid = source.endpoint === MPZP_WMS ? Math.min(MAX_GRID, needed) : 1;
+  const tileWidth = WIDTH * enlargement, tileHeight = HEIGHT * enlargement;
+  const width = Math.min(Math.max(MAX_WIDTH, tileWidth), tileWidth * grid), height = width * HEIGHT / WIDTH;
+  const edge = (cell, size) => Math.round(cell * size / grid);
+  const tiles = [];
+  for (let row = 0; row < grid; row += 1) for (let column = 0; column < grid; column += 1) {
+    const part = grid === 1 ? box : [box[0] + halfX * 2 * column / grid, box[3] - halfY * 2 * (row + 1) / grid, box[0] + halfX * 2 * (column + 1) / grid, box[3] - halfY * 2 * row / grid];
+    const [x, y] = [edge(column, width), edge(row, height)];
+    tiles.push({ url: registeredMapUrl({ ...source, layers }, buildPlanningGetMapUrl("mpzp", part, tileWidth, tileHeight), part),
+      x, y, width: edge(column + 1, width) - x, height: edge(row + 1, height) - y });
+  }
   const outline = coordinates.map(ring => ring.map(([x, y], i) => (i ? "L" : "M")
     + ((x - box[0]) / (halfX * 2) * WIDTH).toFixed(2) + " "
     + ((box[3] - y) / (halfY * 2) * HEIGHT).toFixed(2)).join(" ") + " Z").join(" ");
   const frame = [(west - box[0]) / (halfX * 2) * width, (box[3] - north) / (halfY * 2) * height, (east - west) / (halfX * 2) * width, (north - south) / (halfY * 2) * height];
-  return { url, outline, width, height, frame, visible: resolution / enlargement <= MAX_RESOLUTION };
+  return { url: tiles[0].url, tiles, tileWidth, tileHeight, outline, width, height, frame, visible: needed <= MAX_GRID };
 }
 
 // Rysunek liczy się w granicach działki, bo sam plan sąsiedniego terenu niczego o niej nie mówi.
@@ -66,38 +82,48 @@ export function drawnInFrame(pixels, width, height, frame) {
   return false;
 }
 
-async function readDrawing(document, { url, width, height, frame, outline }, fetchImpl, signal) {
-  const response = await fetchImpl(url, { method: "GET", signal });
-  if (!response.ok) throw new Error("Błąd usługi rysunku.");
-  const bitmap = await createImageBitmap(await response.blob());
+// „kept” przechowuje pobrane części, więc ponowna próba pyta tylko o brakujące.
+async function readDrawing(document, { tiles, tileWidth, tileHeight, width, height, frame, outline }, fetchImpl, signal, kept) {
+  const missing = tiles.filter(({ url }) => !kept.has(url));
+  for (let i = 0; i < missing.length; i += PARALLEL) await Promise.all(missing.slice(i, i + PARALLEL).map(async ({ url }) => {
+    const response = await fetchImpl(url, { method: "GET", signal });
+    if (!response.ok) throw new Error("Błąd usługi rysunku.");
+    kept.set(url, await response.blob());
+  }));
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  try {
-    signal.throwIfAborted();
-    if (bitmap.width !== width || bitmap.height !== height) throw new Error("Nieprawidłowy rozmiar rysunku.");
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(bitmap, 0, 0);
-    // Jednolity obraz to brak rysunku, także gdy usługa zwraca białe tło zamiast przezroczystego.
-    const pixels = new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
-    if (!pixels.some(pixel => pixel !== pixels[0])) return null;
-    const result = { url: canvas.toDataURL("image/png"), onParcel: drawnInFrame(pixels, width, height, frame) };
-    if (result.onParcel) {
-      // W raporcie obrys jest częścią obrazu, a tło jest białe.
-      ctx.setTransform(width / WIDTH, 0, 0, height / HEIGHT, 0, 0);
-      ctx.lineJoin = "round";
-      for (const [color, lineWidth] of [["#fff", 8], ["#dc2626", 4]]) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = lineWidth;
-        ctx.stroke(new Path2D(outline));
-      }
-      ctx.globalCompositeOperation = "destination-over";
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      result.report = canvas.toDataURL("image/png");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  for (const tile of tiles) {
+    const blob = kept.get(tile.url);
+    // Uszkodzony obraz nie może zostać na ponowną próbę.
+    kept.delete(tile.url);
+    const bitmap = await createImageBitmap(blob);
+    try {
+      signal.throwIfAborted();
+      if (bitmap.width !== tileWidth || bitmap.height !== tileHeight) throw new Error("Nieprawidłowy rozmiar rysunku.");
+      ctx.drawImage(bitmap, tile.x, tile.y, tile.width, tile.height);
+    } finally { bitmap.close(); }
+  }
+  // Jednolity obraz to brak rysunku, także gdy usługa zwraca białe tło zamiast przezroczystego.
+  const pixels = new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
+  if (!pixels.some(pixel => pixel !== pixels[0])) return null;
+  const result = { url: canvas.toDataURL("image/png"), onParcel: drawnInFrame(pixels, width, height, frame) };
+  if (result.onParcel) {
+    // W raporcie obrys jest częścią obrazu, a tło jest białe.
+    ctx.setTransform(width / WIDTH, 0, 0, height / HEIGHT, 0, 0);
+    ctx.lineJoin = "round";
+    for (const [color, lineWidth] of [["#fff", 8], ["#dc2626", 4]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke(new Path2D(outline));
     }
-    return result;
-  } finally { bitmap.close(); }
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    result.report = canvas.toDataURL("image/png");
+  }
+  return result;
 }
 
 // Widok na całe okno przejmuje rysunek i pola z popupu, a po zamknięciu oddaje je na miejsce.
@@ -189,7 +215,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
   let forReport = null;
   details.addEventListener("toggle", () => { if (forReport) onDrawing(details.open ? forReport : null); });
 
-  const images = new Map();
+  const images = new Map(), kept = new Map();
   const visible = scale => mpzpDrawing(geometry, source, scale).visible;
   // Bardzo duża działka zaczyna od zbliżenia, bo w całości rysunek planu jest niewidoczny.
   let level = START, busy = false, large = false;
@@ -218,13 +244,13 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
     retry.hidden = true;
     status.textContent = "Wczytywanie rysunku…";
     refresh();
-    let failed = false;
+    let failed = false, closer = false;
     try {
       for (const item of images.has(next) ? [] : sources) {
         const drawing = mpzpDrawing(geometry, item, SCALES[next]);
-        const timeout = AbortSignal.timeout(12000);
+        const timeout = AbortSignal.timeout(drawing.tiles.length > 1 ? 30000 : 12000);
         try {
-          const result = await readDrawing(document, drawing, fetchImpl, stop ? AbortSignal.any([stop, timeout]) : timeout);
+          const result = await readDrawing(document, drawing, fetchImpl, stop ? AbortSignal.any([stop, timeout]) : timeout, kept);
           if (!result) continue;
           if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline,
             report: result.report && { image: result.report, source: item ? "usługa mapowa gminy" : "GUGiK / Geoportal" } });
@@ -246,6 +272,8 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
         }
         return;
       }
+      // Bez rysunku całej dużej działki zostaje zbliżenie, tak jak przy działce za dużej na składanie.
+      closer = planKnown && (failed || Boolean(source)) && view.hidden && next > 0 && !stop?.aborted && mpzpDrawing(geometry, undefined, SCALES[next]).tiles.length > 1;
       status.textContent = failed ? "Nie udało się wczytać rysunku." : "Usługa nie pokazuje tu rysunku planu" + (view.hidden ? "." : " w tej skali.");
       retry.hidden = !failed || !view.hidden;
     } catch {
@@ -255,6 +283,10 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       busy = false;
       refresh();
     }
+    if (!closer) return;
+    level = next - 1;
+    while (level > 0 && mpzpDrawing(geometry, undefined, SCALES[level]).tiles.length > 1) level -= 1;
+    await load(level, stop);
   }
   void load(level, signal);
   return true;
