@@ -1091,3 +1091,12 @@ Decyzja właściciela z 25.12.2026.
 - Świdnica podaje w punkcie także dawne wersje terenów. Pokazywane jest tylko bieżące oznaczenie. Miasto nie podaje opisu przeznaczenia.
 - Rzeszów podaje komplet przez usługę krajową. Zmienił się tylko odczyt: pełna nazwa planu, daty i opis terenu.
 - Dane są czytane na żywo. Niczego nie trzeba aktualizować ręcznie.
+
+## D180 — Sosnowiec: jeden wpis dla jednego planu miejscowego
+
+Decyzja właściciela z 25.12.2026.
+
+- Miasto podaje teren i zasięg planu jako osobne wiersze, a nazwa planu bywa w nich zapisana inaczej. Łączy je numer i rok uchwały. Plan i jego zmiana mają różne uchwały, więc pozostają osobnymi wpisami.
+- Nazwa pochodzi z wiersza terenu, a numer, data uchwały i późniejsze zmiany z wiersza zasięgu.
+- W każdym mieście punkt na granicy terenów tego samego planu daje jeden wpis z oboma oznaczeniami.
+- Polskie litery zakodowane przez miasto dwa razy są odtwarzane. Znak, którego nie da się odtworzyć, zostaje bez zmian. Aplikacja go nie zgaduje.
