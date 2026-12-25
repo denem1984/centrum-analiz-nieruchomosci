@@ -89,6 +89,9 @@ function drawnSymbol(document, container, data, planKnown) {
   return { drawn, form };
 }
 
+// Część usług podaje numer uchwały tylko na początku tytułu. Bez numeru link odróżnia sam tytuł.
+const actFromTitle = title => text(title).match(/^\s*uchwała\s+nr\s+(\S*\d\S*)/i)?.[1] ?? text(title).trim();
+
 export function renderMpzp(document, container, data) {
   const plans = Array.isArray(data?.plans) ? data.plans.filter(Boolean) : [];
   const details = data?.mpzp;
@@ -122,14 +125,14 @@ export function renderMpzp(document, container, data) {
     if (plan.data && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
     line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
     if (plan.etap) line(document, container, "Wersja danych od", plan.wersjaOd);
-    if (Array.isArray(plan.links)) links.push(...plan.links.map(item => ({ ...item, act: plan.uchwala })));
+    if (Array.isArray(plan.links)) links.push(...plan.links.map(item => ({ ...item, act: plan.uchwala || actFromTitle(plan.tytul) })));
   }
   if (details) {
     if (!plans.length) line(document, container, "MPZP", details.nazwaAktu || "plan miejscowy");
     line(document, container, "Uchwała nr", details.numerUchwaly);
     line(document, container, "Data uchwały", details.dataUchwaly);
     for (const [key, label] of [["legenda", "Legenda"], ["uchwala", "Uchwała"], ["rysunek", "Rysunek"], ["gml", "GML"]]) {
-      links.push({ label, href: details.linki?.[key], act: details.numerUchwaly });
+      links.push({ label, href: details.linki?.[key], act: details.numerUchwaly || actFromTitle(details.nazwaAktu) });
     }
   }
   // Uchwała stoi przy polu na opis, bo z niej pochodzi znaczenie oznaczenia.
@@ -144,7 +147,8 @@ export function renderMpzp(document, container, data) {
   if (opened.size) {
     const row = document.createElement("div");
     for (const [href, { label, act }] of opened) {
-      link(document, row, names[label] + (opened.size > 1 && act ? " " + act.replace(/^uchwała\s+(?:nr\s+)?/i, "") : ""), href);
+      const name = opened.size > 1 && act ? act.replace(/^uchwała\s+(?:nr\s+)?/i, "") : "";
+      link(document, row, names[label] + (name && (/\s/.test(name) ? " – " : " ") + name), href);
     }
     typed.form.append(row);
   }

@@ -68,6 +68,9 @@ test("link do uchwały stoi pod polem na opis i nie powtarza się na dole", () =
   assert.deepEqual(names(named.children.find(node => node.className === "dzialki-mpzp-symbol")), ["Dokument planu"]);
   assert.deepEqual(names(named), ["Dokument planu", "GML"]);
   assert.deepEqual(names(page("https://example.org/a", { label: "Uchwała", href: "https://example.org/a" })), ["Otwórz uchwałę"], "ten sam adres jest raz");
+  const titled = (tytul, href) => ({ tytul, links: [{ label: "Dokument planu", href }] });
+  const pair = show({ ...base, plans: [titled("UCHWAŁA NR IV/24/148 RADY GMINY", "https://example.org/a"), titled("Plan wsi Testowa", "https://example.org/b")] }).root;
+  assert.deepEqual(names(pair), ["Dokument planu IV/24/148", "Dokument planu – Plan wsi Testowa"], "numer jest też w samym tytule");
   const bare = show({ parcelId: ID, plans: [act("I/1/2020", "https://example.org/a")] });
   assert.equal(bare.inputs.length, 2, "pola są także bez kształtu działki");
   assert.deepEqual(names(bare.root), ["Otwórz uchwałę", "GML"]);
