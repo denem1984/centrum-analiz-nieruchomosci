@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { NO_ZONE_NOTICE, planSymbolText, setPlanDrawing, setPlanSymbol, subscribePlanSymbols, withPlanSymbol } from "../app/js/modules/dzialki/mpzp-symbol.js";
-import { drawnInFrame, mpzpDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
+import { drawnInFrame, mpzpDrawing, readDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
 import { renderMpzp } from "../app/js/modules/dzialki/planning-popup.js";
 import { mountParcelPdf, setParcelReportLocation } from "../app/js/modules/dzialki/report-ui.js";
 import { createPropertyVerification } from "../app/js/location/property-verification.js";
@@ -153,6 +153,30 @@ test("rysunek dużej działki powstaje z części, które pokrywają ją całą"
   show({ geometry: large, parcelId: ID, plans: [{ tytul: "Plan testowy" }], drawingOptions: { fetchImpl: async url => { asked.push(url); return new Response(null, { status: 503 }); } } });
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.deepEqual(asked, [...mpzpDrawing(large).tiles, ...mpzpDrawing(large, undefined, 0.25).tiles].map(tile => tile.url), "po awarii zostaje zbliżenie w jednym obrazie");
+});
+
+test("brakująca część dużego rysunku jest oznaczona, a nie pusta", async t => {
+  const side = 0.012, drawing = mpzpDrawing({ type: "Polygon", coordinates: [[[17, 53], [17 + side, 53], [17 + side, 53 + side * 0.6], [17, 53 + side * 0.6], [17, 53]]] });
+  const before = [globalThis.createImageBitmap, globalThis.Path2D];
+  t.after(() => { [globalThis.createImageBitmap, globalThis.Path2D] = before; });
+  globalThis.createImageBitmap = async () => ({ width: 1240, height: 840, close() {} });
+  globalThis.Path2D = class {};
+  const read = async (failing, color = 0xff00ff00) => {
+    const texts = [], filled = [], drawn = [], pixels = new Uint32Array(drawing.width * drawing.height);
+    const ctx = { drawImage: (image, x, y) => { drawn.push([x, y]); if (color) pixels[(y + 420) * drawing.width + x + 620] = color; }, getImageData: () => ({ data: { buffer: pixels.buffer } }),
+      fillRect: (...box) => filled.push(box), fillText: text => texts.push(text), setTransform() {}, stroke() {} };
+    const document = { createElement: () => ({ getContext: () => ctx, toDataURL: () => "data:image/png;base64,AA==" }) };
+    const result = await readDrawing(document, drawing, async url => failing.includes(url) ? new Response(null, { status: 500 }) : new Response("x"), new AbortController().signal, new Map());
+    return { result, texts, filled, drawn };
+  };
+  const urls = drawing.tiles.map(tile => tile.url), part = await read([urls[1]]);
+  assert.equal(part.drawn.length, 3);
+  assert.deepEqual(part.filled[0], [1240, 0, 1240, 840]);
+  assert.match(part.texts.join(), /Usługa nie wydała tej części rysunku/);
+  assert.ok(part.result.onParcel && part.result.report);
+  assert.equal((await read([])).texts.length, 0);
+  await assert.rejects(read(urls));
+  await assert.rejects(read([urls[1]], 0), /Niepełny rysunek/, "bez rysunku na działce brak części to awaria, a nie brak planu");
 });
 
 test("przypomnienie o przeznaczeniu terenu jest przy działce na liście, a nie w okienku na mapie", async t => {

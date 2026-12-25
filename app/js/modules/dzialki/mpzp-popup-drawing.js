@@ -82,19 +82,35 @@ export function drawnInFrame(pixels, width, height, frame) {
   return false;
 }
 
+// Szare pole z podpisem, żeby brakująca część nie wyglądała na teren bez planu.
+function markMissing(ctx, { x, y, width, height }) {
+  ctx.fillStyle = "#d1d5db";
+  ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = "#374151";
+  ctx.font = Math.round(width / 22) + "px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Usługa nie wydała tej części rysunku", x + width / 2, y + height / 2, width * 0.9);
+}
+
+// Usługa krajowa potrafi stale odrzucać pojedynczy obraz, dlatego pozostałe części są pokazywane bez niego.
 // „kept” przechowuje pobrane części, więc ponowna próba pyta tylko o brakujące.
-async function readDrawing(document, { tiles, tileWidth, tileHeight, width, height, frame, outline }, fetchImpl, signal, kept) {
+export async function readDrawing(document, { tiles, tileWidth, tileHeight, width, height, frame, outline }, fetchImpl, signal, kept) {
   const missing = tiles.filter(({ url }) => !kept.has(url));
   for (let i = 0; i < missing.length; i += PARALLEL) await Promise.all(missing.slice(i, i + PARALLEL).map(async ({ url }) => {
-    const response = await fetchImpl(url, { method: "GET", signal });
-    if (!response.ok) throw new Error("Błąd usługi rysunku.");
-    kept.set(url, await response.blob());
+    try {
+      const response = await fetchImpl(url, { method: "GET", signal });
+      if (response.ok) kept.set(url, await response.blob());
+    } catch { signal.throwIfAborted(); }
   }));
+  const absent = tiles.filter(({ url }) => !kept.has(url));
+  if (absent.length === tiles.length) throw new Error("Błąd usługi rysunku.");
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   for (const tile of tiles) {
+    if (absent.includes(tile)) continue;
     const blob = kept.get(tile.url);
     // Uszkodzony obraz nie może zostać na ponowną próbę.
     kept.delete(tile.url);
@@ -107,8 +123,11 @@ async function readDrawing(document, { tiles, tileWidth, tileHeight, width, heig
   }
   // Jednolity obraz to brak rysunku, także gdy usługa zwraca białe tło zamiast przezroczystego.
   const pixels = new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
+  const onParcel = drawnInFrame(pixels, width, height, frame);
+  if (absent.length && !onParcel) throw new Error("Niepełny rysunek.");
   if (!pixels.some(pixel => pixel !== pixels[0])) return null;
-  const result = { url: canvas.toDataURL("image/png"), onParcel: drawnInFrame(pixels, width, height, frame) };
+  for (const tile of absent) markMissing(ctx, tile);
+  const result = { url: canvas.toDataURL("image/png"), onParcel };
   if (result.onParcel) {
     // W raporcie obrys jest częścią obrazu, a tło jest białe.
     ctx.setTransform(width / WIDTH, 0, 0, height / HEIGHT, 0, 0);

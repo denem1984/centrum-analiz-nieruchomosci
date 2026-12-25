@@ -1041,3 +1041,4 @@ Decyzja właściciela z 25.12.2026.
 - Usługa krajowa nie rysuje planu przy małej dokładności i nie wydaje dużych obrazów. Rysunek działki, która nie mieści się w jednym obrazie, powstaje więc z 4 albo 9 obrazów, w okienku i w raporcie. Margines wokół takiej działki jest węższy.
 - Dodatkowe zapytania idą tylko do usługi krajowej, najwyżej cztery naraz. Usługa gminy dostaje jedno, tak jak dotąd.
 - Działka za duża także na 9 obrazów zaczyna od zbliżenia.
+- Gdy usługa nie wyda jednego z obrazów, reszta rysunku jest pokazywana, a brakująca część jest szara i podpisana, także w raporcie.
