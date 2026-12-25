@@ -7,8 +7,10 @@ import { loadPlanningProjection } from "./planning-projection.js";
 export const RU_CRS = "http://www.opengis.net/def/crs/EPSG/0/2180";
 // Udział poniżej 1% może wynikać z niedokładności granic, ale na dużej działce to bywa powierzchnia działki budowlanej.
 export const EDGE = 0.01;
-const FRAGMENT = 100, TRACE = 0.0005;
-export const isFragment = item => item.udzial < EDGE && item.obszar >= FRAGMENT;
+// Pasek węższy niż 3 m powstaje zwykle na styku dwóch niedokładnych granic, nawet gdy jest długi.
+const FRAGMENT = 100, STRIP = 3, TRACE = 0.0005;
+export const isFragment = item => item.udzial < EDGE && item.obszar >= FRAGMENT && !(item.szerokosc < STRIP);
+export const isEdge = item => item.udzial < EDGE && !isFragment(item);
 export const isShown = item => item.udzial > TRACE || item.obszar >= FRAGMENT;
 export const squareMetres = area => {
   const step = area >= 10000 ? 100 : area >= 100 ? 10 : 1;
@@ -39,6 +41,12 @@ function united(parts) {
   return result;
 }
 
+function overlap(parts, others) {
+  return parts.flatMap(([a, b]) => others.map(([c, d]) => [Math.max(a, c), Math.min(b, d)]).filter(([from, to]) => to > from));
+}
+const chords = (parts, areas, y) => parts.length ? overlap(parts, united(areas.flatMap(rings => spans(rings, y)))) : [];
+const turned = rings => rings.map(ring => ring.map(([x, y]) => [y, x]));
+
 // Kilka obszarów podanych razem daje udział ich sumy, bez podwójnego liczenia części wspólnej.
 // Udział liczony na liniach przecinających działkę: co metr, ale nie mniej niż 400 i nie więcej niż 1600. Otwory i kilka części obsługuje parzystość przecięć.
 export function shareCalculator(parcel) {
@@ -49,14 +57,31 @@ export function shareCalculator(parcel) {
   if (!(total > 0)) throw new Error("Nieprawidłowa granica działki.");
   const share = (...areas) => {
     let common = 0;
-    for (const { y, parts } of rows) {
-      if (!parts.length) continue;
-      const others = united(areas.flatMap(rings => spans(rings, y)));
-      for (const [a, b] of parts) for (const [c, d] of others) common += Math.max(0, Math.min(b, d) - Math.max(a, c));
-    }
+    for (const { y, parts } of rows) for (const [a, b] of chords(parts, areas, y)) common += b - a;
     return common / total;
   };
-  return Object.assign(share, { area: total * step });
+  // Mały fragment jest mierzony gęściej. Szerokość to średnia z krótszego wymiaru, w poziomie albo w pionie, w każdym miejscu.
+  const fragment = areas => {
+    const hits = rows.filter(({ y, parts }) => chords(parts, areas, y).length);
+    if (!hits.length) return {};
+    const from = hits[0].y - step, fine = (hits.at(-1).y + step - from) / 400;
+    const parcelTurned = turned(parcel), areasTurned = areas.map(turned);
+    let length = 0, weighted = 0;
+    for (let i = 0; i < 400; i++) {
+      const y = from + (i + 0.5) * fine;
+      for (const [a, b] of chords(spans(parcel, y), areas, y)) {
+        const x = (a + b) / 2, across = chords(spans(parcelTurned, x), areasTurned, x).find(([c, d]) => c <= y && y <= d);
+        length += b - a;
+        weighted += (b - a) * Math.min(b - a, across ? across[1] - across[0] : b - a);
+      }
+    }
+    return length ? { obszar: length * fine, szerokosc: weighted / length } : {};
+  };
+  const measure = (...areas) => {
+    const udzial = share(...areas);
+    return { udzial, obszar: udzial * total * step, ...(udzial > 0 && udzial < EDGE ? fragment(areas) : {}) };
+  };
+  return Object.assign(share, { measure });
 }
 
 // Kolejność osi w usługach: północ, wschód.
@@ -141,10 +166,7 @@ export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, retryDelay,
       const found = (await requests.get(url)).filter(item => item.oznaczenie && !item.ended && item.layerId === layerId
         // Na granicy gmin Rejestr zwraca też strefy sąsiedniego planu.
         && (service !== "ru" || !item.plan || (key ? (item.plan + "/").includes("/" + key + "/") : !teryt || item.plan.includes("/" + teryt + "-POG/"))));
-      return found.map(({ rings, layerId: _layer, plan: _plan, id: _id, ended: _ended, ...item }) => {
-        const udzial = share(rings);
-        return { ...item, udzial, obszar: udzial * share.area };
-      }).filter(isShown).sort((a, b) => b.udzial - a.udzial);
+      return found.map(({ rings, layerId: _layer, plan: _plan, id: _id, ended: _ended, ...item }) => ({ ...item, ...share.measure(rings) })).filter(isShown).sort((a, b) => b.udzial - a.udzial);
     };
     const [zones, infill] = await Promise.all([read("StrefaPlanistyczna"), read("ObszarUzupelnieniaZabudowy").catch(() => null)]);
     return zones.length ? { zones, infill } : null;

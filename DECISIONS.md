@@ -1010,3 +1010,10 @@ Decyzja właściciela z 25.12.2026. Zapytania o plany zostają bez zmian.
 - Gdy usługa gminy z granicami planów sprawdziła całą działkę, awaria usługi krajowej nie oznacza wyniku jako niepełnego. Awaria usługi Działki, usługi gminy albo Rejestru nadal go tak oznacza.
 - Tytuł i status planu miejscowego pisane samymi wielkimi literami są zapisywane zwykłymi. Przed tytułem zaczynającym się od „MPZP” nie ma drugiego „MPZP”.
 - W PDF liczba nie rozdziela się od jednostki.
+
+## D171 — Nazwa i limity przy małym fragmencie strefy, wąskie paski po szerokości
+
+Decyzja właściciela z 25.12.2026. Uzupełnia D170, zapytania o plany zostają bez zmian.
+
+- Mały fragment strefy planu ogólnego ma w okienku i raporcie nazwę strefy, powierzchnię i limity zabudowy, tak jak większa strefa. Okienko pomija przy nim profile.
+- Pasek węższy średnio niż 3 m zachowuje dopisek o niedokładności granic bez względu na powierzchnię. Dotyczy to stref, obszarów uzupełnienia zabudowy i planów miejscowych.

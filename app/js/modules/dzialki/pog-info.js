@@ -4,7 +4,7 @@ import { communesAt, registryUrl } from "./mpzp-municipal.js";
 import { planningCommune } from "./mpzp-local-sources.js";
 import { buildDraftZoneInfoUrl, IGEOMAP_POG_BASE, parseDraftZoneInfo, planningRequest } from "./planning-services.js";
 import { pogDetails, pogStatusLayer } from "./planning-pog.js";
-import { EDGE, isFragment, limitText, parcelPogAreas, percent, squareMetres } from "./pog-parcel.js";
+import { EDGE, isEdge, isFragment, limitText, parcelPogAreas, percent, squareMetres } from "./pog-parcel.js";
 import { cancelledText, isCancelled, polishToday, titleText } from "./pog-acts.js";
 import { loadPlanningProjection } from "./planning-projection.js";
 
@@ -188,7 +188,9 @@ const LIMITS = [["maksWysokoscZabudowy", "maks. wysokość zabudowy"], ["maksNad
   ["maksUdzialPowierzchniZabudowy", "maks. udział powierzchni zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "min. powierzchnia biologicznie czynna"]];
 const joined = (...parts) => parts.filter(Boolean).join(" · ");
 const ONE_POINT = "odczyt w jednym punkcie działki";
-const isEdge = item => item.udzial < EDGE && !isFragment(item);
+// Fragment od 100 m² bywa wielkości działki budowlanej, więc ma ten sam opis co większa strefa.
+export const zoneShare = (item, zones) => isFragment(item) ? "mały fragment, " + squareMetres(item.obszar) + " (poniżej 1% działki)"
+  : percent(item.udzial).replace(/^cała/, zones.some(isFragment) ? "prawie cała" : "cała");
 const edgeLine = (label, items) => items.length ? [label + ": " + items.map(item => item.oznaczenie + (item.obszar ? " – " + squareMetres(item.obszar) : "")).join(", ")
   + " (poniżej 1% działki, może wynikać z niedokładności granic)"] : [];
 export function infillLines({ zones, infill, wholeInfill }) {
@@ -201,14 +203,13 @@ export function infillLines({ zones, infill, wholeInfill }) {
 }
 export function zoneNotes(zones) {
   const missing = 1 - zones.reduce((sum, item) => sum + item.udzial, 0);
-  return [...zones.filter(isFragment).map(item => "Mały fragment działki w strefie " + item.oznaczenie + ": " + squareMetres(item.obszar) + " (poniżej 1% działki)"),
-    ...edgeLine("Styk ze strefami", zones.filter(isEdge)),
+  return [...edgeLine("Styk ze strefami", zones.filter(isEdge)),
     ...(missing >= EDGE ? ["Pozostała część (" + percent(missing) + "): źródło nie podaje strefy"] : [])];
 }
 function zoneLines({ zones, infill, wholeParcel, wholeInfill }) {
   const lines = [];
-  for (const zone of wholeParcel ? zones.filter(item => item.udzial >= EDGE) : zones) lines.push("Strefa " + joined([zone.oznaczenie, zone.nazwa?.toLocaleLowerCase("pl")].filter(Boolean).join(" – "),
-    wholeParcel ? percent(zone.udzial) : ONE_POINT,
+  for (const zone of wholeParcel ? zones.filter(item => !isEdge(item)) : zones) lines.push("Strefa " + joined([zone.oznaczenie, zone.nazwa?.toLocaleLowerCase("pl")].filter(Boolean).join(" – "),
+    wholeParcel ? zoneShare(zone, zones) : ONE_POINT,
     ...LIMITS.map(([key, name]) => /\d/.test(zone[key] ?? "") && name + " " + limitText(key, zone[key]))));
   if (wholeParcel) lines.push(...zoneNotes(zones));
   return [...lines, ...infillLines({ zones, infill, wholeInfill })];

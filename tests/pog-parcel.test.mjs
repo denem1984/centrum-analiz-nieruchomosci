@@ -147,7 +147,7 @@ test("okienko pokazuje wszystkie strefy z udziałem, a bez granic zaznacza odczy
 });
 
 test("fragment wielkości działki budowlanej na dużej działce ma powierzchnię, a nie dopisek o niedokładności", async () => {
-  // 1000 × 1000 m: strefa 30 × 40 m to 0,12%, 15 × 15 m to 0,02%, a pas 0,05 × 1000 m to błąd granic.
+  // 1000 × 1000 m: strefa 30 × 40 m to 0,12%, 15 × 15 m to 0,02%, a paski 0,6 × 1000 m i 0,05 × 1000 m to błąd granic.
   const large = { type: "Polygon", coordinates: [square(1000, 2000, 1000)] };
   const read = parcelPogAreas({ geometry: large, teryt: "998877", signal, loadProjection, fetchImpl: async url => new Response(url.includes("ObszarUzup")
     ? collection([zone("7OUZ", [square(1000, 2000, 30, 40)])])
@@ -156,15 +156,29 @@ test("fragment wielkości działki budowlanej na dużej działce ma powierzchni�
   assert.deepEqual(found.zones.map(item => item.oznaczenie), ["1SO", "2SJ", "4SN", "3SU"], "ślad poniżej 100 m² i 0,05% zostaje pominięty");
   const none = { zones: [], plan: null }, item = { ...found, source: "Rejestr", wholeParcel: true, wholeInfill: true, plan: { tytul: "Plan A" } };
   const { text } = pogReport({ adopted: item, pending: none, draft: none, draftZones: [] });
-  assert.match(text, /\nMały fragment działki w strefie 2SJ: ok\. 1200 m² \(poniżej 1% działki\)\n/);
-  assert.match(text, /w strefie 3SU: ok\. 2[23]0 m²/);
+  assert.match(text, /\nStrefa 2SJ – strefa testowa · mały fragment, ok\. 1200 m² \(poniżej 1% działki\) · maks\. wysokość zabudowy 10 m · maks\. intensywność zabudowy 0,5\n/);
+  assert.match(text, /Strefa 3SU – strefa testowa · mały fragment, ok\. 230 m²/);
+  assert.match(text, /Strefa 1SO – strefa testowa · prawie cała działka/);
   assert.match(text, /Obszar uzupełnienia zabudowy: 7OUZ \(ok\. 1200 m², poniżej 1% działki\)/);
-  assert.doesNotMatch(text, /Styk|niedokładności/);
+  assert.match(text, /\nStyk ze strefami: 4SN – ok\. 600 m² \(poniżej 1% działki, może wynikać z niedokładności granic\)\n/, "wąski pasek zachowuje dopisek");
+  assert.equal(text.match(/niedokładności/g).length, 1);
   const { document } = createFakeDom(), root = document.createElement("div");
   renderAdoptedPog(document, root, item);
-  assert.match(root.textContent, /Mały fragment działki w strefie 2SJ: ok\. 1200 m²/);
+  assert.match(root.textContent, /POG – strefa: 2SJ.*strefa testowa.*Udział: mały fragment, ok\. 1200 m² \(poniżej 1% działki\).*Maks\. wysokość zabudowy: 10 m/);
   const other = { ...item, plan: { tytul: "PLAN A" }, zones: item.zones.map(area => ({ ...area, obszar: area.obszar + 20 })) };
   assert.doesNotMatch(pogReport({ adopted: item, pending: other, draft: none, draftZones: [] }).text, /W TRAKCIE/, "różnica kilku metrów nie rozdziela tego samego planu");
+});
+
+test("szerokość fragmentu nie zależy od kierunku ani załamania paska", () => {
+  const { measure } = shareCalculator([square(0, 0, 1000)]), width = (...areas) => measure(...areas).szerokosc;
+  const near = (value, expected) => assert.ok(Math.abs(value - expected) < expected * 0.1, value + " zamiast " + expected);
+  near(width([square(0, 0, 2, 1000)]), 2);
+  near(width([square(0, 0, 1000, 2)]), 2);
+  near(measure([square(0, 0, 1000, 2)]).obszar, 2000);
+  near(width([[[0, 0], [1000, 0], [1000, 2], [2, 2], [2, 1000], [0, 1000], [0, 0]]]), 2);
+  assert.ok(width([[[0, 0], [2, 0], [1000, 998], [1000, 1000], [998, 1000], [0, 2], [0, 0]]]) < 4.2, "pasek po skosie");
+  near(width([square(500, 500, 40, 20)]), 20);
+  assert.equal(measure([square(0, 0, 500)]).szerokosc, undefined, "większe obszary nie są mierzone");
 });
 
 test("limity zabudowy mają jeden zapis i stoją przed profilami", () => {
