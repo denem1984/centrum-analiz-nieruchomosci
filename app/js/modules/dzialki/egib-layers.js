@@ -138,6 +138,7 @@ function labelText(id) {
 
 function popupContent(document, selection, note) {
   const root = element(document, "div", undefined, "dzialki-egib-popup");
+  root.dataset.parcelId = selection.parcel.id;
   root.append(element(document, "strong", "Działka " + selection.parcel.id));
   root.append(element(document, "p", "Powierzchnia: " + (selection.egib?.area || "brak danych")));
   const group = selection.egib?.group;

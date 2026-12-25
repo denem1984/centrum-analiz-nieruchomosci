@@ -253,6 +253,29 @@ test("niedostępna warstwa wyświetla komunikat na mapie i szczegóły w liście
   } finally { report.cleanup(); }
 });
 
+test("mapa w raporcie nie ma popupu działki z listy, także dodanej później", async t => {
+  const { document } = createFakeDom();
+  const id = "998877_2.0001.7", drafts = [], downloads = [];
+  setParcelReportLocation("popup-mapy");
+  const report = mountParcelPdf(document.body, {
+    getMapNode: () => document.body, getViewKey: () => "test", getLayerStates: () => [], verification: createPropertyVerification(),
+    readParcel: async () => ({ id, fields: [] }), onDraft: draft => drafts.push(draft),
+    download: async (_parcels, views) => { downloads.push(views); },
+    capture: async () => ({ image: "z popupem", plainImage: "bez popupu", popupParcelId: id, notices: [], visiblePlanningLayers: [] }),
+  });
+  t.after(() => { report.cleanup(); setParcelReportLocation("popup-mapy-koniec"); });
+  const image = () => drafts.at(-1).snapshots[0].image;
+  await report.addSnapshot();
+  assert.equal(image(), "z popupem");
+  await report.addParcel({ id });
+  assert.equal(image(), "bez popupu");
+  document.getElementById("dzialki-pdf-save").click();
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(downloads[0][0].image, "bez popupu");
+  document.getElementById("dzialki-pdf-remove-parcel-0").click();
+  assert.equal(image(), "z popupem", "po usunięciu działki z listy dane z popupu wracają na mapę");
+});
+
 test("raport zbiorczy czeka na zapis widoku mapy i zna powód jego braku", async () => {
   const { document } = createFakeDom();
   let finish;

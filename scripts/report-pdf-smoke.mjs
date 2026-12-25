@@ -262,6 +262,8 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
   const mobileNotice = await notice();
   await command("Page.reload");
   await waitForMap(origin);
+  // Mapa pojawia się na stronie wcześniej niż panel raportu.
+  for (let i = 0; i < 40 && !await evaluate("!!document.getElementById('dzialki-pdf-status')"); i++) await sleep(100);
   const reloaded = await report();
   assertions.push(
     { name: "Pusta lista nie eksportuje dokumentu", pass: empty.saveDisabled },
