@@ -252,13 +252,15 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
       } catch { signal?.throwIfAborted(); sourceFailed = true; }
     }
     const city = teryt ? citySource(teryt) : null;
-    if (city?.server) {
-      if (includeDrawing) drawingSource = city;
+    const cityFirst = Boolean(city?.server || city?.first);
+    if (cityFirst) {
+      if (includeDrawing && city.layers.length) drawingSource = city;
       try {
-        // Miasto podaje komplet własnych planów i projektów, a usługa krajowa ich nie ma.
-        const plans = await loadCityPlans(city, latlng, url => planningRequest(url, options));
+        // Miasto podaje komplet własnych planów, a usługa krajowa ich nie ma albo zna tylko oznaczenie terenu.
+        const plans = city.server ? await loadCityPlans(city, latlng, url => planningRequest(url, options))
+          : nationalPointPlans(await planningRequest(pointInfoUrl(city.endpoint, city.infoLayers.join(","), latlng), { ...options, format: "text" })).map(plan => ({ ...plan, source: "WMS gminy" }));
         municipalEmpty = !plans.some(plan => !plan.etap);
-        return plans;
+        return plans.length || city.server ? plans : registerPlans();
       } catch { signal?.throwIfAborted(); sourceFailed = true; }
     }
     const gmina = teryt && backendAvailable ? await read(buildMpzpInfoUrl(latlng, teryt)) : null;
@@ -273,7 +275,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
       nationalPlans = nationalPointPlans(html);
       if (nationalPlans.some(plan => plan.zone)) return nationalPlans;
     } catch { signal?.throwIfAborted(); sourceFailed = true; }
-    if (teryt && !city?.server) {
+    if (teryt && !cityFirst) {
       const standard = municipalUrl(teryt);
       // Usługa Działki zapytała już wspólny serwer vmpzp o ten punkt.
       let checkedStandard = Boolean(gmina);

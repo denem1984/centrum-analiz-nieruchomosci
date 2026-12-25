@@ -17,6 +17,8 @@ const CITIES = Object.freeze({
   "266101": relayed("kielce"),
   "246601": relayed("gliwice", { crs: "EPSG:4326" }),
   "247501": relayed("sosnowiec"),
+  // Usługa krajowa zna tu samo oznaczenie terenu, a miasto także plan, uchwałę i dokument. Rysunek miasta to jednolita plama, więc zostaje krajowy.
+  "246901": relayed("katowice", { crs: "EPSG:4326", layers: [], first: true }),
 });
 // Wspólne serwery gmin bez zgody na odczyt w przeglądarce; usługa Działki ma ich zamkniętą listę.
 const RELAYED_HOSTS = new Set(["app.e-swietokrzyskie.pl", "mapa.inspire-hub.pl", "voxly.pl"]);

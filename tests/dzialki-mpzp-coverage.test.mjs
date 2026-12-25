@@ -109,3 +109,44 @@ test("ten sam plan podany przy terenie i przy granicy jest wypisany raz", () => 
   assert.deepEqual(short(plans), [["Miejscowy plan – OSIEDLE A", "X/1/20", "KD.L – droga"], ["OSIEDLE B", "X/2/20", ""]]);
   assert.equal(plans[0].data, "2020-01-02");
 });
+
+const KATOWICE = { zone: ["PLAN_ID", "OZNACZENIE_TERENU", "OPIS_PRZEZN", "DATA_WEJSCIA"],
+  act: ["PLAN_ID", "NAZWA_PLANU", "NAZWA_SKROCONA_PLANU", "NUMER_UCHWALY", "DATA_UCHWALENIA", "DATA_WEJSCIA", "DATA_WYGASNIECIA_PLANU", "LINK_DO_PLANU", "NR_REJESTRU", "DATY_WYGASNIECIA_CZESCI_PLANU"] };
+const kZone = (...values) => table(KATOWICE.zone, values), kAct = (...values) => table(KATOWICE.act, values);
+
+test("Katowice: teren trafia do swojego planu, a plan zastąpiony w punkcie znika", () => {
+  const old = kAct("1", "Uchwała nr I/1/00", "Plan dawny", "I/1/00", "2000-01-01", "2000-02-01", "2020-01-01", "http://bip.example.org/strona.aspx?id=1", "38", "97: 2009-01-10\n180: 2021-02-25;26/11/27");
+  const current = kAct("2", "Uchwała nr II/2/08", "miejscowy planu dla osiedla", "II/2/08", "2008-10-27", "2009-01-10", "Null", "http://bip.example.org/Lists/Attachments/7/plan.pdf", "97", "Null");
+  const zones = kZone("2", "2KDZ", "2KDZ - droga", "2009-01-10") + kZone("1", "19KDZ", "19KDZ - droga dawna", "2000-02-01");
+  const [plan, ...more] = nationalPointPlans(zones + old + current);
+  assert.equal(more.length, 0);
+  assert.deepEqual([plan.tytul, plan.uchwala, plan.zone, plan.data, plan.obowiazujeOd], ["Miejscowy plan dla osiedla", "II/2/08", "2KDZ – droga", "2008-10-27", "2009-01-10"]);
+  assert.deepEqual(plan.links, [{ label: "Dokument planu", href: "https://bip.example.org/Lists/Attachments/7/plan.pdf" }]);
+  const [alone] = nationalPointPlans(kZone("1", "19KDZ", "19KDZ - droga dawna", "2000-02-01") + old);
+  assert.deepEqual([alone.tytul, alone.zone, alone.links], ["Plan dawny", "19KDZ – droga dawna", []], "data wygaśnięcia fragmentów nie usuwa pozostałej części planu");
+  const future = kAct("3", "Plan przyszły", "<Skrót>", "III/3/98", "2098-01-01", "2099-01-01", "Null", "Null", "180", "Null");
+  assert.deepEqual(short(nationalPointPlans(old + future)), [["Plan dawny", "I/1/00", ""], ["Plan przyszły", "III/3/98", ""]], "następca jeszcze nie obowiązuje");
+});
+
+test("Katowice są czytane przed usługą krajową, a po awarii miasta wraca dotychczasowa kolejność", async () => {
+  const run = async (city, options) => {
+    const calls = [];
+    const result = await loadMpzp({ lat: 50.2, lng: 19 }, "246901_1.0001.AR_1.2", { includeDrawing: true, ...options, fetchImpl: async address => {
+      const url = new URL(address);
+      calls.push(url.searchParams.get("source") ?? url.pathname);
+      if (url.searchParams.get("source") === "katowice") return city();
+      if (url.pathname === "/api/mpzp-gmina-info") return Response.json({ exists: false, plans: [] });
+      if (url.pathname === "/api/dzinfo") return Response.json({ mpzp: null });
+      if (url.hostname === "mapy.geoportal.gov.pl") return new Response(table(["SYMBOL_TER", "OPIS_PRZEZ"], ["U", "usługi"]));
+      return new Response("<wfs:FeatureCollection numberMatched='0'></wfs:FeatureCollection>");
+    } });
+    return { result, calls };
+  };
+  const found = await run(() => new Response(kZone("1", "3U", "3U - usługi", "2020-01-01") + kAct("1", "Plan A", "Plan A", "I/1/20", "2020-01-01", "2020-02-01", "Null", "Null", "5", "Null")));
+  assert.deepEqual(short(found.result.plans), [["Plan A", "I/1/20", "3U – usługi"]]);
+  assert.deepEqual([found.result.incomplete, found.result.drawingSource, found.calls.sort()], [false, undefined, ["/api/dzinfo", "katowice"]]);
+  const empty = await run(() => new Response('<html xmlns:esri_wms="http://www.esri.com/wms"><body></body></html>'), { askRegister: false });
+  assert.deepEqual([empty.result.plans, empty.result.incomplete, empty.result.municipalEmpty], [[], false, true]);
+  const failed = await run(() => new Response("przerwa", { status: 502 }));
+  assert.deepEqual([failed.result.plans[0].zone, failed.result.incomplete, failed.calls.filter(call => call === "katowice").length > 0], ["U – usługi", false, true]);
+});
