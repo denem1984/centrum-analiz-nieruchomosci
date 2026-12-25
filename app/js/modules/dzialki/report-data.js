@@ -121,6 +121,8 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
       [MPZP_FIELD, plan.filter(Boolean).join("\n")],
       ["Plan ogólny gminy (POG)", general?.text],
     ],
+    // Wiersz opisu, który w PDF otwiera treść uchwały.
+    links: Object.fromEntries((whole?.plans ?? []).filter(item => item.akt?.href).map(({ akt }) => [akt.opis, akt.href])),
   };
 }
 

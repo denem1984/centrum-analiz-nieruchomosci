@@ -41,6 +41,13 @@ export const planCaption = ({ id, source }) => "Rysunek planu miejscowego z obry
 // Liczba nie rozdziela się od jednostki ani od „ok.” na końcu wiersza.
 export const keepUnits = value => value.replace(/(\d) (?=(?:zł|m|km|m²|ha)(?![\p{L}\d]))/gu, "$1\u00a0").replace(/(?<!\p{L})(ok\.) (?=\d)/gu, "$1\u00a0").replace(/% (?=działki)/g, "%\u00a0");
 
+// Wiersz wymieniony w linkach otwiera w PDF podany adres.
+export function drawLink(doc, line, links, x, top, height) {
+  const url = links && Object.hasOwn(links, line) ? links[line] : null;
+  if (url) doc.link(x, top, doc.getTextWidth(line), height, { url });
+}
+export const LINK_COLOR = "#0b6378";
+
 export const continuedLabel = id => "Działka " + id + " (cd.)";
 
 export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date(), unitReport = null) {
@@ -77,7 +84,7 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [],
   function paragraphHeight(value, size, availableWidth) {
     return wrap(value, size, availableWidth).length * (size * 0.46) + 1.4;
   }
-  function paragraph(value, { size = 10, color = "#172b3a", indent = 0, swatch = null, x = margin, availableWidth = width } = {}) {
+  function paragraph(value, { size = 10, color = "#172b3a", indent = 0, swatch = null, x = margin, availableWidth = width, links = null } = {}) {
     // Każdy wiersz źródłowy, np. opis jednej strefy, przechodzi na nową stronę w całości.
     const rows = String(value).split("\n").map(row => wrap(row, size, availableWidth - indent));
     const lineHeight = size * 0.46;
@@ -87,8 +94,9 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [],
         ensureSpace(lineHeight);
         if (swatch && !part && !index) { doc.setFillColor(swatch); doc.rect(x, y + 0.5, 3, 3, "F"); }
         doc.setFontSize(size);
-        doc.setTextColor(color);
+        doc.setTextColor(links && Object.hasOwn(links, line) ? LINK_COLOR : color);
         doc.text(line, x + indent, y, { baseline: "top" });
+        drawLink(doc, line, links, x + indent, y, lineHeight);
         y += lineHeight;
       }
     }
@@ -150,7 +158,7 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [],
       ensureSpace(40);
       paragraph(parcel.id, { size: 13, color: "#084b5b" });
       continued = parcel.id;
-      for (const [label, value] of parcel.fields) paragraph(label + ": " + (value || "Brak danych"));
+      for (const [label, value] of parcel.fields) paragraph(label + ": " + (value || "Brak danych"), { links: parcel.links });
       if (parcel.planDrawing) planDrawing(parcel.planDrawing);
       continued = null;
       y += 5;

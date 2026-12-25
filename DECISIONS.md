@@ -1110,3 +1110,16 @@ Decyzja właściciela z 25.12.2026.
 - Gdy gmina nie zna planu, liczy się także spóźniona odpowiedź krajowa. Brak odpowiedzi obu źródeł nadal daje wynik niepełny, a nie „brak planu”.
 - Sosnowiec jest czytany od razu z serwera miasta, tak jak Katowice.
 - Nie ma listy wolnych gmin, bo zmienia się z dnia na dzień.
+
+## D182 — Uchwała planu miejscowego z Rejestru Urbanistycznego
+
+Decyzja właściciela z 25.12.2026.
+
+- Plan w Rejestrze nie ma numeru uchwały, ale wskazuje jeden dokument. Aplikacja dopytuje o niego i pokazuje numer uchwały oraz link do jej treści, w okienku i w raporcie PDF.
+- Zbiór dokumentów jest publiczny i bez ograniczeń. W pomiarze 109 planów z około 50 miejsc każdy miał dokument z linkiem, a 105 czytelny numer.
+- To jedno dodatkowe pytanie na działkę, tylko gdy plan pochodzi z Rejestru. Jego awaria nie zmienia listy planów.
+- Numer jest brany tylko wtedy, gdy stoi zaraz po pierwszym słowie „uchwała”. Inaczej zostaje sam link.
+- Numer i dokument podane przez gminę mają pierwszeństwo. Gdy numery się różnią, uchwała z Rejestru nie jest dopisywana.
+- Plany o tym samym tytule, ale z różnymi uchwałami, są osobnymi wpisami.
+- Numer z Rejestru łączy wpisy tego samego planu z gminy i z Rejestru, choć tytuły się różnią. Dlatego jeden plan nie pojawia się dwa razy.
+- Oznaczenia terenu Rejestr nie podaje. Platforma inspire-hub (192 gminy) zwraca błąd co najmniej od 24.12.2026. Po jej powrocie dotychczasowy odczyt poda oznaczenia bez zmian w aplikacji.

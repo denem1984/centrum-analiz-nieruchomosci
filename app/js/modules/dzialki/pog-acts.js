@@ -15,7 +15,7 @@ export function polishToday() {
 // więc nazwa gminy nigdy nie traci wielkiej litery.
 const TITLE_WORDS = new Set(("plan planu ogólny ogólnego projekt projektu zmiana zmiany zmianie gmina gminy miasto miasta miejskiej wiejskiej miejsko stołecznego m st "
   + "uchwała uchwały uchwalenie uchwalenia uchwalony sprawie rada rady dnia roku r nr część części obszar obszaru granicach administracyjnych województwo województwa "
-  + "powiat powiatu miejscowy miejscowego terenu terenów rejonie rejonu dzielnicy osiedla ulicy ulic ul al os działki działek obręb obrębu obrębie sołectwa miejscowości "
+  + "powiat powiatu miejscowy miejscowego terenu terenów położony położona położone położonych położonego położonej pomiędzy między rejonie rejonu dzielnicy osiedla ulicy ulic ul al os działki działek obręb obrębu obrębie sołectwa miejscowości "
   + "zagospodarowania przestrzennego dla do i na nad o od oraz po pod przy w we z ze").split(" "));
 // Skrót bez samogłosek, np. PKP, zostaje wielkimi literami.
 const KEPT = /^(?:POG|MPZP|[IVXLCDM]{2,})$/, SHORT = /^[^AEIOUYĄĘÓ]{2,}$/;

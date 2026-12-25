@@ -2,6 +2,7 @@
 import { registryUrl } from "./mpzp-municipal.js";
 import { citySource, planningCommune } from "./mpzp-local-sources.js";
 import { loadCityPlans } from "./mpzp-city.js";
+import { addPlanActs, planActId } from "./mpzp-acts.js";
 import { GENERIC_TITLE, plainText } from "./mpzp-point-info.js";
 import { MPZP_RU_WFS, mpzpStage, planningRequest } from "./planning-services.js";
 import { lowered, polishToday, readRuPages, titleText } from "./pog-acts.js";
@@ -42,7 +43,8 @@ export function parsePlanAreas(xml, today = polishToday()) {
     const layer = pogStatusLayer(link) ?? pogStatusLayer(status);
     const etap = mpzpStage(layer === "pogDraftRu" ? "w opracowaniu" : layer === "pogPending" ? "w trakcie przyjmowania" : status);
     const from = date("obowiazujeOd"), end = date("obowiazujeDo");
-    return { tytul: get("tytul"), uchwala: get("numeruchwaly"), data: date("data"), status, ...(etap ? { etap } : {}),
+    const ruId = item.match(/<app-mpzp:AktPlanowaniaPrzestrzennego\b[^>]*gml:id="([^"]+)"/)?.[1], dokument = ruId && planActId(item);
+    return { tytul: get("tytul"), uchwala: get("numeruchwaly"), data: date("data"), status, ...(etap ? { etap } : {}), ...(ruId ? { ruId } : {}), ...(dokument ? { dokument } : {}),
       // Rejestr podaje w tym polu datę wersji danych, a nie wejścia planu w życie.
       ...(etap || /<app-mpzp:/.test(item) ? { wersjaOd: from } : { obowiazujeOd: from }),
       commune: item.match(/gml:id="[^"]*_(\d{6})-MPZP_/)?.[1], rings: posRings(item),
@@ -87,10 +89,12 @@ export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchI
   };
   const measured = items => {
     const groups = new Map();
-    for (const { rings, ended: _ended, commune: _commune, ...plan } of items) {
-      const key = JSON.stringify([plan.tytul, plan.uchwala, plan.data, plan.obowiazujeOd, plan.etap]);
-      if (!groups.has(key)) groups.set(key, { plan, parts: [] });
+    for (const { rings, ended: _ended, commune: _commune, ruId, ...plan } of items) {
+      // W Rejestrze różne plany jednej gminy miewają ten sam tytuł, np. w Skierniewicach. Rozróżnia je dokument.
+      const key = JSON.stringify([plan.tytul, plan.uchwala, plan.data, plan.obowiazujeOd, plan.etap, plan.dokument]);
+      if (!groups.has(key)) groups.set(key, { plan: ruId ? { ...plan, ruIds: [] } : plan, parts: [] });
       groups.get(key).parts.push(rings);
+      if (ruId) groups.get(key).plan.ruIds.push(ruId);
     }
     return [...groups.values()].map(({ plan, parts }) => ({ ...plan, parts, ...share.measure(...parts), atPoint: Boolean(place && parts.some(rings => ringsContain(rings, place))) })).filter(isShown);
   };
@@ -112,7 +116,7 @@ export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchI
   plans.sort((a, b) => Boolean(a.etap) - Boolean(b.etap) || (Math.abs(b.udzial - a.udzial) > 0.005 ? b.udzial - a.udzial : (b.obowiazujeOd ?? "").localeCompare(a.obowiazujeOd ?? "")));
   const main = plans.filter(plan => !plan.etap);
   const rest = local && main.some(plan => plan.udzial >= EDGE) ? 1 - share(...main.flatMap(plan => plan.parts)) : 0;
-  return { plans: plans.map(({ parts, ...plan }) => plan), rest, complete: Boolean(local), failed, ...(onlyRegister ? { onlyRegister } : {}) };
+  return { plans: await addPlanActs(plans.map(({ parts, ...plan }) => plan), options), rest, complete: Boolean(local), failed, ...(onlyRegister ? { onlyRegister } : {}) };
 }
 
 const flat = value => String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pl");
@@ -135,14 +139,27 @@ export function samePlan(a, b) {
   return Boolean(a.tytul) && flat(a.tytul) !== flat(GENERIC_TITLE) && flat(a.tytul) === flat(b.tytul) && !contradicts(a, b);
 }
 
+// Uchwała z Rejestru uzupełnia opis planu. Gdy inne źródło podało inny numer, zostaje przy nim samo.
+export function withAct(plan, akt) {
+  if (!akt || differs(resolutionKey(plan.uchwala), resolutionKey(akt.nr))) return plan;
+  // Dokument bez numeru w tytule dostaje w opisie numer podany przez gminę.
+  const opis = !akt.nr && plan.uchwala ? "Treść uchwały " + plan.uchwala : akt.opis;
+  return { ...plan, uchwala: plan.uchwala || akt.nr, akt: { ...akt, opis } };
+}
+
 // Odczyt w punkcie podaje przeznaczenie terenu, a granice podają udział. Ten sam plan z obu źródeł daje jeden wpis.
 export function mergeParcelPlans(allPlans, areas) {
   const pointPlans = allPlans.filter(plan => !plan.innaCzesc);
   const plans = areas.plans.map(plan => ({ ...plan, zones: [] })), alone = [];
   const join = (plan, other) => { plan.read ??= other; plan.uchwala ||= other.uchwala; plan.data ||= other.data; plan.obowiazujeOd ||= other.obowiazujeOd; if (other.zmiany) plan.zmiany ??= other.zmiany; if (other.zone && !plan.zones.includes(other.zone)) plan.zones.push(other.zone); addZones(plan, other); };
   const addZones = (plan, other) => { if (other.inneStrefy) plan.inneStrefy = [...new Set([...(plan.inneStrefy ?? []), ...other.inneStrefy])]; };
+  // Numer uchwały z Rejestru łączy wpisy tego samego planu, choć gmina i Rejestr podają różne tytuły.
+  const byRegister = other => {
+    const number = other.etap ? "" : resolution(other), byAct = item => number && resolutionKey(item.akt?.nr) === number;
+    return plans.find(item => other.ruId && item.ruIds?.includes(other.ruId)) ?? plans.find(item => item.atPoint && byAct(item)) ?? plans.find(byAct);
+  };
   for (const other of pointPlans) {
-    const plan = plans.find(item => item.atPoint && samePlan(item, other)) ?? plans.find(item => samePlan(item, other));
+    const plan = byRegister(other) ?? plans.find(item => item.atPoint && samePlan(item, other)) ?? plans.find(item => samePlan(item, other));
     if (plan) join(plan, other); else alone.push(other);
   }
   // Gdy po obu stronach zostaje w punkcie jeden plan i nic się nie różni, to ten sam plan pod inną nazwą.
@@ -153,10 +170,10 @@ export function mergeParcelPlans(allPlans, areas) {
   // Plan z dodatkowego punktu działki dochodzi osobno, chyba że podały go już granice.
   for (const other of allPlans) {
     if (!other.innaCzesc) continue;
-    const plan = plans.find(item => samePlan(item, other) || item.read && samePlan(item.read, other));
+    const plan = byRegister(other) ?? plans.find(item => samePlan(item, other) || item.read && samePlan(item.read, other));
     if (plan) addZones(plan, other); else others.push(other);
   }
-  return { plans: plans.map(({ atPoint, zones, ...plan }) => ({ ...plan, zone: zones.join("; ") })), alone: others };
+  return { plans: plans.map(({ atPoint, zones, akt, ...plan }) => ({ ...withAct(plan, akt), zone: zones.join("; ") })), alone: others };
 }
 
 // Tylko do wyświetlania. Porównywanie planów korzysta z tytułu dokładnie takiego, jaki podało źródło.
@@ -194,7 +211,7 @@ export function parcelPlanLines({ plans, alone, rest }) {
     plan.uchwala && !(plan.tytul ?? "").includes(plan.uchwala) && "uchwała " + plan.uchwala.replace(/^uchwała\s+(?:nr\s+)?/i, ""),
     !plan.etap && lowered(plan.status), changesText(plan), plan.obowiazujeOd ? "obowiązuje od " + plan.obowiazujeOd : plan.data ? "z dnia " + plan.data : plan.wersjaOd && "wersja danych od " + plan.wersjaOd,
     plan.udzial === undefined ? readScope(plan) : percent(plan.udzial), plan.zone && "W punkcie: " + plan.zone, otherZones(plan)].filter(Boolean).join(" · ");
-  return [...inForceFirst(shownPlans([...plans.filter(plan => plan.udzial >= EDGE), ...alone])).map(line), ...parcelPlanNotes({ plans, rest })];
+  return [...inForceFirst(shownPlans([...plans.filter(plan => plan.udzial >= EDGE), ...alone])).flatMap(plan => plan.akt?.href ? [line(plan), plan.akt.opis] : [line(plan)]), ...parcelPlanNotes({ plans, rest })];
 }
 
 const planInForce = plans => plans.some(plan => !plan.etap);
