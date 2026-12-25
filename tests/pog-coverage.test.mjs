@@ -185,6 +185,27 @@ test("ten sam plan z dwóch źródeł jest w raporcie jednym wpisem, a różnice
   for (const pending of different) assert.equal(text(local, pending).split("\n\n").length, 2);
 });
 
+test("projekt taki sam jak plan uchwalony jest w raporcie jednym zdaniem", () => {
+  const zones = [{ oznaczenie: "1SW", nazwa: "strefa testowa", udzial: 1, maksWysokoscZabudowy: "18 m" }];
+  const whole = { zones, infill: [], wholeParcel: true, wholeInfill: true };
+  const adopted = { ...whole, source: "Usługa miasta – Testowa", plan: { tytul: "Plan ogólny miasta Testowa" } };
+  const draft = { ...whole, zones: [{ ...zones[0], nazwa: "STREFA TESTOWA" }], source: "Rejestr Urbanistyczny", plan: { tytul: "PLAN OGÓLNY GMINY TESTOWA" } };
+  const text = (project, plan = adopted, pending = empty) => pogReport({ adopted: plan, pending, draft: project, draftZones: [], incomplete: false }, today).text;
+  assert.match(text(draft), /Źródło: Usługa miasta – Testowa\nRejestr Urbanistyczny nadal oznacza ten plan jako projekt\.$/);
+  assert.equal(text(draft).match(/Strefa 1SW/g).length, 1);
+  const separate = [
+    [{ ...draft, zones: [{ ...zones[0], maksWysokoscZabudowy: "12 m" }] }],
+    [{ ...draft, zones: [{ ...zones[0], udzial: 0.6 }] }],
+    [{ ...draft, wholeParcel: false }],
+    [{ ...draft, plan: { tytul: "Zmiana planu ogólnego gminy Testowa" } }],
+    [{ ...draft, source: adopted.source }],
+    [draft, adopted, { ...whole, source: draft.source, plan: { tytul: "Inny plan" } }],
+    [draft, { ...adopted, plan: { ...adopted.plan, uniewaznienie: { zakres: "całość", tytul: "Rozstrzygnięcie" } } }],
+    [draft, empty],
+  ];
+  for (const args of separate) assert.match(text(...args), /PROJEKT – nie obowiązuje: /);
+});
+
 test("spis usług jest pytany raz na gminę, a jego awaria nie udaje braku planu", async () => {
   let asked = 0, broken = true;
   const fetchImpl = async () => { asked += 1; return broken ? new Response(null, { status: 503 }) : registry(false); };
