@@ -87,9 +87,13 @@ test("po rysunku krajowym pytana jest usługa gminy, a awaria obu daje ponowieni
   assert.deepEqual(asked, ["mapy.geoportal.gov.pl", "wms.example.com"]);
   assert.match(root.textContent, /Nie udało się wczytać rysunku/);
   const buttons = root.querySelectorAll("button");
-  assert.deepEqual(buttons.map(button => [button.textContent, button.hidden]), [["Oddal", true], ["Przybliż", true], ["Spróbuj ponownie", false]]);
+  assert.deepEqual(buttons.map(button => [button.textContent, button.hidden]), [["Oddal", true], ["Przybliż", true], ["Na całe okno", true], ["Spróbuj ponownie", false]]);
   const width = url => { const [west, , east] = new URL(url).searchParams.get("bbox").split(",").map(Number); return east - west; };
   assert.ok(Math.abs(width(mpzpDrawing(geometry, undefined, 2).url) / width(mpzpDrawing(geometry).url) - 2) < 1e-9);
+  const small = mpzpDrawing(geometry), large = mpzpDrawing(geometry, undefined, 1, 2);
+  assert.deepEqual([large.width, large.height], [1240, 840], "duży widok ma dokładniejszy obraz");
+  assert.equal(width(large.url), width(small.url), "ten sam teren");
+  assert.equal(large.outline, small.outline);
 });
 
 test("rysunek samego sąsiedztwa nie zastępuje rysunku działki", () => {

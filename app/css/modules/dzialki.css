@@ -810,7 +810,36 @@
 .dzialki-mpzp-symbol { display: grid; gap: .4rem; margin: .55rem 0; }
 .dzialki-mpzp-symbol label { display: grid; gap: .15rem; margin: 0; }
 .dzialki-mpzp-symbol input { width: 100%; box-sizing: border-box; }
-.dzialki-mpzp-drawing-view img { display: block; width: 100%; height: auto; }
+.dzialki-mpzp-drawing-view img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+.dzialki-mpzp-large {
+  box-sizing: border-box;
+  width: calc(100vw - 2rem);
+  height: calc(100dvh - 2rem);
+  max-width: none;
+  max-height: none;
+  padding: 1rem;
+  overflow: auto;
+  border: 0;
+  border-radius: .8rem;
+  background: #fff;
+  color: var(--ink);
+}
+.dzialki-mpzp-large[open] { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; grid-template-rows: auto 1fr; gap: 1rem; align-items: start; }
+.dzialki-mpzp-large::backdrop { background: rgba(15, 23, 42, .58); }
+.dzialki-mpzp-large > button { grid-area: 1 / 2; justify-self: end; }
+.dzialki-mpzp-large .dzialki-mpzp-symbol { grid-area: 2 / 2; margin: 0; }
+/* Obraz ma proporcje 620 × 420 i razem z przyciskami mieści się w oknie bez przewijania. */
+.dzialki-mpzp-large .dzialki-mpzp-drawing-stage { grid-area: 1 / 1 / -1; display: grid; }
+.dzialki-mpzp-large .dzialki-mpzp-drawing-stage > * { grid-column: 1; }
+.dzialki-mpzp-large .dzialki-mpzp-drawing-view { grid-row: 1; margin: 0; width: min(100%, (100dvh - 9rem) * 620 / 420); }
+.dzialki-mpzp-large .dzialki-mpzp-drawing-tools { grid-row: 2; align-items: center; }
+.dzialki-mpzp-large [role="status"] { grid-row: 3; min-height: 1.5em; margin: .3rem 0 0; }
+.dzialki-mpzp-large img { cursor: default; }
+@media (max-width: 52rem) {
+  .dzialki-mpzp-large[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start; }
+  .dzialki-mpzp-large > button, .dzialki-mpzp-large .dzialki-mpzp-symbol, .dzialki-mpzp-large .dzialki-mpzp-drawing-stage { grid-area: auto; }
+  .dzialki-mpzp-large > button { order: -1; }
+}
 .dzialki-mpzp-drawing-view svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .dzialki-mpzp-drawing-view path { fill: none; stroke: #0069c6; stroke-width: 2; vector-effect: non-scaling-stroke; }
 [data-module="dzialki"] .dzialki-color-legend-row { display:flex; gap:.5rem; align-items:center; font-size:.875rem; }
