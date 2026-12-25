@@ -118,7 +118,7 @@ try {
     + 'return [...document.querySelectorAll("path.dzialki-selected-parcel")].map(path=>{const r=path.getBoundingClientRect();'
     + 'return r.width>0 && r.height>0 && r.left>=map.left && r.right<=map.right && r.top>=map.top && r.bottom<=map.bottom;});})()');
   assert.deepEqual(fitted, [true, true], "obie geometrie w bieżącym widoku");
-  const idsInReport = () => evaluate('Array.from(el("pdf-parcels").querySelectorAll("li"),li=>li.firstChild.textContent)');
+  const idsInReport = () => evaluate('Array.from(el("pdf-parcels").querySelectorAll(":scope > li"),li=>li.firstChild.textContent)');
   assert.deepEqual(await idsInReport(), [a, b]);
   assert.equal(await evaluate("location.hash"), hash);
   assert.deepEqual(new Set(lookupUrls), new Set([a,b,absent,wrong,temporary].map(exactUrl)));

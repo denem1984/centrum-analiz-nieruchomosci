@@ -2,6 +2,8 @@ import { PLANNING_LAYERS, EMAPA_POG_BASE, nationalInfoUrl, buildPlanningGetMapUr
   buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, POG_RU_STATUSES, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
 import { buildCityPogUrl, buildIgeomapPogUrl, CITY_POG } from "../app/js/modules/dzialki/pog-info.js";
 import { buildPlanAreaUrl } from "../app/js/modules/dzialki/mpzp-parcel.js";
+import { buildPogAreaUrl } from "../app/js/modules/dzialki/pog-parcel.js";
+import { NATIONAL } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
 import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registryUrl, registeredMapUrl, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 
@@ -22,7 +24,19 @@ export function isAllowedPlanningRequest(raw, method) {
       const register = url.origin === "https://rejestr-urbanistyczny.gov.pl";
       return west < east && south < north && url.href === buildPlanAreaUrl([west, south, east, north], register ? undefined : url.origin + url.pathname);
     }
-    const olsztyn = "https://msipmo.olsztyn.eu/inspire/services/inspire/mpzp_WMS/MapServer/WMSServer";
+    const zoneType = /^(?:app-pog:|ms:app\.)(StrefaPlanistyczna|ObszarUzupelnieniaZabudowy)$/.exec(params.get("TYPENAMES") ?? "")?.[1];
+    if (zoneType && params.get("REQUEST") === "GetFeature") {
+      const [south, west, north, east] = (params.get("BBOX") ?? "").split(",").map(Number);
+      const register = url.origin === "https://rejestr-urbanistyczny.gov.pl";
+      return west < east && south < north
+        && url.href === buildPogAreaUrl(register ? "ru" : "igeomap", zoneType, [west, south, east, north], url.pathname.slice(-6));
+    }
+    if (url.origin + url.pathname === NATIONAL.endpoint && params.get("request") === "GetMap" && params.get("layers") === NATIONAL.layers.join(",")) {
+      const box = (params.get("bbox") ?? "").split(",").map(Number), width = Number(params.get("width"));
+      return box.length === 4 && box.every(Number.isFinite) && box[0] < box[2] && box[1] < box[3] && [620, 1240].includes(width)
+        && url.href === registeredMapUrl(NATIONAL, buildPlanningGetMapUrl("mpzp", box, width, width * 420 / 620), box);
+    }
+    const olsztyn ="https://msipmo.olsztyn.eu/inspire/services/inspire/mpzp_WMS/MapServer/WMSServer";
     if (url.origin + url.pathname === olsztyn) {
       if (url.href === capabilitiesUrl("286201", olsztyn)) return true;
       const box = (params.get("bbox") ?? params.get("BBOX") ?? "").split(",").map(Number);
