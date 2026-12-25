@@ -1164,7 +1164,7 @@ Decyzja właściciela z 25.12.2026.
 
 Decyzja właściciela z 25.12.2026.
 
-- W pomiarze 62 miejsc rysunek z dziurami przychodził tylko w Poznaniu. Skawina, Sułkowice i Augustów czasem oddawały pusty obraz zamiast planu. Usługa krajowa przekazuje obrazy z serwerów gmin i nie zgłasza braków.
+- W pomiarze 60 miejsc rysunek z dziurami przychodził tylko w Poznaniu. Skawina, Sułkowice i Augustów czasem oddawały pusty obraz zamiast planu. Usługa krajowa przekazuje obrazy z serwerów gmin i nie zgłasza braków.
 - Serwer Poznania w układzie EPSG:4326 oddał niepełny obraz 8 razy na 24, a w EPSG:3857 ani razu. Katalog serwera nie wymienia tego układu, choć serwer go obsługuje. Gdy odmówi, okienko użyje usługi krajowej.
 - Okienko pobiera rysunek Poznania najpierw z serwera miasta, także w częściach dla dużej działki. Mapa uzupełnia z niego puste miejsca. Reguła dotyczy każdego serwera ArcGIS ze spisu EZiUDP z warstwą „app.RysunkiAktuPlanowania.MPZP”, więc adresu nie trzeba aktualizować ręcznie.
 - Pusty skan z usługi krajowej jest pytany drugi raz tylko wtedy, gdy plan istnieje, a żadne źródło nie narysowało działki. W rysunku dużej działki drugi raz pytana jest pusta część obok narysowanych.
