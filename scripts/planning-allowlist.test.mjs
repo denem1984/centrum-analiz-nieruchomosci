@@ -27,7 +27,7 @@ test("allowlista planowania dopuszcza wyłącznie używane URL-e GET i wymaga sc
     ...["pogAdopted", "pogPending", "pogDraftRu"].map(id => buildRuPlanInfoUrl("pog", { lat: 53.123456789, lng: 20.987654321 }, id)),
     buildIgeomapPogUrl("998877", [500000, 600000]), ...Object.values(CITY_POG).map(city => buildCityPogUrl(city, { lat: 54.5, lng: 18.5 })),
     ...["StrefaPlanistyczna", "ObszarUzupelnieniaZabudowy"].flatMap(type => ["ru", "igeomap"].map(service => buildPogAreaUrl(service, type, [500000, 600000, 500050, 600040], "998877"))),
-    ...[0.25, 1, 4].map(scale => mpzpDrawing({ type: "Polygon", coordinates: [[[17, 53], [17.001, 53], [17.001, 53.001], [17, 53.001], [17, 53]]] }, undefined, scale).url),
+    ...[0.25, 1, 4].flatMap(scale => (({ url, parts }) => [url, ...parts.map(part => part.url)])(mpzpDrawing({ type: "Polygon", coordinates: [[[17, 53], [17.001, 53], [17.001, 53.001], [17, 53.001], [17, 53]]] }, undefined, scale))),
     ...Object.values(PLANNING_LEGEND_URLS),
     "https://wms.e-mapa.net/cgi-bin/pog/998877?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=app.StrefaPlanistyczna%2Capp.StrefaPlanistyczna-etykiety&STYLES=%2C&SRS=EPSG:2180&BBOX=345609.86,571593.31,348650.86,574627.37&WIDTH=265&HEIGHT=264&FORMAT=image/png&TRANSPARENT=TRUE",
   ];

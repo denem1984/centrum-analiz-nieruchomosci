@@ -16,6 +16,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 // Bez warstw z samymi granicami planów i gmin, które nie są rysunkiem. Oznaczenia terenów są w warstwach wektorowych.
 export const NATIONAL = { endpoint: MPZP_WMS, layers: ["raster", "wektor-str", "wektor-lzb", "wektor-pow", "wektor-lin", "wektor-pkt"], crs: "EPSG:3857" };
+// Skany i warstwy wektorowe pytane osobno przychodzą szybciej niż razem. Skan leży na wierzchu, tak jak w obrazie wspólnym.
+export const NATIONAL_PARTS = [NATIONAL.layers.slice(1), NATIONAL.layers.slice(0, 1)];
 
 export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.coordinates;
@@ -59,17 +61,21 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const width = Math.min(Math.max(MAX_WIDTH, tileWidth), tileWidth * grid), height = width * HEIGHT / WIDTH;
   const edge = (cell, size) => Math.round(cell * size / grid);
   const tiles = [];
+  // Składana duża działka ma już kilka zapytań, więc nie jest dzielona dodatkowo.
+  let parts = null;
   for (let row = 0; row < grid; row += 1) for (let column = 0; column < grid; column += 1) {
     const part = grid === 1 ? box : [box[0] + halfX * 2 * column / grid, box[3] - halfY * 2 * (row + 1) / grid, box[0] + halfX * 2 * (column + 1) / grid, box[3] - halfY * 2 * row / grid];
     const [x, y] = [edge(column, width), edge(row, height)];
-    tiles.push({ url: registeredMapUrl({ ...source, layers }, buildPlanningGetMapUrl("mpzp", part, tileWidth, tileHeight), part),
+    const tile = names => ({ url: registeredMapUrl({ ...source, layers: names }, buildPlanningGetMapUrl("mpzp", part, tileWidth, tileHeight), part),
       x, y, width: edge(column + 1, width) - x, height: edge(row + 1, height) - y });
+    tiles.push(tile(layers));
+    if (source === NATIONAL && grid === 1) parts = NATIONAL_PARTS.map(tile);
   }
   const outline = coordinates.map(ring => ring.map(([x, y], i) => (i ? "L" : "M")
     + ((x - box[0]) / (halfX * 2) * WIDTH).toFixed(2) + " "
     + ((box[3] - y) / (halfY * 2) * HEIGHT).toFixed(2)).join(" ") + " Z").join(" ");
   const frame = [(west - box[0]) / (halfX * 2) * width, (box[3] - north) / (halfY * 2) * height, (east - west) / (halfX * 2) * width, (north - south) / (halfY * 2) * height];
-  return { url: tiles[0].url, tiles, tileWidth, tileHeight, outline, width, height, frame, visible: needed <= MAX_GRID };
+  return { url: tiles[0].url, tiles, parts, tileWidth, tileHeight, outline, width, height, frame, visible: needed <= MAX_GRID };
 }
 
 // Rysunek liczy się w granicach działki, bo sam plan sąsiedniego terenu niczego o niej nie mówi.
@@ -128,7 +134,7 @@ export async function readDrawing(document, { tiles, tileWidth, tileHeight, widt
   if (absent.length && !onParcel) throw new Error("Niepełny rysunek.");
   if (!pixels.some(pixel => pixel !== pixels[0])) return null;
   for (const tile of absent) markMissing(ctx, tile);
-  const result = { url: canvas.toDataURL("image/png"), onParcel };
+  const result = { url: canvas.toDataURL("image/png"), onParcel, opaque: pixels.every(pixel => pixel >>> 24 === 255) };
   if (result.onParcel) {
     // W raporcie obrys jest częścią obrazu, a tło jest białe.
     ctx.setTransform(width / WIDTH, 0, 0, height / HEIGHT, 0, 0);
@@ -144,6 +150,30 @@ export async function readDrawing(document, { tiles, tileWidth, tileHeight, widt
     result.report = canvas.toDataURL("image/png");
   }
   return result;
+}
+
+// Pierwsza część z rysunkiem na działce trafia do „onPart”, a wynik składa obie. Gdy druga nie przyjdzie, wynik ma znak „partial”.
+export async function readParts(document, drawing, fetchImpl, signal, onPart) {
+  const { parts } = drawing, got = new Map(), rest = new AbortController();
+  let first = null, whole = false;
+  await Promise.all(parts.map(async part => {
+    try {
+      const response = await fetchImpl(part.url, { method: "GET", signal: AbortSignal.any([signal, rest.signal]) });
+      // Usługa potrafi opisać błąd tekstem z kodem 200.
+      if (response.ok && response.headers.get("content-type")?.startsWith("image/")) got.set(part.url, await response.blob());
+    } catch { /* O brakującej części decyduje wynik poniżej. */ }
+    if (got.size !== 1 || !got.has(part.url)) return;
+    first = await readDrawing(document, { ...drawing, tiles: [part] }, fetchImpl, signal, new Map(got));
+    if (!first?.onParcel) return;
+    // Skan bez przezroczystych miejsc zakrywa resztę, więc jest już całym rysunkiem.
+    whole = part === parts.at(-1) && first.opaque;
+    if (whole) rest.abort();
+    else await onPart(first);
+  }));
+  if (whole) return first;
+  if (got.size === parts.length) return readDrawing(document, { ...drawing, tiles: parts }, fetchImpl, signal, got);
+  if (!first?.onParcel) throw new Error("Błąd usługi rysunku.");
+  return { ...first, report: undefined, partial: true };
 }
 
 // Widok na całe okno przejmuje rysunek i pola z popupu, a po zamknięciu oddaje je na miejsce.
@@ -246,7 +276,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
   const images = new Map(), kept = new Map();
   const visible = scale => mpzpDrawing(geometry, source, scale).visible;
   // Bardzo duża działka zaczyna od zbliżenia, bo w całości rysunek planu jest niewidoczny.
-  let level = START, busy = false, large = false, again = false;
+  let level = START, busy = false, large = false, again = false, partial = false;
   while (level > 0 && !visible(SCALES[level])) level -= 1;
   function refresh() {
     zoomOut.hidden = zoomIn.hidden = view.hidden;
@@ -266,6 +296,22 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       enlarge.focus({ preventScroll: true });
     });
   }
+  async function show(found, next) {
+    image.src = found.url;
+    await image.decode();
+    for (const path of paths) path.setAttribute("d", found.outline);
+    level = next;
+    partial = Boolean(found.partial);
+    view.hidden = details.hidden = false;
+    status.textContent = partial ? "Nie wczytała się część rysunku." : "";
+    retry.hidden = !partial;
+    again = false;
+    onShown();
+    if (found.report) {
+      forReport = found.report;
+      if (details.open) onDrawing(forReport);
+    }
+  }
   async function load(next, stop, quiet = false) {
     if (busy) return;
     busy = true;
@@ -277,36 +323,30 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       for (const item of images.has(next) ? [] : quiet ? sources.slice(0, 1) : sources) {
         const drawing = mpzpDrawing(geometry, item, SCALES[next]);
         const timeout = AbortSignal.timeout(drawing.tiles.length > 1 ? 30000 : 12000);
+        const until = stop ? AbortSignal.any([stop, timeout]) : timeout;
         try {
-          const result = await readDrawing(document, drawing, fetchImpl, stop ? AbortSignal.any([stop, timeout]) : timeout, kept);
+          const result = drawing.parts
+            ? await readParts(document, drawing, fetchImpl, until, ({ url }) => show({ url, outline: drawing.outline }, next))
+            : await readDrawing(document, drawing, fetchImpl, until, kept);
           if (!result) continue;
-          if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline,
+          if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline, partial: result.partial,
             report: result.report && { image: result.report, source: item ? "usługa mapowa gminy" : "GUGiK / Geoportal" } });
           if (result.onParcel) break;
         } catch { failed = true; if (stop?.aborted) break; }
       }
       const found = images.get(next);
       if (found) {
-        image.src = found.url;
-        await image.decode();
-        for (const path of paths) path.setAttribute("d", found.outline);
-        level = next;
-        view.hidden = details.hidden = false;
-        status.textContent = "";
-        onShown();
-        if (found.report) {
-          forReport = found.report;
-          if (details.open) onDrawing(forReport);
-        }
-        return;
+        // Niepełny rysunek nie zostaje w pamięci, więc ponowienie pyta od nowa.
+        if (found.partial) images.delete(next);
+        return await show(found, next);
       }
       // Bez rysunku całej dużej działki zostaje zbliżenie, tak jak przy działce za dużej na składanie.
       closer = planKnown && (failed || Boolean(source)) && view.hidden && next > 0 && !stop?.aborted && mpzpDrawing(geometry, sources[0], SCALES[next]).tiles.length > 1;
       status.textContent = quiet ? UNAVAILABLE : failed ? "Nie udało się wczytać rysunku." : "Usługa nie pokazuje tu rysunku planu" + (view.hidden ? "." : " w tej skali.");
-      retry.hidden = !failed && !quiet || !view.hidden;
+      retry.hidden = !failed && !quiet || !view.hidden && !partial;
     } catch {
       status.textContent = "Nie udało się wczytać rysunku.";
-      retry.hidden = !view.hidden;
+      retry.hidden = !view.hidden && !partial;
     } finally {
       busy = false;
       refresh();

@@ -6,7 +6,7 @@ import { buildPlanActsUrl } from "../app/js/modules/dzialki/mpzp-acts.js";
 import { buildCityPlanUrl } from "../app/js/modules/dzialki/mpzp-city.js";
 import { citySource } from "../app/js/modules/dzialki/mpzp-local-sources.js";
 import { buildPogAreaUrl } from "../app/js/modules/dzialki/pog-parcel.js";
-import { NATIONAL } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
+import { NATIONAL, NATIONAL_PARTS } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
 import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registryUrl, registeredMapUrl, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
 
@@ -35,10 +35,11 @@ export function isAllowedPlanningRequest(raw, method) {
       return west < east && south < north
         && url.href === buildPogAreaUrl(register ? "ru" : "igeomap", zoneType, [west, south, east, north], url.pathname.slice(-6));
     }
-    if (url.origin + url.pathname === NATIONAL.endpoint && params.get("request") === "GetMap" && params.get("layers") === NATIONAL.layers.join(",")) {
+    const drawn = [NATIONAL.layers, ...NATIONAL_PARTS].find(names => names.join(",") === params.get("layers"));
+    if (url.origin + url.pathname === NATIONAL.endpoint && params.get("request") === "GetMap" && drawn) {
       const box = (params.get("bbox") ?? "").split(",").map(Number), width = Number(params.get("width"));
       return box.length === 4 && box.every(Number.isFinite) && box[0] < box[2] && box[1] < box[3] && [620, 1240].includes(width)
-        && url.href === registeredMapUrl(NATIONAL, buildPlanningGetMapUrl("mpzp", box, width, width * 420 / 620), box);
+        && url.href === registeredMapUrl({ ...NATIONAL, layers: drawn }, buildPlanningGetMapUrl("mpzp", box, width, width * 420 / 620), box);
     }
     const wroclaw = citySource("026401");
     if (url.href.startsWith(wroclaw.server + "/")) {
