@@ -38,6 +38,8 @@ export function planDrawingSize(room, ratio = 420 / 620) {
 }
 export const planCaption = ({ id, source }) => "Rysunek planu miejscowego z obrysem działki " + id + " · " + source;
 
+export const continuedLabel = id => "Działka " + id + " (cd.)";
+
 export function createParcelPdf(JsPDF, font, parcels, snapshots, date = new Date(), unitReport = null) {
   const doc = new JsPDF({ unit: "mm", format: "a4", compress: true, putOnlyUsedFonts: true });
   doc.setProperties({ title: "Raport o nieruchomości", author: "Centrum Analiz Nieruchomości" });
@@ -56,11 +58,13 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [],
   const heading = page ? { size: 11, color: "#075b70" } : { size: 15, color: "#084b5b" };
   const top = page?.top ?? 16;
   const drawings = new Set(drawn), described = new Set();
-  let y = page?.y ?? 16;
+  // Numer działki powtarzany na górze strony, na którą przechodzi jej opis.
+  let y = page?.y ?? 16, continued = null;
   const dateLabel = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeStyle: "short" }).format(date);
   function nextPage() {
     if (page) y = page.newPage();
     else { doc.addPage(); y = 16; }
+    if (continued) paragraph(continuedLabel(continued), { size: 11, color: "#084b5b" });
   }
   function ensureSpace(height) { if (y + height > bottom) nextPage(); }
   function wrap(value, size, availableWidth) {
@@ -142,8 +146,10 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [],
     for (const parcel of parcels) {
       ensureSpace(40);
       paragraph(parcel.id, { size: 13, color: "#084b5b" });
+      continued = parcel.id;
       for (const [label, value] of parcel.fields) paragraph(label + ": " + (value || "Brak danych"));
       if (parcel.planDrawing) planDrawing(parcel.planDrawing);
+      continued = null;
       y += 5;
     }
   }

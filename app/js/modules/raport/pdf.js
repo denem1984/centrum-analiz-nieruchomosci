@@ -1,5 +1,5 @@
 import { locationLine, sharedSubject } from "../../location/shared.js";
-import { loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, writeParcelPdf } from "../dzialki/report-pdf.js";
+import { continuedLabel, loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, writeParcelPdf } from "../dzialki/report-pdf.js";
 import { reportComparisonRows, reportNumber, wholeAmount } from "../../location/combined-report.js";
 import { CHART_HEIGHT, CHART_WIDTH } from "../rcn/price-chart.js";
 import { loadTransactionBasemap, transactionMapLayout } from "./transaction-map.js";
@@ -30,7 +30,9 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
   doc.addFileToVFS("NotoSans-Regular.ttf", font);
   doc.addFont("NotoSans-Regular.ttf", "NotoSans", "normal");
   doc.setFont("NotoSans", "normal");
-  let y;
+  // Numer działki powtarzany na górze strony, na którą przechodzi jej opis.
+  let y, continued = null;
+  const tableRoom = () => bottom - 50 - (continued ? lineHeight + 1 : 0);
 
   function style(size, color = ink) {
     doc.setFontSize(size);
@@ -65,6 +67,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
   function newPage() {
     doc.addPage();
     header("Raport zbiorczy", 17, innerHeader);
+    if (continued) { body(continuedLabel(continued), 11, accent); y += 1; }
   }
 
   function sectionHeader({ label, source, facts = [] }) {
@@ -124,17 +127,17 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       y += 7;
     }
     const firstHeight = lineCount(cellLines(facts[0])) * lineHeight + rowInset;
-    ensureSpace(7 + Math.min(firstHeight, bottom - 50));
+    ensureSpace(7 + Math.min(firstHeight, tableRoom()));
     tableHeader();
     facts.forEach((row, index) => {
       const cells = cellLines(row);
       const count = lineCount(cells);
       const fullHeight = count * lineHeight + rowInset;
-      if (y + fullHeight > bottom && fullHeight <= bottom - 50) {
+      if (y + fullHeight > bottom && fullHeight <= tableRoom()) {
         newPage();
         tableHeader();
       }
-      const canBreak = fullHeight > bottom - 50 ? rowBreaks(row, widths) : null;
+      const canBreak = fullHeight > tableRoom() ? rowBreaks(row, widths) : null;
       for (let first = 0; first < count;) {
         if (y + lineHeight + rowInset > bottom) {
           newPage();
@@ -147,7 +150,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
           while (cut > first && !canBreak(cut)) cut--;
           while (next < count && !canBreak(next)) next++;
           if (cut > first) end = cut;
-          else if ((next - first) * lineHeight + rowInset <= bottom - 50) { newPage(); tableHeader(); continue; }
+          else if ((next - first) * lineHeight + rowInset <= tableRoom()) { newPage(); tableHeader(); continue; }
         }
         const height = (end - first) * lineHeight + rowInset;
         doc.setFillColor(index % 2 ? "#f2f6f7" : "#ffffff");
@@ -312,11 +315,12 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
 
   // Opis działek i lokalu z Analizy działki, a na końcu widoki mapy.
   function parcelAppendix({ parcels, snapshots, unitReport }) {
-    const facts = parcels.map(({ id, fields, planDrawing }) => ({ planDrawing, title: "Działka " + id, rows: fields.map(([label, value]) => [label, value || "Brak danych"]) }));
+    const facts = parcels.map(({ id, fields, planDrawing }) => ({ id, planDrawing, title: "Działka " + id, rows: fields.map(([label, value]) => [label, value || "Brak danych"]) }));
     sectionHeader({ label: "Analiza działki", facts: facts[0]?.rows });
-    for (const { title, rows, planDrawing } of facts) {
+    for (const { id, title, rows, planDrawing } of facts) {
       ensureSpace(30);
       body(title, 11, accent);
+      continued = id;
       y += 1;
       if (rows.length) table(rows);
       y += 3;
@@ -327,6 +331,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
         doc.addImage(planDrawing.image, "PNG", x, y, size.width, size.height);
         y += size.height + 5;
       }
+      continued = null;
     }
     if (unitReport) {
       const { address, climateTitle, climate, energy } = unitReport;

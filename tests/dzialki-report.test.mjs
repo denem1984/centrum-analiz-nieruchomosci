@@ -250,6 +250,9 @@ test("opis jednej strefy nie dzieli się między strony w obu raportach", async 
       const start = joined.findIndex(page => page.includes("POCZĄTEK" + i + " "));
       assert.ok(start >= 0 && new RegExp("KONIEC" + i + "(?!\\d)").test(joined[start]), create.name + ", pól przed: " + before + ", strefa " + i);
     }
+    const header = joined.map(page => page.includes("Działka 998877_2.0001.1 (cd.)"));
+    const first = joined.findIndex(page => page.includes("998877_2.0001.1"));
+    assert.deepEqual(header, joined.map((_, index) => index > first), "numer działki jest na każdej kolejnej stronie jej opisu");
     assert.ok(pages.flat().every(([, y]) => y <= limit || y === 287), "tekst mieści się na stronie");
   }
 });
