@@ -11,6 +11,7 @@ const START = 2;
 const MAX_RESOLUTION = 1.1, MAX_ENLARGEMENT = 2;
 // Rysunek dużej działki powstaje z 4 albo 9 obrazów usługi krajowej. Usługi gmin mają limity, więc dostają zawsze jedno zapytanie.
 const MAX_GRID = 3, MAX_WIDTH = 2480, PARALLEL = 4;
+const LOADING = "Wczytywanie rysunku…", UNAVAILABLE = "Rysunek jest teraz niedostępny.";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 // Bez warstw z samymi granicami planów i gmin, które nie są rysunkiem. Oznaczenia terenów są w warstwach wektorowych.
@@ -179,8 +180,10 @@ function openLarge(document, nodes, onClose) {
   close.focus();
 }
 
+// „refused” oznacza, że serwer gminy i usługa krajowa zwróciły przed chwilą błąd. Rysunek zwykle wtedy nie przychodzi, więc okienko mówi o tym od razu,
+// a usługa krajowa jest sprawdzana w tle, bo platforma może w każdej chwili wrócić.
 // „planKnown” oznacza, że źródła podały plan. Bez tego pusty rysunek niczego nie wnosi i blok pozostaje ukryty.
-export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, form, onShown = () => {}, onDrawing = () => {} } = {}) {
+export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, refused = false, form, onShown = () => {}, onDrawing = () => {} } = {}) {
   // Kolejność jak na mapie: rysunek krajowy ma oznaczenia terenów, a skan z gminy często ich nie pokazuje.
   // Miasto z własnym serwerem nie przekazuje planów do usługi krajowej, więc jej rysunek byłby pusty.
   const sources = source?.server ? [source] : source ? [undefined, source] : [undefined];
@@ -222,7 +225,12 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
   const zoomOut = button("Oddal", () => load(level + 1));
   const zoomIn = button("Przybliż", () => load(level - 1));
   const enlarge = button("Na całe okno", showLarge);
-  const retry = button("Spróbuj ponownie", () => load(level));
+  const retry = button("Spróbuj ponownie", () => {
+    if (!busy) return void load(level);
+    again = true;
+    retry.hidden = true;
+    status.textContent = LOADING;
+  });
   image.addEventListener("click", showLarge);
   // Enter na przycisku nie może otworzyć informacji o środku mapy.
   tools.addEventListener("keydown", event => { if (event.key !== "Escape") event.stopPropagation(); });
@@ -238,7 +246,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
   const images = new Map(), kept = new Map();
   const visible = scale => mpzpDrawing(geometry, source, scale).visible;
   // Bardzo duża działka zaczyna od zbliżenia, bo w całości rysunek planu jest niewidoczny.
-  let level = START, busy = false, large = false;
+  let level = START, busy = false, large = false, again = false;
   while (level > 0 && !visible(SCALES[level])) level -= 1;
   function refresh() {
     zoomOut.hidden = zoomIn.hidden = view.hidden;
@@ -258,15 +266,15 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       enlarge.focus({ preventScroll: true });
     });
   }
-  async function load(next, stop) {
+  async function load(next, stop, quiet = false) {
     if (busy) return;
     busy = true;
-    retry.hidden = true;
-    status.textContent = "Wczytywanie rysunku…";
+    retry.hidden = !quiet;
+    status.textContent = quiet ? UNAVAILABLE : LOADING;
     refresh();
     let failed = false, closer = false;
     try {
-      for (const item of images.has(next) ? [] : sources) {
+      for (const item of images.has(next) ? [] : quiet ? sources.slice(0, 1) : sources) {
         const drawing = mpzpDrawing(geometry, item, SCALES[next]);
         const timeout = AbortSignal.timeout(drawing.tiles.length > 1 ? 30000 : 12000);
         try {
@@ -294,8 +302,8 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       }
       // Bez rysunku całej dużej działki zostaje zbliżenie, tak jak przy działce za dużej na składanie.
       closer = planKnown && (failed || Boolean(source)) && view.hidden && next > 0 && !stop?.aborted && mpzpDrawing(geometry, sources[0], SCALES[next]).tiles.length > 1;
-      status.textContent = failed ? "Nie udało się wczytać rysunku." : "Usługa nie pokazuje tu rysunku planu" + (view.hidden ? "." : " w tej skali.");
-      retry.hidden = !failed || !view.hidden;
+      status.textContent = quiet ? UNAVAILABLE : failed ? "Nie udało się wczytać rysunku." : "Usługa nie pokazuje tu rysunku planu" + (view.hidden ? "." : " w tej skali.");
+      retry.hidden = !failed && !quiet || !view.hidden;
     } catch {
       status.textContent = "Nie udało się wczytać rysunku.";
       retry.hidden = !view.hidden;
@@ -303,11 +311,15 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       busy = false;
       refresh();
     }
+    if (again) {
+      again = false;
+      return load(level, stop);
+    }
     if (!closer) return;
     level = next - 1;
     while (level > 0 && mpzpDrawing(geometry, sources[0], SCALES[level]).tiles.length > 1) level -= 1;
-    await load(level, stop);
+    await load(level, stop, quiet);
   }
-  void load(level, signal);
+  void load(level, signal, refused);
   return true;
 }

@@ -92,7 +92,7 @@ export async function loadParcelPoints({ geometry, point, parcelId, plans, detai
   if (!reads) {
     store.times = store.times.filter(time => now - time < WINDOW);
     if (store.times.length + EXTRA > LIMIT) return null;
-    const options = { signal, fetchImpl: sharedFetch(fetchImpl), pointOnly: true, askRegister: areas.failed };
+    const options = { signal, fetchImpl: sharedFetch(fetchImpl), refusalsOf: fetchImpl, pointOnly: true, askRegister: areas.failed };
     let failures = 0;
     reads = [];
     // Po kolei, żeby nie obciążać serwera gminy.

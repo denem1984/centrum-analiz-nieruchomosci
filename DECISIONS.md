@@ -1132,3 +1132,11 @@ Decyzja właściciela z 25.12.2026.
 - Gdy usługi nie odpowiedzą w pół sekundy, okienko pokazuje plan z Rejestru z udziałem i uchwałą. Oznaczenie terenu i rysunek dochodzą, gdy odpowiedzą pozostałe źródła. Pełny wynik powstaje tak samo jak dotąd.
 - Gdy błąd zwróci i serwer gminy, i usługa krajowa, przez 5 minut nie są pytane ponownie o tę gminę. „Spróbuj ponownie” pyta je od razu.
 - Dotyczy to każdej gminy z planem w Rejestrze, nie tylko tej platformy. Gdy Rejestr nie ma planu, komunikat o niepełnym wyniku zostaje.
+
+## D184 — Rysunek planu, gdy usługi zwróciły błąd
+
+Decyzja właściciela z 25.12.2026.
+
+- Gdy serwer gminy i usługa krajowa zwróciły przed chwilą błąd, okienko od razu pisze „Rysunek jest teraz niedostępny.” i pokazuje przycisk „Spróbuj ponownie”. Wcześniej czekało na to około 8 sekund.
+- Serwer gminy nie jest wtedy pytany o rysunek. Usługa krajowa jest sprawdzana w tle, bo na granicy gmin rysuje też plan sąsiedniej gminy, a platforma może w każdej chwili wrócić. Taki rysunek pojawia się sam.
+- Przycisk pyta oba źródła tak jak dotąd.
