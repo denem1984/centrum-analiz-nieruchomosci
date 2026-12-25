@@ -105,6 +105,30 @@ test("po rysunku krajowym pytana jest usługa gminy, a awaria obu daje ponowieni
   assert.ok(Math.abs(width(mpzpDrawing(geometry, undefined, 2).url) / width(mpzpDrawing(geometry).url) - 2) < 1e-9);
 });
 
+test("po błędzie obu usług okienko od razu mówi o braku rysunku i nie pyta serwera gminy, dopóki ktoś o to nie poprosi", async () => {
+  const asked = [];
+  let release;
+  const open = () => show({ geometry, parcelId: ID, plans: [{ tytul: "Plan testowy" }], serviceRefused: true,
+    drawingSource: { endpoint: "https://wms.example.com/mpzp", layers: ["plan"], crs: "EPSG:3857" },
+    drawingOptions: { fetchImpl: async url => { asked.push(new URL(url).hostname); await new Promise(resolve => { release = resolve; }); return new Response(null, { status: 503 }); } } }).root;
+  const wait = () => new Promise(resolve => setTimeout(resolve, 10));
+  const finish = async () => { for (let i = 0; i < 4; i++) { release(); await wait(); } };
+  const state = root => [root.querySelector("details").querySelector("p").textContent, root.querySelectorAll("button").at(-1).hidden];
+  const root = open(), unavailable = ["Rysunek jest teraz niedostępny.", false];
+  assert.deepEqual(state(root), unavailable, "bez czekania na odpowiedź");
+  await finish();
+  assert.deepEqual([state(root), asked.splice(0)], [unavailable, ["mapy.geoportal.gov.pl"]]);
+  root.querySelectorAll("button").at(-1).click();
+  assert.deepEqual(state(root), ["Wczytywanie rysunku…", true]);
+  await finish();
+  assert.deepEqual([state(root), asked.splice(0)], [["Nie udało się wczytać rysunku.", false], ["mapy.geoportal.gov.pl", "wms.example.com"]]);
+  const second = open();
+  second.querySelectorAll("button").at(-1).click();
+  assert.deepEqual(state(second), ["Wczytywanie rysunku…", true], "przycisk działa też w trakcie sprawdzania w tle");
+  await finish();
+  assert.deepEqual([state(second)[1], asked], [false, ["mapy.geoportal.gov.pl", "mapy.geoportal.gov.pl", "wms.example.com"]]);
+});
+
 test("rysunek samego sąsiedztwa nie zastępuje rysunku działki", () => {
   const width = 10, pixels = new Uint32Array(100), frame = [3.2, 3.2, 3, 3];
   assert.equal(drawnInFrame(pixels, width, 10, frame), false);

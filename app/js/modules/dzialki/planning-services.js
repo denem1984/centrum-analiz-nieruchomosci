@@ -229,9 +229,10 @@ const PREVIEW_MS = 500;
 // Gmina, której serwer i usługa krajowa zwróciły błąd, przez ten czas nie jest o niego pytana ponownie.
 const REFUSED_MS = 300000;
 const refusedServices = new WeakMap();
-function refusals({ fetchImpl = globalThis.fetch }) {
-  if (!refusedServices.has(fetchImpl)) refusedServices.set(fetchImpl, new Map());
-  return refusedServices.get(fetchImpl);
+// „refusalsOf” wskazuje wspólną pamięć, gdy kolejne punkty działki są czytane własną nakładką na fetch.
+function refusals({ fetchImpl = globalThis.fetch, refusalsOf = fetchImpl }) {
+  if (!refusedServices.has(refusalsOf)) refusedServices.set(refusalsOf, new Map());
+  return refusedServices.get(refusalsOf);
 }
 
 export async function loadMpzp(latlng, parcelId, options = {}) {
@@ -243,6 +244,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
   let sourceFailed = false;
   let municipalEmpty = false;
   let drawingOnly = false;
+  let serviceRefused = false;
   let teryt = /^\d{6}_/.test(parcelId ?? "") ? planningCommune(parcelId.slice(0, 6)) : null;
   const read = (url) => planningRequest(url, options).catch((error) => {
     if (options.signal?.aborted) throw error;
@@ -287,7 +289,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     const refused = gmina && !fresh ? refusals(options).get(teryt) : null;
     if (refused && Date.now() < refused.until) {
       if (includeDrawing && refused.service.layers.length) drawingSource = refused.service;
-      sourceFailed = true;
+      sourceFailed = serviceRefused = true;
       return gminaPlans.length ? gminaPlans : registerPlans();
     }
     if (onPreview && !gminaPlans.length) previewTimer = setTimeout(() => {
@@ -354,7 +356,10 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
     }
     // Usługa krajowa tylko pośredniczy w planach gminy. Jej błąd nie ma znaczenia, gdy odpowiedział serwer gminy.
     if (nationalFailed && !municipalEmpty) sourceFailed = true;
-    if (gmina && nationalFailed && refusing) refusals(options).set(teryt, { service: refusing, until: Date.now() + REFUSED_MS });
+    if (gmina && nationalFailed && refusing) {
+      serviceRefused = true;
+      refusals(options).set(teryt, { service: refusing, until: Date.now() + REFUSED_MS });
+    }
     if (gminaPlans.length) return gminaPlans;
     if (nationalPlans.length) return nationalPlans;
     return registerPlans();
@@ -366,6 +371,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
   if (failed) result.detailsFailed = true;
   if (drawingOnly) result.drawingOnly = true;
   if (drawingSource) result.drawingSource = drawingSource;
+  if (serviceRefused) result.serviceRefused = true;
   const parcelZones = Array.isArray(details?.mpzp?.strefy) ? details.mpzp.strefy : [];
   const hasDescription = plans.some(plan => typeof plan?.zone === "string" && plan.zone.includes(" – "))
     || parcelZones.some(zone => typeof zone?.opis === "string" && zone.opis.trim());

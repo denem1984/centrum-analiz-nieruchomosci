@@ -186,7 +186,8 @@ test("formularz szuka działki, rysuje obrys, ustawia kontekst i zachowuje wybó
   cleanup = mountDzialki(mountTarget, ctx);
   await flush();
   assert.equal(leaflet.maps.length, 2);
-  assert.equal(leaflet.geoJsonLayers.length, 2,"powrót nie przywraca wyczyszczonego zaznaczenia");
+  // Warstwa działek z EGiB dochodzi z opóźnieniem, więc liczone są tylko warstwy zaznaczenia.
+  assert.equal(leaflet.geoJsonLayers.filter(({ options: { style } }) => (typeof style === "function" ? style() : style)?.className?.startsWith("dzialki-selected-")).length, 2,"powrót nie przywraca wyczyszczonego zaznaczenia");
   assert.equal(getDzialkiState().selectedMapParcels.length,0);
   assert.equal(fake.document.getElementById("dzialki-search-powiat").value, "2899");
   assert.equal(fake.document.getElementById("dzialki-search-numer").value, "12/3");

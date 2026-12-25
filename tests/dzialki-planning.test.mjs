@@ -321,9 +321,11 @@ test("gmina, która zwróciła błąd, nie jest zaraz pytana ponownie, chyba że
   const { calls, fetchImpl } = brokenPlatform();
   const read = options => loadMpzp(PLACE, PARCEL, { fetchImpl, includeDrawing: true, ...options });
   const first = await read();
-  assert.deepEqual([calls.splice(0), first.plans.length, first.incomplete, first.drawingSource?.layers], [["krajowa", "spis", "gmina", "rejestr"], 1, false, ["mpzp"]]);
+  assert.deepEqual([calls.splice(0), first.plans.length, first.incomplete, first.drawingSource?.layers, first.serviceRefused], [["krajowa", "spis", "gmina", "rejestr"], 1, false, ["mpzp"], true]);
   const second = await read();
-  assert.deepEqual([calls.splice(0), second.plans, second.incomplete, second.drawingSource], [["rejestr"], first.plans, false, first.drawingSource]);
+  assert.deepEqual([calls.splice(0), second.plans, second.incomplete, second.drawingSource, second.serviceRefused], [["rejestr"], first.plans, false, first.drawingSource, true]);
+  const third = await read({ fetchImpl: url => fetchImpl(url), refusalsOf: fetchImpl, pointOnly: true });
+  assert.deepEqual([calls.splice(0), third.incomplete], [[], true], "kolejne punkty działki też o tym wiedzą");
   await read({ fresh: true });
   assert.deepEqual(calls.splice(0), ["krajowa", "spis", "gmina", "rejestr"]);
   const empty = brokenPlatform({ register: false });
@@ -333,7 +335,7 @@ test("gmina, która zwróciła błąd, nie jest zaraz pytana ponownie, chyba że
 test("sama awaria serwera gminy nie wyłącza usługi krajowej", async () => {
   const { calls, fetchImpl } = brokenPlatform({ zone: "brak wyniku dla wskazanego obszaru" });
   for (let i = 0; i < 2; i++) {
-    await loadMpzp(PLACE, PARCEL, { fetchImpl });
+    assert.equal((await loadMpzp(PLACE, PARCEL, { fetchImpl })).serviceRefused, undefined);
     assert.ok(calls.splice(0).includes("krajowa"));
   }
 });
