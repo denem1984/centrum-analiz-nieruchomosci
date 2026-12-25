@@ -4,7 +4,7 @@ import { communesAt, registryUrl } from "./mpzp-municipal.js";
 import { planningCommune } from "./mpzp-local-sources.js";
 import { buildDraftZoneInfoUrl, IGEOMAP_POG_BASE, parseDraftZoneInfo, planningRequest } from "./planning-services.js";
 import { pogDetails, pogStatusLayer } from "./planning-pog.js";
-import { EDGE, limitText, parcelPogAreas, percent } from "./pog-parcel.js";
+import { EDGE, isFragment, limitText, parcelPogAreas, percent, squareMetres } from "./pog-parcel.js";
 import { cancelledText, isCancelled, polishToday, titleText } from "./pog-acts.js";
 import { loadPlanningProjection } from "./planning-projection.js";
 
@@ -188,18 +188,21 @@ const LIMITS = [["maksWysokoscZabudowy", "maks. wysokość zabudowy"], ["maksNad
   ["maksUdzialPowierzchniZabudowy", "maks. udział powierzchni zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "min. powierzchnia biologicznie czynna"]];
 const joined = (...parts) => parts.filter(Boolean).join(" · ");
 const ONE_POINT = "odczyt w jednym punkcie działki";
-const edgeLine = (label, items) => items.length ? [label + ": " + items.map(item => item.oznaczenie).join(", ") + " (poniżej 1% działki, może wynikać z niedokładności granic)"] : [];
+const isEdge = item => item.udzial < EDGE && !isFragment(item);
+const edgeLine = (label, items) => items.length ? [label + ": " + items.map(item => item.oznaczenie + (item.obszar ? " – " + squareMetres(item.obszar) : "")).join(", ")
+  + " (poniżej 1% działki, może wynikać z niedokładności granic)"] : [];
 export function infillLines({ zones, infill, wholeInfill }) {
   if (!infill || !infill.length && !zones.length) return [];
   const label = "Obszar uzupełnienia zabudowy";
   if (!wholeInfill) return [label + ": " + (infill.length ? joined(infill.join(", "), ONE_POINT) : "źródło nie wskazało go w tym punkcie")];
-  const main = infill.filter(item => item.udzial >= EDGE);
-  return [label + ": " + (main.map(item => item.oznaczenie + " (" + percent(item.udzial) + ")").join(", ") || "źródło nie wskazało go na działce"),
-    ...edgeLine("Styk z obszarem uzupełnienia zabudowy", infill.filter(item => item.udzial < EDGE))];
+  const main = infill.filter(item => !isEdge(item));
+  return [label + ": " + (main.map(item => item.oznaczenie + " (" + (isFragment(item) ? squareMetres(item.obszar) + ", poniżej 1% działki" : percent(item.udzial)) + ")").join(", ") || "źródło nie wskazało go na działce"),
+    ...edgeLine("Styk z obszarem uzupełnienia zabudowy", infill.filter(isEdge))];
 }
 export function zoneNotes(zones) {
   const missing = 1 - zones.reduce((sum, item) => sum + item.udzial, 0);
-  return [...edgeLine("Styk ze strefami", zones.filter(item => item.udzial < EDGE)),
+  return [...zones.filter(isFragment).map(item => "Mały fragment działki w strefie " + item.oznaczenie + ": " + squareMetres(item.obszar) + " (poniżej 1% działki)"),
+    ...edgeLine("Styk ze strefami", zones.filter(isEdge)),
     ...(missing >= EDGE ? ["Pozostała część (" + percent(missing) + "): źródło nie podaje strefy"] : [])];
 }
 function zoneLines({ zones, infill, wholeParcel, wholeInfill }) {
@@ -211,6 +214,10 @@ function zoneLines({ zones, infill, wholeParcel, wholeInfill }) {
   return [...lines, ...infillLines({ zones, infill, wholeInfill })];
 }
 
+// Dwa źródła mogą różnić się o kilka metrów, więc porównanie tego samego planu pomija powierzchnie małych fragmentów.
+const withoutAreas = items => items?.filter(item => !(item.udzial <= 0.0005)).map(item => typeof item === "string" ? item : { ...item, obszar: undefined });
+const zoneKey = item => zoneLines({ ...item, zones: withoutAreas(item.zones), infill: withoutAreas(item.infill) }).join("\n");
+
 const ACT_FIELDS = ["nrUchwaly", "dataUchwaly", "dataPublikacji", "wejscieWZycie"];
 const sameTitle = value => String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pl");
 // Gmina i Rejestr bywają na różnym etapie tej samej uchwały. Jeden wpis powstaje tylko wtedy, gdy nic się w nich nie różni.
@@ -218,7 +225,7 @@ function mergedPlan(adopted, pending) {
   const [a, b] = [adopted.plan, pending.plan];
   if (!a || !b || a.uniewaznienie || b.uniewaznienie || !adopted.zones.length || sameTitle(a.tytul) !== sameTitle(b.tytul)) return null;
   if (ACT_FIELDS.some(key => a[key] && b[key] && a[key] !== b[key])) return null;
-  if (zoneLines(adopted).join("\n") !== zoneLines(pending).join("\n")) return null;
+  if (zoneKey(adopted) !== zoneKey(pending)) return null;
   const filled = Object.fromEntries([...ACT_FIELDS, "uwagaDaty"].map(key => [key, a[key] || b[key]]));
   return { ...adopted, plan: { ...a, ...filled }, source: [...new Set([adopted.source, pending.source])].filter(Boolean).join(", ") };
 }
@@ -227,7 +234,7 @@ function mergedPlan(adopted, pending) {
 function staleDraft({ adopted, pending, draft }) {
   if (!adopted.wholeParcel || !draft.wholeParcel || !draft.source || adopted.plan?.uniewaznienie) return false;
   if ([adopted, pending].some(item => item.source === draft.source) || /zmian/i.test(draft.plan?.tytul ?? "")) return false;
-  return zoneLines(adopted).join("\n") === zoneLines(draft).join("\n");
+  return zoneKey(adopted) === zoneKey(draft);
 }
 
 function planLines(label, item, draft = false) {

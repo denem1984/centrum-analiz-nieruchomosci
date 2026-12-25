@@ -132,6 +132,24 @@ test("mapa sieci wod-kan bez uchwały nie stoi obok planu, ale sama nie znika", 
   assert.doesNotMatch(root.textContent, /Wod-kan/);
 });
 
+test("tytuł od MPZP nie ma podwójnej nazwy, a wielkie litery z Rejestru są zapisane zwykłymi", () => {
+  const { document } = createFakeDom(), root = document.createElement("div");
+  renderMpzp(document, root, { plans: [{ tytul: "MPZP DLA CZĘŚCI DZIELNICY JAZY", status: "PRAWNIE WIĄŻĄCY LUB REALIZOWANY" }, { tytul: "MPZP Testowo", etap: "PROJEKT" }, { tytul: "Osiedle" }] });
+  assert.match(root.textContent, /MPZP dla części dzielnicy Jazy.*Status: prawnie wiążący lub realizowany.*PROJEKT: MPZP Testowo.*MPZP: Osiedle/);
+  assert.doesNotMatch(root.textContent, /MPZP: MPZP/);
+});
+
+test("fragment planu od 100 m² na dużej działce ma powierzchnię w okienku i raporcie", async () => {
+  const large = { type: "Polygon", coordinates: [square(1000, 2000, 1000)] };
+  const request = { geometry: large, parcelId: "998877_2.0001.1", signal, retryDelay: 0, loadProjection, fetchImpl: server({ local: [act("Plan małego terenu", square(1000, 2000, 30, 40))] }) };
+  const found = await addParcelPlans({ point: { lng: 1500, lat: 2500 }, plans: [] }, request);
+  const { document } = createFakeDom(), root = document.createElement("div");
+  assert.equal(renderMpzp(document, root, found), false);
+  assert.match(root.textContent, /Mały fragment działki w planie: Plan małego terenu · ok\. 1200 m² \(poniżej 1% działki\)/);
+  assert.doesNotMatch(root.textContent, /nie wskazały/);
+  assert.equal(await addParcelPlans({ point: { lng: 1500, lat: 2500 }, plans: [{ tytul: "Osiedle" }] }, request), null, "plan z punktu zostaje bez zmian");
+});
+
 test("okienko bez planu w klikniętym punkcie czyta punkt z raportu, a z planem nie pyta drugi raz", async () => {
   const asked = [], click = { lng: 1001, lat: 2001 };
   const read = found => async point => { asked.push(point); return { plans: found(point) }; };
@@ -165,6 +183,15 @@ test("okienko dopisuje udziały i pozostałe plany, a awaria granic nie podważa
   assert.equal(await add(known, { registry: 503, ru: 503 }), null);
   assert.equal(await add({ plans: [] }), null);
   assert.equal((await add({ plans: [] }, { registry: 503, ru: 503 })).incomplete, true);
+  // Usługa gminy sprawdziła całą działkę: awaria odczytu krajowego nie podważa wyniku, ale awaria innego źródła już tak.
+  assert.equal((await add({ plans: [], incomplete: true }, {})).incomplete, false);
+  assert.equal(await add({ plans: [], incomplete: true, detailsFailed: true }, {}), null);
+  assert.equal(await add({ plans: [], incomplete: true }, { registry: { data: [] } }), null, "bez usługi gminy wynik pozostaje niepełny");
+  const draft = await add({ plans: [], incomplete: true }, { ru: [ruAct("Projekt testowy", square(1000, 2000, 100))] });
+  assert.equal(draft.incomplete, false);
+  const project = document.createElement("div");
+  renderMpzp(document, project, draft);
+  assert.match(project.textContent, /Projekt testowy.*Sprawdzone źródła nie wskazały obowiązującego planu miejscowego na działce/);
 });
 
 const none = { zones: [], plan: null };
@@ -192,6 +219,9 @@ test("raport pokazuje plan, którego nie ma w punkcie, i pisze o całej działce
   assert.deepEqual(empty.missing, []);
   const draft = await report({ ru: [ruAct("Projekt testowy", square(1000, 5000, 100))] });
   assert.equal(draft.text, "Sprawdzone źródła nie wskazały obowiązującego planu miejscowego na działce\nPROJEKT – nie obowiązuje: Projekt testowy · wersja danych od 2026-02-24 · cała działka");
+  const national = await report({ ru: [ruAct("Projekt testowy", square(1000, 5000, 100))] }, { nationalDown: true });
+  assert.deepEqual([national.text, national.missing], [draft.text, []], "usługa gminy sprawdziła całą działkę");
+  assert.deepEqual((await report({ registry: { data: [] } }, { nationalDown: true })).missing, ["mpzp"]);
   const down = await report({ local: 429 });
   assert.equal(down.text, "");
   assert.match(down.notices, /Część informacji o planie miejscowym jest niedostępna/);

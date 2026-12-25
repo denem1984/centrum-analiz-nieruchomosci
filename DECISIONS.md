@@ -999,3 +999,14 @@ Decyzja właściciela z 25.12.2026. Pobieranie i porównywanie planów zostaje b
 - Wpis „wod-kan” bez uchwały i dokumentu, podany przez gminę wśród planów miejscowych, nie jest pokazywany obok planu obowiązującego. Gdy jest jedynym wpisem, zostaje.
 - Okienko podaje opis klasoużytków, tak jak raport.
 - Brak planu miejscowego opisuje jedno zdanie, a statusy planu ogólnego bez danych są wymienione razem w jednym zdaniu. Nieudany odczyt nadal ma osobny komunikat.
+
+## D170 — Powierzchnia małych fragmentów i pozostałe poprawki po sprawdzeniu trudnych działek
+
+Decyzja właściciela z 25.12.2026. Zapytania o plany zostają bez zmian.
+
+- Przy udziale poniżej 1% okienko i raport podają powierzchnię. Fragment od 100 m² jest opisany jako mały fragment działki w strefie, planie albo obszarze uzupełnienia zabudowy. Dopisek o niedokładności granic zostaje tylko przy mniejszych skrawkach.
+- Skrawek poniżej 0,05% działki jest pomijany tylko wtedy, gdy ma mniej niż 100 m².
+- Klasoużytki złożone, np. „W/ŁIV” i „Lzr/RV”, mają opis obu części. Raport oddziela klasoużytki średnikiem.
+- Gdy usługa gminy z granicami planów sprawdziła całą działkę, awaria usługi krajowej nie oznacza wyniku jako niepełnego. Awaria usługi Działki, usługi gminy albo Rejestru nadal go tak oznacza.
+- Tytuł i status planu miejscowego pisane samymi wielkimi literami są zapisywane zwykłymi. Przed tytułem zaczynającym się od „MPZP” nie ma drugiego „MPZP”.
+- W PDF liczba nie rozdziela się od jednostki.

@@ -1,5 +1,5 @@
 import { locationLine, sharedSubject } from "../../location/shared.js";
-import { continuedLabel, loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, writeParcelPdf } from "../dzialki/report-pdf.js";
+import { continuedLabel, keepUnits, loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, writeParcelPdf } from "../dzialki/report-pdf.js";
 import { reportComparisonRows, reportNumber, wholeAmount } from "../../location/combined-report.js";
 import { CHART_HEIGHT, CHART_WIDTH } from "../rcn/price-chart.js";
 import { loadTransactionBasemap, transactionMapLayout } from "./transaction-map.js";
@@ -16,7 +16,7 @@ const innerHeader = 33;
 const subjectColor = "#e0323c";
 const clock = new Intl.DateTimeFormat("pl", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
 // Znak nowego wiersza zostaje, a liczba nie rozdziela się od jednostki.
-const text = (value) => String(value).replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, " ").replaceAll("–", "-").replace(/(\d) (?=(?:zł|m|km|m²)(?![\p{L}\d]))/gu, "$1\u00a0");
+const text = (value) => keepUnits(String(value).replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, " ").replaceAll("–", "-"));
 
 export function reportLocationDetails({ voivodeship, powiat, gmina, place, street }) {
   return "Woj. " + voivodeship.name + " · pow. " + powiat.name + " · TERC " + gmina.terc7

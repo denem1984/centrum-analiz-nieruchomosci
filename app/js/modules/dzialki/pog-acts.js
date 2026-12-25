@@ -15,17 +15,21 @@ export function polishToday() {
 // więc nazwa gminy nigdy nie traci wielkiej litery.
 const TITLE_WORDS = new Set(("plan planu ogólny ogólnego projekt projektu zmiana zmiany zmianie gmina gminy miasto miasta miejskiej wiejskiej miejsko stołecznego m st "
   + "uchwała uchwały uchwalenie uchwalenia uchwalony sprawie rada rady dnia roku r nr część części obszar obszaru granicach administracyjnych województwo województwa "
-  + "powiat powiatu zagospodarowania przestrzennego dla do i na nad o od oraz po pod przy w we z ze").split(" "));
-const KEPT = /^(?:POG|MPZP|[IVXLCDM]{2,})$/;
+  + "powiat powiatu miejscowy miejscowego terenu terenów rejonie rejonu dzielnicy osiedla ulicy ulic ul al os działki działek obręb obrębu obrębie sołectwa miejscowości "
+  + "zagospodarowania przestrzennego dla do i na nad o od oraz po pod przy w we z ze").split(" "));
+// Skrót bez samogłosek, np. PKP, zostaje wielkimi literami.
+const KEPT = /^(?:POG|MPZP|[IVXLCDM]{2,})$/, SHORT = /^[^AEIOUYĄĘÓ]{2,}$/;
 export function titleText(value) {
   const title = String(value ?? "").trim();
   if (!title || title !== title.toLocaleUpperCase("pl") || KEPT.test(title)) return title;
   let named = false;
-  const written = title.replace(/[^\s-]+/g, token => {
+  const written = title.replace(/[^\s-]+/g, (token, at) => {
     if (/\d/.test(token)) { named = false; return token; }
     return token.replace(/\p{L}+/gu, word => {
-      if (KEPT.test(word)) return word;
       const small = word.toLocaleLowerCase("pl");
+      if (KEPT.test(word) || SHORT.test(word) && !TITLE_WORDS.has(small)) return word;
+      // „Wola Batorska I” kończy się liczbą, a nie spójnikiem.
+      if (word === "I" && at + token.length === title.length) return word;
       // „Miasto” po nazwie do niej należy: Nowe Miasto Lubawskie.
       const common = TITLE_WORDS.has(small) && !(named && /^miast[oa]$/.test(small));
       named = !common;
@@ -34,6 +38,9 @@ export function titleText(value) {
   });
   return written.replace(/\p{L}/u, letter => letter.toLocaleUpperCase("pl"));
 }
+
+// Rejestr podaje statusy, nazwy stref i profile samymi wielkimi literami.
+export const lowered = value => value && value === value.toLocaleUpperCase("pl") ? value.toLocaleLowerCase("pl") : value;
 
 export const cancelledText =({ tytul, zakres }) => "stwierdzono nieważność uchwały o planie ogólnym "
   + (zakres === "całość" ? "w całości" : zakres === "część" ? "w części – zakres sprawdź w dokumencie" : "– zakres sprawdź w dokumencie") + ": " + tytul;

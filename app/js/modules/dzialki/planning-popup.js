@@ -1,6 +1,6 @@
 import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
-import { cancelledText, titleText } from "./pog-acts.js";
+import { cancelledText, lowered, titleText } from "./pog-acts.js";
 import { infillLines, zoneNotes } from "./pog-info.js";
 import { inForceFirst, parcelPlanNotes, planTitle, shownPlans } from "./mpzp-parcel.js";
 import { EDGE, limitText, percent } from "./pog-parcel.js";
@@ -98,11 +98,17 @@ function drawnSymbol(document, container, data, planKnown) {
 // Część usług podaje numer uchwały tylko na początku tytułu. Bez numeru link odróżnia sam tytuł.
 const actFromTitle = title => text(title).match(/^\s*uchwała\s+nr\s+(\S*\d\S*)/i)?.[1] ?? text(title).trim();
 
+// Tytuł zaczynający się od „MPZP” nie potrzebuje przed sobą tej samej nazwy.
+function planName(document, container, tytul, etap) {
+  const title = planTitle(tytul) || "plan miejscowy";
+  line(document, container, [!/^mpzp(?!\p{L})/iu.test(title) && "MPZP", etap].filter(Boolean).join(" – "), title);
+}
+
 function planRows(document, container, plans) {
   for (const plan of plans) {
-    line(document, container, ["MPZP", plan.etap].filter(Boolean).join(" – "), planTitle(plan.tytul) || "plan miejscowy");
+    planName(document, container, plan.tytul, plan.etap);
     line(document, container, "Uchwała", plan.uchwala);
-    line(document, container, "Status", plan.status);
+    line(document, container, "Status", lowered(plan.status));
     if (plan.data && !plan.etap && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
     line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
     if (plan.etap) line(document, container, "Wersja danych od", plan.wersjaOd);
@@ -114,6 +120,11 @@ function planRows(document, container, plans) {
 const wholePlans = ({ plans, alone }) => inForceFirst(shownPlans([...plans.filter(plan => plan.udzial >= EDGE)
   .map(({ read, ...plan }) => read ? { ...read, udzial: plan.udzial } : plan), ...alone]));
 
+function wholeNotes(document, container, whole) {
+  if (whole.none) line(document, container, "", "Sprawdzone źródła nie wskazały obowiązującego planu miejscowego na działce.");
+  for (const note of parcelPlanNotes(whole)) line(document, container, "", note);
+}
+
 // Drugie wywołanie, z polem „whole”, dopisuje plany z całej działki bez ruszania rysunku i wpisanych pól.
 export function renderMpzp(document, container, data) {
   const whole = data?.whole;
@@ -122,7 +133,7 @@ export function renderMpzp(document, container, data) {
     (list ?? container).replaceChildren();
     if (list) {
       planRows(document, list, wholePlans(whole));
-      for (const note of parcelPlanNotes(whole)) line(document, list, "", note);
+      wholeNotes(document, list, whole);
       return true;
     }
   }
@@ -132,6 +143,7 @@ export function renderMpzp(document, container, data) {
     drawnSymbol(document, container, data, false);
     // Przy komplecie odpowiedzi to samo mówi już zdanie nad rysunkiem.
     if (data?.municipalEmpty && data.incomplete) line(document, container, "", "Gminny WMS nie wskazał planu w klikniętym punkcie.", true);
+    if (whole) wholeNotes(document, container, whole);
     wrosipPlanDetails(document, container, data?.countyInfoUrl);
     return false;
   }
@@ -157,14 +169,14 @@ export function renderMpzp(document, container, data) {
     list.className = "dzialki-mpzp-plans";
     if (data.elsewhere && !whole) line(document, list, "", "Plan odczytany w innej części działki niż kliknięty punkt.");
     planRows(document, list, plans);
-    if (whole) for (const note of parcelPlanNotes(whole)) line(document, list, "", note);
+    if (whole) wholeNotes(document, list, whole);
     container.append(list);
   }
   for (const plan of plans) {
     if (Array.isArray(plan.links)) links.push(...plan.links.map(item => ({ ...item, act: plan.uchwala || actFromTitle(plan.tytul) })));
   }
   if (details) {
-    if (!plans.length) line(document, container, "MPZP", planTitle(details.nazwaAktu) || "plan miejscowy");
+    if (!plans.length) planName(document, container, details.nazwaAktu);
     line(document, container, "Uchwała nr", details.numerUchwaly);
     line(document, container, "Data uchwały", details.dataUchwaly);
     for (const [key, label] of [["legenda", "Legenda"], ["uchwala", "Uchwała"], ["rysunek", "Rysunek"], ["gml", "GML"]]) {
@@ -191,9 +203,6 @@ export function renderMpzp(document, container, data) {
   for (const item of links) if (!acts.includes(item)) link(document, container, item.label, item.href);
   return true;
 }
-
-// Rejestr podaje nazwy stref i profile samymi wielkimi literami.
-const lowered = value => value && value === value.toLocaleUpperCase("pl") ? value.toLocaleLowerCase("pl") : value;
 
 // Drugie wywołanie, z polem „wholeParcel”, pokazuje wszystkie strefy na działce zamiast jednej z klikniętego punktu.
 export function renderAdoptedPog(document, container, data) {

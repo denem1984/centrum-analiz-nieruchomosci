@@ -169,12 +169,19 @@ function xmlField(xml, label, partial = false) {
   return "";
 }
 
+// „W/ŁIV”, „W-ŁIV” i „WŁIV” to rów na łące: użytek i grunt, na którym leży.
+function landUseDescription(base) {
+  if (LAND_USE_DESCRIPTIONS[base]) return LAND_USE_DESCRIPTIONS[base];
+  const [, use, ground] = /^(.+?)[/-]?(R|Ł|Ps|Lz|Ls)$/.exec(base) ?? [];
+  return LAND_USE_DESCRIPTIONS[use] ? LAND_USE_DESCRIPTIONS[use] + " / " + LAND_USE_DESCRIPTIONS[ground] : null;
+}
+
 function formatLandUses(raw) {
   if (typeof raw !== "string" || !raw.trim()) return [];
   return [...new Set(raw.split(/\s*[,;]\s*/).map((value) => value.trim()).filter(Boolean))].map((code) => {
     const match = code.match(SOIL_CLASS);
     const base = match ? code.slice(0, -match[1].length) : code;
-    const description = LAND_USE_DESCRIPTIONS[base];
+    const description = landUseDescription(base);
     return { code, description: description ? description + (match ? ", klasa " + match[1] : "") : null };
   });
 }

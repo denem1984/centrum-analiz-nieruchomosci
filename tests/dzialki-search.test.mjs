@@ -94,6 +94,11 @@ test("parsuje odpowiedź EGiB/KIEG z syntetycznej atrapy", () => {
       { code: "B", description: "tereny mieszkaniowe" },
     ],
   });
+  const uses = parseKiegFeatureInfo('<Attribute Name="Identyfikator działki">998877_6.0001.12/3</Attribute>'
+    + '<Attribute Name="Oznaczenie użytku">W/ŁIV, LzrRV, S-RIVa, Br/PsIII, X/RV, PsIV</Attribute>', "998877_6.0001.12/3", geometry).classUse;
+  assert.deepEqual(uses.map(item => item.description), ["grunty pod rowami / łąki trwałe, klasa IV",
+    "grunty zadrzewione i zakrzewione na użytkach rolnych / grunty orne, klasa V", "sady / grunty orne, klasa IVa",
+    "grunty rolne zabudowane / pastwiska trwałe, klasa III", null, "pastwiska trwałe, klasa IV"]);
   assert.equal(parseKiegFeatureInfo(
     '<Attribute Name="Identyfikator działki">998877_6.0001.12/3</Attribute>'
       + '<Attribute Name="Pole pow. w ewidencji gruntów">0,4449 ha</Attribute>',
