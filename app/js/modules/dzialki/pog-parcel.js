@@ -76,6 +76,13 @@ const quantity = (value, unit) => {
 const limits = (height, intensity, built, green) => ({ maksWysokoscZabudowy: quantity(height, " m"), maksNadziemnaIntensywnoscZabudowy: quantity(intensity, ""),
   maksUdzialPowierzchniZabudowy: quantity(built, "%"), minUdzialPowierzchniBiologicznieCzynnej: quantity(green, "%") });
 
+const UNITS = { maksWysokoscZabudowy: " m", maksNadziemnaIntensywnoscZabudowy: "", maksUdzialPowierzchniZabudowy: "%", minUdzialPowierzchniBiologicznieCzynnej: "%" };
+// Źródła piszą „15m”, „15.0” albo „15 m”. Zapis inny niż sama liczba z jednostką zostaje bez zmian.
+export function limitText(key, value) {
+  const written = String(value ?? "").trim();
+  return /^\d+(?:[.,]\d+)?\s*(?:m|%)?$/i.test(written) ? quantity(written, UNITS[key]) : written;
+}
+
 // Rejestr i iGeoMap używają tych samych nazw pól, różnią się wielkością liter i zapisem słowników. 
 export function parsePogAreas(xml) {
   const returned = Number(/<wfs:FeatureCollection\b[^>]*\bnumberReturned="(\d+)"/.exec(xml)?.[1]);

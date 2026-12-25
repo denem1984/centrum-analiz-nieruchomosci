@@ -4,7 +4,7 @@ import { communesAt, registryUrl } from "./mpzp-municipal.js";
 import { planningCommune } from "./mpzp-local-sources.js";
 import { buildDraftZoneInfoUrl, IGEOMAP_POG_BASE, parseDraftZoneInfo, planningRequest } from "./planning-services.js";
 import { pogDetails, pogStatusLayer } from "./planning-pog.js";
-import { EDGE, parcelPogAreas, percent } from "./pog-parcel.js";
+import { EDGE, limitText, parcelPogAreas, percent } from "./pog-parcel.js";
 import { cancelledText, isCancelled, polishToday } from "./pog-acts.js";
 import { loadPlanningProjection } from "./planning-projection.js";
 
@@ -206,7 +206,7 @@ function zoneLines({ zones, infill, wholeParcel, wholeInfill }) {
   const lines = [];
   for (const zone of wholeParcel ? zones.filter(item => item.udzial >= EDGE) : zones) lines.push("Strefa " + joined([zone.oznaczenie, zone.nazwa?.toLocaleLowerCase("pl")].filter(Boolean).join(" – "),
     wholeParcel ? percent(zone.udzial) : ONE_POINT,
-    ...LIMITS.map(([key, name]) => /\d/.test(zone[key] ?? "") && name + " " + String(zone[key]).trim())));
+    ...LIMITS.map(([key, name]) => /\d/.test(zone[key] ?? "") && name + " " + limitText(key, zone[key]))));
   if (wholeParcel) lines.push(...zoneNotes(zones));
   return [...lines, ...infillLines({ zones, infill, wholeInfill })];
 }
