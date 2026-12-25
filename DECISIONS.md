@@ -948,6 +948,7 @@ Decyzja właściciela z 24.12.2026. Rozwiązanie ma działać w całej Polsce.
 - Link do uchwały, jeśli podało go źródło, stoi tuż pod polem na opis. Tak samo link „Dokument planu”, który zachowuje nazwę, bo czasem prowadzi do strony gminy.
 - iGeoMap nie podaje oznaczenia tekstem, tylko odsyła do e-mapa.net, a ten serwis odmawia aplikacjom dostępu. Automatu stamtąd nie będzie.
 - Wpis dotyczy jednej działki i trwa do zamknięcia lub odświeżenia strony, tak jak lista raportu.
+- Przypomnienie, że źródła nie podały przeznaczenia terenu, stoi tylko przy działce na liście raportu. Okienko na środku mapy pokazuje wtedy zwykłe potwierdzenie, które samo znika (decyzja właściciela z 25.12.2026).
 
 ## D165 — Wyraźny obrys zaznaczonej działki
 

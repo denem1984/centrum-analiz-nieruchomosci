@@ -130,6 +130,21 @@ test("mała działka może być oddalona, a ogromna zaczyna od widocznego zbliż
   assert.deepEqual(asked, [mpzpDrawing(parcel(0.008), undefined, 0.25).url]);
 });
 
+test("przypomnienie o przeznaczeniu terenu jest przy działce na liście, a nie w okienku na mapie", async t => {
+  const { document } = createFakeDom();
+  setParcelReportLocation("mpzp-przypomnienie");
+  let notices = [NO_ZONE_NOTICE];
+  const report = mountParcelPdf(document.body, { getMapNode: () => null, verification: createPropertyVerification(),
+    readParcel: async () => ({ id: ID, notices, fields: [["Zagospodarowanie (MPZP)", "Plan testowy"]] }) });
+  t.after(() => { report.cleanup(); setParcelReportLocation("mpzp-przypomnienie-koniec"); });
+  assert.deepEqual(await report.addParcel({ id: ID }), { message: "Działka " + ID + " jest na liście raportu.", state: "success" });
+  const list = () => document.getElementById("dzialki-pdf-parcels").textContent;
+  assert.ok(list().includes(NO_ZONE_NOTICE));
+  notices = [NO_ZONE_NOTICE, "Inna uwaga."];
+  assert.deepEqual(await report.addParcel({ id: ID }), { message: "Działka " + ID + " jest na liście raportu. Inna uwaga.", state: "warning" });
+  assert.ok(list().includes(NO_ZONE_NOTICE) && list().includes("Inna uwaga."));
+});
+
 test("oznaczenie wpisane przed dodaniem działki i po nim trafia do jednego raportu PDF", async t => {
   const { document } = createFakeDom();
   setParcelReportLocation("mpzp-symbol");
