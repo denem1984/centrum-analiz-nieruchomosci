@@ -66,6 +66,9 @@ export function planningSmokeFixture(raw, { planningReview = false, transparentK
       { properties: { Oznaczenie: zone, Nazwa: "Strefa fikcyjna" } },
     ] });
   }
+  // Poprawne odpowiedzi bez wpisów: spis usług gmin i granice planów z Rejestru.
+  if (url.pathname.includes("/eziudp/")) return json({ data: [] });
+  if (request === "getfeature" && /\/app-(?:mpzp|pog)\/wfs/.test(url.pathname)) return result("text/xml", '<wfs:FeatureCollection numberMatched="0" numberReturned="0"></wfs:FeatureCollection>');
   if (url.pathname.endsWith("/wms-mpzp/ows")) return json({ type: "FeatureCollection", features: [] });
   if (request === "getfeatureinfo" && (url.hostname === "vmpzp.igeomap.pl" || url.pathname.endsWith("KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego"))) return result("text/html", "brak wyniku dla wskazanego obszaru");
   if (url.pathname === "/api/dzinfo") return json({ mpzp: planningReview ? null : { nazwaAktu: "Plan testowy", strefy: [{ etykieta: "MN", opis: "Dane fikcyjne" }] } });

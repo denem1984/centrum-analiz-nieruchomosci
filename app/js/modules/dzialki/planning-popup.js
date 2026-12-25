@@ -1,6 +1,8 @@
 import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText } from "./pog-acts.js";
+import { inForceFirst, parcelPlanNotes } from "./mpzp-parcel.js";
+import { EDGE, percent } from "./pog-parcel.js";
 import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanDrawing, setPlanSymbol } from "./mpzp-symbol.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
@@ -95,8 +97,35 @@ function drawnSymbol(document, container, data, planKnown) {
 // Część usług podaje numer uchwały tylko na początku tytułu. Bez numeru link odróżnia sam tytuł.
 const actFromTitle = title => text(title).match(/^\s*uchwała\s+nr\s+(\S*\d\S*)/i)?.[1] ?? text(title).trim();
 
+function planRows(document, container, plans) {
+  for (const plan of plans) {
+    line(document, container, ["MPZP", plan.etap].filter(Boolean).join(" – "), plan.tytul || "plan miejscowy");
+    line(document, container, "Uchwała", plan.uchwala);
+    line(document, container, "Status", plan.status);
+    if (plan.data && !plan.etap && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
+    line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
+    if (plan.etap) line(document, container, "Wersja danych od", plan.wersjaOd);
+    if (plan.udzial) line(document, container, "Udział", percent(plan.udzial));
+  }
+}
+
+// Plan znany z punktu zachowuje swój opis, a granice dodają do niego udział.
+const wholePlans = ({ plans, alone }) => inForceFirst([...plans.filter(plan => plan.udzial >= EDGE)
+  .map(({ read, ...plan }) => read ? { ...read, udzial: plan.udzial } : plan), ...alone]);
+
+// Drugie wywołanie, z polem „whole”, dopisuje plany z całej działki bez ruszania rysunku i wpisanych pól.
 export function renderMpzp(document, container, data) {
-  const plans = Array.isArray(data?.plans) ? data.plans.filter(Boolean) : [];
+  const whole = data?.whole;
+  if (whole) {
+    const list = container.querySelector("div.dzialki-mpzp-plans");
+    (list ?? container).replaceChildren();
+    if (list) {
+      planRows(document, list, wholePlans(whole));
+      for (const note of parcelPlanNotes(whole)) line(document, list, "", note);
+      return true;
+    }
+  }
+  const plans = whole ? wholePlans(whole) : Array.isArray(data?.plans) ? data.plans.filter(Boolean) : [];
   const details = data?.mpzp;
   if (!plans.length && !details) {
     drawnSymbol(document, container, data, false);
@@ -113,7 +142,7 @@ export function renderMpzp(document, container, data) {
     if (label) parcelZones.add(label);
     links.push({ label: ["Ustalenia szczegółowe", zone.etykieta].filter(Boolean).join(" – "), href: zone.ustalenia });
   }
-  for (const zone of pointZones) line(document, container, "Oznaczenie w punkcie", zone);
+  for (const zone of pointZones) line(document, container, data.elsewhere ? "Oznaczenie w innej części działki" : "Oznaczenie w punkcie", zone);
   for (const zone of parcelZones) line(document, container, "Oznaczenie zwrócone dla działki", zone);
   const zoneKnown = pointZones.size || parcelZones.size;
   const typed = !zoneKnown || planSymbolText(data.parcelId) ? drawnSymbol(document, container, data, true) : null;
@@ -121,13 +150,15 @@ export function renderMpzp(document, container, data) {
     line(document, container, "", "Dotychczasowe źródła nie zwróciły oznaczenia terenu.", true);
   }
   wrosipPlanDetails(document, container, data.countyInfoUrl);
+  if (plans.length) {
+    const list = document.createElement("div");
+    list.className = "dzialki-mpzp-plans";
+    if (data.elsewhere && !whole) line(document, list, "", "Plan odczytany w innej części działki niż kliknięty punkt.");
+    planRows(document, list, plans);
+    if (whole) for (const note of parcelPlanNotes(whole)) line(document, list, "", note);
+    container.append(list);
+  }
   for (const plan of plans) {
-    line(document, container, ["MPZP", plan.etap].filter(Boolean).join(" – "), plan.tytul || "plan miejscowy");
-    line(document, container, "Uchwała", plan.uchwala);
-    line(document, container, "Status", plan.status);
-    if (plan.data && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
-    line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
-    if (plan.etap) line(document, container, "Wersja danych od", plan.wersjaOd);
     if (Array.isArray(plan.links)) links.push(...plan.links.map(item => ({ ...item, act: plan.uchwala || actFromTitle(plan.tytul) })));
   }
   if (details) {
