@@ -21,8 +21,7 @@ export const PLANNING_LAYERS = Object.freeze({
   pogDraftGugik: { label: "Plan ogólny gminy – projektowany (GUGiK)", url: POG_GUGIK_WMS, layers: "strefaPlanistyczna", version: "1.3.0", styles: "default", crs: "EPSG3857", opacity: 0.6, tileSize: 256 },
 });
 
-export const NO_MPZP = "Sprawdzone źródła nie zwróciły szczegółów dla tego punktu. Rysunek MPZP na mapie może nadal pokazywać plan.";
-export const NO_DRAFT_ZONE = "Brak danych projektowanej strefy w tym miejscu.";
+export const NO_MPZP = "Źródła nie podały planu miejscowego w tym punkcie, ale może go pokazywać rysunek na mapie.";
 export function nationalInfoUrl(latlng) {
   return pointInfoUrl(MPZP_WMS, "granice,raster,wektor-str,wektor-lzb,wektor-lin,wektor-pow,wektor-pkt", point(latlng));
 }

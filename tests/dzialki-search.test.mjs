@@ -126,6 +126,16 @@ test("API raportu EGiB wykonuje tylko dwa dozwolone GET-y w kolejności starego 
   assert.equal(result.area, "0,4449 ha");
 });
 
+test("raport liczy brakującą powierzchnię z tego samego obrysu co okienko", async () => {
+  const id = "998877_6.0001.12/3", info = '<Attribute Name="Identyfikator działki">' + id + "</Attribute>";
+  const mapGeometry = { type: "Polygon", coordinates: [[[19, 50], [19.001, 50], [19.001, 50.001], [19, 50.001], [19, 50]]] };
+  const api = createSearchApi({ fetchImpl: async url => ({ ok: true, status: 200, text: async () => String(url).includes("uldk")
+    ? "0\n" + id + "|POLYGON ((300000 500000, 300100 500000, 300100 500100, 300000 500100, 300000 500000))" : info }) });
+  const { area } = await api.egib(id, { mapGeometry });
+  assert.equal(area, parseKiegFeatureInfo(info, id, mapGeometry).area);
+  assert.match((await api.egib(id)).area.replace(/\s/g, " "), /^ok\. 10 000 m²/, "bez obrysu z mapy zostaje obrys z EGiB");
+});
+
 test("TERC7 pozostaje tekstem, a funkcja wyprowadza sześciocyfrowy TERYT", () => {
   assert.equal(terc7ToTeryt("0012345"), "001234");
   assert.equal(terc7ToTeryt("12345"), null);

@@ -990,3 +990,12 @@ Decyzja właściciela z 25.12.2026.
 - Pełny opis zostaje, gdy projekt czymś się różni, dotyczy zmiany planu, pochodzi z tego samego źródła co plan uchwalony, odczytano go tylko w punkcie albo uchwałę unieważniono.
 - Opis jednej strefy nie dzieli się między strony. Gdy się nie mieści, przechodzi na nową stronę w całości, w raporcie działki i w raporcie zbiorczym.
 - Gdy opis działki przechodzi na kolejną stronę, na jej górze stoi numer działki z dopiskiem „(cd.)”.
+
+## D169 — Poprawki okienka i raportu po sprawdzeniu nowych miejsc
+
+Decyzja właściciela z 25.12.2026. Pobieranie i porównywanie planów zostaje bez zmian.
+
+- Gdy ewidencja nie podaje powierzchni, okienko i raport liczą ją z tego samego obrysu w stopniach. Układ 2180 zniekształca powierzchnię o ułamek procenta.
+- Wpis „wod-kan” bez uchwały i dokumentu, podany przez gminę wśród planów miejscowych, nie jest pokazywany obok planu obowiązującego. Gdy jest jedynym wpisem, zostaje.
+- Okienko podaje opis klasoużytków, tak jak raport.
+- Brak planu miejscowego opisuje jedno zdanie, a statusy planu ogólnego bez danych są wymienione razem w jednym zdaniu. Nieudany odczyt nadal ma osobny komunikat.

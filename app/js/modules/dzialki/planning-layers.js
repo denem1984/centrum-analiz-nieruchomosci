@@ -3,7 +3,7 @@ import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { attachTileRetry } from "./tile-retry.js";
 import { buildMapClickFeatureInfoUrl, countVisibleKiegTiles, EGiB_MIN_ZOOM } from "./egib-layers.js";
 import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.js";
-import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP, NO_DRAFT_ZONE, buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
+import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP,buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
   buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
 import { renderMpzp, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
 import { addParcelPlans, readParcelPoint } from "./mpzp-parcel.js";
@@ -405,7 +405,7 @@ export function mountPlanningLayers(container, options = {}) {
     const parcelId = () => idTask ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id) : parcelIdAt(event.latlng, signal);
     const requestOptions = { signal, fetchImpl };
-    function section(label, load, render, empty, { enableMapLink = false, more } = {}) {
+    function section(label, load, render, empty, { enableMapLink = false, more, onEmpty } = {}) {
       const section = node(document, "section");
       section.append(node(document, "h4", label));
       const status = node(document, "p", "Wczytywanie…");
@@ -452,6 +452,7 @@ export function mountPlanningLayers(container, options = {}) {
             status.textContent = incomplete ? "Nie udało się sprawdzić wszystkich źródeł planu. Wynik jest niepełny." : found ? "" : empty;
             if (draw && enableMapLink && !found) appendMapLink();
             retry.hidden = !incomplete;
+            if (onEmpty) onEmpty(section.hidden = section.dataset.state === "empty");
             updatePopupLayout();
           };
           show(result, true);
@@ -512,12 +513,19 @@ export function mountPlanningLayers(container, options = {}) {
       }
       return parcelZones.get(key);
     }
+    // Statusy planu ogólnego bez danych zbiera jedno zdanie zamiast osobnych części okienka.
+    const emptyPog = new Set(), emptyNote = node(document, "p", "", "dzialki-planning-empty");
+    const noteEmpty = id => empty => {
+      emptyPog[empty ? "add" : "delete"](id);
+      const names = Object.keys(PLANNING_LAYERS).filter(key => emptyPog.has(key)).map(key => PLANNING_LAYERS[key].label.replace("Plan ogólny gminy – ", ""));
+      emptyNote.textContent = names.length ? "Źródła nie podały planu ogólnego w statusie: " + names.join(", ") + "." : "";
+    };
     for (const id of POG_DETAIL_LAYERS.filter(id => enabled()[id])) {
       section(PLANNING_LAYERS[id].label, () => pogDetails(id, event.latlng, {
         ...requestOptions,
         municipal: async () => municipalVersion(await municipalPog(await forPog(), event.latlng, signal), id),
-      }), renderAdoptedPog, "Usługi nie zwróciły danych planu ogólnego w tym statusie dla tego punktu.",
-      { more: result => addParcelZones(result, id, selection?.geometry && selection.parcel?.id ? zonesOnParcel : null) });
+      }), renderAdoptedPog, "",
+      { onEmpty: noteEmpty(id), more: result => addParcelZones(result, id, selection?.geometry && selection.parcel?.id ? zonesOnParcel : null) });
     }
     if (enabled().pogDraftGugik) section("Projektowany plan ogólny – GUGiK", async () => {
       const bounds = map.getBounds(), size = map.getSize();
@@ -525,7 +533,8 @@ export function mountPlanningLayers(container, options = {}) {
       const html = await planningRequest(buildDraftZoneInfoUrl({ bbox: [...sw, ...ne], size,
         pixel: event.containerPoint ?? map.latLngToContainerPoint(event.latlng) }), { signal, fetchImpl, format: "text" });
       return parseDraftZoneInfo(html, options.DOMParser ?? globalThis.DOMParser);
-    }, renderDraftPog, NO_DRAFT_ZONE);
+    }, renderDraftPog, "", { onEmpty: noteEmpty("pogDraftGugik") });
+    root.append(emptyNote);
     return root;
   }
   async function standaloneClick(event) {
