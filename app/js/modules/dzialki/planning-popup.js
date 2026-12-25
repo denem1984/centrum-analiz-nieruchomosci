@@ -26,6 +26,31 @@ function link(document, container, label, value) {
   container.append(anchor, document.createElement("br"));
 }
 
+// Numery stoją w jednym wierszu, bo plan bywa zmieniany kilkanaście razy.
+function changeRows(document, container, changes) {
+  for (const { nazwa, akty } of changes ?? []) {
+    const row = document.createElement("p");
+    const words = value => {
+      const span = document.createElement("span");
+      span.textContent = value;
+      row.append(span);
+    };
+    words(nazwa + ": ");
+    akty.forEach(({ nr, href }, i) => {
+      if (i) words(", ");
+      const address = safePlanningHref(href);
+      if (!address) { words(nr); return; }
+      const anchor = document.createElement("a");
+      anchor.href = address;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.textContent = nr;
+      row.append(anchor);
+    });
+    container.append(row);
+  }
+}
+
 function wrosipPlanDetails(document, container, value) {
   const href = safePlanningHref(value);
   if (!href || new URL(href).origin !== "https://serwis.wrosip.pl") return;
@@ -109,6 +134,7 @@ function planRows(document, container, plans) {
     planName(document, container, plan.tytul, plan.etap);
     line(document, container, "Uchwała", plan.uchwala);
     line(document, container, "Status", lowered(plan.status));
+    changeRows(document, container, plan.zmiany);
     if (plan.data && !plan.etap && (plan.source || !plan.obowiazujeOd)) line(document, container, "Uchwała z dnia", plan.data);
     line(document, container, plan.source ? "Data obowiązywania wg " + plan.source : "Obowiązuje od", plan.obowiazujeOd);
     if (plan.etap) line(document, container, "Wersja danych od", plan.wersjaOd);
