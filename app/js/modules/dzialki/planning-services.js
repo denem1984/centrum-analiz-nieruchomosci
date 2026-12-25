@@ -2,7 +2,8 @@ import { BACKENDS } from "../../config.js";
 import { wrosipPlanInfoUrl } from "./wrosip.js";
 import { communesAt, municipalInfoUrl, municipalPlans, municipalService, municipalUrl, nationalPointPlans, pointInfoUrl } from "./mpzp-municipal.js";
 import { gisonPlans } from "./mpzp-point-info.js";
-import { planningCommune } from "./mpzp-local-sources.js";
+import { citySource, planningCommune } from "./mpzp-local-sources.js";
+import { loadCityPlans } from "./mpzp-city.js";
 
 export const MPZP_WMS = "https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego";
 export const POG_RU_WMS = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-pog/ows";
@@ -250,6 +251,16 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
         if (codes.length === 1) teryt = planningCommune(codes[0]);
       } catch { signal?.throwIfAborted(); sourceFailed = true; }
     }
+    const city = teryt ? citySource(teryt) : null;
+    if (city?.server) {
+      if (includeDrawing) drawingSource = city;
+      try {
+        // Miasto podaje komplet własnych planów i projektów, a usługa krajowa ich nie ma.
+        const plans = await loadCityPlans(city, latlng, url => planningRequest(url, options));
+        municipalEmpty = !plans.some(plan => !plan.etap);
+        return plans;
+      } catch { signal?.throwIfAborted(); sourceFailed = true; }
+    }
     const gmina = teryt && backendAvailable ? await read(buildMpzpInfoUrl(latlng, teryt)) : null;
     if (gmina && (!Array.isArray(gmina.plans) || gmina.error || gmina.exists === null)) sourceFailed = true;
     if (pointOnly && sourceFailed) throw new Error("Usługa Działki nie odczytała tego punktu.");
@@ -262,7 +273,7 @@ export async function loadMpzp(latlng, parcelId, options = {}) {
       nationalPlans = nationalPointPlans(html);
       if (nationalPlans.some(plan => plan.zone)) return nationalPlans;
     } catch { signal?.throwIfAborted(); sourceFailed = true; }
-    if (teryt) {
+    if (teryt && !city?.server) {
       const standard = municipalUrl(teryt);
       // Usługa Działki zapytała już wspólny serwer vmpzp o ten punkt.
       let checkedStandard = Boolean(gmina);

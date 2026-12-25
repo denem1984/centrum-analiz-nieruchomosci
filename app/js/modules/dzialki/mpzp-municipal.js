@@ -118,6 +118,11 @@ export function municipalDrawingLayers(xml, Parser = globalThis.DOMParser) {
 // Registered WMS servers may need geographic coordinates and have their own cascade parameters.
 export function registeredMapUrl(service, nationalUrl, box) {
   const params = new URL(nationalUrl).searchParams;
+  if (service.server) {
+    const sr = service.crs.replace("EPSG:", "");
+    return serviceUrl(service.endpoint, new URLSearchParams({ bbox: box.join(","), bboxSR: sr, imageSR: sr, size: params.get("width") + "," + params.get("height"),
+      layers: "show:" + service.layers.join(","), format: "png32", transparent: "true", f: "image" }));
+  }
   params.set("layers", service.layers.join(","));
   params.set("srs", service.crs);
   params.set("bbox", box.join(","));

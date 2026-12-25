@@ -52,7 +52,7 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const layers = source.layers.includes("app.RysunkiAktuPlanowania.MPZP") ? ["app.RysunkiAktuPlanowania.MPZP"] : source.layers;
   const resolution = halfY * 2 / HEIGHT * metres;
   const enlargement = Math.min(MAX_ENLARGEMENT, Math.max(1, Math.ceil(resolution / MAX_RESOLUTION)));
-  const needed = Math.max(1, Math.ceil(resolution / enlargement / MAX_RESOLUTION));
+  const needed = Math.max(1, Math.ceil(resolution / enlargement / (source.maxResolution ?? MAX_RESOLUTION)));
   const grid = source.endpoint === MPZP_WMS ? Math.min(MAX_GRID, needed) : 1;
   const tileWidth = WIDTH * enlargement, tileHeight = HEIGHT * enlargement;
   const width = Math.min(Math.max(MAX_WIDTH, tileWidth), tileWidth * grid), height = width * HEIGHT / WIDTH;
@@ -182,7 +182,8 @@ function openLarge(document, nodes, onClose) {
 // „planKnown” oznacza, że źródła podały plan. Bez tego pusty rysunek niczego nie wnosi i blok pozostaje ukryty.
 export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, form, onShown = () => {}, onDrawing = () => {} } = {}) {
   // Kolejność jak na mapie: rysunek krajowy ma oznaczenia terenów, a skan z gminy często ich nie pokazuje.
-  const sources = source ? [undefined, source] : [undefined];
+  // Miasto z własnym serwerem nie przekazuje planów do usługi krajowej, więc jej rysunek byłby pusty.
+  const sources = source?.server ? [source] : source ? [undefined, source] : [undefined];
   if (!mpzpDrawing(geometry, source)) return false;
   const details = document.createElement("details");
   details.className = "dzialki-mpzp-drawing";
@@ -292,7 +293,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
         return;
       }
       // Bez rysunku całej dużej działki zostaje zbliżenie, tak jak przy działce za dużej na składanie.
-      closer = planKnown && (failed || Boolean(source)) && view.hidden && next > 0 && !stop?.aborted && mpzpDrawing(geometry, undefined, SCALES[next]).tiles.length > 1;
+      closer = planKnown && (failed || Boolean(source)) && view.hidden && next > 0 && !stop?.aborted && mpzpDrawing(geometry, sources[0], SCALES[next]).tiles.length > 1;
       status.textContent = failed ? "Nie udało się wczytać rysunku." : "Usługa nie pokazuje tu rysunku planu" + (view.hidden ? "." : " w tej skali.");
       retry.hidden = !failed || !view.hidden;
     } catch {
@@ -304,7 +305,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
     }
     if (!closer) return;
     level = next - 1;
-    while (level > 0 && mpzpDrawing(geometry, undefined, SCALES[level]).tiles.length > 1) level -= 1;
+    while (level > 0 && mpzpDrawing(geometry, sources[0], SCALES[level]).tiles.length > 1) level -= 1;
     await load(level, stop);
   }
   void load(level, signal);

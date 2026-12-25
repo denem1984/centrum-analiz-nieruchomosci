@@ -4,7 +4,10 @@ import { BACKENDS } from "../../config.js";
 // Pomiar i uzasadnienie: reports/mpzp-pokrycie.md
 const relay = source => BACKENDS.Dzialki.baseUrl + "/api/mpzp-map?source=" + source;
 const relayed = (source, options) => ({ endpoint: relay(source), crs: "EPSG:3857", layers: ["mpzp"], infoLayers: ["mpzp"], ...options });
+// WMS Wrocławia nie pozwala przeglądarce odczytać odpowiedzi. Ten sam serwer podaje plany, granice i rysunek przez ArcGIS REST.
+const WROCLAW = "https://gis.um.wroc.pl/portal_srv/rest/services/app_mpzp_wroclaw/MapServer";
 const CITIES = Object.freeze({
+  "026401": { server: WROCLAW, endpoint: WROCLAW + "/export", crs: "EPSG:3857", layers: ["9"], infoLayers: [], planLayers: { inForce: 13, draft: 14, pending: 15 }, maxResolution: 10 },
   "226101": { endpoint: "https://geogdansk.pl/server/services/WUiA/MPZP_NA_WMS/MapServer/WMSServer", crs: "EPSG:4326", layers: ["0"], infoLayers: ["0"] },
   "146501": { endpoint: "https://wms.um.warszawa.pl/serwis", crs: "EPSG:3857", infoFormat: "text/xml", infoLayers: ["MPZP_PRZEZNACZENIE_TERENU"],
     layers: ["MPZP_PRZEZNACZENIE_TERENU", "MPZP_NIEPRZEKRACZALNE_LINIE_ZABUDOWY", "MPZP_OBOWIAZUJACE_LINIE_ZABUDOWY"] },

@@ -1,6 +1,7 @@
 // Wszystkie plany miejscowe na działce i ich udział w jej powierzchni. Granice pochodzą na żywo z usługi gminy albo z Rejestru Urbanistycznego.
 import { registryUrl } from "./mpzp-municipal.js";
-import { planningCommune } from "./mpzp-local-sources.js";
+import { citySource, planningCommune } from "./mpzp-local-sources.js";
+import { loadCityPlans } from "./mpzp-city.js";
 import { GENERIC_TITLE, plainText } from "./mpzp-point-info.js";
 import { MPZP_RU_WFS, mpzpStage, planningRequest } from "./planning-services.js";
 import { lowered, polishToday, readRuPages, titleText } from "./pog-acts.js";
@@ -78,12 +79,15 @@ export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchI
   const place = point && project([point.lng, point.lat]);
   let skipped = 0;
   const read = async endpoint => {
-    const groups = new Map(), url = buildPlanAreaUrl(box, endpoint);
+    const url = buildPlanAreaUrl(box, endpoint);
     const found = endpoint ? { pages: await readRuPages(url, options), skipped: 0 } : await readRegister(url, options);
     skipped = found.skipped;
-    for (const xml of found.pages) for (const { rings, ended, commune, ...plan } of parsePlanAreas(xml)) {
-      // Na granicy gmin Rejestr zwraca też plany sąsiedniej gminy.
-      if (ended || !endpoint && commune && commune !== code) continue;
+    // Na granicy gmin Rejestr zwraca też plany sąsiedniej gminy.
+    return measured(found.pages.flatMap(xml => parsePlanAreas(xml)).filter(({ ended, commune }) => !ended && (endpoint || !commune || commune === code)));
+  };
+  const measured = items => {
+    const groups = new Map();
+    for (const { rings, ended: _ended, commune: _commune, ...plan } of items) {
       const key = JSON.stringify([plan.tytul, plan.uchwala, plan.data, plan.obowiazujeOd, plan.etap]);
       if (!groups.has(key)) groups.set(key, { plan, parts: [] });
       groups.get(key).parts.push(rings);
@@ -91,13 +95,17 @@ export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchI
     return [...groups.values()].map(({ plan, parts }) => ({ ...plan, parts, ...share.measure(...parts), atPoint: Boolean(place && parts.some(rings => ringsContain(rings, place))) })).filter(isShown);
   };
   let local = null, failed = false, onlyRegister = false;
-  try {
+  const city = citySource(code)?.server ? citySource(code) : null;
+  if (city) {
+    try { local = measured(await loadCityPlans(city, box, url => planningRequest(url, options))); } catch { signal?.throwIfAborted(); failed = true; }
+  } else try {
     const endpoint = planAreaEndpoint(await planningRequest(registryUrl(code, "MPZP", "pobierania"), options), code);
     if (endpoint) local = await read(endpoint);
   } catch (error) { signal?.throwIfAborted(); if (error.status !== 404) failed = true; }
   let plans = local ?? [];
   // Rejestr uzupełnia projekty oraz gminy bez własnej usługi z granicami. Nie zna wszystkich planów, więc sam nie rozstrzyga o ich braku.
-  if (!plans.some(plan => !plan.etap && plan.udzial >= EDGE)) {
+  // Miasto z własnym serwerem podało już także projekty.
+  if (!(city && local) && !plans.some(plan => !plan.etap && plan.udzial >= EDGE)) {
     try { plans = [...plans, ...(await read()).filter(plan => !plans.some(other => samePlan(other, plan)))]; } catch { signal?.throwIfAborted(); skipped = 1; }
   }
   if (skipped && !coversParcel(plans)) { onlyRegister = !failed; failed = true; }
@@ -215,6 +223,7 @@ export async function addParcelPlans(read, { readPoints, ...request }) {
   if (points && !points.full && areas.failed && !known) return { ...result, incomplete: true };
   if (points && planInForce(result.plans)) return { ...result, whole: { plans: [], alone: result.plans, rest: 0 } };
   if (points) return { ...result, emptyText: "Źródła nie podały planu miejscowego w " + points.count + " sprawdzonych punktach działki, ale może go pokazywać rysunek na mapie." };
+  if (checked && !incomplete && !known) return { ...result, incomplete, emptyText: "Sprawdzone źródła nie wskazały obowiązującego planu miejscowego na działce." };
   if (result.incomplete && !incomplete) return { ...result, incomplete };
   return areas.failed && !known && !result.incomplete ? { ...result, incomplete: true } : null;
 }
