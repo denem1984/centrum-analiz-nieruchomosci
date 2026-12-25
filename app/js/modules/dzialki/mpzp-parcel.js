@@ -62,10 +62,7 @@ export async function loadParcelMpzp({ geometry, point, parcelId, signal, fetchI
       if (!groups.has(key)) groups.set(key, { plan, parts: [] });
       groups.get(key).parts.push(rings);
     }
-    return [...groups.values()].map(({ plan, parts }) => {
-      const udzial = share(...parts);
-      return { ...plan, parts, udzial, obszar: udzial * share.area, atPoint: Boolean(place && parts.some(rings => ringsContain(rings, place))) };
-    }).filter(isShown);
+    return [...groups.values()].map(({ plan, parts }) => ({ ...plan, parts, ...share.measure(...parts), atPoint: Boolean(place && parts.some(rings => ringsContain(rings, place))) })).filter(isShown);
   };
   let local = null, failed = false;
   try {

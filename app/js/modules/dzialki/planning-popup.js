@@ -1,9 +1,9 @@
 import { safePlanningHref } from "./planning-services.js";
 import { renderMpzpDrawing } from "./mpzp-popup-drawing.js";
 import { cancelledText, lowered, titleText } from "./pog-acts.js";
-import { infillLines, zoneNotes } from "./pog-info.js";
+import { infillLines, zoneNotes, zoneShare } from "./pog-info.js";
 import { inForceFirst, parcelPlanNotes, planTitle, shownPlans } from "./mpzp-parcel.js";
-import { EDGE, limitText, percent } from "./pog-parcel.js";
+import { EDGE, isEdge, isFragment, limitText, percent } from "./pog-parcel.js";
 import { MPZP_SYMBOL_LABEL, planSymbol, planSymbolText, setPlanDrawing, setPlanSymbol } from "./mpzp-symbol.js";
 
 const text = (value) => value === null || value === undefined ? "" : String(value);
@@ -208,7 +208,7 @@ export function renderMpzp(document, container, data) {
 export function renderAdoptedPog(document, container, data) {
   const whole = data?.wholeParcel;
   if (whole !== undefined) container.replaceChildren();
-  const zones = (data?.zones ?? []).filter(zone => !whole || zone.udzial >= EDGE);
+  const zones = (data?.zones ?? []).filter(zone => !whole || !isEdge(zone));
   const cancelled = data?.plan?.uniewaznienie;
   if (cancelled) {
     line(document, container, "Uwaga", cancelledText(cancelled));
@@ -217,10 +217,10 @@ export function renderAdoptedPog(document, container, data) {
   for (const zone of zones) {
     line(document, container, "POG – strefa", zone.oznaczenie);
     line(document, container, "", lowered(zone.nazwa));
-    if (whole) line(document, container, "Udział", percent(zone.udzial) + (zone.atPoint && zones.length > 1 ? ", razem z klikniętym punktem" : ""));
+    if (whole) line(document, container, "Udział", zoneShare(zone, zones) + (zone.atPoint && (isFragment(zone) || zones.filter(item => !isFragment(item)).length > 1) ? ", razem z klikniętym punktem" : ""));
     for (const [key, label] of [["maksWysokoscZabudowy", "Maks. wysokość zabudowy"], ["maksNadziemnaIntensywnoscZabudowy", "Maks. intensywność zabudowy"],
       ["maksUdzialPowierzchniZabudowy", "Maks. udział powierzchni zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "Min. udział powierzchni biologicznie czynnej"]]) line(document, container, label, limitText(key, zone[key]));
-    for (const [key, label] of [["profilPodstawowy", "Profil podstawowy"], ["profilDodatkowy", "Profil dodatkowy"]]) line(document, container, label, lowered(zone[key])?.replace(/,(?=\S)/g, ", "));
+    if (!whole || !isFragment(zone)) for (const [key, label] of [["profilPodstawowy", "Profil podstawowy"], ["profilDodatkowy", "Profil dodatkowy"]]) line(document, container, label, lowered(zone[key])?.replace(/,(?=\S)/g, ", "));
   }
   if (whole === false && zones.length) line(document, container, "", "Odczyt tylko w klikniętym punkcie.");
   if (whole) for (const note of zoneNotes(data.zones)) line(document, container, "", note);
