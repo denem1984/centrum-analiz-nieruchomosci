@@ -191,6 +191,9 @@ export function renderMpzp(document, container, data) {
   return true;
 }
 
+// Rejestr podaje nazwy stref i profile samymi wielkimi literami.
+const lowered = value => value && value === value.toLocaleUpperCase("pl") ? value.toLocaleLowerCase("pl") : value;
+
 // Drugie wywołanie, z polem „wholeParcel”, pokazuje wszystkie strefy na działce zamiast jednej z klikniętego punktu.
 export function renderAdoptedPog(document, container, data) {
   const whole = data?.wholeParcel;
@@ -203,11 +206,11 @@ export function renderAdoptedPog(document, container, data) {
   }
   for (const zone of zones) {
     line(document, container, "POG – strefa", zone.oznaczenie);
-    line(document, container, "", zone.nazwa);
+    line(document, container, "", lowered(zone.nazwa));
     if (whole) line(document, container, "Udział", percent(zone.udzial) + (zone.atPoint && zones.length > 1 ? ", razem z klikniętym punktem" : ""));
     for (const [key, label] of [["maksWysokoscZabudowy", "Maks. wysokość zabudowy"], ["maksNadziemnaIntensywnoscZabudowy", "Maks. intensywność zabudowy"],
       ["maksUdzialPowierzchniZabudowy", "Maks. udział powierzchni zabudowy"], ["minUdzialPowierzchniBiologicznieCzynnej", "Min. udział powierzchni biologicznie czynnej"]]) line(document, container, label, limitText(key, zone[key]));
-    for (const [key, label] of [["profilPodstawowy", "Profil podstawowy"], ["profilDodatkowy", "Profil dodatkowy"]]) line(document, container, label, zone[key]?.replace(/,(?=\S)/g, ", "));
+    for (const [key, label] of [["profilPodstawowy", "Profil podstawowy"], ["profilDodatkowy", "Profil dodatkowy"]]) line(document, container, label, lowered(zone[key])?.replace(/,(?=\S)/g, ", "));
   }
   if (whole === false && zones.length) line(document, container, "", "Odczyt tylko w klikniętym punkcie.");
   if (whole) for (const note of zoneNotes(data.zones)) line(document, container, "", note);

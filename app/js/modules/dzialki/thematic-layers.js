@@ -280,7 +280,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
         const records = parseRwdz(xml,options.DOMParser ?? globalThis.DOMParser);
         if (disposed || controller.signal.aborted) return;
         section.dataset.state = records.length ? "ready" : "empty";
-        status.textContent = records.length ? "Wczytano." : "Brak wpisu RWDZ w tym miejscu. Przybliż mapę, aby sprawdzić działkę.";
+        status.textContent = records.length ? "" : "Brak wpisu RWDZ w tym miejscu. Przybliż mapę, aby sprawdzić działkę.";
         if (records.length) renderRecords(document,body,records);
       } catch {
         if (disposed || controller.signal.aborted) return;
