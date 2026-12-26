@@ -192,10 +192,11 @@ test("Rejestr wskazuje rysunki planów obowiązujących na działce w dobrej kol
   assert.deepEqual([asked.length, files[0].href, files[0].epsg], [1, "https://gmina.example.pl/" + id("zmiana") + ".tif?a=1&b=2", 2177]);
   assert.deepEqual(drawingIds('<app-mpzp:rysunek xlink:href="https://zly.example.com/x"/>'), []);
   assert.deepEqual(parseDrawings(drawing("a", "")), [], "wpis bez łącza");
-  assert.equal(new URL(fileUrl(id("zmiana"), 5, 10)).pathname, "/api/mpzp-rysunek");
+  const request = new URL(fileUrl(files[0].href, 5, 10));
+  assert.deepEqual([request.pathname, ...request.searchParams.values()], ["/api/mpzp-rysunek", files[0].href, "5", "10"]);
 });
 
-test("łącze pojawia się tylko dla pliku, który serwer gminy wydał", async () => {
+test("łącze pojawia się tylko dla pliku, który da się otworzyć", async () => {
   const source = async (reply, href = "https://gmina.example.pl/plan.pdf") => {
     let asked = 0;
     const result = planFileSource({ geometry: GEOMETRY, loadProjection: project, fetchImpl: async url => {
@@ -210,6 +211,8 @@ test("łącze pojawia się tylko dla pliku, który serwer gminy wydał", async (
   assert.deepEqual(await source(() => new Response("%PDF-1.7", { status: 206 })), ["https://gmina.example.pl/plan.pdf", 1], "ten sam plik nie jest pytany drugi raz");
   assert.deepEqual(await source(() => new Response("%PDF-1.7 cały plik")), ["https://gmina.example.pl/plan.pdf", 1]);
   assert.deepEqual(await source(() => new Response("{}", { status: 413 })), ["https://gmina.example.pl/plan.pdf", 1], "za duży plik można otworzyć samodzielnie");
+  assert.deepEqual(await source(() => new Response("{}", { status: 415 })), ["https://gmina.example.pl/plan.pdf", 1], "tak samo plik PDF");
+  assert.deepEqual(await source(() => new Response("{}", { status: 504 })), ["https://gmina.example.pl/plan.pdf", 1], "serwer gminy bywa zamknięty tylko dla usługi");
   assert.deepEqual(await source(() => new Response("{}", { status: 502 })), [null, 2], "niedziałający adres nie jest pokazywany");
   assert.deepEqual((await source(() => new Response("%PDF-1.7", { status: 206 }), "http://gmina.example.pl/plan.pdf"))[0], null);
 });
