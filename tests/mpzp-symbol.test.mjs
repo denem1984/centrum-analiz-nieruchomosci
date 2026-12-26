@@ -310,6 +310,55 @@ test("pusty skan krajowy jest pytany drugi raz dopiero, gdy żadne źródło nie
   assert.deepEqual(await open({ scans: [7], city: 0, source: own }), ["miasto wektor skan", "GUGiK / Geoportal"]);
 });
 
+test("plik wskazany w Rejestrze jest czytany dopiero, gdy żadna usługa nie narysowała działki, a bez wycinka zostaje łącze", async t => {
+  const before = [globalThis.createImageBitmap, globalThis.Path2D];
+  t.after(() => { [globalThis.createImageBitmap, globalThis.Path2D] = before; setPlanDrawing(ID, null); });
+  globalThis.createImageBitmap = async image => image.sheet ? { ...image.sheet, close() {} } : { width: 620, height: 420, color: Number(await image.text()) && 0xff00ff00, close() {} };
+  globalThis.Path2D = class {};
+  const LINK = "https://gmina.example.pl/rysunek.tif";
+  const open = async ({ scan = 0, drawn, link = LINK, fail = false, plans = [{ tytul: "Plan testowy" }], zoom = false }) => {
+    const { document } = createFakeDom(), create = document.createElement.bind(document), root = create("div"), requests = [], reads = [];
+    setPlanDrawing(ID, null);
+    document.createElement = name => {
+      if (name !== "canvas") return Object.assign(create(name), name === "img" && { decode: async () => {} });
+      let pixels;
+      const canvas = { width: 620, height: 420, getContext: () => ({ drawImage: ({ color }) => { pixels ??= new Uint32Array(canvas.width * canvas.height); if (color) pixels[canvas.height / 2 * canvas.width + canvas.width / 2] = color; },
+        getImageData: () => ({ data: { buffer: (pixels ??= new Uint32Array(canvas.width * canvas.height)).buffer } }), setTransform() {}, stroke() {}, fillRect() {} }), toDataURL: () => "data:image/png;base64,AA==" };
+      return canvas;
+    };
+    let asked = 0;
+    renderMpzp(document, root, { geometry, parcelId: ID, plans, drawingOptions: {
+      fetchImpl: async () => { asked += 1; return new Response(String(scan), { headers: { "content-type": "image/png" } }); },
+      loadFile: async request => {
+        requests.push(request);
+        return { crs: "EPSG:3857", endpoint: "https://uslugi.example.com/plik", layers: ["plan"], maxResolution: Infinity, planFile: true, link, async read(_document, { box, width, height }, accept) {
+          reads.push(box);
+          if (fail) throw new Error("awaria");
+          if (!drawn) return null;
+          const pixels = new Uint32Array(width * height).fill(0xff00ff00), sheet = { sheet: { width, height, color: 0xff00ff00 }, getContext: () => ({ getImageData: () => ({ data: { buffer: pixels.buffer } }) }) };
+          return accept(sheet) ? sheet : null;
+        } };
+      } } });
+    await new Promise(resolve => setTimeout(resolve, 60));
+    if (zoom) {
+      const button = root.querySelectorAll("button").find(item => item.textContent === "Przybliż");
+      const services = asked;
+      button.click();
+      await new Promise(resolve => setTimeout(resolve, 60));
+      assert.equal(asked, services, "usługi bez rysunku nie są pytane przy kolejnych skalach");
+    }
+    const anchor = root.querySelectorAll("a").find(item => item.textContent === "Otwórz rysunek planu");
+    return { file: requests.length, id: requests[0]?.parcelId, reads: reads.length, report: withPlanSymbol({ id: ID, fields: [] }).planDrawing?.source, link: anchor?.href };
+  };
+  assert.deepEqual(await open({ scan: 7 }), { file: 0, id: undefined, reads: 0, report: "GUGiK / Geoportal", link: undefined });
+  assert.deepEqual(await open({ drawn: true }), { file: 1, id: ID, reads: 1, report: "Rejestr Urbanistyczny", link: undefined });
+  assert.deepEqual(await open({ drawn: true, zoom: true }), { file: 1, id: ID, reads: 2, report: "Rejestr Urbanistyczny", link: undefined });
+  assert.deepEqual(await open({}), { file: 1, id: ID, reads: 1, report: undefined, link: LINK });
+  assert.deepEqual(await open({ fail: true }), { file: 1, id: ID, reads: 1, report: undefined, link: LINK });
+  assert.deepEqual(await open({ link: null }), { file: 1, id: ID, reads: 1, report: undefined, link: undefined });
+  assert.equal((await open({ plans: [] })).file, 0, "bez planu nie ma czego szukać");
+});
+
 test("zapytania o rysunek ruszają przed odczytem planu, a okienko ich nie powtarza", async () => {
   const start = (shape = geometry) => {
     const asked = [], aborted = [];

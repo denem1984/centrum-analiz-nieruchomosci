@@ -1169,3 +1169,14 @@ Decyzja właściciela z 25.12.2026.
 - Okienko pobiera rysunek Poznania najpierw z serwera miasta, także w częściach dla dużej działki. Mapa uzupełnia z niego puste miejsca. Reguła dotyczy każdego serwera ArcGIS ze spisu EZiUDP z warstwą „app.RysunkiAktuPlanowania.MPZP”, więc adresu nie trzeba aktualizować ręcznie.
 - Pusty skan z usługi krajowej jest pytany drugi raz tylko wtedy, gdy plan istnieje, a żadne źródło nie narysowało działki. W rysunku dużej działki drugi raz pytana jest pusta część obok narysowanych.
 - Obrazu z dziurami z innych gmin aplikacja nie rozpozna, bo puste miejsce może też oznaczać teren bez planu.
+
+## D188 — Rysunek planu z pliku wskazanego w Rejestrze
+
+Decyzja właściciela z 26.12.2026.
+
+- Część gmin (na przykład Opole i Rybnik) ma w Rejestrze Urbanistycznym plan i plik z rysunkiem, ale żadna usługa mapowa nie pokazuje tego rysunku. Okienko wycina wtedy fragment pliku i nakłada obrys działki. Adres pliku podaje Rejestr, więc nie ma listy gmin do odświeżania.
+- Plik jest czytany tylko wtedy, gdy źródła podały plan, a usługa krajowa zwróciła pusty obraz. Pobieranie rusza równolegle z pozostałymi źródłami. Wygrywa pierwsze, które narysowało działkę.
+- Pliki pobiera usługa Działki (`/api/mpzp-rysunek`), bo serwery gmin nie pozwalają na odczyt z przeglądarki. Przyjmuje tylko identyfikator z Rejestru, nie adres. Odrzuca adresy wewnętrzne, a do jednego serwera wysyła najwyżej cztery zapytania naraz.
+- Czytane są tylko potrzebne fragmenty pliku. Serwer, który tego nie umie, oddaje cały plik, najwyżej 32 MB.
+- Obsługiwany jest GeoTIFF bez kompresji, LZW, deflate i JPEG. Przy innym formacie, pliku bez położenia w terenie i za dużym pliku okienko pokazuje łącze „Otwórz rysunek planu”. Łącze pojawia się tylko dla pliku, który serwer gminy faktycznie wydał.
+- Raport PDF podaje przy takim rysunku źródło „Rejestr Urbanistyczny”.

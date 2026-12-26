@@ -112,7 +112,7 @@ function drawnSymbol(document, container, data, planKnown) {
   showRow();
   container.append(row);
   const drawn = renderMpzpDrawing(document, container, data.geometry, data.drawingSource,
-    { ...data.drawingOptions, planKnown, refused: data.serviceRefused, form, onShown() { form.hidden = !id; },
+    { ...data.drawingOptions, planKnown, refused: data.serviceRefused, form, parcelId: id, onShown() { form.hidden = !id; },
       onDrawing: drawing => setPlanDrawing(id, drawing) });
   const block = container.querySelector("details");
   if (drawn && id) block.dataset.parcelId = id;
