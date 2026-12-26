@@ -1174,9 +1174,11 @@ Decyzja właściciela z 25.12.2026.
 
 Decyzja właściciela z 26.12.2026.
 
-- Część gmin (na przykład Opole i Rybnik) ma w Rejestrze Urbanistycznym plan i plik z rysunkiem, ale żadna usługa mapowa nie pokazuje tego rysunku. Okienko wycina wtedy fragment pliku i nakłada obrys działki. Adres pliku podaje Rejestr, więc nie ma listy gmin do odświeżania.
+- Część gmin (na przykład Rybnik) ma w Rejestrze Urbanistycznym plan i plik z rysunkiem, ale żadna usługa mapowa nie pokazuje tego rysunku. Okienko wycina wtedy fragment pliku i nakłada obrys działki. Adres pliku podaje Rejestr, więc nie ma listy gmin do odświeżania.
 - Plik jest czytany tylko wtedy, gdy źródła podały plan, a usługa krajowa zwróciła pusty obraz. Pobieranie rusza równolegle z pozostałymi źródłami. Wygrywa pierwsze, które narysowało działkę.
-- Pliki pobiera usługa Działki (`/api/mpzp-rysunek`), bo serwery gmin nie pozwalają na odczyt z przeglądarki. Przyjmuje tylko identyfikator z Rejestru, nie adres. Odrzuca adresy wewnętrzne, a do jednego serwera wysyła najwyżej cztery zapytania naraz.
+- Adres pliku odczytuje z Rejestru przeglądarka, bo usługa Działki nie łączy się z Rejestrem (sprawdzone na Renderze). Plik pobiera usługa Działki (`/api/mpzp-rysunek`), bo serwery gmin nie pozwalają na odczyt z przeglądarki.
+- Usługa nie jest otwartym pośrednikiem: przepuszcza tylko pliki TIFF, rozpoznane po początku pliku. Odrzuca adresy wewnętrzne, także po przekierowaniu, a do jednego serwera wysyła najwyżej cztery zapytania naraz.
 - Czytane są tylko potrzebne fragmenty pliku. Serwer, który tego nie umie, oddaje cały plik, najwyżej 32 MB.
-- Obsługiwany jest GeoTIFF bez kompresji, LZW, deflate i JPEG. Przy innym formacie, pliku bez położenia w terenie i za dużym pliku okienko pokazuje łącze „Otwórz rysunek planu”. Łącze pojawia się tylko dla pliku, który serwer gminy faktycznie wydał.
+- Obsługiwany jest GeoTIFF bez kompresji, LZW, deflate i JPEG. Przy innym formacie, pliku bez położenia w terenie i za dużym pliku okienko pokazuje łącze „Otwórz rysunek planu”. Łącza nie ma, gdy adres z Rejestru nie działa.
+- Serwer Opola nie przyjmuje połączeń z Rendera i nie pozwala na odczyt z przeglądarki. Aplikacja tego nie obchodzi: po 6 sekundach pokazuje łącze, a przez 10 minut nie ponawia połączenia z takim serwerem.
 - Raport PDF podaje przy takim rysunku źródło „Rejestr Urbanistyczny”.

@@ -54,31 +54,23 @@ export async function planFiles({ geometry, parcelId, signal, fetchImpl, loadPro
   return ids.map(id => found.get(id)).filter(Boolean);
 }
 
-export const fileUrl = (id, start, length) => BACKENDS.Dzialki.baseUrl + "/api/mpzp-rysunek?" + new URLSearchParams({ id, od: String(start), ile: String(length) });
+// Adres z Rejestru idzie przez usługę Działki, bo serwery gmin nie pozwalają na odczyt z przeglądarki. Usługa sama nie łączy się z Rejestrem.
+export const fileUrl = (href, start, length) => BACKENDS.Dzialki.baseUrl + "/api/mpzp-rysunek?" + new URLSearchParams({ adres: href, od: String(start), ile: String(length) });
 
 // Serwer, który nie umie podać fragmentu, oddaje cały plik. Wtedy dalsze odczyty idą z pamięci.
-function fileReader(id, request, onReached) {
+function fileReader(href, request, onReached) {
   const PART = 8 * 1024 * 1024;
   let whole = null;
   async function part(start, length) {
-    const { signal, fetchImpl = globalThis.fetch } = request, response = await fetchImpl(fileUrl(id, start, length), { method: "GET", signal });
-    // 413: plik istnieje, ale jest za duży na wycinek.
-    if (response.ok || response.status === 413) onReached();
+    const { signal, fetchImpl = globalThis.fetch } = request, response = await fetchImpl(fileUrl(href, start, length), { method: "GET", signal });
+    // Plik jest za duży (413), ma inny format (415) albo gmina nie wydaje go usłudze (504). Wycinka nie będzie, ale łącze może działać.
+    const useless = [413, 415, 504].includes(response.status);
+    if (response.ok || useless) onReached();
     if (response.status === 416) return new Uint8Array();
-    if (response.status === 413) throw new UnsupportedTiff("Za duży plik rysunku.");
+    if (useless) throw new UnsupportedTiff("Z tego pliku nie powstanie wycinek.");
     if (!response.ok) throw new Error("Serwer gminy nie wydał rysunku.");
     if (response.status === 206) return new Uint8Array(await response.arrayBuffer());
-    // Pobieranie całego pliku ma sens tylko dla rysunku TIFF, więc o reszcie decyduje jego początek.
-    const reader = response.body.getReader(), chunks = [];
-    let size = 0;
-    for (let next; !(next = await reader.read()).done;) {
-      chunks.push(next.value);
-      size += next.value.length;
-      if (size >= 4 && chunks.length === 1 && !/^(?:II\*\0|MM\0\*)/.test(String.fromCharCode(...next.value.subarray(0, 4)))) { void reader.cancel().catch(() => {}); throw new UnsupportedTiff("Rysunek w innym formacie."); }
-    }
-    whole = new Uint8Array(size);
-    let at = 0;
-    for (const chunk of chunks) { whole.set(chunk, at); at += chunk.length; }
+    whole = new Uint8Array(await response.arrayBuffer());
     return whole.subarray(start, start + length);
   }
   return async (start, length) => {
@@ -114,7 +106,7 @@ export function planFileSource(options) {
   const request = { ...options }, opened = new Map();
   let files = null, link = null;
   const open = file => {
-    if (!opened.has(file.id)) opened.set(file.id, openTiff(fileReader(file.id, request, () => { link ??= safePlanningHref(file.href); })));
+    if (!opened.has(file.id)) opened.set(file.id, openTiff(fileReader(file.href, request, () => { link ??= safePlanningHref(file.href); })));
     return opened.get(file.id);
   };
   async function draw(document, tiff, epsg, { box, width, height }) {
