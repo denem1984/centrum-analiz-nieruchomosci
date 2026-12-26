@@ -210,7 +210,9 @@ test("łącze pojawia się tylko dla pliku, który da się otworzyć", async () 
   };
   assert.deepEqual(await source(() => new Response("%PDF-1.7", { status: 206 })), ["https://gmina.example.pl/plan.pdf", 1], "ten sam plik nie jest pytany drugi raz");
   assert.deepEqual(await source(() => new Response("%PDF-1.7 cały plik")), ["https://gmina.example.pl/plan.pdf", 1]);
-  assert.deepEqual(await source(() => new Response("{}", { status: 413 })), ["https://gmina.example.pl/plan.pdf", 1], "za duży plik można otworzyć samodzielnie");
+  const cut = tiff({ width: 300, height: 300, blocks: [Buffer.alloc(270000, 90)], extra: [[33550, 12, [10000, 10000, 0]], [33922, 12, [0, 0, 0, 5000000, 7000000, 0]]] });
+  const moved = Buffer.concat([cut.subarray(0, 4), Buffer.from([8, 0, 0, 0]), cut.subarray(cut.readUInt32LE(4)), Buffer.alloc(200)]);
+  assert.deepEqual(await source(() => new Response(moved)), ["https://gmina.example.pl/plan.pdf", 1], "z pliku uciętego przed potrzebnym miejscem zostaje łącze");
   assert.deepEqual(await source(() => new Response("{}", { status: 415 })), ["https://gmina.example.pl/plan.pdf", 1], "tak samo plik PDF");
   assert.deepEqual(await source(() => new Response("{}", { status: 504 })), ["https://gmina.example.pl/plan.pdf", 1], "serwer gminy bywa zamknięty tylko dla usługi");
   assert.deepEqual(await source(() => new Response("{}", { status: 502 })), [null, 2], "niedziałający adres nie jest pokazywany");

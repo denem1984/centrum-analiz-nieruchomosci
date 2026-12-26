@@ -57,14 +57,14 @@ export async function planFiles({ geometry, parcelId, signal, fetchImpl, loadPro
 // Adres z Rejestru idzie przez usługę Działki, bo serwery gmin nie pozwalają na odczyt z przeglądarki. Usługa sama nie łączy się z Rejestrem.
 export const fileUrl = (href, start, length) => BACKENDS.Dzialki.baseUrl + "/api/mpzp-rysunek?" + new URLSearchParams({ adres: href, od: String(start), ile: String(length) });
 
-// Serwer, który nie umie podać fragmentu, oddaje cały plik. Wtedy dalsze odczyty idą z pamięci.
+// Serwer, który nie umie podać fragmentu, oddaje plik od początku, najwyżej 32 MB. Wtedy dalsze odczyty idą z pamięci.
 function fileReader(href, request, onReached) {
   const PART = 8 * 1024 * 1024;
   let whole = null;
   async function part(start, length) {
     const { signal, fetchImpl = globalThis.fetch } = request, response = await fetchImpl(fileUrl(href, start, length), { method: "GET", signal });
-    // Plik jest za duży (413), ma inny format (415) albo gmina nie wydaje go usłudze (504). Wycinka nie będzie, ale łącze może działać.
-    const useless = [413, 415, 504].includes(response.status);
+    // Plik ma inny format (415) albo gmina nie wydaje go usłudze (504). Wycinka nie będzie, ale łącze może działać.
+    const useless = [415, 504].includes(response.status);
     if (response.ok || useless) onReached();
     if (response.status === 416) return new Uint8Array();
     if (useless) throw new UnsupportedTiff("Z tego pliku nie powstanie wycinek.");
@@ -75,7 +75,10 @@ function fileReader(href, request, onReached) {
   }
   return async (start, length) => {
     request.signal?.throwIfAborted();
-    if (whole) return whole.subarray(start, start + length);
+    if (whole) {
+      if (start + length > whole.length) throw new UnsupportedTiff("Działka leży w niepobranej części pliku.");
+      return whole.subarray(start, start + length);
+    }
     if (length <= PART) return part(start, length);
     const all = new Uint8Array(length);
     let at = 0;
