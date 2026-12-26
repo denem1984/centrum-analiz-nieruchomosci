@@ -56,7 +56,8 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
   const box = [centerX - halfX, centerY - halfY, centerX + halfX, centerY + halfY];
   const layers = source.layers.includes("app.RysunkiAktuPlanowania.MPZP") ? ["app.RysunkiAktuPlanowania.MPZP"] : source.layers;
   const resolution = halfY * 2 / HEIGHT * metres;
-  const enlargement = Math.min(MAX_ENLARGEMENT, Math.max(1, Math.ceil(resolution / MAX_RESOLUTION)));
+  // Plik z rysunkiem jest dokładniejszy niż obrazy z usług, więc wycinek też może być.
+  const enlargement = source.planFile ? MAX_ENLARGEMENT : Math.min(MAX_ENLARGEMENT, Math.max(1, Math.ceil(resolution / MAX_RESOLUTION)));
   const needed = Math.max(1, Math.ceil(resolution / enlargement / (source.maxResolution ?? MAX_RESOLUTION)));
   const grid = source.endpoint === MPZP_WMS || source.ownDrawing ? Math.min(MAX_GRID, needed) : 1;
   const tileWidth = WIDTH * enlargement, tileHeight = HEIGHT * enlargement;
@@ -77,7 +78,7 @@ export function mpzpDrawing(geometry, source = NATIONAL, scale = 1) {
     + ((x - box[0]) / (halfX * 2) * WIDTH).toFixed(2) + " "
     + ((box[3] - y) / (halfY * 2) * HEIGHT).toFixed(2)).join(" ") + " Z").join(" ");
   const frame = [(west - box[0]) / (halfX * 2) * width, (box[3] - north) / (halfY * 2) * height, (east - west) / (halfX * 2) * width, (north - south) / (halfY * 2) * height];
-  return { url: tiles[0].url, tiles, parts, tileWidth, tileHeight, outline, width, height, frame, visible: needed <= MAX_GRID };
+  return { url: tiles[0].url, box, tiles, parts, tileWidth, tileHeight, outline, width, height, frame, visible: needed <= MAX_GRID };
 }
 
 // Rysunek liczy się w granicach działki, bo sam plan sąsiedniego terenu niczego o niej nie mówi.
@@ -269,7 +270,7 @@ function openLarge(document, nodes, onClose) {
 // „refused” oznacza, że serwer gminy i usługa krajowa zwróciły przed chwilą błąd. Rysunek zwykle wtedy nie przychodzi, więc okienko mówi o tym od razu,
 // a usługa krajowa jest sprawdzana w tle, bo platforma może w każdej chwili wrócić.
 // „planKnown” oznacza, że źródła podały plan. Bez tego pusty rysunek niczego nie wnosi i blok pozostaje ukryty.
-export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, refused = false, form, onShown = () => {}, onDrawing = () => {} } = {}) {
+export function renderMpzpDrawing(document, container, geometry, source, { fetchImpl = globalThis.fetch, signal, planKnown = true, refused = false, form, parcelId, loadFile, onShown = () => {}, onDrawing = () => {} } = {}) {
   // Kolejność jak na mapie: rysunek krajowy ma oznaczenia terenów, a skan z gminy często ich nie pokazuje.
   // Miasto z własnym serwerem nie przekazuje planów do usługi krajowej, więc jej rysunek byłby pusty.
   const sources = source?.server ? [source] : source?.ownDrawing ? [source, undefined] : source ? [undefined, source] : [undefined];
@@ -322,7 +323,11 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
   tools.addEventListener("keydown", event => { if (event.key !== "Escape") event.stopPropagation(); });
   const stage = document.createElement("div");
   stage.className = "dzialki-mpzp-drawing-stage";
-  stage.append(status, view, tools);
+  // Gdy z pliku planu nie da się zrobić wycinka, zostaje łącze do niego.
+  const link = document.createElement("p");
+  link.dataset.appOnly = "";
+  link.hidden = true;
+  stage.append(status, link, view, tools);
   details.append(title, stage);
   container.append(details);
   // Zwinięty rysunek nie trafia do raportu.
@@ -331,7 +336,17 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
 
   const images = new Map(), kept = new Map();
   const visible = scale => mpzpDrawing(geometry, source, scale).visible;
-  let level = firstLevel(geometry, source), busy = false, large = false, again = false, partial = false;
+  let level = firstLevel(geometry, source), busy = false, large = false, again = false, partial = false, file = null;
+  function showLink(href) {
+    link.hidden = !href;
+    if (!href) return;
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.textContent = "Otwórz rysunek planu";
+    link.replaceChildren(anchor);
+  }
   function refresh() {
     zoomOut.hidden = zoomIn.hidden = view.hidden;
     enlarge.hidden = view.hidden || large;
@@ -375,11 +390,35 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
     let failed = false, closer = false;
     const keep = (result, drawing, item) => {
       if (result.onParcel || !images.has(next)) images.set(next, { url: result.url, outline: drawing.outline, partial: result.partial,
-        report: result.report && { image: result.report, source: item ? "usługa mapowa gminy" : "GUGiK / Geoportal" } });
+        report: result.report && { image: result.report, source: item?.planFile ? "Rejestr Urbanistyczny" : item ? "usługa mapowa gminy" : "GUGiK / Geoportal" } });
     };
+    // Plik z rysunkiem wskazany w Rejestrze. Jego adres podała gmina, więc nie wymaga listy gmin ani odświeżania.
+    const spare = new AbortController();
+    const readFile = async source => {
+      const drawing = mpzpDrawing(geometry, source, SCALES[next]), until = AbortSignal.any([spare.signal, AbortSignal.timeout(45000), ...(stop ? [stop] : [])]);
+      const { tileWidth, tileHeight } = drawing;
+      const accept = canvas => drawnInFrame(new Uint32Array(canvas.getContext("2d").getImageData(0, 0, tileWidth, tileHeight).data.buffer), tileWidth, tileHeight, drawing.frame);
+      const canvas = await source.read(document, { box: drawing.box, width: tileWidth, height: tileHeight }, accept, until);
+      return canvas && [await readDrawing(document, drawing, async () => ({ ok: true, blob: async () => canvas }), until, new Map()), drawing];
+    };
+    let filing = null;
+    const startFile = () => filing ??= (async () => {
+      file ??= await (loadFile ?? (async request => (await import("./mpzp-file.js")).planFileSource(request)))({ geometry, parcelId, fetchImpl });
+      const [result, drawing] = await readFile(file) ?? [];
+      return result?.onParcel ? [result, drawing, file] : null;
+    })().catch(() => null);
+    const drawn = () => Boolean(images.get(next)?.report || images.get(next)?.partial);
     try {
       let empty = null;
-      for (const item of images.has(next) ? [] : quiet ? sources.filter(value => !value) : sources) {
+      const known = images.has(next);
+      for (const item of known ? [] : quiet ? sources.filter(value => !value) : sources) {
+        if (item?.planFile) {
+          try {
+            const [result, drawing] = await readFile(item) ?? [];
+            if (result) keep(result, drawing, item);
+          } catch { failed = true; }
+          continue;
+        }
         const drawing = mpzpDrawing(geometry, item, SCALES[next]);
         const timeout = AbortSignal.timeout(drawing.tiles.length > 1 ? 30000 : 12000);
         const until = stop ? AbortSignal.any([stop, timeout]) : timeout;
@@ -387,18 +426,34 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
           const result = drawing.parts
             ? await readParts(document, drawing, fetchImpl, until, ({ url }) => show({ url, outline: drawing.outline }, next))
             : await readDrawing(document, drawing, fetchImpl, until, kept);
-          if (drawing.parts && !result?.onParcel) empty = drawing;
+          if (drawing.parts && !result?.onParcel) {
+            empty = drawing;
+            // Plik jest pobierany, zanim odpowiedzą pozostałe źródła, bo czekanie po kolei trwałoby kilkanaście sekund.
+            if (planKnown && !quiet) void startFile();
+          }
           if (!result) continue;
           keep(result, drawing, item);
           if (result.onParcel) { empty = null; break; }
         } catch { failed = true; if (stop?.aborted) break; }
       }
-      // Skan z usługi krajowej bywa pusty tylko przez chwilę. Jest pytany drugi raz dopiero wtedy, gdy żadne źródło nie narysowało działki.
-      if (empty && planKnown && !quiet && !stop?.aborted) try {
-        const timeout = AbortSignal.timeout(12000), again = (url, options) => fetchImpl(url, { ...options, cache: "no-store" });
-        const result = await readDrawing(document, { ...empty, tiles: empty.parts.slice(-1) }, again, stop ? AbortSignal.any([stop, timeout]) : timeout, new Map());
-        if (result?.onParcel) keep(result, empty);
-      } catch { /* Zostaje pierwsza odpowiedź usługi. */ }
+      if (!known && planKnown && !drawn() && !stop?.aborted) {
+        // Skan z usługi krajowej bywa pusty tylko przez chwilę. Jest pytany drugi raz dopiero wtedy, gdy żadne źródło nie narysowało działki.
+        const repeat = async () => {
+          const until = AbortSignal.any([spare.signal, AbortSignal.timeout(12000), ...(stop ? [stop] : [])]), again = (url, options) => fetchImpl(url, { ...options, cache: "no-store" });
+          const result = await readDrawing(document, { ...empty, tiles: empty.parts.slice(-1) }, again, until, new Map());
+          return result?.onParcel ? [result, empty] : null;
+        };
+        const tasks = [startFile(), ...(empty && !quiet ? [repeat().catch(() => null)] : [])];
+        // Wygrywa pierwsze źródło, które narysowało działkę.
+        const best = await Promise.any(tasks.map(async task => await task ?? Promise.reject())).catch(() => null);
+        if (best) {
+          keep(...best);
+          // Plik, który pokazał działkę, zastępuje na kolejnych skalach źródła bez rysunku.
+          if (best[2]) sources.splice(0, sources.length, file);
+        }
+      }
+      if (drawn()) spare.abort();
+      showLink(drawn() ? null : file?.link);
       const found = images.get(next);
       if (found) {
         // Niepełny rysunek nie zostaje w pamięci, więc ponowienie pyta od nowa.

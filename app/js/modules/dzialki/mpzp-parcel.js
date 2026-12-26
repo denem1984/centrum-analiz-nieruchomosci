@@ -54,7 +54,7 @@ export function parsePlanAreas(xml, today = polishToday()) {
 
 // Jeden uszkodzony wpis sprawia, że Rejestr odrzuca całe zapytanie (Kobierzyce). Pozostałe plany wydaje pojedynczo.
 const MAX_SINGLE = 10;
-async function readRegister(url, options) {
+export async function readRegister(url, options) {
   try { return { pages: await readRuPages(url, options), skipped: 0 }; } catch (error) {
     options.signal?.throwIfAborted();
     if (error.status !== 400) throw error;
