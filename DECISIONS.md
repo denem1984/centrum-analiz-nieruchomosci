@@ -1190,3 +1190,4 @@ Decyzja właściciela z 28.12.2026. Zastępuje zapis o linii zabudowy z D34.
 - Osobna warstwa „Linie zabudowy w MPZP” jest usunięta razem z ikoną 20×20, która niczego nie wyjaśniała. Pokazywała `wektor-lzb` z usługi krajowej, a tę samą warstwę zawierają warstwa MPZP i rysunek planu w okienku działki.
 - Lista warstw jest wspólna, więc opcja znika też z map w modułach RCN i Rozkład nieruchomości podobnych.
 - Znak „?” przy MPZP wyjaśnia linie słownie: puste trójkąty oznaczają linię nieprzekraczalną, pełne obowiązującą. Potwierdzają to osobne warstwy obu linii w WMS Warszawy. Ten sam opis jest w objaśnieniach MPZP pod mapą w raporcie PDF.
+- Raport z rysunkiem planu, ale bez mapy z MPZP, ma jeden wiersz o liniach zabudowy pod pierwszym rysunkiem. Dotyczy to raportu działki i raportu zbiorczego.

@@ -227,6 +227,12 @@ test("PDF ma cały rysunek planu pod działką, legendę raz i dwie mapy na stro
   assert.deepEqual(images.map(([page]) => page), [1, 2, 3, 3, 4]);
   assert.equal(images[4][3], 178, "ostatnia mapa bez pary ma pełną szerokość");
   assert.match(draw([{ ...view, planDrawing: other }]).pages.join("|"), /Rysunek planu miejscowego z obrysem działki 998877_2\.0001\.2/, "działka spoza listy");
+  const notes = drawn => drawn.pages.join("|").split("puste trójkąty - nieprzekraczalna").length - 1;
+  const plain = { ...view, legends: [] };
+  assert.equal(notes({ pages }), 0, "oznaczenia MPZP pod mapą wystarczają");
+  assert.equal(notes(draw([])), 1);
+  assert.equal(notes(draw([{ ...plain, planDrawing: other }])), 1, "opis linii jest raz, także przy dwóch rysunkach");
+  assert.match(draw([]).pages[0], /Rysunek planu miejscowego[^|]*\|Typowe oznaczenie linii zabudowy/);
 });
 
 test("opis jednej strefy nie dzieli się między strony w obu raportach", async () => {

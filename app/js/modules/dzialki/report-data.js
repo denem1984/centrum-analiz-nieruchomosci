@@ -1,5 +1,6 @@
 import { parcelParts } from "../../location/shared.js";
 import { buildMapClickFeatureInfoUrl } from "./egib-layers.js";
+import { MPZP_LEGEND } from "./report-pdf.js";
 import { areaInMetres, parseKiegFeatureInfo, readKiegParcelId, interiorPoint, parcelContainsPoint } from "./egib.js";
 import { buildingAddress, CLIMATE_HAZARDS, CLIMATE_SCOPE, climateRows, energyRows } from "../../location/property-verification.js";
 import { createSearchApi, resolveParcelAdministrativeNames } from "./search.js";
@@ -187,7 +188,7 @@ export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []
   });
   if (state.thematicLayers.kiut) legends.push({ label: "Sieci uzbrojenia terenu (KIUT)", rows: KIUT_LEGEND });
   if (state.planningLayers.mpzp && visiblePlanningLayers.includes("mpzp")) {
-    legends.push({ label: "Orientacyjne oznaczenia MPZP", rows: planningHelp.split("\n").map(text => [null, text]) });
+    legends.push({ label: MPZP_LEGEND, rows: planningHelp.split("\n").map(text => [null, text]) });
   }
   const pog = ["pogAdopted", "pogPending", "pogDraftRu", "pogDraftGugik"]
     .filter(id => state.planningLayers[id] && visiblePlanningLayers.includes(id)).map(id => PLANNING_LAYERS[id].label);
