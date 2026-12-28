@@ -38,7 +38,7 @@ test("dane MPZP i komunikat o niedostępnym źródle są rozdzielone", async () 
   assert.equal(parcel.matchesAddress, true);
   const fields = Object.fromEntries(parcel.fields);
   assert.equal(fields.Gmina, "Łąki Żółte");
-  assert.equal(fields.Powierzchnia, "0,1234 ha");
+  assert.equal(fields.Powierzchnia, "1\u00a0234 m² (0,1234 ha)");
   assert.equal(fields["Zagospodarowanie (MPZP)"], "Fikcyjny plan");
   assert.match(parcel.notices.join(" "), /Część informacji o planie miejscowym jest niedostępna/);
   assert.deepEqual(new Set(visited), new Set(responses.keys()));

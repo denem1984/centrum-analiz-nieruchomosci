@@ -233,6 +233,13 @@ function copySharedFields(input, context) {
     if (value.error || !value.value.startsWith(context.powiat.code)) return "Niespójny kod TERC miejscowości.";
     context.place.terc7 = value.value;
   }
+  // Dom w miejscowości bez ulic ma sam numer. Przy ulicy numer należy do niej.
+  if (context.place && Object.hasOwn(input.place, "number")) {
+    const number = readText(input.place, "number", "place.number", { maxLength: 24 });
+    if (number.error) return number.error;
+    if (Object.hasOwn(input, "street")) return "Numer domu przy ulicy zapisuje się razem z ulicą.";
+    context.place.number = number.value;
+  }
   if (Object.hasOwn(input, "district")) {
     const { district } = input;
     const name = isPlainObject(district) && readText(district, "name", "district.name", { required: true });
@@ -252,7 +259,7 @@ function copySharedFields(input, context) {
     if (number.error) return number.error;
     if (number.value) context.street.number = number.value;
   }
-  if (context.kind === "adres" && !context.street) return "Wybierz ulicę i miejscowość.";
+  if (context.kind === "adres" && !context.street && !context.place?.number) return "Wybierz ulicę albo podaj numer domu w miejscowości.";
   if (context.kind === "obreb" && !context.district) return "Wybierz obręb.";
   if (context.parcel && (!context.district || PARCEL_ID.exec(context.parcel.id)?.[1] !== context.district.id)) {
     return "Identyfikator działki nie odpowiada obrębowi.";
@@ -260,7 +267,7 @@ function copySharedFields(input, context) {
   if (context.point) {
     const role = input.point.role;
     if ((role === "place" && !context.place) || (role === "street" && !context.street)
-        || (role === "address" && !context.street?.number) || (role === "parcel" && !context.parcel)
+        || (role === "address" && !(context.street ?? context.place)?.number) || (role === "parcel" && !context.parcel)
         || !["area", "place", "street", "address", "parcel"].includes(role)) {
       return "Nieprawidłowa dokładność położenia.";
     }

@@ -371,7 +371,7 @@ test("lewy klik pokazuje EGiB, a osobne akcje zmieniają wielokrotne zaznaczenie
   await wait();
   assert.ok(map.popup, controller.status.textContent);
   assert.equal(clickRequests[0], buildMapClickFeatureInfoUrl({ lat: 53.2, lng: 16.9 }));
-  assert.equal(map.popup.content.textContent.includes("Powierzchnia: 0,1234 ha"), true);
+  assert.equal(map.popup.content.textContent.includes("Powierzchnia: 1\u00a0234 m² (0,1234 ha)"), true);
   assert.equal(map.popup.content.textContent.includes("Grupa rejestrowa: 7 – osoby fizyczne"), true);
   assert.match(map.popup.content.textContent, /Klasoużytki: RVI – grunty orne, klasa VI; B – tereny mieszkaniowe/);
   assert.equal(getDzialkiState().selectedMapParcels.length, 0);
@@ -419,7 +419,7 @@ test("klik przed wczytaniem obrysów pobiera obrys działki, a bez niego i tak o
   await wait(20);
   assert.equal(asked, 2);
   assert.deepEqual(shown, [feature(idA).geometry, undefined]);
-  assert.match(map.popup.content.textContent, /Powierzchnia: 0,1234 ha/);
+  assert.match(map.popup.content.textContent, /Powierzchnia: 1\s234 m² \(0,1234 ha\)/);
 });
 
 test("zmiana widoku anuluje poprzedni WFS i nie nakłada żądań; cleanup przerywa pracę", async () => {

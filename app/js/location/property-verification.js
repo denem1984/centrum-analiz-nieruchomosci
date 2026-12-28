@@ -1,3 +1,4 @@
+import { fullAddress } from "./shared.js";
 import { encodeContext } from "../context.js";
 import { changedMunicipalityType } from "./klimada-teryt.js";
 
@@ -104,8 +105,7 @@ function isoDate(raw) {
 }
 
 export function buildingAddress(location) {
-  if (!location?.place || !location.street?.number) return "";
-  return location.place.name + ", " + location.street.name + " " + location.street.number;
+  return location?.place && (location.street ?? location.place).number ? fullAddress(location) : "";
 }
 
 function tidyText(value) {

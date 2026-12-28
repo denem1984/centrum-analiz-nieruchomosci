@@ -65,7 +65,7 @@ Jednokrotny wybór w Start ma pokazać lokalizację na mapie i zasilić moduły.
 
 ## Wybór całej miejscowości i filtrowanie ulic
 
-Formularz pozwala po wybraniu miejscowości od razu zatwierdzić lokalizację. Kontekst całej miejscowości zachowuje jej SIMC i TERC oraz usuwa pozostałą po wcześniejszym wyborze ulicę i numer. RCN i Oferty używają miejscowości jako wspólnego zakresu zgodnie ze swoimi bieżącymi filtrami. [Wyniki](../reports/start-place-street-search.md)
+Formularz pozwala po wybraniu miejscowości od razu zatwierdzić lokalizację. Kontekst całej miejscowości zachowuje jej SIMC i TERC oraz usuwa pozostałą po wcześniejszym wyborze ulicę i numer. Numer domu bez ulicy trafia do pola `place.number` i daje lokalizację rodzaju `adres`. RCN i Oferty używają miejscowości jako wspólnego zakresu zgodnie ze swoimi bieżącymi filtrami. [Wyniki](../reports/start-place-street-search.md)
 
 Pole ulicy filtruje słownik wybranej miejscowości podczas wpisywania. Wyszukiwanie ignoruje wielkość liter, polskie znaki i typowe przedrostki, a dopasowanie można potwierdzić myszą lub klawiaturą. Wynik nadal pochodzi ze słownika ULIC i zachowuje jego identyfikator. Zmiana miejscowości czyści zapytanie, wybór ulicy i numer.
 

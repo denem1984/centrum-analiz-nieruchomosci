@@ -11,14 +11,24 @@ export function streetName(street) {
   return street?.name?.replace(/^ul\.\s+/i, "") ?? "";
 }
 
+// Ulica z numerem albo, gdy miejscowość nie ma ulic, jej nazwa z numerem domu.
+export function addressText({ place, street } = {}) {
+  if (street) return [street.name, street.number].filter(Boolean).join(" ");
+  return place?.number ? place.name + " " + place.number : "";
+}
+
+export function fullAddress(location) {
+  return (location?.street ? location.place.name + ", " : "") + addressText(location);
+}
+
 export function locationLine(location) {
   if (!location) return "Nie wybrano lokalizacji w Start.";
   const { place, street, district, parcel, gmina } = location;
   return [
     parcel && "Działka " + parcel.id,
     district && "obręb " + district.name,
-    place?.name,
-    street && [street.name, street.number].filter(Boolean).join(" "),
+    (street || !place?.number) && place?.name,
+    addressText(location),
     gmina && "gmina " + gmina.name,
   ].filter(Boolean).join(" · ");
 }
@@ -39,7 +49,7 @@ export function sharedSubject(location) {
   if (!["parcel", "street", "address"].includes(point?.role)) return null;
   const title = point.role === "parcel"
     ? "Działka " + location.parcel.id
-    : [location.place.name, [location.street.name, location.street.number].filter(Boolean).join(" ")].join(", ");
+    : fullAddress(location);
   return {
     title,
     point: [point.lat, point.lon],

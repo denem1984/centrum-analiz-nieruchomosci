@@ -22,12 +22,73 @@ async function until(check) {
   assert.fail("Formularz nie odpowiedział.");
 }
 
-test("działka wybrana w Start zapamiętuje numer domu", async t => {
-  // Słowniki TERYT z aplikacji, bez połączeń z siecią.
-  t.mock.method(globalThis, "fetch", async url => {
-    const name = String(url).split("?")[0].split("/").at(-1);
-    return new Response(await readFile(new URL("../app/data/location/" + name, import.meta.url)));
+// Słowniki TERYT z aplikacji, bez połączeń z siecią.
+const mockCatalog = (t, address) => t.mock.method(globalThis, "fetch", async url => {
+  if (new URL(url).searchParams.has("address")) return address(new URL(url).searchParams);
+  const name = String(url).split("?")[0].split("/").at(-1);
+  return new Response(await readFile(new URL("../app/data/location/" + name, import.meta.url)));
+});
+
+test("wieś bez ulic pozwala podać numer domu i zapisuje adres", async t => {
+  const asked = [];
+  mockCatalog(t, params => {
+    asked.push([params.get("address"), params.get("teryt")]);
+    return Response.json({ results: {} });
   });
+  const { document } = createFakeDom();
+  const part = id => document.getElementById("start-" + id);
+  const mount = location => mountSharedStart(document.body, { location, setContext: value => contextStore.set(value) });
+  let unmount = mount();
+  await until(() => !part("submit").disabled);
+  part("mode").value = "address";
+  part("mode").dispatch("change");
+  await until(() => !part("submit").disabled);
+  part("place-query").value = "Krasienin";
+  part("find-place").dispatch("click");
+  await until(() => part("place").children.some(option => option.value === "0387536"));
+  assert.equal(part("house").disabled, true);
+  part("place").value = "0387536";
+  part("place").dispatch("change");
+  await until(() => !part("house").disabled);
+  part("house").value = " 20 ";
+  part("form").dispatch("submit");
+  await until(() => contextStore.get().place?.number);
+  const location = contextStore.get();
+  assert.equal(location.kind, "adres");
+  assert.deepEqual(location.place, { simc7: "0387536", name: "Krasienin", terc7: "0609112", number: "20" });
+  assert.equal(location.street, undefined);
+  assert.deepEqual(asked[0], ["Krasienin, 20", "0609"]);
+  unmount();
+
+  document.body.replaceChildren();
+  unmount = mount(location);
+  await until(() => part("house").value);
+  assert.equal(part("mode").value, "address");
+  assert.equal(part("house").value, "20");
+  assert.equal(part("house").disabled, false);
+  unmount();
+  contextStore.clear?.();
+});
+
+test("wpisywanie nazwy ulicy blokuje numer, aż ulica zostanie wybrana", async t => {
+  mockCatalog(t);
+  const { document } = createFakeDom();
+  const part = id => document.getElementById("start-" + id);
+  const unmount = mountSharedStart(document.body, { startDemo: true, location: saved, setContext: value => contextStore.set(value) });
+  await until(() => part("status").textContent === "Wczytano wspólną lokalizację." && !part("submit").disabled);
+  part("house").value = "5";
+  part("street-filter").value = "bałtycka";
+  part("street-filter").dispatch("input");
+  assert.equal(part("house").value, "");
+  assert.equal(part("house").disabled, true);
+  part("street").value = part("street").children[1].value;
+  part("street").dispatch("change");
+  assert.equal(part("house").disabled, false);
+  unmount();
+});
+
+test("działka wybrana w Start zapamiętuje numer domu", async t => {
+  mockCatalog(t);
   const { document } = createFakeDom();
   const part = id => document.getElementById("start-" + id);
   const mount = location => mountSharedStart(document.body, {

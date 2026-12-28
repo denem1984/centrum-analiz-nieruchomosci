@@ -1,3 +1,4 @@
+import { fullAddress } from "./location/shared.js";
 import { APP_STAGE, BACKENDS, BACKEND_IDS } from "./config.js";
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "./health.js";
 import { decodeContext, encodeContext, contextStore } from "./context.js";
@@ -69,7 +70,7 @@ export function formatLocationSummary(context) {
   const sharedName = context.version === "2" && (
     (context.parcel && "Działka " + context.parcel.id)
     || (context.kind === "obreb" && "Obręb " + context.district.name)
-    || (context.street && [context.place.name + ",", context.street.name, context.street.number].filter(Boolean).join(" "))
+    || fullAddress(context)
   );
   const primary = sharedName || (context.name
     ?? context.place?.name
