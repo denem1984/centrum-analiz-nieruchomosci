@@ -18,7 +18,7 @@ import { filtersText } from "./report-filters.js";
 import { rankSimilar, serviceWeights, similarityWeights } from "./similarity.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
-import { clearTypedSubject, saveTypedSubject } from "../../location/typed-subject.js";
+import { clearTypedSubject, saveSubjectType, saveTypedSubject, typedSubject } from "../../location/typed-subject.js";
 import { matchOffersReport, offerType, subscribeOffersReport } from "../../location/market-report.js";
 import { combinedReport, distanceText, percentDifference, reportNumber, subjectDistance, subjectRateText, transactionReport, wholeAmount } from "../../location/combined-report.js";
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
@@ -215,6 +215,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       lastFetchQuery = cached.key;
       lastDiagnostics = cached.diagnostics;
       resultQuery = cached.query;
+      saveSubjectType(location, subjectOfferType());
       const minsAgo = Math.round((Date.now() - cached.timestamp) / 60000);
       refreshFromBaseRecords();
       $("status").textContent = `Wybrano moduł: ${moduleLabel}. Przywrócono z pamięci to samo wyszukiwanie (pobrane ${minsAgo < 1 ? "przed chwilą" : minsAgo + " min temu"}, bez nowego zapytania do serwera).`;
@@ -296,6 +297,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     for (const button of unitButtons) button.setAttribute("aria-pressed", String(button.dataset.unit === unit));
     for (const id of ["price_m2_min", "price_m2_max", "subject_area_filter_mode"]) $(id).closest("label")?.classList.toggle("hidden", priceOnly());
     renderUnitStatus(subject);
+    rememberHouseArea();
     loadSubjectHouse(unit);
     updateSubjectAreaFilterMode();
   }
@@ -2843,6 +2845,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         const after = original.get("exclude_outliers") === "true" ? withoutOutliers(collected).length : before;
         baseRecords = collected;
         resultQuery = requestedParams;
+        saveSubjectType(location, subjectOfferType());
         lastDiagnostics = {
           ...state.first.diagnostics,
           wynik_ograniczony_limitem: !state.complete,
@@ -3473,12 +3476,21 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   });
 
   // Wartość i powierzchnia mojej nieruchomości przechodzą do pustych pól Ofert dla tego samego rodzaju.
-  function rememberSubject(fields) {
+  function subjectOfferType() {
     const param = Object.fromEntries(["layer", "function", "land_record_mode", "building_type"].map(id => [id, $(id).value]));
-    const type = offerType(param) ?? (param.layer === "lokale" && ["handlowoUslugowa", "biurowa"].includes(param.function) ? "Lokal użytkowy" : null);
-    saveTypedSubject(location, type, fields);
+    return offerType(param) ?? (param.layer === "lokale" && ["handlowoUslugowa", "biurowa"].includes(param.function) ? "Lokal użytkowy" : null);
   }
-  for (const [id, name] of [["subject_value", "value"], ["subject_area", "area"], ["subject_building_area", "area"]]) {
+  function rememberSubject(fields) {
+    saveSubjectType(location, subjectOfferType());
+    saveTypedSubject(location, subjectOfferType(), fields);
+  }
+  // Oferty podają powierzchnię użytkową. Gdy jej nie wpisano, służy powierzchnia przeliczona z zabudowy i kondygnacji.
+  function rememberHouseArea() {
+    if (subjectOfferType() !== "dom") return;
+    const area = builtSubject("usable").area ?? builtSubject("converted").area, text = area ? String(Math.round(area * 100) / 100) : "";
+    if (text !== (typedSubject(location, "dom").area ?? "")) saveTypedSubject(location, "dom", { area: text });
+  }
+  for (const [id, name] of [["subject_value", "value"], ["subject_area", "area"]]) {
     for (const event of ["input", "change"]) $(id).addEventListener(event, () => rememberSubject({ [name]: $(id).value }));
   }
   $("function").addEventListener("change", () => {

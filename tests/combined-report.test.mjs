@@ -98,6 +98,8 @@ test("RCN i Oferty rozróżniają braki i liczą ceny w odrębnych próbach", ()
   assert.equal(transactions.state, "partial");
   const limited = transactionReport(location, params, stats, { ...labels, fallback: true, limited: true });
   assert.equal(Object.fromEntries(limited.facts).Zakres, "gmina Testowa");
+  const town = { ...location, gmina: { terc7: "0201011", name: "Testowa", kind: 1 } };
+  assert.equal(Object.fromEntries(transactionReport(town, { area_admin_level: "gmina", gmina_teryt6: "020101" }, stats, labels).facts).Zakres, "miasto Testowa");
   assert.match(limited.notices.join(" "), /ograniczony limitem/);
   assert.doesNotMatch(limited.rows.join(" "), /limit|rozszerzyło/);
   assert.equal(plain(Object.fromEntries(transactions.facts)["Mediana transakcyjna"]), "5 000 zł/m²");
