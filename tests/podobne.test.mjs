@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { BACKENDS } from "../app/js/config.js";
-import { addressCandidates, orderCandidates, createSimilarClient, parcelFromResponse, similarUrls } from "../app/js/modules/podobne/client.js";
+import { addressCandidates, matchesAddress, orderCandidates, createSimilarClient, parcelFromResponse, similarUrls } from "../app/js/modules/podobne/client.js";
 import { demoSimilarFetch } from "../app/js/modules/podobne/demo.js";
 import { distanceLabel, formatDate, formatPrice } from "../app/js/modules/podobne/map.js";
 
@@ -60,6 +60,19 @@ test("adres GUGiK jest kodowany oraz przeliczany z EPSG:2180; kilka wyników zac
   assert.ok(lat > 52.31 && lat < 52.35 && lon > 21.1 && lon < 21.15);
   assert.match(locations[1].detail, /orientacyjny ulicy/);
   assert.deepEqual(addressCandidates({ results: [] }, () => []), []);
+});
+
+test("podobna ulica nie zastępuje wpisanej, a skróty i kolejność słów nie przeszkadzają", () => {
+  const row = (title, detail = "świętokrzyskie · kielecki · Morawica") => ({ title, detail });
+  for (const [typed, found] of [
+    ["Bilcza, Leśna 5", "Bilcza, Leśna 5"], ["26-026 Bilcza ul.Lesna 5", "Bilcza, Leśna 5"], ["Bilcza, gm. Morawica, Leśna 5", "Bilcza, Leśna 5"],
+    ["Kraków, al. Mickiewicza 5A", "Kraków, Aleja Adama Mickiewicza 5a"], ["Bielsko-Biała, os. Złote Łany 7/2", "Bielsko-Biała, Złote Łany 7/2"],
+    ["Krasienin 20", "Krasienin, 20"],
+  ]) assert.equal(matchesAddress(typed, row(found)), true, typed);
+  for (const [typed, found] of [
+    ["Bilcza, Kanarkowa 1", "Bilcza, Kalinowa 1"], ["Olsztyn, Jana Pawła II 5", "Olsztyn, Jana Żiżki 5"], ["Bilcza, Leśna 5", "Bilcza, Leśna 15"],
+    ["Bilcza, Leśna 5", "Bilcza, Leśna"],
+  ]) assert.equal(matchesAddress(typed, row(found)), false, typed);
 });
 
 test("adresy do wyboru są ułożone od najbliższego, a bez punktu odniesienia według gminy", () => {

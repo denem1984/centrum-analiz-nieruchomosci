@@ -66,7 +66,7 @@ export const pairCorrection = ({ digits }, value) => signed(value, digits);
 export function pairSummary(result) {
   const { average, min, max, area, value, whole } = result;
   return "Średnia cena po poprawkach: " + pairAmount(result, average) + " (od " + pairAmount(result, min) + " do " + pairAmount(result, max) + ")."
-    + (!whole && value != null ? " Wartość: " + pairAmount(result, average) + " × " + area.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " m² = " + plain(value, 0) + "\u00a0zł." : "");
+    + (!whole && value != null ? " Wartość: " + pairAmount(result, average) + " × " + area.toLocaleString("pl-PL", { maximumFractionDigits: 2, useGrouping: "always" }) + " m² = " + plain(value, 0) + "\u00a0zł." : "");
 }
 
 // Te same tabele trafiają do raportu PDF i Word.

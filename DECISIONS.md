@@ -1228,3 +1228,11 @@ Decyzja właściciela z 28.12.2026. Dotyczy tego samego limitu 15 wyników GUGiK
 - Adres wpisany ręcznie jest szukany z limitem 200 wyników. „Nowa Wieś 5” daje 95 adresów zamiast 15.
 - Lista do wyboru zaczyna się od adresów najbliższych nieruchomości analizowanej i podaje odległość. Bez punktu odniesienia jest ułożona według województwa, powiatu i gminy. Długa lista przewija się w swoim polu.
 - Adresy z pliku AMRON są szukane w powiecie zapisanym przy kodzie miejscowości.
+
+## D194 — Podobna ulica nie zastępuje wpisanej, filtry RCN w raporcie
+
+Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla działki niezabudowanej.
+
+- Usługa adresowa GUGiK zamiast nieznanego adresu oddaje podobny, np. „Kalinowa 1” dla „Kanarkowa 1”. Rozkład sam przyjmuje pojedynczy wynik tylko wtedy, gdy zawiera wszystkie wpisane słowa i numer. Inaczej pokazuje go do wyboru.
+- Część RCN raportu zbiorczego ma wiersz „Filtry” z użytymi zawężeniami: powierzchnią, ceną, stawką, rynkiem, prawem, użytkiem i rodzajem budynku. Nieużyte filtry się nie pojawiają.
+- Wiersz „Analizowana nieruchomość” z wyliczeniem stawki jest także przy gruntach i lokalach. Powierzchnia w porównaniu parami ma zapis „1 065 m²”.

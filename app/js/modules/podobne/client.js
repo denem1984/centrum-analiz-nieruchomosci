@@ -1,4 +1,5 @@
 import { BACKENDS } from "../../config.js";
+import { normalizeQuery } from "../../location/normalize.js";
 import { geometryExtent, parseCommunes, parseCounties, parseWktGeometry } from "../dzialki/search.js";
 
 export const ADDRESS_URL = "https://services.gugik.gov.pl/uug/";
@@ -68,6 +69,16 @@ export function addressCandidates(data, project) {
     results.push({ point: [lat, lon], title, detail: [area, precision].filter(Boolean).join(" · ") });
   }
   return results;
+}
+
+// Usługa zamiast nieznanego adresu oddaje podobny, np. „Kalinowa 1” dla „Kanarkowa 1”.
+// Skróty z kropką i kod pocztowy nie muszą wystąpić w znalezionym adresie.
+const addressWords = value => normalizeQuery(value).replace(/\p{L}+\./gu, " ").replace(/\b\d{2}-\d{3}\b/g, " ")
+  .split(/[^\p{L}\p{N}/-]+/u).filter(word => /[\p{L}\p{N}]/u.test(word) && !["ul", "al", "pl", "os"].includes(word));
+
+export function matchesAddress(typed, { title, detail }) {
+  const found = new Set(addressWords(title + " " + detail));
+  return addressWords(typed).every(word => found.has(word));
 }
 
 // Nieruchomości porównawcze leżą zwykle blisko, więc wybór zaczyna się od najbliższych.
