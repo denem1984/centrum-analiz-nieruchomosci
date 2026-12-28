@@ -1210,3 +1210,4 @@ Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu na żywo.
 - Działka zaznaczona na mapie i dodana do PDF z listy dostaje nazwy powiatu, gminy i obrębu z ULDK. Wcześniej zapisany obrys pomijał to pytanie i raport pokazywał „Brak danych”.
 - Raport zbiorczy podaje Klimadę i świadectwo energetyczne raz, w części „Weryfikacja nieruchomości”. Osobny raport o działce zachowuje blok lokalu (D61).
 - Tabele porównania parami, które mieszczą się na stronie, nie są dzielone między strony.
+- Próba przeglądarkowa `scripts/combined-report-smoke.mjs` jest dopasowana do obecnej aplikacji. Czyta też tekst PDF: sprawdza jednokrotne dane lokalu, nazwy przy działce i niepodzieloną tabelę cech.
