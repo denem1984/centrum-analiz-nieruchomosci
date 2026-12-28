@@ -46,6 +46,24 @@ test("dane MPZP i komunikat o niedostępnym źródle są rozdzielone", async () 
   await assert.rejects(() => collectReportParcel({ point, fetchImpl: async () => ({ ok: true, text: async () => "<ServiceExceptionReport/>" }) }));
 });
 
+test("działka zaznaczona na mapie dostaje w raporcie nazwy powiatu, gminy i obrębu", async () => {
+  const id = "998877_2.0001.12/3", none = { zones: [], plan: null };
+  const geometry = { type: "Polygon", coordinates: [[[16, 53], [16.001, 53], [16.001, 53.001], [16, 53]]] };
+  const read = async selection => {
+    let asked = 0;
+    const parcel = await collectReportParcel({ selection: { parcel: { id }, geometry, egib: { area: "0,1 ha" }, ...selection },
+      signal: new AbortController().signal, readPog: async () => ({ adopted: none, pending: none, draft: none, draftZones: [], incomplete: false }),
+      fetchImpl: async url => {
+        if (url !== buildParcelUrl("998877_2.0001", "12/3")) return new Response(null, { status: 404 });
+        asked += 1;
+        return new Response("0\n" + id + "|998877_2|12/3|Powiat Łącki|Łąki Żółte|Śródmieście|POLYGON((16 53,17 53,17 54,16 53))");
+      } });
+    return { asked, names: parcel.fields.slice(1, 4).map(([, value]) => value) };
+  };
+  assert.deepEqual(await read({}), { asked: 1, names: ["Łącki", "Łąki Żółte", "Śródmieście"] });
+  assert.deepEqual(await read({ countyName: "A", communeName: "B", region: { name: "C" } }), { asked: 0, names: ["A", "B", "C"] });
+});
+
 test("raport pisze o braku wskazań planu miejscowego tylko po komplecie odpowiedzi", async () => {
   const none = { zones: [], plan: null };
   const read = async ({ features = [], nationalDown = false } = {}) => {

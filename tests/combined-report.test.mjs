@@ -373,6 +373,37 @@ test("pełny załącznik działki jest po części rynkowej i nie drukuje ograni
   assert.ok(doc.getNumberOfPages() >= 2);
   assert.match(text.join(" "), /Średnia cena transakcji.*Wybrane ogłoszenie.*Analiza działki.*Działka 020101_2\.0001\.99.*Lokal mieszkalny.*Powódź 2\/5.*SCHE\/TEST/);
   assert.doesNotMatch(text.join(" "), /Treść kontrolna|Raport o nieruchomości|Rozkład nieruchomości podobnych|Podobieństwo gmin/);
+  // Dane lokalu z części „Weryfikacja nieruchomości” nie powtarzają się przy działce.
+  store.save(location, "verification", { state: "ready", facts: [["Powódź", "2/5"]], rows: ["SCHE/TEST"] });
+  text.length = 0;
+  createCombinedPdf(RecordingPdf, font.toString("base64"), store.read(location));
+  assert.match(text.join(" "), /Ulica Żółta 10 · lokal 3.*Weryfikacja nieruchomości.*SCHE\/TEST.*Działka 020101_2\.0001\.99/);
+  assert.doesNotMatch(text.join(" "), /Lokal mieszkalny|Klimada/);
+  assert.equal(text.filter(line => line === "SCHE/TEST").length, 1);
+});
+
+test("tabela cech w porównaniu parami nie dzieli się między strony", async () => {
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  let moved = 0;
+  for (let filler = 4; filler < 16; filler += 1) {
+    const store = createCombinedReportStore(), pages = [];
+    store.useLocation(location);
+    store.save(location, "rcn", { state: "ready", facts: Array.from({ length: filler }, (_, i) => ["Pozycja " + i, "1"]), pairs: {
+      title: "Porównanie parami", prices: { headings: ["Transakcja", "Po poprawkach"], rows: [["1. Alfa", "8 000 zł/m²"]] },
+      corrections: { headings: ["Cecha", "Waga", "1"], rows: ["A", "B", "C", "D"].map(name => ["Cecha " + name, "25%", "przeciętna 0"]) },
+      method: "Metoda", summary: "Podsumowanie" } });
+    createCombinedPdf(function (options) {
+      const pdf = new jsPDF(options), write = pdf.text;
+      pdf.text = (...args) => { (pages[pdf.getCurrentPageInfo().pageNumber] ??= []).push(plain(String(args[0]))); return write.apply(pdf, args); };
+      return pdf;
+    }, font.toString("base64"), store.read(location));
+    const at = name => pages.findIndex(page => page?.includes(name));
+    assert.ok(at("Cecha A") > 0);
+    assert.equal(at("Cecha A"), at("Cecha D"), "wiersze przed tabelą: " + filler);
+    if (at("Porównanie parami") !== at("Cecha A")) moved += 1;
+  }
+  assert.ok(moved > 0, "próba obejmuje przejście tabeli na następną stronę");
 });
 
 test("kwoty od 1000 zł są bez groszy, a oferty pokazują wyliczenie stawki nieruchomości", () => {
