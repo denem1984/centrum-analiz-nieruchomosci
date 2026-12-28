@@ -218,8 +218,11 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
 
   function pairComparison({ title, prices, plots, corrections, method, summary }) {
     titledTable({ title, ...prices });
-    if (plots) table(plots.rows, plots.headings, plots.widths);
-    table(corrections.rows, corrections.headings, corrections.widths);
+    // Tabela, która mieści się na jednej stronie, nie jest dzielona.
+    for (const { rows, headings, widths } of [plots, corrections].filter(Boolean)) {
+      ensureSpace(Math.min(tableHeight(rows, headings, widths), bottom - 43));
+      table(rows, headings, widths);
+    }
     body(summary);
     y += 1;
     body(method, 8.5, muted);
@@ -343,7 +346,8 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       }
       continued = null;
     }
-    if (unitReport) {
+    // Te same dane lokalu są już w części „Weryfikacja nieruchomości”.
+    if (unitReport && !sections.includes("verification")) {
       const { address, climateTitle, climate, energy } = unitReport;
       ensureSpace(13 + (climate.length + energy.length + 1) * lineHeight);
       body("Lokal mieszkalny", 11, accent);

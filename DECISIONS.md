@@ -1202,3 +1202,11 @@ Decyzja właściciela z 28.12.2026.
 - Kliknięcie działki przed wczytaniem obrysów pobiera jej obrys z ULDK, najdłużej 5 sekund. Bez obrysu okienko otwiera się tak jak wcześniej.
 - Kafelek MPZP czeka na usługę krajową do 25 sekund zamiast 12, bo skany przychodziły po 6–17 sekundach. Okno sprawdzania MPZP ma 60 sekund, a zapis widoku do raportu czeka do 62.
 - Serwer Nowogardu zwracał błąd 500 zawsze dla tej samej granicy kafelka, a obszar minimalnie większy rysował. Po błędzie rysowania aplikacja pyta serwer gminy raz o obszar większy o 1% z każdej strony i przycina obraz. Po odmowie (błąd 4xx) nie pyta ponownie.
+
+## D191 — Trzy poprawki raportu zbiorczego
+
+Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu na żywo.
+
+- Działka zaznaczona na mapie i dodana do PDF z listy dostaje nazwy powiatu, gminy i obrębu z ULDK. Wcześniej zapisany obrys pomijał to pytanie i raport pokazywał „Brak danych”.
+- Raport zbiorczy podaje Klimadę i świadectwo energetyczne raz, w części „Weryfikacja nieruchomości”. Osobny raport o działce zachowuje blok lokalu (D61).
+- Tabele porównania parami, które mieszczą się na stronie, nie są dzielone między strony.

@@ -47,11 +47,12 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const parts = parcelParts(id);
   if (!parts) throw new Error("Nieprawidłowy identyfikator działki.");
 
-  const record = selection?.geometry ? null : await api.parcel(parts.districtId, parts.number, { signal }).catch(() => null);
+  // Działka zaznaczona na mapie ma obrys bez nazw powiatu, gminy i obrębu.
+  const named = selection?.countyName && selection.communeName && selection.region?.name;
+  const request = selection?.geometry && named ? null : api.parcel(parts.districtId, parts.number, { signal })
+    .then(record => record?.id === id ? record : null, () => null);
+  const geometry = selection?.geometry ?? (await request)?.geometry;
   signal?.throwIfAborted();
-  const found = record?.id === id ? record : null;
-  const geometry = selection?.geometry ?? found?.geometry;
-  const names = resolveParcelAdministrativeNames(found ?? { id }, {});
   const center = geometry ? interiorPoint(geometry) : null;
   const position = point ?? (center ? { lat: center[1], lng: center[0] } : null);
   const [egib, planning, general, areas] = await Promise.all([
@@ -62,6 +63,7 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
     position ? readPog(position, id, { signal, fetchImpl, geometry }).then(pogReport).catch(() => null) : null,
     geometry ? loadParcelMpzp({ geometry, point: position, parcelId: id, signal, fetchImpl, loadProjection }).catch(() => ({ plans: [], failed: true })) : null,
   ]);
+  const names = resolveParcelAdministrativeNames(await request ?? { id }, {});
   signal?.throwIfAborted();
   onEgib?.(egib);
   const inPoint = (planning.plans ?? []).filter(Boolean);

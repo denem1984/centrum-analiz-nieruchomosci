@@ -77,7 +77,7 @@ test("hurtowe dodawanie zachowuje wpisy PDF, częściowy wynik i kolejność, z 
 test("PDF obsługuje pełny identyfikator z arkuszem i nie pobiera ponownie zapisanej geometrii", async () => {
   const calls = [];
   const parcel = await collectReportParcel({
-    selection: { parcel: { id: sheet, number: "AR_2.34/5" }, geometry: smallParcel },
+    selection: { parcel: { id: sheet, number: "AR_2.34/5" }, geometry: smallParcel, countyName: "Testowy", communeName: "Testowa", region: { name: "Testowy" } },
     async fetchImpl(url) {
       calls.push(url);
       const path = new URL(url).pathname;
