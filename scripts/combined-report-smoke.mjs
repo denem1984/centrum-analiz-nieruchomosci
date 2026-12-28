@@ -72,6 +72,9 @@ function municipalFixture(url) {
   if (url.href === municipalTile) return ["image/png", Buffer.from(planningSmokeFixture(municipalTile).body, "base64")];
   return null;
 }
+// Rejestr Urbanistyczny i katalog usług odpowiadają w próbie brakiem danych.
+const unavailable = url => url.hostname === "rejestr-urbanistyczny.gov.pl"
+  || url.hostname === "integracja.gugik.gov.pl" && url.pathname.startsWith("/eziudp/");
 let mockParcelReport = false;
 let mockReportTiles = false;
 let reportTileCount = 0;
@@ -139,9 +142,13 @@ async function pdf(pattern) {
 async function rcnSearch() {
   await evaluate("go('rcn')");
   await check("rcn('city')?.value === 'Olsztyn' && rcn('status').textContent.includes('Wybrano moduł: Lokale')");
-  await evaluate("rcn('searchBtn').click()");
-  await check("rcn('status').textContent.includes('W tabeli: 12')");
+  // Dane przykładowe sięgają 12 miesięcy wstecz, więc przy krótszym okresie ich liczba zależy od dnia miesiąca.
+  await evaluate("rcn('last24').click(), rcn('searchBtn').click()");
+  await check("rcn('status').textContent.includes('Transakcje: 12 · w statystykach: 11')");
 }
+
+// Strony ostatniego PDF jako tekst, z polami oddzielonymi znakiem |.
+const pdfPages = async () => (await evaluate("window.auditPdf")).map(page => page.join("|").replace(/[\u00a0\u202f]/g, " "));
 
 try {
   const { port, version } = await waitForDebugger(profile, child);
@@ -166,9 +173,9 @@ try {
         return;
       }
       const fixture = !local && params.request.method === "GET" && (mockMunicipalWms
-        ? municipalFixture(url) : mockParcelReport && parcelFixtures.get(endpoint(url)));
+        ? municipalFixture(url) : mockParcelReport && (parcelFixtures.get(endpoint(url)) ?? (unavailable(url) && ["text/plain", "Brak danych", 404])));
       if (fixture) {
-        fixtureHits.push(endpoint(url));
+        if (mockMunicipalWms || !unavailable(url)) fixtureHits.push(endpoint(url));
         const [type, body, status = 200] = fixture;
         void page.command("Fetch.fulfillRequest", {
           requestId: params.requestId,
@@ -199,6 +206,24 @@ try {
   await page.command("Page.enable");
   await page.command("Page.bringToFront");
   await page.command("Runtime.enable");
+  await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    let library = window.jspdf;
+    Object.defineProperty(window, "jspdf", {
+      configurable: true,
+      set(value) { library = value; },
+      get: () => !library?.jsPDF ? library : { jsPDF: function (options) {
+        const doc = new library.jsPDF(options), write = doc.text, pages = [];
+        window.auditPdf = pages;
+        doc.text = (...args) => {
+          const index = doc.getCurrentPageInfo().pageNumber - 1;
+          while (pages.length <= index) pages.push([]);
+          pages[index].push([args[0]].flat().join(" "));
+          return write.apply(doc, args);
+        };
+        return doc;
+      } },
+    });
+  })()` });
   if (cspMode) await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
     window.auditPolicyViolations = [];
     document.addEventListener("securitypolicyviolation", event => window.auditPolicyViolations.push({
@@ -252,7 +277,7 @@ try {
   await rcnSearch();
   await evaluate("change(rcn('subject_area'), '60', 'input'), change(rcn('subject_value'), '540000', 'input')");
   const tableHeader = await evaluate("getComputedStyle(rcn('resultsTable').querySelector('thead th')).backgroundColor");
-  assert.equal(tableHeader, "rgb(33, 79, 135)");
+  assert.equal(tableHeader, "rgb(243, 245, 248)");
   if (cspMode) {
     await check(`rcn('resultsTable').textContent.includes(${JSON.stringify(htmlFixture)})`);
     assert.ok(await evaluate("!rcn('resultsTable').querySelector('[data-audit-marker]')"));
@@ -293,6 +318,16 @@ try {
   const documentXml = new TextDecoder().decode(xlsx.CFB.find(word, "/word/document.xml").content);
   assert.match(documentXml, /Kondygnacja przykładowego lokalu.*Analiza cen ofertowych/s);
   assert.doesNotMatch(documentXml, /Gemini|Ostrzeżenie|z ograniczonym promieniem|Sprawdź, czy wyniki/);
+  await evaluate(`(() => {
+    for (const row of [1, 2, 3]) rcn("resultsTable").querySelectorAll(".result-row")[row].querySelector(".pair-row").click();
+    const fields = label => rcn("pairsTable").querySelectorAll('[aria-label="' + label + '"]');
+    for (let i = 0; i < 4; i += 1) {
+      change(fields("Waga cechy w procentach")[i], "25", "input");
+      change(fields("Ocena mojej nieruchomości")[i], "2", "input");
+      for (const number of [1, 2, 3]) change(fields("Ocena transakcji " + number)[i], String(number), "input");
+    }
+    return true;
+  })()`);
   await evaluate("go('oferty')");
   await check("part('oferty','offers')?.children.length === 5 && part('oferty','selected').children.length === 1 && !part('oferty','export').disabled");
   await evaluate("go('podobne')");
@@ -327,13 +362,12 @@ try {
   await check("document.querySelectorAll('[data-report-section]').length === 6 && !document.querySelector('[data-report-state=missing]')");
   assert.match(await evaluate("block('dzialki').textContent"), /Dane niepełne.*286201_1\.0001\.12\/3/);
   assert.match(await evaluate("block('rcn').textContent"), /Transakcje w analizie\s*11.*Mediana transakcyjna/);
-  assert.match(await evaluate("block('rcn').querySelector('details').textContent"), /Ograniczenia danych.*Źródło nie podaje składu aktu/);
   assert.match(await evaluate("block('oferty').textContent"), /Wybrane oferty\s*1.*Mediana ofertowa.*Odchylenie od średniej/);
-  assert.match(await evaluate("block('rcn').textContent"), /Średnia cena transakcji.*Średnia powierzchnia.*Odchylenie od średniej.*Mapa adresów/);
+  assert.match(await evaluate("block('rcn').textContent"), /Średnia cena transakcji.*Średnia powierzchnia.*Odchylenie od średniej.*Porównanie parami.*Średnia cena po poprawkach.*Mapa adresów/);
   assert.doesNotMatch(await evaluate("block('rcn').textContent"), /Stawki w statystykach|Tylko potwierdzone|n=\d/);
   assert.match(await evaluate("block('podobne').textContent"), /porównawcze\s*3/);
   assert.match(await evaluate("block('gminy').textContent"), /GUS Bank Danych Lokalnych.*Nowy Sącz/);
-  assert.equal(await evaluate("document.querySelectorAll('.combined-facts').length"), 7);
+  assert.equal(await evaluate("document.querySelectorAll('.combined-facts').length"), 9);
   assert.ok(await evaluate("block('oferty').querySelectorAll('progress').length > 0 && block('gminy').querySelectorAll('progress').length === 3"));
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.combined-report .dashboard-empty')).display"), "none");
   await screenshot("raport-desktop");
@@ -348,6 +382,10 @@ try {
   await evaluate("document.getElementById('combined-download').click()");
   await pdf(combinedFile);
   assert.ok(reportTileCount > 0 && reportTileCount <= 12, "Nie pobrano ograniczonej liczby kafelków do mapy PDF.");
+  const marketPages = await pdfPages();
+  assert.match(marketPages.join("|"), /Weryfikacja nieruchomości\|.*\|Analiza RCN\|.*\|Porównanie parami\|.*\|Analiza cen ofertowych\|.*\|Rozkład nieruchomości podobnych\|.*\|Podobieństwo gmin\|/);
+  assert.ok(marketPages.some(content => /\|Cecha\|Waga\|.*\|Lokalizacja\|.*\|Powierzchnia\|.*\|Standard\|.*\|Kondygnacja\|/.test(content)),
+    "Tabela cech w porównaniu parami jest podzielona między strony.");
   mockReportTiles = false;
   await rename(join(output, (await readdir(output)).find(file => combinedFile.test(file))), join(output, "raport-rynku.pdf"));
   await page.command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -416,6 +454,11 @@ try {
   await evaluate("document.getElementById('combined-download').click()");
   await pdf(combinedFile);
   await rename(join(output, (await readdir(output)).find(file => combinedFile.test(file))), join(output, "raport-z-dzialka-lokal.pdf"));
+  const parcelText = (await pdfPages()).join("|");
+  assert.match(parcelText, /\|Powiat\|Olsztyn\|Gmina\|Olsztyn\|Obręb\|Obręb testowy\|Numer działki\|12\/3\|/);
+  assert.match(parcelText, /\|Adres\|[^|]* 1 · lokal 12B\|/);
+  assert.equal(parcelText.split("SCHE/TEST/LOKAL").length, 2, "Świadectwo energetyczne jest w raporcie zbiorczym raz.");
+  assert.equal(parcelText.split("|Powodzie").length, 2, "Dane Klimady są w raporcie zbiorczym raz.");
   await evaluate("go('dzialki')");
   await check("parcelPdf('snapshots').textContent.includes('Widok 1')");
   const parcelFile = /^raport-nieruchomosc-\d{4}-\d{2}-\d{2}\.pdf$/;
@@ -429,6 +472,7 @@ try {
     await pdf(parcelFile);
     const name = (await readdir(output)).find(file => parcelFile.test(file));
     await rename(join(output, name), join(output, include ? "dzialka-z-lokalem.pdf" : "dzialka-bez-lokalu.pdf"));
+    assert.equal((await pdfPages()).join("|").includes("SCHE/TEST/LOKAL"), include);
     await check("parcelPdf('status').textContent.includes('PDF gotowy')");
     if (include) await evaluate("parcelPdf('include-unit').click()");
   }
