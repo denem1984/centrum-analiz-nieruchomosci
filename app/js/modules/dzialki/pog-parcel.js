@@ -123,13 +123,19 @@ export function parsePogAreas(xml) {
     const get = name => item.match(new RegExp("<[\\w-]+:" + name + "(?:\\s[^>]*)?>([^<]*)<", "i"))?.[1].trim() || undefined;
     const link = (name, attribute) => item.match(new RegExp("<[\\w-]+:" + name + "\\s[^>]*xlink:" + attribute + "=\"([^\"]*)\"", "i"))?.[1];
     const titles = name => [...item.matchAll(new RegExp("<[\\w-]+:" + name + "\\s[^>]*xlink:title=\"([^\"]*)\"", "gi"))].map(match => match[1]).join(", ") || get(name + "_title");
-    const rings = posRings(item);
-    return { profilPodstawowy: titles("profilPodstawowy"), profilDodatkowy: titles("profilDodatkowy"), oznaczenie: get("oznaczenie"), nazwa: link("nazwa", "title") ?? get("nazwa_title"), layerId: pogStatusLayer(link("status", "href") ?? get("status_href")),
+    const rings = posRings(item), tytul = get("tytul");
+    return { ...(tytul ? { act: { tytul, status: link("status", "title"), wersjaOd: get("obowiazujeOd") } } : {}), profilPodstawowy: titles("profilPodstawowy"), profilDodatkowy: titles("profilDodatkowy"), oznaczenie: get("oznaczenie"), nazwa: link("nazwa", "title") ?? get("nazwa_title"), layerId: pogStatusLayer(link("status", "href") ?? get("status_href")),
       plan: link("plan", "href"), id: item.match(/gml:id="([^"]*-POG_[^"]*)"/)?.[1] ?? get("id"), ended: Boolean(get("koniecWersjiObiektu")), rings,
       ...limits(get("maksWysokoscZabudowy"), get("maksNadziemnaIntensywnoscZabudowy"), get("maksUdzialPowierzchniZabudowy"), get("minUdzialPowierzchniBiologicznieCzynnej")) };
   });
   if (items.length !== returned) throw new Error("Niepełna odpowiedź usługi z granicami stref.");
   return items;
+}
+
+// Jedna odpowiedź usługi służy wszystkim statusom, opisowi punktu i udziałom stref.
+export function readAreas(url, { requests, ...options }) {
+  if (!requests.has(url)) requests.set(url, readRuPages(url, options).then(pages => pages.flatMap(parsePogAreas)));
+  return requests.get(url);
 }
 
 export function parseCityAreas(data) {
@@ -151,8 +157,7 @@ export function buildPogAreaUrl(service, type, [west, south, east, north], teryt
 }
 
 // Zwraca funkcję dla jednej działki, żeby trzy statusy z Rejestru korzystały z jednej odpowiedzi.
-export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, retryDelay, loadProjection }) {
-  const requests = new Map();
+export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, retryDelay, loadProjection, requests = new Map() }) {
   let prepared;
   return async (result, layerId) => {
     const service = result.city ?? result.service;
@@ -162,8 +167,8 @@ export function parcelPogAreas({ geometry, teryt, signal, fetchImpl, retryDelay,
     const key = planKey(result.plan?.id);
     const read = async type => {
       const url = buildPogAreaUrl(service, type, box, teryt);
-      if (!requests.has(url)) requests.set(url, service.query ? planningRequest(url, { signal, fetchImpl, retryDelay }).then(parseCityAreas) : readRuPages(url, { signal, fetchImpl, retryDelay }).then(pages => pages.flatMap(parsePogAreas)));
-      const found = (await requests.get(url)).filter(item => item.oznaczenie && !item.ended && item.layerId === layerId
+      if (service.query && !requests.has(url)) requests.set(url, planningRequest(url, { signal, fetchImpl, retryDelay }).then(parseCityAreas));
+      const found = (await readAreas(url, { requests, signal, fetchImpl, retryDelay })).filter(item => item.oznaczenie && !item.ended && item.layerId === layerId
         // Na granicy gmin Rejestr zwraca też strefy sąsiedniego planu.
         && (service !== "ru" || !item.plan || (key ? (item.plan + "/").includes("/" + key + "/") : !teryt || item.plan.includes("/" + teryt + "-POG/"))));
       return found.map(({ rings, layerId: _layer, plan: _plan, id: _id, ended: _ended, ...item }) => ({ ...item, ...share.measure(rings) })).filter(isShown).sort((a, b) => b.udzial - a.udzial);

@@ -113,7 +113,7 @@ export async function readRuPages(url, options, maxPages = 8) {
     // Gdy porcji byłoby za dużo, nie pobieramy na próżno.
     if (count("numberMatched") > count("numberReturned") * maxPages) break;
   }
-  throw new Error("Nie pobrano wszystkich obiektów z usługi WFS.");
+  throw Object.assign(new Error("Nie pobrano wszystkich obiektów z usługi WFS."), { tooMany: true });
 }
 
 export async function ruAct(planId, options) {
