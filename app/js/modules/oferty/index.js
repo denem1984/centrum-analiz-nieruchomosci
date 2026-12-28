@@ -3,6 +3,7 @@ import { isStartCity, offersPlace, saveOffersReport, saveSelectedOffersReport, s
 import { askingPriceReport, combinedReport } from "../../location/combined-report.js";
 import { createPlaceCatalog } from "../../location/place-catalog.js";
 import { locationNotice } from "../../location/shared.js";
+import { subscribeTypedSubject, typedSubject } from "../../location/typed-subject.js";
 import { createOffersClient, searchValues } from "./client.js";
 import { createOffersDemoFetch, demoPlaces } from "./demo.js";
 import { exportOffers } from "./export.js";
@@ -55,6 +56,7 @@ function mountOffers(container, context) {
   let search;
   let waitTimer;
   let result;
+  let resultType;
   let exporting = false;
   let sortKey = "";
   let sortDirection = 1;
@@ -203,6 +205,23 @@ function mountOffers(container, context) {
   }
   // Domyślne 62 m² pasuje do mieszkań. Filtr ustawiony ręcznie zostaje bez zmian.
   let ownAreaFilter = false;
+  const defaultArea = part("area").value;
+  // Dane nieruchomości wpisane w RCN dla tego samego rodzaju. Pole zmienione tutaj ręcznie zostaje bez zmian.
+  const ownSubject = new Set();
+  function fillSubject() {
+    const { value, area } = typedSubject(location, resultType);
+    for (const [key, typed] of [["myPrice", value], ["myArea", area]]) if (!ownSubject.has(key)) part(key).value = typed || "";
+  }
+  function fillAreaFilter() {
+    if (!ownAreaFilter) part("area").value = typedSubject(location, part("propertyType").value).area || defaultArea;
+  }
+  fillAreaFilter();
+  const unsubscribeSubject = subscribeTypedSubject(() => {
+    fillAreaFilter();
+    if (!result) return;
+    fillSubject();
+    renderComparison();
+  });
   part("mode").addEventListener("change", () => {
     ownAreaFilter = true;
     showAreaFields();
@@ -211,6 +230,7 @@ function mountOffers(container, context) {
   part("propertyType").addEventListener("change", () => {
     if (ownAreaFilter) return;
     part("mode").value = part("propertyType").value === "mieszkanie" ? "percent" : "none";
+    fillAreaFilter();
     showAreaFields();
   });
 
@@ -285,6 +305,7 @@ function mountOffers(container, context) {
       const data = await client.search(query, place, request.signal);
       if (signal.aborted || request !== search) return;
       const normalized = normalizeResults(data, query, place);
+      resultType = query.propertyType;
       if (sharedPlace || isStartCity(location, place)) saveOffersReport(summarizeOffers(normalized, query, place, { demo }));
       renderResult(normalized, (sharedPlace || sameName.length > 1) && ["dom", "działka"].includes(query.propertyType));
       announce("Znaleziono " + offerCount(result.offers.length, true) + ".");
@@ -376,6 +397,7 @@ function mountOffers(container, context) {
         ? "Brak ofert z dostępnych źródeł. Możesz spróbować ponownie."
         : "Brak ofert dla podanych warunków.";
     part("exportStatus").textContent = "";
+    fillSubject();
     renderTable();
     renderSelected();
     part("results").hidden = false;
@@ -477,7 +499,7 @@ function mountOffers(container, context) {
       if (name === "selected") mainCheckbox?.focus();
     });
   }
-  for (const key of ["myPrice", "myArea"]) part(key).addEventListener("input", () => renderComparison());
+  for (const key of ["myPrice", "myArea"]) part(key).addEventListener("input", () => { ownSubject.add(key); renderComparison(); });
   part("export").addEventListener("click", async () => {
     const rows = selectedRows();
     if (exporting || !rows.length) return;
@@ -498,6 +520,7 @@ function mountOffers(container, context) {
   });
 
   return () => {
+    unsubscribeSubject();
     stopLookup();
     cancelSearch();
     lifetime.abort();

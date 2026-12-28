@@ -18,7 +18,8 @@ import { filtersText } from "./report-filters.js";
 import { rankSimilar, serviceWeights, similarityWeights } from "./similarity.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
-import { matchOffersReport, subscribeOffersReport } from "../../location/market-report.js";
+import { clearTypedSubject, saveTypedSubject } from "../../location/typed-subject.js";
+import { matchOffersReport, offerType, subscribeOffersReport } from "../../location/market-report.js";
 import { combinedReport, distanceText, percentDifference, reportNumber, subjectDistance, subjectRateText, transactionReport, wholeAmount } from "../../location/combined-report.js";
 import { mountMapLayerPanel } from "../../location/map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "../../location/map-view.js";
@@ -2916,6 +2917,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   }
 
   function clearFilters() {
+    clearTypedSubject();
     stopSearch();
     resultQuery = renderedQuery = "";
     $("rcn-scope-warning").hidden = true;
@@ -3468,6 +3470,20 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     };
     el.addEventListener("change", recalc);
     el.addEventListener("input", recalc);
+  });
+
+  // Wartość i powierzchnia mojej nieruchomości przechodzą do pustych pól Ofert dla tego samego rodzaju.
+  function rememberSubject(fields) {
+    const param = Object.fromEntries(["layer", "function", "land_record_mode", "building_type"].map(id => [id, $(id).value]));
+    const type = offerType(param) ?? (param.layer === "lokale" && ["handlowoUslugowa", "biurowa"].includes(param.function) ? "Lokal użytkowy" : null);
+    saveTypedSubject(location, type, fields);
+  }
+  for (const [id, name] of [["subject_value", "value"], ["subject_area", "area"], ["subject_building_area", "area"]]) {
+    for (const event of ["input", "change"]) $(id).addEventListener(event, () => rememberSubject({ [name]: $(id).value }));
+  }
+  $("function").addEventListener("change", () => {
+    const typed = [["value", $("subject_value").value], ["area", $("subject_area").value]].filter(([, text]) => text);
+    if (typed.length) rememberSubject(Object.fromEntries(typed));
   });
 
   $("exclude_outliers").addEventListener("change", () => {

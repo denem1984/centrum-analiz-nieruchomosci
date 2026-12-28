@@ -300,7 +300,8 @@ try {
   await evaluate("go('oferty')");
   await check("part('oferty','offers').children.length === 5");
   await evaluate("part('oferty','offers').querySelector('input[type=checkbox]').click()");
-  await evaluate("change(part('oferty','myPrice'), '540000', 'input'), change(part('oferty','myArea'), '60', 'input')");
+  // Wartość i powierzchnia wpisane wcześniej w RCN.
+  assert.deepEqual(await evaluate("['area','myPrice','myArea'].map(name => part('oferty',name).value)"), ["60", "540000", "60"]);
   await check("!part('oferty','export').disabled");
   await evaluate("part('oferty','export').click()");
   const workbook = xlsx.read(await download(/^wybrane_oferty_Olsztyn_\d{4}-\d{2}-\d{2}\.xlsx$/), { type: "buffer" });

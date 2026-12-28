@@ -59,7 +59,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     parent.append(element);
     return element;
   }
-  const add = button(root, "dzialki-pdf-add-parcel", "Dodaj wyszukaną działkę", () => {
+  const add = button(root, "dzialki-pdf-add-parcel", "Dodaj działkę do raportu", () => {
     const selection = getDzialkiState().selectedParcel;
     if (selection) addParcel({ selection });
   });

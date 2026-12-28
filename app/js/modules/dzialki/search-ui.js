@@ -63,7 +63,7 @@ function renderParcelReport(report, selection) {
     ["Województwo", selection.voivodeshipName],
     ["Powiat", selection.countyName || selection.powiat?.name],
     ["Gmina", selection.communeName || selection.gmina?.name],
-    ["Obręb", selection.region?.name],
+    ["Obręb", selection.region?.name || parcelParts(selection.parcel?.id)?.districtId.split(".").at(-1)],
     ["Numer", selection.parcel?.number],
     ["Powierzchnia ewidencyjna", selection.egib?.area],
   ];
@@ -184,7 +184,7 @@ export function mountParcelSearch(container, options = {}) {
       addDashboardIcon(selectAtAddress, "target");
       selectAtAddress.addEventListener("click", async () => {
         selectAtAddress.disabled = true;
-        try { await options.selectAddressParcel(); }
+        try { showAddressParcel(await options.selectAddressParcel()); }
         finally { selectAtAddress.disabled = false; }
       });
       root.append(selectAtAddress);
@@ -192,7 +192,7 @@ export function mountParcelSearch(container, options = {}) {
     for (const label of [countyLabel, communeLabel, precinctLabel]) label.hidden = true;
     numberLabel.hidden = searchButton.hidden = !location?.district;
     const previous = getDzialkiState().selectedParcel;
-    if (previous && previous.parcel.id !== location?.parcel?.id
+    if (previous && !isAddressParcel(previous) && previous.parcel.id !== location?.parcel?.id
         && (!location?.district || previous.region?.code !== location.district.id || previous.fromSharedParcel)) {
       updateDzialkiState({ selectedParcel: null });
     }
@@ -229,6 +229,22 @@ export function mountParcelSearch(container, options = {}) {
 
   function setStatus(message) {
     if (!disposed) status.textContent = message;
+  }
+
+  function isAddressParcel(selection) {
+    const saved = selection?.addressPoint, point = location?.point;
+    return Boolean(options.selectAddressParcel && saved && saved.lat === point.lat && saved.lon === point.lon);
+  }
+
+  // Działka pod adresem trafia do panelu tak samo jak wyszukana, więc można ją od razu dodać do raportu.
+  function showAddressParcel(found) {
+    if (disposed || !found) return;
+    const selection = { ...found, parcel: { ...found.parcel, number: parcelParts(found.parcel.id)?.number ?? found.parcel.number },
+      egibState: found.egib ? "ready" : "error", addressPoint: location.point,
+      voivodeshipName: location.voivodeship.name, countyName: location.powiat.name, communeName: location.gmina.name };
+    storeSelection(selection);
+    options.onEgib?.(selection);
+    setStatus("Zaznaczono działkę pod adresem.");
   }
 
   function storeSelection(selection) {
@@ -453,7 +469,8 @@ export function mountParcelSearch(container, options = {}) {
 
   if (shared) {
     setBusy(false);
-    if (options.selectAddressParcel) setStatus("Po zaznaczeniu możesz dodać działkę i widoki mapy do PDF z menu pod prawym przyciskiem.");
+    if (options.selectAddressParcel) setStatus(isAddressParcel(savedState.selectedParcel) ? "Zaznaczono działkę pod adresem."
+      : "Po zaznaczeniu dodasz działkę do raportu w panelu „Działka i raport”.");
     else if (!location?.district) setStatus("Brak obrębu we wspólnej lokalizacji.");
     else if (!parts) setStatus("Wpisz numer działki w wybranym obrębie.");
     else if (savedState.selectedParcel?.parcel.id === location.parcel.id && savedState.selectedParcel.egibState !== "loading") {
