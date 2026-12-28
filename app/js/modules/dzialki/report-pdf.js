@@ -38,6 +38,11 @@ export function planDrawingSize(room, ratio = 420 / 620) {
 }
 export const planCaption = ({ id, source }) => "Rysunek planu miejscowego z obrysem działki " + id + " · " + source;
 
+// Opis linii zabudowy jest w raporcie raz: w oznaczeniach MPZP pod mapą, a bez nich pod pierwszym rysunkiem planu.
+export const MPZP_LEGEND = "Orientacyjne oznaczenia MPZP";
+export const planLinesNote = snapshots => snapshots.some(map => map.legends.some(({ label }) => label === MPZP_LEGEND)) ? ""
+  : "Typowe oznaczenie linii zabudowy: puste trójkąty - nieprzekraczalna, pełne - obowiązująca.";
+
 // Liczba nie rozdziela się od jednostki ani od „ok.” na końcu wiersza.
 export const keepUnits = value => value.replace(/(\d) (?=(?:zł|m|km|m²|ha)(?![\p{L}\d]))/gu, "$1\u00a0").replace(/(?<!\p{L})(ok\.) (?=\d)/gu, "$1\u00a0").replace(/% (?=działki)/g, "%\u00a0");
 
@@ -69,7 +74,7 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [],
   const top = page?.top ?? 16;
   const drawings = new Set(drawn), described = new Set();
   // Numer działki powtarzany na górze strony, na którą przechodzi jej opis.
-  let y = page?.y ?? 16, continued = null;
+  let y = page?.y ?? 16, continued = null, linesNote = drawn.length ? "" : planLinesNote(snapshots);
   const dateLabel = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeStyle: "short" }).format(date);
   function nextPage() {
     if (page) y = page.newPage();
@@ -104,11 +109,14 @@ export function writeParcelPdf(doc, font, { parcels = [], snapshots, drawn = [],
   }
   function planDrawing(drawing) {
     drawings.add(drawing.id);
-    const size = planDrawingSize(bottom - y);
-    ensureSpace(size.height + PLAN_CAPTION);
+    const note = linesNote, noteHeight = note ? paragraphHeight(note, 8, width) + 3 : 0;
+    linesNote = "";
+    const size = planDrawingSize(bottom - y - noteHeight);
+    ensureSpace(size.height + PLAN_CAPTION + noteHeight);
     paragraph(planCaption(drawing), { size: 8, color: "#4c606c" });
     doc.addImage(drawing.image, "PNG", margin, y, size.width, size.height);
     y += size.height + 3;
+    if (note) paragraph(note, { size: 8, color: "#4c606c" });
   }
   function title(label) {
     ensureSpace(16);

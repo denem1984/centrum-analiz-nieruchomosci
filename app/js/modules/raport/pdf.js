@@ -1,5 +1,5 @@
 import { locationLine, sharedSubject } from "../../location/shared.js";
-import { continuedLabel, drawLink, keepUnits, LINK_COLOR, loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, writeParcelPdf } from "../dzialki/report-pdf.js";
+import { continuedLabel, drawLink, keepUnits, LINK_COLOR, loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, planLinesNote, writeParcelPdf } from "../dzialki/report-pdf.js";
 import { reportComparisonRows, reportNumber, wholeAmount } from "../../location/combined-report.js";
 import { CHART_HEIGHT, CHART_WIDTH } from "../rcn/price-chart.js";
 import { loadTransactionBasemap, transactionMapLayout } from "./transaction-map.js";
@@ -322,6 +322,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
   // Opis działek i lokalu z Analizy działki, a na końcu widoki mapy.
   function parcelAppendix({ parcels, snapshots, unitReport }) {
     const facts = parcels.map(({ id, fields, planDrawing, links }) => ({ id, planDrawing, links, title: "Działka " + id, rows: fields.map(([label, value]) => [label, value || "Brak danych"]) }));
+    let linesNote = planLinesNote(snapshots);
     sectionHeader({ label: "Analiza działki", facts: facts[0]?.rows });
     for (const { id, title, rows, planDrawing, links } of facts) {
       ensureSpace(30);
@@ -331,11 +332,14 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       if (rows.length) table(rows, undefined, undefined, links);
       y += 3;
       if (planDrawing) {
-        const size = planDrawingSize(bottom - y - 2);
-        ensureSpace(size.height + PLAN_CAPTION + 2);
+        const spare = 2 + (linesNote ? lineHeight : 0), size = planDrawingSize(bottom - y - spare);
+        ensureSpace(size.height + PLAN_CAPTION + spare);
         body(planCaption(planDrawing), 8.5, muted);
         doc.addImage(planDrawing.image, "PNG", x, y, size.width, size.height);
-        y += size.height + 5;
+        y += size.height + 1.5;
+        if (linesNote) body(linesNote, 8.5, muted);
+        linesNote = "";
+        y += 3.5;
       }
       continued = null;
     }

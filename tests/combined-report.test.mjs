@@ -420,6 +420,7 @@ test("PDF ma jedną numerację stron, a krótkie bloki wypełniają miejsce prze
   assert.ok(pageOf("Widok mapy 1") >= pageOf("Działka " + location.parcel.id + "|Pozycja"));
   assert.equal(pageOf("Widok mapy 2"), count - 1);
   assert.equal(printed.join("|").split("Rysunek planu miejscowego z obrysem działki").length, 2, "rysunek planu jest raz, przy danych działki");
+  assert.equal(printed.join("|").split("Typowe oznaczenie linii zabudowy").length, 2, "opis linii zabudowy jest raz");
   // Każdy plan zaczyna się w osobnym wierszu.
   assert.match(printed.join("|"), /\|UCHWALONY: Plan A\|Strefa 1SJ\|PROJEKT: Plan B\|/);
 });
