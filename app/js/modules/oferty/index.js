@@ -3,7 +3,7 @@ import { isStartCity, offersPlace, saveOffersReport, saveSelectedOffersReport, s
 import { askingPriceReport, combinedReport } from "../../location/combined-report.js";
 import { createPlaceCatalog } from "../../location/place-catalog.js";
 import { locationNotice } from "../../location/shared.js";
-import { subscribeTypedSubject, typedSubject } from "../../location/typed-subject.js";
+import { subjectType, subscribeTypedSubject, typedSubject } from "../../location/typed-subject.js";
 import { createOffersClient, searchValues } from "./client.js";
 import { createOffersDemoFetch, demoPlaces } from "./demo.js";
 import { exportOffers } from "./export.js";
@@ -215,8 +215,24 @@ function mountOffers(container, context) {
   function fillAreaFilter() {
     if (!ownAreaFilter) part("area").value = typedSubject(location, part("propertyType").value).area || defaultArea;
   }
+  function showTypeDefaults() {
+    if (ownAreaFilter) return;
+    part("mode").value = part("propertyType").value === "mieszkanie" ? "percent" : "none";
+    fillAreaFilter();
+    showAreaFields();
+  }
+  // Rodzaj nieruchomości idzie za ostatnią analizą RCN, dopóki nie zostanie tu wybrany ręcznie.
+  let ownType = false;
+  function followType() {
+    const type = subjectType(location);
+    if (ownType || !type || type === part("propertyType").value) return;
+    part("propertyType").value = type;
+    showTypeDefaults();
+  }
+  followType();
   fillAreaFilter();
   const unsubscribeSubject = subscribeTypedSubject(() => {
+    followType();
     fillAreaFilter();
     if (!result) return;
     fillSubject();
@@ -228,10 +244,8 @@ function mountOffers(container, context) {
   });
   for (const name of ["area", "tolerance", "min", "max"]) part(name).addEventListener("input", () => { ownAreaFilter = true; });
   part("propertyType").addEventListener("change", () => {
-    if (ownAreaFilter) return;
-    part("mode").value = part("propertyType").value === "mieszkanie" ? "percent" : "none";
-    fillAreaFilter();
-    showAreaFields();
+    ownType = true;
+    showTypeDefaults();
   });
 
   function setBusy(busy) {

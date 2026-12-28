@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { offersModule } from "../app/js/modules/oferty/index.js";
-import { clearTypedSubject, saveTypedSubject, typedSubject } from "../app/js/location/typed-subject.js";
+import { clearTypedSubject, saveSubjectType, saveTypedSubject, subjectType, typedSubject } from "../app/js/location/typed-subject.js";
 import { plainAddress, prepareRcnRecords } from "../app/js/modules/rcn/records.js";
 import { mountParcelSearch } from "../app/js/modules/dzialki/search-ui.js";
 import { getDzialkiState, resetDzialkiState } from "../app/js/modules/dzialki/state.js";
@@ -75,6 +75,35 @@ test("Oferty biorą z RCN wartość i powierzchnię tylko do pól niezmienionych
     assert.deepEqual(subject(), ["310000", "56.2"], "poprzedni wynik zachowuje dane do nowego wyszukiwania");
     await search();
     assert.deepEqual(subject(), ["310000", ""], "powierzchnia mieszkania nie przechodzi na dom");
+  } finally {
+    stop();
+    clearTypedSubject();
+  }
+});
+
+test("rodzaj w Ofertach idzie za analizą RCN, dopóki nie zostanie wybrany ręcznie", async () => {
+  const location = place("9999901", "Testowo"), other = place("9999902", "Beta");
+  saveSubjectType(location, "dom");
+  saveTypedSubject(location, "dom", { value: "480000", area: "103.46" });
+  assert.deepEqual([subjectType(location), subjectType(other), subjectType(null)], ["dom", null, null]);
+  saveSubjectType(location, null);
+  assert.equal(subjectType(location), "dom", "rodzaj bez odpowiednika w Ofertach niczego nie zmienia");
+  const { stop, part, search } = mountOffers({ ofertyDemo: true, location });
+  const form = () => ["propertyType", "mode", "area"].map(name => part(name).value);
+  try {
+    assert.deepEqual(form(), ["dom", "none", "103.46"]);
+    part("location").value = "Olsztyn";
+    await search();
+    assert.deepEqual([part("myPrice").value, part("myArea").value], ["480000", "103.46"]);
+    saveSubjectType(location, "mieszkanie");
+    assert.deepEqual(form(), ["mieszkanie", "percent", "62"], "zmiana w RCN przechodzi do otwartych Ofert");
+    assert.equal(part("myArea").value, "103.46", "wynik wyszukiwania domów zostaje bez zmian");
+    part("propertyType").value = "działka";
+    part("propertyType").dispatch("change");
+    saveSubjectType(location, "dom");
+    assert.equal(part("propertyType").value, "działka", "rodzaj wybrany ręcznie zostaje");
+    clearTypedSubject();
+    assert.equal(subjectType(location), null);
   } finally {
     stop();
     clearTypedSubject();
