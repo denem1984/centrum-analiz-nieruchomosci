@@ -353,7 +353,7 @@ try {
       await showLayers("planning", layers);
       const rasters = await rasterStatus(layers, phase, 18000);
       await capture("dzialki-planowanie");
-      await js("['pogDraftRu','pogDraftGugik','buildingLines'].forEach(id => q('[data-planning-layer=' + id + ']').click())");
+      await js("['pogDraftRu','pogDraftGugik'].forEach(id => q('[data-planning-layer=' + id + ']').click())");
       phase = "planning-details";
       await js(`(() => {
         const bounds = mapNode.getBoundingClientRect();
@@ -431,21 +431,6 @@ try {
   });
 
   if (focusLayers) {
-    await step("linie-zabudowy-przykład-gugik", async () => {
-      phase = "vector-lines";
-      // The same public vector-plan sample as in map-layout-smoke.mjs.
-      const radians = 180 / Math.PI;
-      const lat = (2 * Math.atan(Math.exp(6840382.314 / 6378137)) - Math.PI / 2) * radians;
-      const lon = 2376394.2425 / 6378137 * radians;
-      await route("dzialki", pointContext(lat, lon));
-      await js("q('#dzialki-measure-clear').click(), [...document.querySelectorAll('[data-egib-layer]')].forEach(input => { if (input.checked) input.click(); })");
-      await js("map.setZoom(19.5, { animate: false }), true");
-      await showLayers("planning", ["buildingLines"]);
-      const result = await rasterStatus(["buildingLines"], phase);
-      await capture("linie-zabudowy");
-      await js("q('[data-planning-layer=buildingLines]').click()");
-      return result;
-    });
     await step("pila-budynki-isok-i-wlasnosc", async () => {
       phase = "pila-layers";
       await route("dzialki", pointContext(53.1508, 16.7385));

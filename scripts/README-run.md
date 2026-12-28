@@ -123,7 +123,7 @@ Przed wysłaniem każdego dopuszczonego żądania KIEG skrypt zapisuje przyrost 
 Scenariusz otwiera rzeczywisty Edge i Leaflet z fikcyjnymi odpowiedziami CDP, bez żądań do usług publicznych. Sprawdza pomiary, brak zaznaczania podczas rysowania, pamięć między zakładkami, menu, odnośnik Street View (bez nawigacji), Esc i 390 px. Nie zerować licznika zadania. [Tabela starego frontu, ograniczenia i test ręczny](../docs/dzialki-map-tools.md).
 ### Niezależne przewijanie panelu Działek
 
-Scenariusz: `node scripts/browser-smoke.mjs --headed --map-layout --task map-panel-scroll`. Opcjonalne `--verify-building-lines` sprawdza rzeczywiste dotychczasowe linie KIMPZP i legendę, z atrapami pozostałych usług. Wynik końcowy 20/20 PASS; **budżet tego zadania jest już zużyty (4/4) — nie uruchamiać ponownie ani nie resetować licznika**. Do ręcznego sprawdzenia użyć lokalnej aplikacji. [Instrukcja i ograniczenia](../docs/map-panel-scroll.md).
+Scenariusz: `node scripts/browser-smoke.mjs --headed --map-layout --task map-panel-scroll`. Opcję `--verify-building-lines` usunięto razem z warstwą linii zabudowy (D189). Wynik końcowy 20/20 PASS; **budżet tego zadania jest już zużyty (4/4) — nie uruchamiać ponownie ani nie resetować licznika**. Do ręcznego sprawdzenia użyć lokalnej aplikacji. [Instrukcja i ograniczenia](../docs/map-panel-scroll.md).
 ### PDF w Działkach
 
 `node scripts/browser-smoke.mjs --headed --report-pdf --task m4f` sprawdza listę, mapę i rzeczywiste pobranie PDF w Edge. Odpowiedzi usług są fikcyjne. Plik PDF i zrzuty trafiają do ignorowanego katalogu wyników. [Test ręczny i ograniczenia](../reports/m4f-report-pdf.md).

@@ -15,7 +15,6 @@ export const EMAPA_POG_BASE = "https://wms.e-mapa.net/cgi-bin/pog/";
 export const IGEOMAP_POG_BASE = "https://pog.igeomap.pl/cgi-bin/pog/";
 export const PLANNING_LAYERS = Object.freeze({
   mpzp: { label: "MPZP – plany miejscowe", url: MPZP_WMS, layers: "plany,raster,wektor-str,wektor-lzb,wektor-pow,wektor-lin,wektor-pkt,granice", version: "1.1.1", styles: "", crs: "EPSG3857", opacity: 0.6, tileSize: 1024 },
-  buildingLines: { label: "Linie zabudowy w MPZP (w tym nieprzekraczalne)", url: MPZP_WMS, layers: "wektor-lzb", version: "1.3.0", styles: "default", crs: "EPSG3857", opacity: 0.95, tileSize: 256 },
   pogAdopted: { label: "Plan ogólny gminy – obowiązujący", url: POG_RU_WMS, layers: "APP.POG.PrawnieWiazacyLubRealizowany", version: "1.3.0", styles: "", crs: "EPSG4326", opacity: 0.6, tileSize: 256 },
   pogPending: { label: "Plan ogólny gminy – w trakcie przyjmowania", url: POG_RU_WMS, layers: "APP.POG.WTrakciePrzyjmowania", version: "1.3.0", styles: "", crs: "EPSG4326", opacity: 0.6, tileSize: 256 },
   pogDraftRu: { label: "Plan ogólny gminy – projektowany (Rejestr Urbanistyczny)", url: POG_RU_WMS, layers: "APP.POG.WOpracowaniu", version: "1.3.0", styles: "", crs: "EPSG4326", opacity: 0.6, tileSize: 256 },

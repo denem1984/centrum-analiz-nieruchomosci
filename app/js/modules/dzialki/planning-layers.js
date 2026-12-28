@@ -20,7 +20,6 @@ import { startDrawing } from "./mpzp-popup-drawing.js";
 
 const HELP = {
   mpzp: "Typowe oznaczenia MPZP — dokładne znaczenie ustala konkretna uchwała: MN – zabudowa jednorodzinna; MW – wielorodzinna; MU – mieszkaniowo-usługowa; U – usługi; UC – handel wielkopowierzchniowy; UO – oświata; UZ – zdrowie; US – sport/rekreacja; P – produkcja, składy, magazyny; PU – produkcyjno-usługowa; R – rolnictwo; RM – zabudowa zagrodowa; ZL/LS – lasy; ZP – parki; ZN – zieleń nieurządzona; ZC – cmentarze; ZD – ogrody działkowe; WS – wody; KDG/KDZ/KDL/KDD – drogi; KK – kolej; KS – parkingi; E/W/K/G/C – infrastruktura techniczna.",
-  buildingLines: "Linie zabudowy, w tym nieprzekraczalne, z planów publikowanych wektorowo przez gminy. Rodzaje oznaczeń pokazuje legenda poniżej. Wymagają dużego zbliżenia (skala 1:5 000 lub bliższa); brak linii na mapie nie oznacza braku ograniczeń w planie. Plany dostępne wyłącznie jako raster nie mają osobnej geometrii linii. Źródło: Geoportal / KIMPZP.",
   pogPending: "Obejmuje plany w procedurze przyjmowania, w tym uchwalone oczekujące na wejście w życie. Datę podajemy, gdy źródło ją udostępnia.",
   pogDraftGugik: "Legenda stref planistycznych – GUGiK. Kliknij mapę w obrębie strefy, aby zobaczyć jej oznaczenie i dane.",
 };
@@ -28,7 +27,6 @@ const MUNICIPAL_POG_LAYERS = ["pogAdopted", "pogPending"];
 const POG_DETAIL_LAYERS = [...MUNICIPAL_POG_LAYERS, "pogDraftRu"];
 export const MPZP_SYMBOLS_HELP = HELP.mpzp;
 export const PLANNING_LEGEND_URLS = Object.freeze({
-  buildingLines: "https://opendata.geoportal.gov.pl/Geoportal/ikony/mpzp/mpzp-lzb.png",
   pogDraftGugik: POG_GUGIK_WMS + "?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=strefaPlanistyczna&format=image/png&STYLE=default",
 });
 function node(document, tag, text, className) {
@@ -150,7 +148,6 @@ export function mountPlanningLayers(container, options = {}) {
           + (issues.length ? " (" + issues.join("; ") + ")." : ".");
       }
     }
-    if (entry.id === "buildingLines") entry.status.textContent += ". Linie wymagają dużego zbliżenia (1:5 000 lub bliżej) i danych wektorowych gminy.";
     entry.retry.hidden = complete || !exhausted;
     if (!complete && !exhausted) entry.timer = setTimer(() => {
       entry.timer = null;

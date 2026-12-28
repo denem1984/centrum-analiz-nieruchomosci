@@ -21,7 +21,6 @@ test("WMS używa pełnych URL-i, rozmiarów, CRS i osobnych stanów planu ogóln
   const defaults = "&format=image%2Fpng&transparent=true&version=";
   const cases = [
     ["mpzp", MPZP + "?service=WMS&request=GetMap&layers=plany%2Craster%2Cwektor-str%2Cwektor-lzb%2Cwektor-pow%2Cwektor-lin%2Cwektor-pkt%2Cgranice&styles=" + defaults + "1.1.1&width=1024&height=1024&srs=EPSG%3A3857&bbox=1,2,3,4"],
-    ["buildingLines", MPZP + "?service=WMS&request=GetMap&layers=wektor-lzb&styles=default" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A3857&bbox=1,2,3,4"],
     ["pogAdopted", RU + "?service=WMS&request=GetMap&layers=APP.POG.PrawnieWiazacyLubRealizowany&styles=" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A4326&bbox=1,2,3,4"],
     ["pogPending", RU + "?service=WMS&request=GetMap&layers=APP.POG.WTrakciePrzyjmowania&styles=" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A4326&bbox=1,2,3,4"],
     ["pogDraftRu", RU + "?service=WMS&request=GetMap&layers=APP.POG.WOpracowaniu&styles=" + defaults + "1.3.0&width=256&height=256&crs=EPSG%3A4326&bbox=1,2,3,4"],
@@ -145,11 +144,11 @@ function setup(t, options = {}) {
   return { ...dom, ...leaflet, map, controller, timers, input, change, status, tick: (ms) => { clock += ms; for (const [id, timer] of [...timers]) if (timer.at <= clock) { timers.delete(id); timer.fn(); } } };
 }
 
-test("panel ma sześć wyłączonych opcji i cztery informacje; monitor nie uznaje 0/0 za kompletność i sprząta", (t) => {
+test("panel ma pięć wyłączonych opcji i trzy informacje; monitor nie uznaje 0/0 za kompletność i sprząta", (t) => {
   const fake = setup(t);
-  assert.equal(fake.document.querySelectorAll("[data-planning-layer]").length, 6);
+  assert.equal(fake.document.querySelectorAll("[data-planning-layer]").length, 5);
   assert.equal(fake.map.layers.size, 0);
-  assert.equal(fake.document.querySelectorAll("button.dzialki-layer-help-button").length, 4);
+  assert.equal(fake.document.querySelectorAll("button.dzialki-layer-help-button").length, 3);
   fake.change("mpzp", true);
   const layer = fake.layers[0];
   assert.equal(layer.options.tileSize, 1024);
@@ -165,8 +164,6 @@ test("panel ma sześć wyłączonych opcji i cztery informacje; monitor nie uzna
   assert.equal(fake.map.layers.size, 0);
   assert.equal(layer.listenerCount("tileerror"), 0);
   assert.equal(fake.timers.size, 0);
-  fake.change("buildingLines", true);
-  assert.match(fake.status("buildingLines").textContent, /dużego zbliżenia.*1:5 000.*danych wektorowych/);
 });
 
 test("pomiar blokuje popup planowania, zakończenie przywraca obsługę", t => {
