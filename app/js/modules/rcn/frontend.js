@@ -14,6 +14,7 @@ import { actPriceText, originalRate, priceTrend, readUpdate, signedPercent, tren
 import { hasPrices, HOME_BUILDINGS, homesOnly, priceChartConfig, priceSeries } from "./price-chart.js";
 import { keepOrder } from "./report-word-similar.js";
 import { areaFilterMode, filterByArea } from "./similar-filter.js";
+import { filtersText } from "./report-filters.js";
 import { rankSimilar, serviceWeights, similarityWeights } from "./similarity.js";
 import { rcnWorkbook, rcnWorkbookBlob } from "./report-xlsx.js";
 import { locationLine, locationNotice, streetName } from "../../location/shared.js";
@@ -500,6 +501,12 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   function purposeText() {
     const { plan_use: use } = displayedReportParams();
     return planGroup ? PLAN_GROUPS[planGroup].label + " (wpis w rejestrze lub strefa planu ogólnego)" : use === "brak" ? "bez wpisu w rejestrze" : planLabel(use);
+  }
+
+  function reportFilters() {
+    const unit = builtUnit();
+    return filtersText(displayedReportParams(), { unit, unitArea: builtSubject(unit).area,
+      label: (id, value) => [...$(id).options].find(option => option.value === value)?.textContent.trim() });
   }
 
   // Wyniki wybranej jednostki nie czekają na dane potrzebne tylko do policzenia pozostałych.
@@ -1706,6 +1713,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     const isParquetSource = d.source_mode === "local_parquet" || d.source_mode === "r2_parquet";
     const sourceLabel = d.source_label || (isParquetSource ? "Rejestr Cen Nieruchomości – geoportal.gov.pl" : "WFS Geoportalu");
     const built = isBuiltLandModule(), whole = priceOnly();
+    const filters = reportFilters();
     const subjectRateArea = built ? builtSubject().area : Number($("subject_area")?.value);
     saveReport = () => combinedReport.save(location, "rcn", transactionReport(location, displayedReportParams(), stats, {
       property: $("layer").value === "dzialki" ? landModeLabel()
@@ -1716,11 +1724,11 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       fallback: d.used_teryt_gmina_fallback === true,
       limited: d.wynik_ograniczony_limitem === true,
       analysis: lastAnalysis,
-      extraFacts: [...(lastAnalysis.purpose ? [["Przeznaczenie działek", lastAnalysis.purpose]] : []), ...(lastAnalysis.offers ? [["Oferty a transakcje", gapFact(lastAnalysis.offers)]] : []), ...(update ? [["Aktualizacja cen", updateText(update)],
+      extraFacts: [...(lastAnalysis.purpose ? [["Przeznaczenie działek", lastAnalysis.purpose]] : []), ...(filters ? [["Filtry", filters]] : []), ...(lastAnalysis.offers ? [["Oferty a transakcje", gapFact(lastAnalysis.offers)]] : []), ...(update ? [["Aktualizacja cen", updateText(update)],
         ["Mediana przed aktualizacją", wholeAmount(lastAnalysis.update.median, rateSuffix(lastAnalysis))]] : []), ...!built ? [] : [...(includedHomes() ? [["Domy sprzedane jako lokale", includedHomes()]] : []),
-        ["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label], ...((whole || subjectRateArea > 0) && getSubjectValue() > 0
+        ["Jednostka porównawcza", BUILT_UNITS[builtUnit()].label]], ...((whole || subjectRateArea > 0) && getSubjectValue() > 0
           ? [["Analizowana nieruchomość", whole ? reportNumber(getSubjectValue(), " zł") : subjectRateText(getSubjectValue(), subjectRateArea)]] : []),
-          ...(stats.similar ? [["Wartość wg podobnych domów", similarText(stats.similar)]] : [])]],
+          ...(built && stats.similar ? [["Wartość wg podobnych domów", similarText(stats.similar)]] : [])],
       records: lastRecords,
       describe: addressOf,
       averages: onlyUnnamed(stats.streets) ? null : { title: areas.title, column: areas.column, entries: stats.streets },

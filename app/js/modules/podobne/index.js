@@ -3,7 +3,7 @@ import { locationNotice, sharedSubject } from "../../location/shared.js";
 import { combinedReport, reportNumber } from "../../location/combined-report.js";
 import { locationMapView } from "../../location/map-view.js";
 import { loadPlanningProjection } from "../dzialki/planning-projection.js";
-import { createSimilarClient, orderCandidates } from "./client.js";
+import { createSimilarClient, matchesAddress, orderCandidates } from "./client.js";
 import { demoFields, demoSimilarFetch } from "./demo.js";
 import { createSimilarMap, distanceLabel } from "./map.js";
 import { propertyView, similarView } from "./view.js";
@@ -190,9 +190,11 @@ function mountSimilar(container, context) {
         if (!lifetime.signal.aborted && editor.request === request) chooseLocation(editor, result);
         return;
       }
-      const rows = await client.address(field("address").value, request.signal);
+      const typed = field("address").value;
+      const rows = await client.address(typed, request.signal);
       if (lifetime.signal.aborted || editor.request !== request) return;
-      if (rows.length === 1) {
+      const exact = rows.some(row => matchesAddress(typed, row));
+      if (rows.length === 1 && exact) {
         chooseLocation(editor, rows[0]);
       } else {
         const list = field("candidates");
@@ -207,7 +209,7 @@ function mountSimilar(container, context) {
           list.append(item);
         }
         list.hidden = false;
-        setStatus(editor, "Wybierz właściwy adres.");
+        setStatus(editor, exact ? "Wybierz właściwy adres." : "Nie znaleziono tego adresu. Możesz wybrać podobny.");
       }
     } catch (error) {
       if (lifetime.signal.aborted || editor.request !== request) return;

@@ -1,6 +1,6 @@
 import { asFiniteNumber } from "./records.js";
 
-const positive = value => {
+export const positive = value => {
   const number = asFiniteNumber(value);
   return number > 0 ? number : null;
 };
@@ -9,15 +9,14 @@ const positive = value => {
 export const areaFilterMode = (chosen, unitArea) => chosen ?? (unitArea > 0 ? "tolerance" : "all");
 
 // Domy (podana jednostka) filtruje wyłącznie powierzchnia porównawcza, nigdy działka.
-export function filterByArea(rows, { mode, min, max, tolerance, subjectArea, unit, unitArea, awaiting = () => false }) {
-  const byUnit = Boolean(unit);
-  let from = null, to = null;
-  if (mode === "range") {
-    [from, to] = [positive(min), positive(max)];
-  } else if (mode === "tolerance") {
-    const subject = positive(byUnit ? unitArea : subjectArea), share = (positive(tolerance) ?? 20) / 100;
-    if (subject) [from, to] = [subject * (1 - share), subject * (1 + share)];
-  }
+export function areaRange({ mode, min, max, tolerance, subjectArea, unit, unitArea }) {
+  if (mode === "range") return [positive(min), positive(max)];
+  const subject = mode === "tolerance" ? positive(unit ? unitArea : subjectArea) : null, share = (positive(tolerance) ?? 20) / 100;
+  return subject ? [subject * (1 - share), subject * (1 + share)] : [null, null];
+}
+
+export function filterByArea(rows, { awaiting = () => false, ...options }) {
+  const byUnit = Boolean(options.unit), [from, to] = areaRange(options);
   if (from == null && to == null) return rows;
   return rows.filter(row => {
     // Dom czekający na kondygnacje zostaje na liście (poza statystykami), żeby można było wpisać je ręcznie.

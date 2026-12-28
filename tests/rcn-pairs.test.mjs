@@ -16,6 +16,7 @@ test("poprawka to różnica ocen razy waga i różnica cen", () => {
     [[[600, -400], 200, 5200], [[1200, 0], 1200, 5600], [[0, 0], 0, 5600]]);
   assert.deepEqual([result.average, result.min, result.max, result.value], [5467, 5200, 5600, 273_350]);
   assert.equal(plain(pairSummary(result)), "Średnia cena po poprawkach: 5 467 zł/m² (od 5 200 zł/m² do 5 600 zł/m²). Wartość: 5 467 zł/m² × 50 m² = 273 350 zł.");
+  assert.match(plain(pairSummary({ ...result, area: 1065 })), / × 1 065 m² = /);
 });
 
 test("poprawki w górę i w dół zaokrąglają się tak samo", () => {
