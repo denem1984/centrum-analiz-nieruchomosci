@@ -756,14 +756,18 @@ export function mountEgibLayers(container, options = {}) {
         return;
       }
       let geometry = entry?.selection.geometry ?? findFeature(id)?.geometry;
-      if (action === "select" && !geometry) {
+      if (!geometry) {
+        // Kliknięcie może wyprzedzić wczytanie obrysów na mapie. Okienko czeka na obrys krótko i bez niego też się otworzy.
         const parts = /^(\d{6}_\d\.\d{4})\.(.+)$/.exec(id);
-        if (parts) {
-          const parcel = await createSearchApi({ fetchImpl, timeoutMs: 20000, retries: 0 })
+        try {
+          const parcel = parts && await createSearchApi({ fetchImpl, timeoutMs: action === "info" ? 5000 : 20000, retries: 0 })
             .parcel(parts[1], parts[2], { signal: controller.signal });
           if (parcel?.id === id) geometry = parcel.geometry;
+        } catch (error) {
+          if (action !== "info") throw error;
         }
         controller.signal.throwIfAborted();
+        geometry ??= findFeature(id)?.geometry;
       }
       if (action === "select" && !geometry) throw new Error("Brak geometrii działki.");
       const selection = { ...entry?.selection, parcel: { id, number: labelText(id) }, geometry,
@@ -912,6 +916,7 @@ export function mountEgibLayers(container, options = {}) {
     setSelectionAt,
     clearSelections,
     cancelMapInteraction: () => clickController?.abort(),
+    isReadingParcel: () => Boolean(clickController && !clickController.signal.aborted),
     refresh: () => scheduleRefresh(true),
     retryFailedTiles() {
       const parcels = parcelTileRetry?.retryVisible() ?? false;

@@ -1191,3 +1191,14 @@ Decyzja właściciela z 28.12.2026. Zastępuje zapis o linii zabudowy z D34.
 - Lista warstw jest wspólna, więc opcja znika też z map w modułach RCN i Rozkład nieruchomości podobnych.
 - Znak „?” przy MPZP wyjaśnia linie słownie: puste trójkąty oznaczają linię nieprzekraczalną, pełne obowiązującą. Potwierdzają to osobne warstwy obu linii w WMS Warszawy. Ten sam opis jest w objaśnieniach MPZP pod mapą w raporcie PDF.
 - Raport z rysunkiem planu, ale bez mapy z MPZP, ma jeden wiersz o liniach zabudowy pod pierwszym rysunkiem. Dotyczy to raportu działki i raportu zbiorczego.
+
+## D190 — Widoczne wczytywanie i pełny plan na mapie
+
+Decyzja właściciela z 28.12.2026.
+
+- Na dole mapy w module Działki widać, które warstwy jeszcze się wczytują, a także odczyt klikniętej działki i rysunku planu. Znak pojawia się po pół sekundy i znika po wczytaniu.
+- Gdy warstwa nie wczyta się w całości, to samo miejsce podaje jej nazwę i przycisk „Spróbuj ponownie”. Komunikat można ukryć. Nie obejmuje podpowiedzi „przybliż mapę” ani nieustalonych grup własności.
+- Znak leży poza mapą, więc nie trafia na widok zapisany w raporcie PDF.
+- Kliknięcie działki przed wczytaniem obrysów pobiera jej obrys z ULDK, najdłużej 5 sekund. Bez obrysu okienko otwiera się tak jak wcześniej.
+- Kafelek MPZP czeka na usługę krajową do 25 sekund zamiast 12, bo skany przychodziły po 6–17 sekundach. Okno sprawdzania MPZP ma 60 sekund, a zapis widoku do raportu czeka do 62.
+- Serwer Nowogardu zwracał błąd 500 zawsze dla tej samej granicy kafelka, a obszar minimalnie większy rysował. Po błędzie rysowania aplikacja pyta serwer gminy raz o obszar większy o 1% z każdej strony i przycina obraz. Po odmowie (błąd 4xx) nie pyta ponownie.

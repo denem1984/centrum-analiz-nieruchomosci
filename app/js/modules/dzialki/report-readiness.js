@@ -1,9 +1,9 @@
-const MAX_LAYER_WAIT_MS = 42_000;
+const MAX_LAYER_WAIT_MS = 62_000;
 const TILE_FADE_SETTLE_MS = 250;
 
 export function reportTileState(label, { loaded, total }, loading) {
   const state = total > 0 && loaded === total ? "ready" : loading ? "loading" : "incomplete";
-  return { label, state, detail: loaded + "/" + total + " kafelków wczytanych" };
+  return { label, state, failed: state === "incomplete", detail: loaded + "/" + total + " kafelków wczytanych" };
 }
 
 function pause(ms, signal) {
