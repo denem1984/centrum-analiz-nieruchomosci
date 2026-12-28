@@ -1182,3 +1182,10 @@ Decyzja właściciela z 26.12.2026.
 - Obsługiwany jest GeoTIFF bez kompresji, LZW, deflate i JPEG. Przy innym formacie i pliku bez położenia w terenie okienko pokazuje łącze „Otwórz rysunek planu”. Łącza nie ma, gdy adres z Rejestru nie działa.
 - Serwer Opola nie przyjmuje połączeń z Rendera i nie pozwala na odczyt z przeglądarki. Aplikacja tego nie obchodzi: po 6 sekundach pokazuje łącze, a przez 10 minut nie ponawia połączenia z takim serwerem.
 - Raport PDF podaje przy takim rysunku źródło „Rejestr Urbanistyczny”.
+
+## D189 — Bez osobnej warstwy linii zabudowy
+
+Decyzja właściciela z 28.12.2026. Zastępuje zapis o linii zabudowy z D34.
+
+- Osobna warstwa „Linie zabudowy w MPZP” jest usunięta razem z legendą. Pokazywała `wektor-lzb` z usługi krajowej, a tę samą warstwę zawierają warstwa MPZP i rysunek planu w okienku działki.
+- Lista warstw jest wspólna, więc opcja znika też z map w modułach RCN i Rozkład nieruchomości podobnych.

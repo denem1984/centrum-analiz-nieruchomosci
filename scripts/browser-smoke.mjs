@@ -1363,8 +1363,6 @@ async function runBrowserSmoke() {
   const mapLayoutMode = argv.includes("--map-layout");
   const planningReview = argv.includes("--planning-presentation");
   const reportPdfMode = argv.includes("--report-pdf") || planningReview;
-  const verifyLines = argv.includes("--verify-building-lines");
-  if(verifyLines&&!mapLayoutMode)throw new Error("--verify-building-lines wymaga --map-layout.");
   const mapToolsMode = argv.includes("--map-tools") || mapLayoutMode || reportPdfMode;
   const offlineMapTools = argv.includes("--offline-map-tools") || mapLayoutMode || reportPdfMode;
   if (offlineMapTools && !mapToolsMode) throw new Error("--offline-map-tools wymaga --map-tools.");
@@ -1696,7 +1694,7 @@ async function runBrowserSmoke() {
             : isAllowedBrowserRequest(requestUrl, request.method, {
               appOrigins,
               healthRoutes,
-              planningLayers: planningLayersMode || (mapLayoutMode && verifyLines) || reportPdfMode,
+              planningLayers: planningLayersMode || reportPdfMode,
               thematicLayers: thematicLayersMode || reportPdfMode,
               allowRedirectKiutHosts: isRedirectDestination,
               allowDirectKiegHosts: kiegExperimentArgs?.id === "V3",
@@ -1774,9 +1772,7 @@ async function runBrowserSmoke() {
             }
             orthophotoRequestCount += 1;
           }
-          const liveLine = mapLayoutMode && verifyLines && (parsedRequestUrl?.searchParams.get("layers") === "wektor-lzb"
-            || requestUrl === "https://opendata.geoportal.gov.pl/Geoportal/ikony/mpzp/mpzp-lzb.png");
-          if ((offlinePlanning || offlineThematic || offlineAppearance || offlineMapTools) && !liveLine && parsedRequestUrl && !appOrigins.includes(parsedRequestUrl.origin)) {
+          if ((offlinePlanning || offlineThematic || offlineAppearance || offlineMapTools) && parsedRequestUrl && !appOrigins.includes(parsedRequestUrl.origin)) {
             if (networkRecord) networkRecord.mocked = true;
             await pageCdp.command("Fetch.fulfillRequest", { requestId: params.requestId, ...planningSmokeFixture(requestUrl, { planningReview, transparentKiut: offlineThematic }) });
             return;
@@ -2712,10 +2708,10 @@ async function runBrowserSmoke() {
       const offline = mapToolsMode ? offlineMapTools : offlineAppearance;
       const capture=async(filename)=>{const shot=await pageCdp.command("Page.captureScreenshot",{format:"png",captureBeyondViewport:true});await writeFile(join(resultDir,filename),Buffer.from(shot.data,"base64"));};
       const runner = reportPdfMode ? runReportPdfSmoke : mapLayoutMode ? runMapLayoutSmoke : mapToolsMode ? runMapToolsSmoke : runAppearanceSmoke;
-      const result=await runner({evaluate,command:(method,params)=>pageCdp.command(method,params),sleep,origin:appOrigin,context:contextEncoded,waitForMap,setZoom:setZoomForTest,offline,capture,verifyLines,resultDir,planningReview});
+      const result=await runner({evaluate,command:(method,params)=>pageCdp.command(method,params),sleep,origin:appOrigin,context:contextEncoded,waitForMap,setZoom:setZoomForTest,offline,capture,resultDir,planningReview});
       result.assertions.push({name:"Brak wyjątków JavaScript",pass:pageExceptions.length===0});await Promise.all([...pendingFetchHandlers]);if(runError)throw runError;
       const passed=result.assertions.every(assertion=>assertion.pass)&&blockedRequests.length===0;
-      runReport={scenario:currentScenario,browserMode:headed?"headed":"headless",offline:verifyLines?"fixtures-except-building-lines":offline,passed,...result,externalRequests,blockedRequests,consoleErrors,pageExceptions,budget:taskBudget.snapshot()};
+      runReport={scenario:currentScenario,browserMode:headed?"headed":"headless",offline,passed,...result,externalRequests,blockedRequests,consoleErrors,pageExceptions,budget:taskBudget.snapshot()};
       await writeFile(join(resultDir,"report.json"),JSON.stringify(runReport,null,2),"utf8");
       const summary=result.assertions.map(assertion=>(assertion.pass?"PASS":"FAIL")+" | "+assertion.name).join("\n")+"\nŻądania zablokowane: "+blockedRequests.length+"\nWyniki: "+resultDir+"\n";
       await writeFile(join(resultDir,"summary.txt"),summary,"utf8");process.stdout.write(summary);if(!passed)process.exitCode=1;return;
@@ -2789,8 +2785,8 @@ async function runBrowserSmoke() {
         popup = await evaluate(popupExpression);
       } while (Date.now() < popupDeadline && (popup.sections.length !== 5 || popup.sections.some(section => section.state === "loading")));
       const assertions = [
-        { name: "Sześć warstw domyślnie wyłączonych", pass: initial.count === 6 && initial.allOff },
-        { name: "Cztery informacje o warstwach", pass: initial.helpCount === 4 },
+        { name: "Pięć warstw domyślnie wyłączonych", pass: initial.count === 5 && initial.allOff },
+        { name: "Trzy informacje o warstwach", pass: initial.helpCount === 3 },
         ...layers.map(layer => ({ name: "Kompletne kafelki: " + layer.id, pass: layer.state === "complete" && layer.total > 0 && layer.loaded === layer.total })),
         { name: "Pięć sekcji wspólnego popupu", pass: popup.sections.length === 5 },
         { name: "Popup zakończył żądania bez błędu lub niepełności", pass: popup.sections.length === 5 && popup.sections.every(section => ["ready", "empty"].includes(section.state)) },

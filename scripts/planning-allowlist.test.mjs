@@ -19,7 +19,7 @@ test("allowlista planowania dopuszcza wyłącznie używane URL-e GET i wymaga sc
     capabilitiesUrl("998877"), communeQuery({ x: 17, y: 53 }, 4326),
     communeQuery({ xmin: 1, ymin: 2, xmax: 3, ymax: 4 }, 3857), municipalInfoUrl("998877", { lat: 53, lng: 17 }),
     registryUrl("998877"), registeredMapUrl({endpoint:municipalUrl("998877"),layers:["str","pow"],crs:"EPSG:3857"}, buildPlanningGetMapUrl("mpzp",[1,2,3,4]),[1,2,3,4]),
-    ...["mpzp", "buildingLines", "pogAdopted", "pogPending", "pogDraftRu", "pogDraftGugik"].map((id) => buildPlanningGetMapUrl(id, [1,2,3,4])),
+    ...["mpzp", "pogAdopted", "pogPending", "pogDraftRu", "pogDraftGugik"].map((id) => buildPlanningGetMapUrl(id, [1,2,3,4])),
     buildMpzpInfoUrl({lat:53,lng:17}, "998877"),
     buildDzinfoUrl("998877_2.0001.12/3"), buildEmapaCapabilitiesUrl("998877"), buildEmapaInfoUrl("998877", [500000,600000]),
     buildDraftZoneInfoUrl({bbox:[1,2,3,4],size:{x:1000,y:800},pixel:{x:500,y:400}}),
