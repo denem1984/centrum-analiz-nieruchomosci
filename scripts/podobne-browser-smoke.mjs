@@ -91,7 +91,7 @@ async function handle({ requestId, request }) {
       failRegions = false;
       result = Response.json({ ok: false }, { status: 502 });
     } else result = demoSimilarFetch(url);
-  } else if (url.origin === "https://server.arcgisonline.com" && /\/World_(Street_Map|Imagery)\/MapServer\/tile\/\d+\/\d+\/\d+$/.test(url.pathname)) {
+  } else if (url.origin === "https://tile.openstreetmap.org" || url.origin === "https://server.arcgisonline.com" && /\/World_(Street_Map|Imagery)\/MapServer\/tile\/\d+\/\d+\/\d+$/.test(url.pathname)) {
     result = new Response(Buffer.from(transparentPng, "base64"), { headers: { "Content-Type": "image/png" } });
   } else {
     unexpected.push(request.url);
@@ -179,7 +179,10 @@ try {
   await evaluate("set(0, 'address', 'Test wieloznaczności'), field(0,'form').requestSubmit()");
   await check("!field(0,'candidates').hidden && field(0,'candidates').children.length === 2");
   assert.equal(await evaluate("count('.similar-pin')"), 0);
-  await evaluate("field(0,'candidates').querySelector('button').click(), set(1, 'type', 'parcel', 'change')");
+  // Drugi wynik zostaje nieruchomością analizowaną, więc przy porównawczej jest pierwszy na liście.
+  await evaluate("field(0,'candidates').querySelectorAll('button')[1].click(), set(1,'address','Test wieloznaczności'), field(1,'form').requestSubmit()");
+  await check("field(1,'candidates').children.length === 2 && field(1,'candidates').children[0].textContent.endsWith(' · 0 m') && field(1,'candidates').children[1].textContent.endsWith(' km')");
+  await evaluate("set(1, 'type', 'parcel', 'change')");
   await check("!field(1,'county').disabled && field(1,'county').options.length === 2");
   await evaluate("set(1,'county','2862','change')");
   await check("!field(1,'commune').disabled");
@@ -190,7 +193,8 @@ try {
   await evaluate("set(1,'region','286201_1.0001','change'), set(1,'number','12/3'), field(1,'form').requestSubmit()");
   await check("count('.similar-pin') === 2 && field(1,'status').textContent.includes('12/3') && !field(1,'distance').textContent.includes('—')");
   assert.deepEqual(requested, [
-    "/uug/?request=GetAddress&address=Test+wieloznaczno%C5%9Bci",
+    "/uug/?request=GetAddress&address=Test+wieloznaczno%C5%9Bci&limit=200",
+    "/uug/?request=GetAddress&address=Test+wieloznaczno%C5%9Bci&limit=200",
     "/api/prg/1/query?where=1%3D1&outFields=teryt%2Cnazwa&returnGeometry=false&f=json",
     "/api/prg/0/query?where=teryt+LIKE+%272862%25%27&outFields=teryt%2Cnazwa&returnGeometry=false&f=json",
     "/api/regions?teryt=2862011",
@@ -200,7 +204,7 @@ try {
   await evaluate("document.querySelector('[data-module-link=start]').click()");
   await check("!root && !document.querySelector('.similar-map.leaflet-container')");
   await evaluate("document.querySelector('[data-module-link=podobne]').click()");
-  await check("root && count('.similar-pin') === 0");
+  await check("root && count('.similar-pin') === 2 && field(1,'number').value === '12/3'");
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   await writeFile(join(output, "result.json"), JSON.stringify({ requested, realExternalRequests: 0 }, null, 2));

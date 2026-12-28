@@ -3,7 +3,7 @@ import { locationNotice, sharedSubject } from "../../location/shared.js";
 import { combinedReport, reportNumber } from "../../location/combined-report.js";
 import { locationMapView } from "../../location/map-view.js";
 import { loadPlanningProjection } from "../dzialki/planning-projection.js";
-import { createSimilarClient } from "./client.js";
+import { createSimilarClient, orderCandidates } from "./client.js";
 import { demoFields, demoSimilarFetch } from "./demo.js";
 import { createSimilarMap, distanceLabel } from "./map.js";
 import { propertyView, similarView } from "./view.js";
@@ -196,11 +196,12 @@ function mountSimilar(container, context) {
         chooseLocation(editor, rows[0]);
       } else {
         const list = field("candidates");
-        for (const row of rows) {
+        const start = editor !== editors[0] && map ? editors[0].location?.point : null;
+        for (const { location: row, meters } of orderCandidates(rows, start && (point => map.distance(start, point)))) {
           const item = document.createElement("li");
           const button = document.createElement("button");
           button.type = "button";
-          button.textContent = [row.title, row.detail].filter(Boolean).join(" · ");
+          button.textContent = [row.title, row.detail, meters !== null && distanceLabel(meters)].filter(Boolean).join(" · ");
           button.addEventListener("click", () => chooseLocation(editor, row));
           item.append(button);
           list.append(item);

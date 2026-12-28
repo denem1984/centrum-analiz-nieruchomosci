@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { BACKENDS } from "../app/js/config.js";
-import { addressCandidates, createSimilarClient, parcelFromResponse, similarUrls } from "../app/js/modules/podobne/client.js";
+import { addressCandidates, orderCandidates, createSimilarClient, parcelFromResponse, similarUrls } from "../app/js/modules/podobne/client.js";
 import { demoSimilarFetch } from "../app/js/modules/podobne/demo.js";
 import { distanceLabel, formatDate, formatPrice } from "../app/js/modules/podobne/map.js";
 
@@ -51,7 +51,7 @@ test("adres GUGiK jest kodowany oraz przeliczany z EPSG:2180; kilka wyników zac
     { city: "Brak geometrii", x: null },
   ];
   const client = createSimilarClient({ project, fetchImpl(url) {
-    assert.equal(url, "https://services.gugik.gov.pl/uug/?request=GetAddress&address=Marki%2C+Andersa+1");
+    assert.equal(url, "https://services.gugik.gov.pl/uug/?request=GetAddress&address=Marki%2C+Andersa+1&limit=200");
     return Response.json({ results: Object.fromEntries(rows.map((row, index) => [index + 1, row])) });
   } });
   const locations = await client.address("Marki, Andersa 1");
@@ -60,6 +60,18 @@ test("adres GUGiK jest kodowany oraz przeliczany z EPSG:2180; kilka wyników zac
   assert.ok(lat > 52.31 && lat < 52.35 && lon > 21.1 && lon < 21.15);
   assert.match(locations[1].detail, /orientacyjny ulicy/);
   assert.deepEqual(addressCandidates({ results: [] }, () => []), []);
+});
+
+test("adresy do wyboru są ułożone od najbliższego, a bez punktu odniesienia według gminy", () => {
+  const rows = [
+    { title: "Wieś 5", detail: "śląskie · rybnicki", point: [50, 18] },
+    { title: "Wieś 5", detail: "lubelskie · lubelski", point: [51, 22] },
+    { title: "Wieś 5", detail: "łódzkie · kutnowski", point: [52, 19] },
+  ];
+  assert.deepEqual(orderCandidates(rows, ([lat]) => (lat - 49) * 1000).map(({ location, meters }) => [location.point[0], meters]),
+    [[50, 1000], [51, 2000], [52, 3000]]);
+  assert.deepEqual(orderCandidates(rows, ([lat]) => 52 - lat).map(({ location }) => location.point[0]), [52, 51, 50]);
+  assert.deepEqual(orderCandidates(rows, null).map(({ location, meters }) => [location.point[0], meters]), [[51, null], [52, null], [50, null]]);
 });
 
 test("etykiety pokazują cenę, datę i zaokrągloną odległość", () => {

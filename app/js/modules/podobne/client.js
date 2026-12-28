@@ -26,7 +26,8 @@ export function similarUrls(base = BACKENDS.Podobne.baseUrl) {
       return url("/api/regions", { teryt: commune });
     },
     parcel: (id) => url("/api/uldk", { request: "GetParcelByIdOrNr", id, result: resultFields, srid: "4326" }),
-    address: (address) => url(ADDRESS_URL, { request: "GetAddress", address }),
+    // Bez limitu usługa oddaje 15 wyników, a wsi o tej samej nazwie bywa kilkaset.
+    address: (address) => url(ADDRESS_URL, { request: "GetAddress", address, limit: "200" }),
   };
 }
 
@@ -67,6 +68,13 @@ export function addressCandidates(data, project) {
     results.push({ point: [lat, lon], title, detail: [area, precision].filter(Boolean).join(" · ") });
   }
   return results;
+}
+
+// Nieruchomości porównawcze leżą zwykle blisko, więc wybór zaczyna się od najbliższych.
+export function orderCandidates(candidates, metersTo) {
+  const list = candidates.map(location => ({ location, meters: metersTo?.(location.point) ?? null }));
+  return list.sort(metersTo ? (a, b) => a.meters - b.meters
+    : (a, b) => a.location.detail.localeCompare(b.location.detail, "pl"));
 }
 
 export function createSimilarClient({ fetchImpl = globalThis.fetch, signal, project } = {}) {
