@@ -160,6 +160,8 @@ test("panel ma pięć wyłączonych opcji i trzy informacje; monitor nie uznaje 
   layer._tiles.b = { current: true, el: { complete: false, naturalWidth: 0, naturalHeight: 0 } };
   layer.fire("tileerror", { tile: layer._tiles.b.el });
   fake.tick(40000);
+  assert.equal(fake.status("mpzp").dataset.state, "loading", "usługa krajowa ma czas na powolny skan i ponowienie");
+  fake.tick(20000);
   assert.equal(fake.status("mpzp").dataset.state, "incomplete");
   fake.change("mpzp", false);
   assert.equal(fake.map.layers.size, 0);

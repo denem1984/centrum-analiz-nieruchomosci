@@ -1,6 +1,21 @@
 import { communesAt, municipalService, registeredMapUrl } from "./mpzp-municipal.js";
 import { planningRequest } from "./planning-services.js";
 
+// Usługa krajowa rysuje skan planu nawet kilkanaście sekund.
+const NATIONAL_TIMEOUT_MS = 25000;
+// Serwer gminy potrafi zwrócić błąd dla jednej granicy obszaru, a obszar o 1% większy narysować poprawnie.
+const MARGIN = 0.01;
+
+export function grownBox([xmin, ymin, xmax, ymax], margin) {
+  const dx = (xmax - xmin) * margin, dy = (ymax - ymin) * margin;
+  return [xmin - dx, ymin - dy, xmax + dx, ymax + dy];
+}
+
+// Odmowa (błąd 4xx, także przekazany przez usługę Działki) kończy pytanie. Ponawiany jest tylko błąd samego rysowania.
+export function drawingFailed(status, text) {
+  return status >= 500 && !/HTTP 4\d\d/.test(text);
+}
+
 // Compose in the tile's original EPSG:3857 extent, including every intersecting commune.
 export function installMpzpTileFallback(layer, { document, fetchImpl }) {
   const catalogs = new Map();
@@ -33,23 +48,35 @@ export function installMpzpTileFallback(layer, { document, fetchImpl }) {
       complete: { get: () => tile.dataset.tileState === "loaded" },
       naturalWidth: { get: () => tile.complete ? size : 0 }, naturalHeight: { get: () => tile.complete ? size : 0 },
     });
-    async function draw(url, signal, geographic = false) {
-      const response = await fetchImpl(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
-      if (!response.ok) throw new Error("Błąd usługi rysunku MPZP.");
-      const bitmap = await createImageBitmap(await response.blob());
+    async function draw(url, signal, { geographic = false, timeout = 12000, margin = 0 } = {}) {
+      const response = await fetchImpl(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]) });
+      if (!response.ok) {
+        const again = drawingFailed(response.status, await response.text());
+        throw Object.assign(new Error("Błąd usługi rysunku MPZP."), { again });
+      }
+      const bitmap = await createImageBitmap(await response.blob()).catch(() => {
+        throw Object.assign(new Error("Usługa rysunku MPZP nie zwróciła obrazu."), { again: true });
+      });
       try {
         signal.throwIfAborted();
         if (bitmap.width !== size || bitmap.height !== size) throw new Error("Nieprawidłowy rozmiar kafelka MPZP.");
+        let source = bitmap;
+        if (margin) {
+          source = document.createElement("canvas");
+          source.width = source.height = size;
+          const inner = size / (1 + 2 * margin), edge = inner * margin;
+          source.getContext("2d").drawImage(bitmap, edge, edge, inner, inner, 0, 0, size, size);
+        }
         if (geographic) {
           // Each destination scanline has uniform Mercator spacing; the WMS image has uniform latitude spacing.
           const row = i => (geoBox[3] - lat(ymax - i / size * (ymax - ymin))) * size / (geoBox[3] - geoBox[1]);
           let top = 0;
           for (let i = 0; i < size; i++) {
             const bottom = row(i + 1);
-            context.drawImage(bitmap, 0, top, size, bottom - top, 0, i, size, 1);
+            context.drawImage(source, 0, top, size, bottom - top, 0, i, size, 1);
             top = bottom;
           }
-        } else context.drawImage(bitmap, 0, 0);
+        } else context.drawImage(source, 0, 0);
       } finally { bitmap.close(); }
     }
     async function render(signal) {
@@ -58,7 +85,7 @@ export function installMpzpTileFallback(layer, { document, fetchImpl }) {
       context.clearRect(0, 0, size, size);
       context.globalCompositeOperation = "source-over";
       try {
-        await draw(nationalUrl.href, signal);
+        await draw(nationalUrl.href, signal, { timeout: NATIONAL_TIMEOUT_MS });
         national = true;
       } catch { signal.throwIfAborted(); }
       tile.dataset.mpzpSource = national ? "KIMPZP" : "";
@@ -78,7 +105,12 @@ export function installMpzpTileFallback(layer, { document, fetchImpl }) {
         signal.throwIfAborted();
         if (!service?.layers.length) return false;
         const geographic = service.crs === "EPSG:4326";
-        await draw(registeredMapUrl(service, nationalUrl, geographic ? geoBox : box), signal, geographic);
+        const ask = margin => draw(registeredMapUrl(service, nationalUrl, grownBox(geographic ? geoBox : box, margin)), signal, { geographic, margin });
+        await ask(0).catch(error => {
+          signal.throwIfAborted();
+          if (!error.again) throw error;
+          return ask(MARGIN);
+        });
         return true;
       }));
       signal.throwIfAborted();

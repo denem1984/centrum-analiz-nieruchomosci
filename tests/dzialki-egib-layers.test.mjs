@@ -391,6 +391,37 @@ test("lewy klik pokazuje EGiB, a osobne akcje zmieniają wielokrotne zaznaczenie
   assert.deepEqual(contextStore.get(), originalContext, "kliknięcie mapy nie zmienia DenemContext");
 });
 
+test("klik przed wczytaniem obrysów pobiera obrys działki, a bez niego i tak otwiera okienko", async (t) => {
+  resetDzialkiState();
+  const leaflet = createFakeLeaflet(), container = createFakeDom().document.createElement("aside");
+  let outline = true, asked = 0;
+  const shown = [];
+  const controller = mountEgibLayers(container, {
+    ...readyOptions(async url => {
+      if (String(url).includes("/api/wfs?")) return new Promise(() => {});
+      if (!String(url).includes("GetParcelById")) return { ok: true, status: 200, text: async () => kiegXml(idA) };
+      asked += 1;
+      if (!outline) throw new TypeError("sieć");
+      return new Response("0\n" + idA + "|998877|1|powiat|gmina|obręb|SRID=4326;POLYGON((16.9 53.2,16.91 53.2,16.91 53.21,16.9 53.21,16.9 53.2))");
+    }),
+    extendPopup: (content, _event, selection) => { shown.push(selection?.geometry); return content; },
+  });
+  const map = leaflet.L.map(container, {});
+  map.setZoom(17);
+  controller.attach(map, leaflet.L);
+  t.after(() => { controller.cleanup(); resetDzialkiState(); });
+  map.fire("click", { latlng: { lat: 53.2, lng: 16.9 } });
+  assert.equal(controller.isReadingParcel(), true);
+  await wait(20);
+  assert.equal(controller.isReadingParcel(), false);
+  outline = false;
+  map.fire("click", { latlng: { lat: 53.2, lng: 16.9 } });
+  await wait(20);
+  assert.equal(asked, 2);
+  assert.deepEqual(shown, [feature(idA).geometry, undefined]);
+  assert.match(map.popup.content.textContent, /Powierzchnia: 0,1234 ha/);
+});
+
 test("zmiana widoku anuluje poprzedni WFS i nie nakłada żądań; cleanup przerywa pracę", async () => {
   resetDzialkiState();
   const fake = createFakeDom();

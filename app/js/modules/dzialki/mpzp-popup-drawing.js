@@ -386,6 +386,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
     busy = true;
     retry.hidden = !quiet;
     status.textContent = quiet ? UNAVAILABLE : LOADING;
+    if (!quiet) status.dataset.loading = "rysunek planu";
     refresh();
     let failed = false, closer = false;
     const keep = (result, drawing, item) => {
@@ -469,6 +470,7 @@ export function renderMpzpDrawing(document, container, geometry, source, { fetch
       retry.hidden = !view.hidden && !partial;
     } finally {
       busy = false;
+      delete status.dataset.loading;
       refresh();
     }
     if (again) {

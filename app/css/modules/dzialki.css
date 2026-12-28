@@ -708,6 +708,43 @@
 .dzialki-report-notice[data-state="error"] { border-inline-start-color: #9d2e2e; }
 .dzialki-report-notice button { flex: 0 0 auto; white-space: nowrap; pointer-events: auto; }
 
+/* Znak wczytywania stoi na dole mapy, między panelami. */
+.dzialki-loading:not([hidden]) {
+  position: absolute;
+  z-index: 1050;
+  bottom: 2rem;
+  left: calc(50% + (var(--float-left) - var(--float-right)) / 2);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: max-content;
+  max-width: min(calc(100% - var(--float-left) - var(--float-right) - 1.5rem), 34rem);
+  box-sizing: border-box;
+  padding: .55rem .9rem;
+  border-radius: var(--radius);
+  background: #14406b;
+  color: #fff;
+  box-shadow: 0 .4rem 1.3rem #162c4059;
+  font-size: .9rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.dzialki-loading[data-state="failed"] { background: #7a3f06; }
+.dzialki-loading button { flex: 0 0 auto; min-height: 2.25rem; padding: .25rem .6rem; border: 1px solid #fff; background: transparent; color: #fff; pointer-events: auto; }
+.dzialki-loading button:hover:not(:disabled) { background: #ffffff2e; color: #fff; }
+
+:is(.dzialki-planning-popup, .dzialki-thematic-popup) :is(section[data-state="loading"] > p[role="status"], p[data-loading]) {
+  padding: .4rem .6rem;
+  border-radius: var(--radius);
+  background: #e3eefa;
+  color: #14406b;
+  font-weight: 650;
+}
+
+.dzialki-loading[data-state="loading"] span::before,
+:is(.dzialki-planning-popup, .dzialki-thematic-popup) :is(section[data-state="loading"] > p[role="status"], p[data-loading])::before,
 .dzialki-report-notice[data-state="progress"] span::before {
   content: "";
   display: inline-block;
@@ -721,6 +758,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .dzialki-loading[data-state="loading"] span::before,
+  :is(.dzialki-planning-popup, .dzialki-thematic-popup) :is(section[data-state="loading"] > p[role="status"], p[data-loading])::before,
   .dzialki-report-notice[data-state="progress"] span::before {
     animation: dzialki-notice-spin .8s linear infinite;
   }

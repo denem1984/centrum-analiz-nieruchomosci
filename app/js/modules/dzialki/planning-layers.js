@@ -134,7 +134,9 @@ export function mountPlanningLayers(container, options = {}) {
     const partialDrawing = mpzpTiles.some(r => r.el?.dataset?.mpzpPartial === "true" && r.el?.complete);
     const allTilesLoaded = stats.total > 0 && stats.missing === 0;
     const complete = allTilesLoaded && !awaitingCoverage && !partialDrawing;
-    const exhausted = now() - entry.started >= 40000 || entry.coverage === "error" || (partialDrawing && stats.missing === 0);
+    // Kafelek MPZP może czekać 25 s na usługę krajową, więc okno mieści też jego ponowienie.
+    const limit = entry.id === "mpzp" ? 60000 : 40000;
+    const exhausted = now() - entry.started >= limit || entry.coverage === "error" || (partialDrawing && stats.missing === 0);
     entry.status.dataset.state = complete ? "complete" : exhausted ? "incomplete" : "loading";
     entry.status.textContent = (allTilesLoaded ? "Kafelki wczytane: " : exhausted ? "Niepełne wczytanie: " : "Wczytywanie: ")
       + stats.loaded + "/" + stats.total + (entry.coverageText ? ". " + entry.coverageText : "");
@@ -154,7 +156,7 @@ export function mountPlanningLayers(container, options = {}) {
       entry.timer = null;
       for (const retry of entry.retries) retry.retryIncompleteVisible();
       monitor(entry);
-    }, Math.min(3000, Math.max(0, 40000 - (now() - entry.started))));
+    }, Math.min(3000, Math.max(0, limit - (now() - entry.started))));
   }
   function remove(entry) {
     stopMonitor(entry);
