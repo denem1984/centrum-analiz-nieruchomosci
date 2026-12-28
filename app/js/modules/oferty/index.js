@@ -329,7 +329,8 @@ function mountOffers(container, context) {
     selectedIds.clear();
     sortKey = "";
     sortDirection = 1;
-    part("query").textContent = [data.location, data.propertyType, data.filterLabel, "promień " + format(data.radius, " km")].join(" · ");
+    part("query").textContent = [data.location, data.propertyType.toLocaleLowerCase("pl"), data.filterLabel,
+      data.radius > 0 && "promień " + format(data.radius, " km")].filter(Boolean).join(" · ");
     for (const key of ["filtered", "duplicates", "accepted"]) part(key).textContent = format(data[key]);
     const areas = data.offers.map(({ area }) => area).filter((area) => area != null);
     part("rangeSummary").textContent = areas.length

@@ -70,8 +70,8 @@ export function offerReportContent(offers, rcn) {
   const selected = offers.scope === "selected";
   const context = [
     ["Miejscowość", place.name + " · SIMC " + place.simc + " · TERC " + place.teryt],
-    ["Typ i data pobrania", offers.propertyType + " · " + dateTime.format(new Date(offers.at)) + " (czas polski)"],
-    ["Filtry Ofert", "promień " + format(offers.radius, " km") + " · " + offers.areaFilter],
+    ["Typ i data pobrania", offers.propertyType.toLocaleLowerCase("pl") + " · " + dateTime.format(new Date(offers.at)) + " (czas polski)"],
+    ["Filtry Ofert", (offers.radius > 0 ? "promień " + format(offers.radius, " km") + " · " : "") + offers.areaFilter],
     ["Próba", selected
       ? "Tylko zaznaczone · " + format(offers.count) + " z " + format(offers.resultCount) + " wyników po usunięciu duplikatów"
       : "Wszystkie wyniki · " + offerCount(offers.count) + " po usunięciu duplikatów"],

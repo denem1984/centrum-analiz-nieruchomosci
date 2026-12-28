@@ -301,7 +301,7 @@ export function askingPriceReport({ propertyType, place, count, totalPrices, uni
   areaFilter, failedSources, limitedRadiusSources, demo, offers, subject, subjectRate }) {
   const notices = [];
   const facts = [
-    ["Zakres", place.name + " · " + propertyType + " · promień " + reportNumber(radius, " km")],
+    ["Zakres", place.name + " · " + propertyType.toLocaleLowerCase("pl") + (radius > 0 ? " · promień " + reportNumber(radius, " km") : "")],
     ["Powierzchnia", areaFilter],
     ["Wybrane oferty", reportNumber(count)],
   ];

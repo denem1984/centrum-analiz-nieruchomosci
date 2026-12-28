@@ -1236,3 +1236,11 @@ Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla dział
 - Usługa adresowa GUGiK zamiast nieznanego adresu oddaje podobny, np. „Kalinowa 1” dla „Kanarkowa 1”. Rozkład sam przyjmuje pojedynczy wynik tylko wtedy, gdy zawiera wszystkie wpisane słowa i numer. Inaczej pokazuje go do wyboru.
 - Część RCN raportu zbiorczego ma wiersz „Filtry” z użytymi zawężeniami: powierzchnią, ceną, stawką, rynkiem, prawem, użytkiem i rodzajem budynku. Nieużyte filtry się nie pojawiają.
 - Wiersz „Analizowana nieruchomość” z wyliczeniem stawki jest także przy gruntach i lokalach. Powierzchnia w porównaniu parami ma zapis „1 065 m²”.
+
+## D195 — Dokładna nazwa na początku listy miejscowości, krótszy opis ofert
+
+Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla lokalu użytkowego.
+
+- Lista miejscowości w Start ma kolejność jak w Ofertach: dokładna nazwa, początek nazwy, pozostałe. Przy równej trafności miasto stoi przed wsią, a miasto na prawach powiatu przed innymi miastami.
+- Promień 0 km oznacza samą miejscowość, więc raport PDF, Word i podsumowanie Ofert go nie wypisują. Rodzaj nieruchomości ma w nich małą literę.
+- Adresy w raporcie nie mają „ul.” także przed nazwami rynków, szos, traktów, zaułków, pasaży, wybrzeży, wałów, plant i promenad.

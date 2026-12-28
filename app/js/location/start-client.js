@@ -19,6 +19,19 @@ export function compareChoices(a, b) {
   return a.label.localeCompare(b.label, "pl") || a.value.localeCompare(b.value);
 }
 
+// Najpierw dokładna nazwa, potem początek nazwy. Przy równej trafności miasto na prawach powiatu, inne miasta i wsie.
+export function sortPlaces(rows, term, unitName) {
+  const rank = ([, name]) => {
+    const key = normalizedName(name);
+    return key === term ? 0 : key.startsWith(term) ? 1 : 2;
+  };
+  const city = ([, name, terc, type]) => type !== "miasto" ? 0 : unitName(terc.slice(0, 4)) === name ? 2 : 1;
+  return rows.map(row => ({ row, rank: rank(row), city: city(row) }))
+    .sort((a, b) => a.rank - b.rank || b.city - a.city || a.row[1].localeCompare(b.row[1], "pl")
+      || a.row[2].localeCompare(b.row[2]) || a.row[0].localeCompare(b.row[0]))
+    .map(({ row }) => row);
+}
+
 export function areaUrl(terc) {
   if (!/^\d{7}$/.test(terc)) throw new TypeError("Nieprawidłowy TERC gminy.");
   const url = new URL("0/query", PRG_FEATURE_SERVICE);

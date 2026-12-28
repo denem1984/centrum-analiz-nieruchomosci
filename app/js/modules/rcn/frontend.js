@@ -3326,7 +3326,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     }
     const report = include.checked && scope.value === "selected" ? selectedOffers : offers;
     $("reportOffersStatus").textContent = reason ?? (report
-      ? "Gotowe do dołączenia · " + offerCount(report.count) + " · " + report.propertyType + " · " + report.areaFilter + "."
+      ? "Gotowe do dołączenia · " + offerCount(report.count) + " · " + report.propertyType.toLocaleLowerCase("pl") + " · " + report.areaFilter + "."
       : "Zaznacz co najmniej jedną ofertę w module Oferty.");
     return report;
   }
