@@ -1220,3 +1220,11 @@ Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla domu n
 - Pole numeru jest nieaktywne tylko podczas filtrowania ulic, zanim ulica zostanie wybrana. Numer bez ulicy nie jest dopasowywany do domu przy ulicy.
 - Zapytanie Startu o położenie zawiera kod powiatu. Usługa GUGiK oddaje najwyżej 15 wyników, a 464 nazwy miejscowości powtarzają się w kraju częściej.
 - Powierzchnia z ewidencji ma zapis „16 600 m² (1,6600 ha)” w okienku działki, module i raportach.
+
+## D193 — Częste nazwy miejscowości w Rozkładzie
+
+Decyzja właściciela z 28.12.2026. Dotyczy tego samego limitu 15 wyników GUGiK co D192.
+
+- Adres wpisany ręcznie jest szukany z limitem 200 wyników. „Nowa Wieś 5” daje 95 adresów zamiast 15.
+- Lista do wyboru zaczyna się od adresów najbliższych nieruchomości analizowanej i podaje odległość. Bez punktu odniesienia jest ułożona według województwa, powiatu i gminy. Długa lista przewija się w swoim polu.
+- Adresy z pliku AMRON są szukane w powiecie zapisanym przy kodzie miejscowości.

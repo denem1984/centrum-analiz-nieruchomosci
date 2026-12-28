@@ -30,7 +30,7 @@ test("położenie AMRON schodzi od adresu przez ulicę do miejscowości", async 
     calls: [],
     places: async () => [["0000001", "Testowo", "9901011"]],
     streets: async () => [["00002", "ul. Przykładowa"]],
-    async address(place, street) { this.calls.push(street?.number ? "adres" : street ? "ulica" : "miejscowość"); return answer(street); },
+    async address(place, street) { assert.equal(place.terc7, "9901011"); this.calls.push(street?.number ? "adres" : street ? "ulica" : "miejscowość"); return answer(street); },
   });
   const [item] = parseAmron(book([headers, row]), new ArrayBuffer(0), "LM");
   const point = { lat: 53, lon: 20 };

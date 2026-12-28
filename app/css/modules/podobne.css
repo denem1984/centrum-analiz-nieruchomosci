@@ -52,7 +52,7 @@
 .similar p.similar-status:empty { display: none; }
 .similar p.similar-error { color: #a32d31; }
 .similar-locate { justify-content: flex-start; margin-top: .65rem; }
-.similar-candidates { margin: .5rem 0 0; padding: 0; display: grid; gap: .35rem; list-style: none; }
+.similar-candidates { margin: .5rem 0 0; padding: .2rem; display: grid; gap: .35rem; max-height: 18rem; overflow-y: auto; list-style: none; }
 .similar-candidates button { width: 100%; text-align: left; }
 .similar-map-card { min-width: 0; }
 .similar-basemaps { display: flex; gap: .3rem; margin: 0 1.25rem .65rem; }

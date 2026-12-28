@@ -70,7 +70,7 @@ export async function locateAmron(client, item, signal) {
   const province = item.terc.slice(0, 2);
   const row = /^\d{2}$/.test(province) ? (await client.places(province)).find(([simc]) => simc === item.simc) : null;
   if (!row) throw new Error("Nie znaleziono miejscowości z pliku.");
-  const place = { simc7: row[0], name: row[1] };
+  const place = { simc7: row[0], name: row[1], terc7: row[2] };
   const code = item.ulic && (await client.streets(province, row[0])).find(([ulic]) => ulic === item.ulic);
   const street = code ? { ulic5: code[0], name: code[1] } : null;
   const attempts = [];
