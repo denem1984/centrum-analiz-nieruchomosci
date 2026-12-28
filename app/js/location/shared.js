@@ -21,6 +21,9 @@ export function fullAddress(location) {
   return (location?.street ? location.place.name + ", " : "") + addressText(location);
 }
 
+// Gmina miejska to samo miasto, a obok bywa gmina wiejska o tej samej nazwie.
+export const gminaText = ({ terc7, name }) => (terc7?.at(-1) === "1" ? "miasto " : "gmina ") + name;
+
 export function locationLine(location) {
   if (!location) return "Nie wybrano lokalizacji w Start.";
   const { place, street, district, parcel, gmina } = location;
@@ -29,7 +32,7 @@ export function locationLine(location) {
     district && "obręb " + district.name,
     (street || !place?.number) && place?.name,
     addressText(location),
-    gmina && "gmina " + gmina.name,
+    gmina && gminaText(gmina),
   ].filter(Boolean).join(" · ");
 }
 

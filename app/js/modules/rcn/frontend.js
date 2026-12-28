@@ -3487,7 +3487,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   // Oferty podają powierzchnię użytkową. Gdy jej nie wpisano, służy powierzchnia przeliczona z zabudowy i kondygnacji.
   function rememberHouseArea() {
     if (subjectOfferType() !== "dom") return;
-    const area = builtSubject("usable").area ?? builtSubject("converted").area, text = area ? String(Math.round(area * 100) / 100) : "";
+    const area = builtSubject("usable").area ?? builtSubject("converted").area, text = area ? String(Number(area.toFixed(6))) : "";
     if (text !== (typedSubject(location, "dom").area ?? "")) saveTypedSubject(location, "dom", { area: text });
   }
   for (const [id, name] of [["subject_value", "value"], ["subject_area", "area"]]) {

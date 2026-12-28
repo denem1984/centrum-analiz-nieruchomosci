@@ -1267,5 +1267,5 @@ Decyzja właściciela z 28.12.2026. Tego dnia opis punktu (WMS) Rejestru Urbanis
 Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla domu w małym mieście.
 
 - Rodzaj nieruchomości w Ofertach idzie za ostatnią analizą RCN dla tej samej lokalizacji. Rodzaj wybrany ręcznie w Ofertach zostaje.
-- Powierzchnia domu w Ofertach to powierzchnia użytkowa wpisana w RCN, a bez niej powierzchnia przeliczona z zabudowy i kondygnacji według wzoru z RCN. Bez tych danych pole zostaje puste.
-- Zakres RCN w raporcie zbiorczym dla gminy miejskiej to „miasto Lubaczów”, a nie „gmina Lubaczów”, bo obok bywa gmina wiejska o tej samej nazwie.
+- Powierzchnia domu w Ofertach to powierzchnia użytkowa wpisana w RCN, a bez niej powierzchnia przeliczona z zabudowy i kondygnacji według wzoru z RCN. Bez tych danych pole zostaje puste. Powierzchnia przechodzi bez zaokrąglenia, żeby cena za m² była w obu modułach taka sama.
+- Zakres RCN i nagłówek lokalizacji w raporcie zbiorczym dla gminy miejskiej to „miasto Lubaczów”, a nie „gmina Lubaczów”, bo obok bywa gmina wiejska o tej samej nazwie.
