@@ -88,7 +88,7 @@ test("parsuje odpowiedź EGiB/KIEG z syntetycznej atrapy", () => {
     "998877_6.0001.12/3", geometry,
   );
   assert.deepEqual(result, {
-    area: "0,4449 ha", group: "7", groupDescription: "osoby fizyczne",
+    area: "4\u00a0449 m² (0,4449 ha)", group: "7", groupDescription: "osoby fizyczne",
     classUse: [
       { code: "RVI", description: "grunty orne, klasa VI" },
       { code: "B", description: "tereny mieszkaniowe" },
@@ -103,7 +103,7 @@ test("parsuje odpowiedź EGiB/KIEG z syntetycznej atrapy", () => {
     '<Attribute Name="Identyfikator działki">998877_6.0001.12/3</Attribute>'
       + '<Attribute Name="Pole pow. w ewidencji gruntów">0,4449 ha</Attribute>',
     "998877_6.0001.12/3", null,
-  ).area, "0,4449 ha");
+  ).area, "4\u00a0449 m² (0,4449 ha)");
   assert.throws(() => parseKiegFeatureInfo('<Attribute Name="Identyfikator działki">other</Attribute>', "expected", geometry), /inną działkę/);
   assert.throws(() => parseEgibGeometryText("1\nno data", parseWktGeometry), /nie zwróciła geometrii/);
 });
@@ -128,7 +128,7 @@ test("API raportu EGiB wykonuje tylko dwa dozwolone GET-y w kolejności starego 
   assert.equal(new URL(calls[0].url).searchParams.get("srid"), "2180");
   assert.equal(new URL(calls[1].url).hostname, "integracja.gugik.gov.pl");
   assert.equal(new URL(calls[1].url).searchParams.get("REQUEST"), "GetFeatureInfo");
-  assert.equal(result.area, "0,4449 ha");
+  assert.equal(result.area, "4\u00a0449 m² (0,4449 ha)");
 });
 
 test("raport liczy brakującą powierzchnię z tego samego obrysu co okienko", async () => {

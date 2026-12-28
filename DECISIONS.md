@@ -1211,3 +1211,12 @@ Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu na żywo.
 - Raport zbiorczy podaje Klimadę i świadectwo energetyczne raz, w części „Weryfikacja nieruchomości”. Osobny raport o działce zachowuje blok lokalu (D61).
 - Tabele porównania parami, które mieszczą się na stronie, nie są dzielone między strony.
 - Próba przeglądarkowa `scripts/combined-report-smoke.mjs` jest dopasowana do obecnej aplikacji. Czyta też tekst PDF: sprawdza jednokrotne dane lokalu, nazwy przy działce i niepodzieloną tabelę cech.
+
+## D192 — Adresy we wsiach bez ulic
+
+Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla domu na wsi.
+
+- W Starcie numer domu można podać bez ulicy, także przy wyszukiwaniu działki. Zmienia to D158. Adres „Krasienin 20” ma punkt z GUGiK i działa w modułach tak jak adres z ulicą.
+- Pole numeru jest nieaktywne tylko podczas filtrowania ulic, zanim ulica zostanie wybrana. Numer bez ulicy nie jest dopasowywany do domu przy ulicy.
+- Zapytanie Startu o położenie zawiera kod powiatu. Usługa GUGiK oddaje najwyżej 15 wyników, a 464 nazwy miejscowości powtarzają się w kraju częściej.
+- Powierzchnia z ewidencji ma zapis „16 600 m² (1,6600 ha)” w okienku działki, module i raportach.

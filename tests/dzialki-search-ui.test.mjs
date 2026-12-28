@@ -158,7 +158,7 @@ test("formularz szuka działki, rysuje obrys, ustawia kontekst i zachowuje wybó
   assert.equal(getDzialkiState().selectedParcel.parcel.id, contexts[0].parcel.id);
   assert.equal(getDzialkiState().mapSelectionInitialized, true);
   assert.deepEqual(getDzialkiState().selectedMapParcels.map((item) => item.parcel.id), [contexts[0].parcel.id]);
-  assert.equal(getDzialkiState().selectedParcel.egib.area, "0,4449 ha");
+  assert.equal(getDzialkiState().selectedParcel.egib.area, "4\u00a0449 m² (0,4449 ha)");
   assert.equal(fake.document.getElementById("dzialki-parcel-report").dataset.egibState, "ready");
   assert.match(fake.document.getElementById("dzialki-parcel-report").textContent, /0,4449 ha/);
   const report = fake.document.getElementById("dzialki-parcel-report");

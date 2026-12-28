@@ -186,11 +186,12 @@ function formatLandUses(raw) {
   });
 }
 
+const recordedMetres = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2, useGrouping: "always" });
 function formatArea(raw) {
   const value = String(raw ?? "").trim().replace(/\s*ha$/i, "").replace(",", ".");
   if (!/^\d+(?:\.\d+)?$/.test(value)) return "";
   const [whole, decimal = ""] = value.split(".");
-  return whole + "," + decimal.padEnd(4, "0") + " ha";
+  return recordedMetres.format(value * 10000) + " m² (" + whole + "," + decimal.padEnd(4, "0") + " ha)";
 }
 
 // Metry kwadratowe w jednym "stopniu kwadratowym" na danej szerokości geograficznej.

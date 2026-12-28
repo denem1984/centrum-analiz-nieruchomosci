@@ -33,6 +33,8 @@ export function addressUrl(place, street) {
   url.search = new URLSearchParams({
     request: "GetAddress",
     address: [place.name, [streetName(street), street?.number].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+    // Usługa oddaje najwyżej 15 wyników, a wsi o tej samej nazwie bywa kilkaset.
+    ...(place.terc7 && { teryt: place.terc7.slice(0, 4) }),
   });
   return url.href;
 }

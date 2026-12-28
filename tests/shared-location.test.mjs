@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { decodeContext, encodeContext, validateContext } from "../app/js/context.js";
 import { addressPoint, addressUrl, areaGeometry, areaUrl, createStartClient, displayStreetName } from "../app/js/location/start-client.js";
-import { parcelParts, sharedSubject } from "../app/js/location/shared.js";
+import { addressText, locationLine, parcelParts, sharedSubject } from "../app/js/location/shared.js";
+import { buildingAddress } from "../app/js/location/property-verification.js";
+import { formatLocationSummary } from "../app/js/main.js";
 
 const base = {
   version: "2", source: "start", match: "exact",
@@ -26,6 +28,24 @@ test("v2 zachowuje kody, powiązanie ulicy z SIMC i dokładność punktu w URL",
   assert.match(validateContext({ ...address, canonicalGmina: { ...base.canonicalGmina, terc7: "0201023" } }).reason, /nadrzędnej/);
 });
 
+test("adres we wsi bez ulic to miejscowość z numerem domu", () => {
+  const village = { ...base, kind: "adres", place: { ...place, number: "20A" }, point: address.point };
+  assert.deepEqual(decodeContext(encodeContext(village).encoded).context, village);
+  const name = "Miejscowość Testowa 20A";
+  assert.equal(addressText(village), name);
+  assert.equal(buildingAddress(village), name);
+  assert.equal(sharedSubject(village).title, name);
+  assert.equal(locationLine(village), name + " · gmina Gmina testowa");
+  assert.match(formatLocationSummary(village), /: Miejscowość Testowa 20A · gmina: /);
+  // Adres z ulicą i sama miejscowość wyglądają tak jak wcześniej.
+  assert.equal(buildingAddress(address), "Miejscowość Testowa, ul. Świerkowa 1A");
+  assert.equal(locationLine(address), "Miejscowość Testowa · ul. Świerkowa 1A · gmina Gmina testowa");
+  assert.equal(buildingAddress({ ...village, place }), "");
+  assert.match(validateContext({ ...village, place }).reason, /numer domu/);
+  assert.match(validateContext({ ...village, kind: "miejscowosc", place }).reason, /dokładność/);
+  assert.match(validateContext({ ...village, street }).reason, /razem z ulicą/);
+});
+
 test("działka i obręb muszą mieć zgodne identyfikatory, a arkusz zachowuje część AR", () => {
   const id = "020101_5.0001.AR_2.12/3";
   const parcel = { ...base, kind: "dzialka", district: { id: "020101_5.0001", name: "Testowy" }, parcel: { id } };
@@ -38,7 +58,8 @@ test("działka i obręb muszą mieć zgodne identyfikatory, a arkusz zachowuje c
 
 test("przekazuje dokładne adresy PRG, UUG i istniejących zapytań ULDK", async () => {
   assert.equal(areaUrl("0201013"), "https://mapy.geoportal.gov.pl/wss/ims/maps/PRG_gugik_wyszukiwarka/FeatureServer/0/query?where=teryt%3D%270201013%27&outFields=teryt%2Cnazwa&returnGeometry=true&outSR=4326&f=json");
-  assert.equal(addressUrl(place, street), "https://services.gugik.gov.pl/uug/?request=GetAddress&address=Miejscowo%C5%9B%C4%87+Testowa%2C+%C5%9Awierkowa+1A");
+  assert.equal(addressUrl(place, street), "https://services.gugik.gov.pl/uug/?request=GetAddress&address=Miejscowo%C5%9B%C4%87+Testowa%2C+%C5%9Awierkowa+1A&teryt=0201");
+  assert.equal(new URL(addressUrl(place, { ulic5: null, number: "20" })).searchParams.get("address"), "Miejscowość Testowa, 20");
   assert.equal(displayStreetName("al. Aleja Warszawska"), "Aleja Warszawska");
   assert.equal(displayStreetName("ul. Świerkowa"), "ul. Świerkowa");
   const requests = [];
@@ -64,6 +85,10 @@ test("wynik UUG wymaga dokładnego SIMC, ULIC i numeru oraz odrzuca dwuznaczne p
   assert.equal(addressPoint({ results: { a: row, b: { ...row, x: "500200" } } }, place, street, project), null);
   assert.equal(addressPoint({ results: { a: { ...row, number: null } } }, place, street, project), null);
   assert.equal(addressPoint({ results: { a: { ...row, ulic: "00003" } } }, place, street, project), null);
+  // Numer bez ulicy nie może trafić na dom przy ulicy.
+  const plain = { ulic5: null, number: "1A" };
+  assert.equal(addressPoint({ results: { a: row } }, place, plain, project), null);
+  assert.deepEqual(addressPoint({ results: { a: row, b: { ...row, ulic: null, street: null } } }, place, plain, project), address.point);
   const rings = [[[17, 51], [17.1, 51], [17, 51.1], [17, 51]]];
   assert.equal(areaGeometry({ spatialReference: { wkid: 2180 }, features: [] }, "0201013"), null);
   const payload = { spatialReference: { wkid: 4326 }, features: [{ attributes: { teryt: "0201013" }, geometry: { rings } }] };

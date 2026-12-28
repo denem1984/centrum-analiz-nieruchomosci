@@ -1,4 +1,4 @@
-import { locationLine, sharedSubject } from "../../location/shared.js";
+import { addressText, locationLine, sharedSubject } from "../../location/shared.js";
 import { continuedLabel, drawLink, keepUnits, LINK_COLOR, loadPdfResources, PLAN_CAPTION, planCaption, planDrawingSize, planLinesNote, writeParcelPdf } from "../dzialki/report-pdf.js";
 import { reportComparisonRows, reportNumber, wholeAmount } from "../../location/combined-report.js";
 import { CHART_HEIGHT, CHART_WIDTH } from "../rcn/price-chart.js";
@@ -362,7 +362,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
   const appendix = reportSections.find(section => section.appendix)?.appendix;
   const locationFacts = [
     ["Miejscowość", location.place?.name],
-    ["Adres", appendix?.unitReport?.address ?? [location.street?.name, location.street?.number].filter(Boolean).join(" ")],
+    ["Adres", appendix?.unitReport?.address ?? addressText(location)],
     ["Numer lokalu", !appendix?.unitReport && report.unitNumber],
     ["Gmina", location.gmina?.name],
     ["Powiat", location.powiat?.name],

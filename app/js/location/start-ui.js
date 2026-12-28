@@ -120,7 +120,7 @@ export function mountSharedStart(container, ctx) {
   streetFilter.node.placeholder = "Wpisz część nazwy ulicy";
   streetFilter.node.setAttribute("aria-controls", "start-street");
   const street = field("select", address, "Ulica (opcjonalnie)", "street");
-  const streetHint = element("p", address, "Pozostaw ulicę pustą, aby analizować całą miejscowość.", "street-hint");
+  const streetHint = element("p", address, "Pozostaw ulicę i numer puste, aby analizować całą miejscowość.", "street-hint");
   street.node.setAttribute("aria-describedby", streetHint.id);
   const house = field("input", address, "Numer adresowy (opcjonalny)", "house");
   house.node.maxLength = 24;
@@ -207,13 +207,13 @@ export function mountSharedStart(container, ctx) {
     const options = streets.filter(([, name]) => streetSearchText(name).includes(term));
     const keepSelection = options.some(([id]) => id === selected);
     optionList(street.node, options.map(([value, label]) => ({ value, label })),
-      !streets.length ? "Brak ulic w słowniku ULIC" : !options.length ? "Brak pasujących ulic"
-        : mode.value === "address" ? "Cała miejscowość" : "Bez ulicy",
+      !streets.length ? "Brak ulic w słowniku ULIC" : !options.length ? "Brak pasujących ulic" : "Bez ulicy",
       keepSelection ? selected : "");
     streetFilter.node.disabled = streets.length === 0;
     street.node.disabled = options.length === 0;
-    house.node.disabled = !keepSelection;
-    if (!keepSelection) house.node.value = "";
+    // Numer bez ulicy to adres we wsi. Filtr bez wybranej ulicy oznacza, że wybór jeszcze trwa.
+    house.node.disabled = !keepSelection && Boolean(term);
+    if (house.node.disabled || selected && !keepSelection) house.node.value = "";
   }
   function clearDistrict() {
     district.label.hidden = mode.value !== "parcel";
@@ -296,13 +296,13 @@ export function mountSharedStart(container, ctx) {
       throw new Error("Wybierz ulicę z listy albo wyczyść filtr, aby zatwierdzić całą miejscowość.");
     }
     const unit = admin(terc);
-    const place = row ? { simc7: row[0], name: row[1], terc7: row[2] } : null;
     const addressNumber = house.node.value.trim();
+    const place = row ? { simc7: row[0], name: row[1], terc7: row[2], ...(!code && addressNumber && { number: addressNumber }) } : null;
     const streetValue = place && code
       ? { ulic5: code[0], name: code[1], simc7: place.simc7, ...(addressNumber && { number: addressNumber }) } : null;
     const location = {
       version: "2", source: "start", match: "exact", ...unit,
-      kind: parts ? "dzialka" : isParcel && districtValue ? "obreb" : streetValue ? "adres" : place ? "miejscowosc" : "gmina",
+      kind: parts ? "dzialka" : isParcel && districtValue ? "obreb" : streetValue || place?.number ? "adres" : place ? "miejscowosc" : "gmina",
       ...(place && { place }), ...(streetValue && { street: streetValue }),
     };
     let geometry;
@@ -317,7 +317,8 @@ export function mountSharedStart(container, ctx) {
     } else {
       if (isParcel && districtValue) location.district = { id: districtValue.code, name: districtValue.name };
       if (place && !isParcel) {
-        try { location.point = await dataClient.address(place, streetValue, request); }
+        const target = streetValue ?? (place.number ? { ulic5: null, number: place.number } : null);
+        try { location.point = await dataClient.address(place, target, request); }
         catch { request.throwIfAborted(); }
         if (!location.point) warning = "GUGiK nie potwierdził jednoznacznego punktu. Zapisano kody wybranej lokalizacji.";
       }
@@ -377,7 +378,7 @@ export function mountSharedStart(container, ctx) {
       return;
     }
     if (current()) report(mode.value !== "area" && !streets.length
-      ? "Brak ulic w słowniku ULIC. Możesz zatwierdzić miejscowość."
+      ? "Brak ulic w słowniku ULIC. Możesz podać numer domu albo zatwierdzić całą miejscowość."
       : "Możesz zatwierdzić wybraną miejscowość.");
   }));
   streetFilter.node.addEventListener("input", () => {
@@ -402,7 +403,7 @@ export function mountSharedStart(container, ctx) {
       refreshStreetOptions();
     }
     house.node.value = "";
-    house.node.disabled = !street.node.value;
+    house.node.disabled = false;
     if (mode.value === "address") report(street.node.value
       ? "Ulica wybrana. Możesz zatwierdzić lokalizację lub podać numer adresowy."
       : "Możesz zatwierdzić całą miejscowość.");
@@ -495,7 +496,7 @@ export function mountSharedStart(container, ctx) {
     }
     await run(async (request, current) => {
       const { voivodeship, powiat, gmina, parcel, place, district: savedDistrict, street: savedStreet } = saved;
-      mode.value = parcel || savedDistrict ? "parcel" : savedStreet ? "address" : "area";
+      mode.value = parcel || savedDistrict ? "parcel" : savedStreet || place?.number ? "address" : "area";
       extra.node.checked = Boolean(place);
       showAdmin(voivodeship.code, powiat.code, gmina.terc7);
       syncMode();
@@ -511,7 +512,7 @@ export function mountSharedStart(container, ctx) {
         optionList(placeOption, [{ value: place.simc7, label: place.name }], "Wybierz miejscowość", place.simc7);
         await readStreets(selectedPlace, request, current, savedStreet?.ulic5);
         if (!current()) return;
-        house.node.value = savedStreet?.number ?? "";
+        house.node.value = (savedStreet ?? place).number ?? "";
       }
       report("Wczytano wspólną lokalizację.");
       try {

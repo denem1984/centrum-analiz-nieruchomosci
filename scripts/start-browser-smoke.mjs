@@ -82,7 +82,7 @@ const polygon = [[20.47, 53.77], [20.48, 53.77], [20.48, 53.78], [20.47, 53.78],
 const parcelId = "286201_1.0001.12/3";
 const publicUrls = [
   "https://mapy.geoportal.gov.pl/wss/ims/maps/PRG_gugik_wyszukiwarka/FeatureServer/0/query?where=teryt%3D%272862011%27&outFields=teryt%2Cnazwa&returnGeometry=true&outSR=4326&f=json",
-  "https://services.gugik.gov.pl/uug/?request=GetAddress&address=Olsztyn%2C+Aleja+Warszawska",
+  "https://services.gugik.gov.pl/uug/?request=GetAddress&address=Olsztyn%2C+Aleja+Warszawska&teryt=2862",
   "https://uldk.gugik.gov.pl/?request=GetParcelById&id=281603_4.0001.1849&result=id%2Cteryt%2Cparcel%2Ccounty%2Ccommune%2Cregion%2Cgeom_wkt&srid=4326",
 ];
 const sent = new Set();
@@ -251,6 +251,7 @@ async function handle({ requestId, request }) {
       a: { simc: "0964465", city: "Olsztyn", street: streetName, ulic: streetName && "38564", x: "600000", y: "600000" },
       b: { simc: "0140675", city: "Olsztyn", x: "500000", y: "400000" },
       c: { simc: "0469719", city: "Barczewko", x: "600000", y: "600000" },
+      ...(address === "Barczewko, 4" && { d: { simc: "0469719", city: "Barczewko", ulic: null, number: "4", x: "600100", y: "600000" } }),
     } };
     if (address !== "Olsztyn") return json(payload);
     await sleep(220);
@@ -449,7 +450,7 @@ try {
   await check("rcn('gmina_mode')?.checked");
   assert.equal(requests.rcn.length, 0);
   await evaluate("rcn('searchBtn').click()");
-  await check("rcn('status').textContent.includes('W tabeli:')");
+  await check("rcn('status').textContent.includes('Transakcje:')");
   await leaveRcn();
   await check("part('oferty','submit')?.disabled === false && part('oferty','location').value === 'Olsztyn'");
   await evaluate("go('start')");
@@ -540,11 +541,11 @@ try {
     }
   }
   await evaluate("rcn('searchBtn').click()");
-  await check("rcn('status').textContent.includes('W tabeli:')");
+  await check("rcn('status').textContent.includes('Transakcje:')");
   if (rcnStreetScope) {
     await check("rcn('status').textContent.includes('Cała miejscowość')");
     await evaluate("rcn('whole_place').click(), rcn('searchBtn').click()");
-    await check("rcn('status').textContent.includes('W tabeli:') && rcn('street').value.includes('Warszawska')");
+    await check("rcn('status').textContent.includes('Transakcje:') && rcn('street').value.includes('Warszawska')");
     await screenshot("rcn-cala-miejscowosc");
     await evaluate("rcn('whole_place').click(), rcn('searchBtn').click()");
     await check("rcn('status').textContent.includes('Cała miejscowość')");
@@ -588,7 +589,7 @@ try {
   await evaluate("go('start')");
   await check("!id('submit')?.disabled");
   await evaluate("change('street',''), id('form').requestSubmit()");
-  await check("id('map-caption').textContent.includes('Punkt orientacyjny miejscowości') && id('house').disabled && !id('selection').textContent.includes('Warszawska')");
+  await check("id('map-caption').textContent.includes('Punkt orientacyjny miejscowości') && !id('house').disabled && !id('house').value && !id('selection').textContent.includes('Warszawska')");
   await screenshot("cala-miejscowosc");
   await evaluate("change('mode','parcel')");
   await check("Array.from(id('district').options).some(x => x.value === '286201_1.0001')");
@@ -651,6 +652,8 @@ try {
   await check("id('street-filter').disabled && !id('submit').disabled && id('status').textContent.includes('Brak ulic')");
   await evaluate("id('form').requestSubmit()");
   await check("id('selection').textContent.includes('Barczewko') && location.hash.includes('ctx=')");
+  await evaluate("change('house','4','input'), id('form').requestSubmit()");
+  await check("id('selection').textContent.includes('Barczewko 4') && id('map-caption').textContent.includes('Punkt adresowy')");
   if (preciseZoom) {
     for (const route of ["dzialki", "rcn", "podobne", "start"]) await checkWheelZoom(route);
   }
@@ -710,8 +713,10 @@ try {
     assert.equal(searches[2].searchParams.get("street"), null);
     assert.match(searches[3].searchParams.get("street"), /Warszawska/);
   }
-  assert.equal(requests.oferty.length, 1);
-  assert.match(requests.oferty[0], /^\/api\/live\/combined\?location=Olsztyn&teryt=2862011&simc=0964465&area=/);
+  // RCN samo pobiera oferty bez filtra powierzchni do porównania z transakcjami.
+  const offers = requests.oferty.filter((path) => !path.includes("&area=100000&"));
+  assert.equal(offers.length, 1, requests.oferty.join("\n"));
+  assert.match(offers[0], /^\/api\/live\/combined\?location=Olsztyn&teryt=2862011&simc=0964465&area=/);
   assert.ok(requests.uldk.some((url) => url.includes("GetParcelById&id=286201_1.0001.12%2F3")));
   for (const { error, networkId } of interceptionErrors) {
     if (!isCanceledFixtureInterception(error, failedRequests.get(networkId))) errors.push(error.message);
