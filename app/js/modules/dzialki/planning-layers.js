@@ -18,9 +18,10 @@ import { parcelPogAreas } from "./pog-parcel.js";
 import { citySource, planningCommune } from "./mpzp-local-sources.js";
 import { startDrawing } from "./mpzp-popup-drawing.js";
 
-export const MPZP_SYMBOLS_HELP = "Typowe oznaczenia MPZP — dokładne znaczenie ustala konkretna uchwała: MN – zabudowa jednorodzinna; MW – wielorodzinna; MU – mieszkaniowo-usługowa; U – usługi; UC – handel wielkopowierzchniowy; UO – oświata; UZ – zdrowie; US – sport/rekreacja; P – produkcja, składy, magazyny; PU – produkcyjno-usługowa; R – rolnictwo; RM – zabudowa zagrodowa; ZL/LS – lasy; ZP – parki; ZN – zieleń nieurządzona; ZC – cmentarze; ZD – ogrody działkowe; WS – wody; KDG/KDZ/KDL/KDD – drogi; KK – kolej; KS – parkingi; E/W/K/G/C – infrastruktura techniczna.";
+export const MPZP_SYMBOLS_HELP = "Typowe oznaczenia MPZP — dokładne znaczenie ustala konkretna uchwała: MN – zabudowa jednorodzinna; MW – wielorodzinna; MU – mieszkaniowo-usługowa; U – usługi; UC – handel wielkopowierzchniowy; UO – oświata; UZ – zdrowie; US – sport/rekreacja; P – produkcja, składy, magazyny; PU – produkcyjno-usługowa; R – rolnictwo; RM – zabudowa zagrodowa; ZL/LS – lasy; ZP – parki; ZN – zieleń nieurządzona; ZC – cmentarze; ZD – ogrody działkowe; WS – wody; KDG/KDZ/KDL/KDD – drogi; KK – kolej; KS – parkingi; E/W/K/G/C – infrastruktura techniczna."
+  + "\nLinie zabudowy: puste trójkąty – nieprzekraczalna (budynek nie może jej przekroczyć); pełne trójkąty – obowiązująca (ściana budynku ma stać na linii).";
 const HELP = {
-  mpzp: MPZP_SYMBOLS_HELP + "\nLinie zabudowy: puste trójkąty – nieprzekraczalna (budynek nie może jej przekroczyć); pełne trójkąty – obowiązująca (ściana budynku ma stać na linii).",
+  mpzp: MPZP_SYMBOLS_HELP,
   pogPending: "Obejmuje plany w procedurze przyjmowania, w tym uchwalone oczekujące na wejście w życie. Datę podajemy, gdy źródło ją udostępnia.",
   pogDraftGugik: "Legenda stref planistycznych – GUGiK. Kliknij mapę w obrębie strefy, aby zobaczyć jej oznaczenie i dane.",
 };
