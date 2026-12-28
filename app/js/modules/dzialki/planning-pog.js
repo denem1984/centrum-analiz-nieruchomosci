@@ -1,5 +1,5 @@
-import { loadRuPlanInfo } from "./planning-services.js";
 import { polishToday, ruAct } from "./pog-acts.js";
+import { ruPogPoint } from "./pog-point.js";
 
 export function pogStatusLayer(value) {
   const name = String(value ?? "").toLowerCase().normalize("NFD").replace(/\p{Diacritic}|[\s_-]/gu, "");
@@ -23,9 +23,11 @@ export async function withAct(result, layerId, { signal, fetchImpl, retryDelay, 
 }
 
 // Najpierw Rejestr Urbanistyczny, a gdy nie ma w nim strefy, usługa gminy.
-export async function pogDetails(layerId, point, { signal, fetchImpl, municipal, retryDelay }) {
+// „geometry” i „requests” pozwalają zapasowemu odczytowi z granic dzielić odpowiedzi z udziałami stref na działce.
+export async function pogDetails(layerId, point, options) {
+  const { signal, fetchImpl, municipal, retryDelay } = options;
   signal.throwIfAborted();
-  const national = await loadRuPlanInfo("pog", point, { signal, fetchImpl, layerId, retryDelay })
+  const national = await ruPogPoint(layerId, point, options)
     .then(data => ({ ...data, ...(data.zones.length || data.plan ? { source: "Rejestr Urbanistyczny", service: "ru" } : {}) }))
     .catch(error => { signal.throwIfAborted(); return { error }; });
   signal.throwIfAborted();
@@ -35,5 +37,5 @@ export async function pogDetails(layerId, point, { signal, fetchImpl, municipal,
   const local = await Promise.resolve().then(municipal).catch(() => { signal.throwIfAborted(); municipalFailed = true; return null; });
   if (local) return read(local);
   if (national.error) throw national.error;
-  return read({ ...(national.plan ? national : { zones: [], plan: null }), incomplete: municipalFailed });
+  return read({ ...(national.plan ? national : { zones: [], plan: null }), incomplete: municipalFailed || Boolean(national.incomplete) });
 }

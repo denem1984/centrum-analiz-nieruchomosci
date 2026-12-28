@@ -161,10 +161,11 @@ export async function loadPogReport(latlng, parcelId, { signal, fetchImpl = glob
   }
   let localTask;
   const local = () => localTask ??= teryt ? municipalPogInfo(teryt, latlng, { ...options, loadProjection }) : null;
-  const read = layerId => pogDetails(layerId, latlng, { ...options,
+  const shared = { ...options, geometry, loadProjection, requests: new Map() };
+  const read = layerId => pogDetails(layerId, latlng, { ...shared,
     municipal: async () => { const data = await local(); return data?.layerId === layerId ? data : null; },
   }).catch(() => { signal.throwIfAborted(); return { zones: [], plan: null, incomplete: true }; });
-  const areas = geometry ? parcelPogAreas({ geometry, teryt, ...options, loadProjection }) : null;
+  const areas = geometry ? parcelPogAreas({ ...shared, teryt }) : null;
   // Bez granic stref zostaje odczyt w jednym punkcie, a raport to zaznacza.
   const readParcel = async layerId => {
     const result = await read(layerId);

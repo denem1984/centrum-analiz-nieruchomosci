@@ -1252,3 +1252,12 @@ Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla mieszk
 - „Zaznacz działkę pod adresem” wczytuje działkę do panelu „Działka i raport”, więc przycisk „Dodaj działkę do raportu” działa jak przy wyszukanej działce. Wybór zostaje po zmianie zakładki, a zmiana adresu go usuwa.
 - Wartość i powierzchnia wpisane w Analizie RCN wypełniają puste pola Ofert oraz filtr powierzchni, jeśli rodzaj nieruchomości jest ten sam. Pole zmienione ręcznie w Ofertach zostaje. Dane są w pamięci strony, dla jednej lokalizacji. Przycisk czyszczenia filtrów RCN je usuwa.
 - Część powiatów zapisuje adresy w RCN wielkimi literami. Aplikacja pokazuje je zwykłym zapisem. Skróty, liczby rzymskie i numery budynków zostają bez zmian.
+
+## D197 — Zapasowy odczyt planu ogólnego z granic stref Rejestru
+
+Decyzja właściciela z 28.12.2026. Tego dnia opis punktu (WMS) Rejestru Urbanistycznego nie odpowiadał w żadnym z czterech sprawdzonych miejsc, a usługa granic (WFS) odpowiadała po 5–12 sekundach.
+
+- Okienko na mapie i raport PDF najpierw pytają o opis punktu. Gdy przez 4 sekundy nie ma odpowiedzi albo przychodzi błąd, plan, strefy i obszar uzupełnienia zabudowy są odczytywane z granic. Liczy się pierwsza poprawna odpowiedź.
+- Po udanym zapasowym odczycie opis punktu nie jest pytany przez 5 minut, żeby nie obciążać przeciążonego serwera. Nieudany zapasowy odczyt znosi tę przerwę.
+- W raporcie i w okienku zaznaczonej działki ta sama odpowiedź służy opisowi planu i udziałom stref.
+- Kolorowa warstwa planu ogólnego na mapie i strefy w Analizie RCN zostają bez zmian.

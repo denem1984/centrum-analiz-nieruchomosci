@@ -405,7 +405,7 @@ export function mountPlanningLayers(container, options = {}) {
     if (typeof content === "string") root.append(node(document, "p", content));
     else root.append(content);
     activePopupRoot = root;
-    let idTask, pogAreas, planAreas, earlyDrawing = null, fresh = false;
+    let idTask, pogAreas, pogRequests = new Map(), planAreas, earlyDrawing = null, fresh = false;
     // Granice planów odczytane do podglądu służą też pełnemu wynikowi. Inny punkt działki ma własny odczyt.
     const loadPlanAreas = request => request.point === event.latlng ? planAreas ??= loadParcelMpzp(request) : loadParcelMpzp(request);
     const parcelId = () => idTask ??= selection?.parcel?.id
@@ -481,7 +481,7 @@ export function mountPlanningLayers(container, options = {}) {
           updatePopupLayout();
         }
       }
-      retry.addEventListener("click", () => { idTask = null; pogAreas = null; planAreas = null; fresh = true; void run(); });
+      retry.addEventListener("click", () => { idTask = null; pogAreas = null; pogRequests = new Map(); planAreas = null; fresh = true; void run(); });
       signal.addEventListener("abort", () => {
         if (section.dataset.state === "loading") {
           section.dataset.state = "cancelled";
@@ -537,7 +537,7 @@ export function mountPlanningLayers(container, options = {}) {
     async function zonesOnParcel(result, layerId) {
       const { geometry, parcel } = selection, key = [parcel.id, layerId, result.source, result.plan?.id].join("|");
       if (!parcelZones.has(key)) {
-        pogAreas ??= parcelPogAreas({ geometry, teryt: planningCommune(parcel.id.slice(0, 6)), ...requestOptions, loadProjection: options.loadProjection });
+        pogAreas ??= parcelPogAreas({ geometry, teryt: planningCommune(parcel.id.slice(0, 6)), ...requestOptions, loadProjection: options.loadProjection, requests: pogRequests });
         const found = await pogAreas(result, layerId);
         if (!found?.infill) return found;
         parcelZones.set(key, found);
@@ -553,7 +553,7 @@ export function mountPlanningLayers(container, options = {}) {
     };
     for (const id of POG_DETAIL_LAYERS.filter(id => enabled()[id])) {
       section(PLANNING_LAYERS[id].label, () => pogDetails(id, event.latlng, {
-        ...requestOptions,
+        ...requestOptions, geometry: selection?.geometry, loadProjection: options.loadProjection, requests: pogRequests,
         municipal: async () => municipalVersion(await municipalPog(await forPog(), event.latlng, signal), id),
       }), renderAdoptedPog, "",
       { onEmpty: noteEmpty(id), more: result => addParcelZones(result, id, selection?.geometry && selection.parcel?.id ? zonesOnParcel : null) });
