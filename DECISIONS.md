@@ -1244,3 +1244,11 @@ Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla lokalu
 - Lista miejscowości w Start ma kolejność jak w Ofertach: dokładna nazwa, początek nazwy, pozostałe. Przy równej trafności miasto stoi przed wsią, a miasto na prawach powiatu przed innymi miastami.
 - Promień 0 km oznacza samą miejscowość, więc raport PDF, Word i podsumowanie Ofert go nie wypisują. Rodzaj nieruchomości ma w nich małą literę.
 - Adresy w raporcie nie mają „ul.” także przed nazwami rynków, szos, traktów, zaułków, pasaży, wybrzeży, wałów, plant i promenad.
+
+## D196 — Działka spod adresu w panelu, dane z RCN w Ofertach, zwykłe litery w adresach
+
+Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla mieszkania w małym mieście.
+
+- „Zaznacz działkę pod adresem” wczytuje działkę do panelu „Działka i raport”, więc przycisk „Dodaj działkę do raportu” działa jak przy wyszukanej działce. Wybór zostaje po zmianie zakładki, a zmiana adresu go usuwa.
+- Wartość i powierzchnia wpisane w Analizie RCN wypełniają puste pola Ofert oraz filtr powierzchni, jeśli rodzaj nieruchomości jest ten sam. Pole zmienione ręcznie w Ofertach zostaje. Dane są w pamięci strony, dla jednej lokalizacji. Przycisk czyszczenia filtrów RCN je usuwa.
+- Część powiatów zapisuje adresy w RCN wielkimi literami. Aplikacja pokazuje je zwykłym zapisem. Skróty, liczby rzymskie i numery budynków zostają bez zmian.

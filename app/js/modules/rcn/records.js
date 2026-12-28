@@ -131,6 +131,31 @@ export function joinAddresses(addresses) {
     [name, [...numbers].sort((a, b) => a.localeCompare(b, "pl", { numeric: true })).join(", ")].filter(Boolean).join(" ")).join(" · ");
 }
 
+// Część powiatów zapisuje adresy samymi wielkimi literami. Zamieniamy je na zwykły zapis,
+// a skróty, liczby rzymskie i oznaczenia budynków zostają.
+const TITLES = new Set("ks dr św bp abp kpt mjr płk ppłk gen prof inż hr por ppor rtm kard hm al pl os ul im nr lok".split(" "));
+const LINKS = new Set("i w z u o na nad pod przy do od ze we dla".split(" "));
+const ACRONYMS = new Set(["AK", "KEN", "WOP", "ONZ", "ORP", "ROD"]);
+const upper = text => text.toLocaleUpperCase("pl");
+function plainCase(text) {
+  return text.replace(/\p{L}+/gu, (word, offset) => {
+    if (word !== upper(word)) return word;
+    const before = text.slice(0, offset), next = text.slice(offset + word.length), lower = word.toLocaleLowerCase("pl");
+    if (word.length > 1 && /(?:\d|(?:^|[^\p{L}])[IVX]+)-$/u.test(before)) return lower;
+    if (/\d$/.test(before)) return word;
+    if (TITLES.has(lower)) return lower;
+    if (LINKS.has(lower) && !/(?:^|, |(?:^|[ ,])(?:ul|al|pl|os)\.? )$/i.test(before) && /^ \p{L}/u.test(next)) return lower;
+    if (word.length === 1 || /^[IVX]+$/.test(word) || ACRONYMS.has(word) || !/[AĄEĘIOÓUY]/.test(word)) return word;
+    return word[0] + lower.slice(1);
+  });
+}
+
+export function plainAddress({ city, street, address }) {
+  const capitals = city && city.length > 1 && city === upper(city) || /\p{Lu}{5}/u.test(street || address || "");
+  const plain = value => typeof value === "string" && !/\d{6}_\d\./.test(value) ? plainCase(value) : value;
+  return capitals ? { city: plain(city), street: plain(street), address: plain(address) } : null;
+}
+
 // Transakcje dzielimy na ulice, a gdy większość ich nie ma, na obręby z numerów działek.
 export function areaGroups(rows, precinctNames = new Map()) {
   const precincts = [...new Set(rows.map(precinctOf).filter(Boolean))];
@@ -297,7 +322,7 @@ function flagRepeatedRows(rows) {
 export function prepareRcnRecords(records, mode) {
   const rows = records.filter(record => record && typeof record === "object" && !Array.isArray(record))
     .map(record => {
-      const row = { ...record, [rowId]: String(nextRowId++) };
+      const row = { ...record, ...plainAddress(record), [rowId]: String(nextRowId++) };
       for (const field of numericFields) row[field] = asFiniteNumber(row[field]);
       const hasContract = Object.hasOwn(row, "act_rate_status") || Object.hasOwn(row, "act_components_complete");
       if (hasPartialShare(row)) classify(row, "excluded", "fractional_share");

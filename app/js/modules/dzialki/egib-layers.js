@@ -707,9 +707,9 @@ export function mountEgibLayers(container, options = {}) {
     const entry = [...selected.values()].find(item => parcelContainsPoint(item.selection.geometry, point));
     if (entry) {
       clickController?.abort();
-      if (shouldSelect) setStatus("Ta działka jest już zaznaczona.", "ready");
-      else removeSelected(entry.selection.parcel.id, entry);
-      return;
+      if (!shouldSelect) { removeSelected(entry.selection.parcel.id, entry); return; }
+      setStatus("Ta działka jest już zaznaczona.", "ready");
+      return entry.selection;
     }
     if (map.getZoom() < EGiB_MIN_ZOOM) {
       setStatus("Przybliż mapę co najmniej do poziomu 13, aby wskazać działkę.", "ready");
@@ -753,7 +753,7 @@ export function mountEgibLayers(container, options = {}) {
       }
       if (action === "select" && entry) {
         setStatus("Ta działka jest już zaznaczona.", "ready");
-        return;
+        return entry.selection;
       }
       let geometry = entry?.selection.geometry ?? findFeature(id)?.geometry;
       if (!geometry) {
@@ -778,6 +778,7 @@ export function mountEgibLayers(container, options = {}) {
       } else {
         addSelected(selection);
         setStatus("Zaznaczono tę działkę.", "ready");
+        return selection;
       }
     } catch (error) {
       if (controller.signal.aborted || error?.name === "AbortError" || disposed) return;
