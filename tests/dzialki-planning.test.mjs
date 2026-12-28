@@ -149,6 +149,7 @@ test("panel ma pięć wyłączonych opcji i trzy informacje; monitor nie uznaje 
   assert.equal(fake.document.querySelectorAll("[data-planning-layer]").length, 5);
   assert.equal(fake.map.layers.size, 0);
   assert.equal(fake.document.querySelectorAll("button.dzialki-layer-help-button").length, 3);
+  assert.match(fake.document.getElementById("dzialki-planning-mpzp-help").textContent, /puste trójkąty – nieprzekraczalna.*pełne trójkąty – obowiązująca/);
   fake.change("mpzp", true);
   const layer = fake.layers[0];
   assert.equal(layer.options.tileSize, 1024);

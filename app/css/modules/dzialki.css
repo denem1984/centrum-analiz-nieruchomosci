@@ -781,7 +781,7 @@
 [data-module="dzialki"] .dzialki-layer-help-button { width: 2rem; min-height: 2rem; padding: .25rem; }
 [data-module="dzialki"] .dzialki-planning-help,
 [data-module="dzialki"] .dzialki-planning-status { font-size: .875rem; line-height: 1.5; margin: .35rem 0 .5rem; }
-[data-module="dzialki"] .dzialki-planning-help { padding: .7rem; background: var(--field); border: 1px solid var(--border); border-radius: var(--radius); }
+[data-module="dzialki"] .dzialki-planning-help { white-space: pre-line; padding: .7rem; background: var(--field); border: 1px solid var(--border); border-radius: var(--radius); }
 [data-module="dzialki"] .dzialki-county-plan-details { margin: .4rem 0; }
 [data-module="dzialki"] .dzialki-county-plan-details summary { cursor: pointer; }
 [data-module="dzialki"] .dzialki-county-plan-details iframe {

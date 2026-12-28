@@ -18,14 +18,14 @@ import { parcelPogAreas } from "./pog-parcel.js";
 import { citySource, planningCommune } from "./mpzp-local-sources.js";
 import { startDrawing } from "./mpzp-popup-drawing.js";
 
+export const MPZP_SYMBOLS_HELP = "Typowe oznaczenia MPZP — dokładne znaczenie ustala konkretna uchwała: MN – zabudowa jednorodzinna; MW – wielorodzinna; MU – mieszkaniowo-usługowa; U – usługi; UC – handel wielkopowierzchniowy; UO – oświata; UZ – zdrowie; US – sport/rekreacja; P – produkcja, składy, magazyny; PU – produkcyjno-usługowa; R – rolnictwo; RM – zabudowa zagrodowa; ZL/LS – lasy; ZP – parki; ZN – zieleń nieurządzona; ZC – cmentarze; ZD – ogrody działkowe; WS – wody; KDG/KDZ/KDL/KDD – drogi; KK – kolej; KS – parkingi; E/W/K/G/C – infrastruktura techniczna.";
 const HELP = {
-  mpzp: "Typowe oznaczenia MPZP — dokładne znaczenie ustala konkretna uchwała: MN – zabudowa jednorodzinna; MW – wielorodzinna; MU – mieszkaniowo-usługowa; U – usługi; UC – handel wielkopowierzchniowy; UO – oświata; UZ – zdrowie; US – sport/rekreacja; P – produkcja, składy, magazyny; PU – produkcyjno-usługowa; R – rolnictwo; RM – zabudowa zagrodowa; ZL/LS – lasy; ZP – parki; ZN – zieleń nieurządzona; ZC – cmentarze; ZD – ogrody działkowe; WS – wody; KDG/KDZ/KDL/KDD – drogi; KK – kolej; KS – parkingi; E/W/K/G/C – infrastruktura techniczna.",
+  mpzp: MPZP_SYMBOLS_HELP + "\nLinie zabudowy: puste trójkąty – nieprzekraczalna (budynek nie może jej przekroczyć); pełne trójkąty – obowiązująca (ściana budynku ma stać na linii).",
   pogPending: "Obejmuje plany w procedurze przyjmowania, w tym uchwalone oczekujące na wejście w życie. Datę podajemy, gdy źródło ją udostępnia.",
   pogDraftGugik: "Legenda stref planistycznych – GUGiK. Kliknij mapę w obrębie strefy, aby zobaczyć jej oznaczenie i dane.",
 };
 const MUNICIPAL_POG_LAYERS = ["pogAdopted", "pogPending"];
 const POG_DETAIL_LAYERS = [...MUNICIPAL_POG_LAYERS, "pogDraftRu"];
-export const MPZP_SYMBOLS_HELP = HELP.mpzp;
 export const PLANNING_LEGEND_URLS = Object.freeze({
   pogDraftGugik: POG_GUGIK_WMS + "?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=strefaPlanistyczna&format=image/png&STYLE=default",
 });
