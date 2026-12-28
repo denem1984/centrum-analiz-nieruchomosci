@@ -187,7 +187,7 @@ export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []
   });
   if (state.thematicLayers.kiut) legends.push({ label: "Sieci uzbrojenia terenu (KIUT)", rows: KIUT_LEGEND });
   if (state.planningLayers.mpzp && visiblePlanningLayers.includes("mpzp")) {
-    legends.push({ label: "Orientacyjne oznaczenia MPZP", rows: [[null, planningHelp]] });
+    legends.push({ label: "Orientacyjne oznaczenia MPZP", rows: planningHelp.split("\n").map(text => [null, text]) });
   }
   const pog = ["pogAdopted", "pogPending", "pogDraftRu", "pogDraftGugik"]
     .filter(id => state.planningLayers[id] && visiblePlanningLayers.includes(id)).map(id => PLANNING_LAYERS[id].label);

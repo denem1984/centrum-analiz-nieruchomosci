@@ -166,6 +166,7 @@ test("raport odróżnia legendy MPZP od POG dla każdego zapisanego widoku", () 
   }
   const enabled = { ...state, planningLayers: { mpzp: true, pogAdopted: true, pogDraftGugik: true } };
   assert.deepEqual(reportMapLegends(enabled, "MN - test", []), []);
+  assert.deepEqual(reportMapLegends(enabled, "MN - test\nLinie zabudowy - test", ["mpzp"])[0].rows, [[null, "MN - test"], [null, "Linie zabudowy - test"]]);
   const onlyPog = reportMapLegends(enabled, "MN", ["pogAdopted"]);
   assert.equal(onlyPog.length, 1);
   assert.match(onlyPog[0].rows[0][1], /obowiązujący/);
