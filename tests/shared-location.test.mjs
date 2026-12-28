@@ -40,6 +40,7 @@ test("adres we wsi bez ulic to miejscowość z numerem domu", () => {
   // Adres z ulicą i sama miejscowość wyglądają tak jak wcześniej.
   assert.equal(buildingAddress(address), "Miejscowość Testowa, ul. Świerkowa 1A");
   assert.equal(locationLine(address), "Miejscowość Testowa · ul. Świerkowa 1A · gmina Gmina testowa");
+  assert.equal(locationLine({ ...address, gmina: { terc7: "0201011", name: "Testowo", kind: 1 } }), "Miejscowość Testowa · ul. Świerkowa 1A · miasto Testowo");
   assert.equal(buildingAddress({ ...village, place }), "");
   assert.match(validateContext({ ...village, place }).reason, /numer domu/);
   assert.match(validateContext({ ...village, kind: "miejscowosc", place }).reason, /dokładność/);

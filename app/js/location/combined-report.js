@@ -4,7 +4,7 @@ import { asFiniteNumber, haversine, joinAddresses } from "../modules/rcn/records
 import { encodeContext } from "../context.js";
 import { normalizeQuery } from "./normalize.js";
 import { rateBands } from "./market-report.js";
-import { sharedSubject } from "./shared.js";
+import { gminaText, sharedSubject } from "./shared.js";
 
 export const REPORT_MODULES = Object.freeze([
   { id: "verification", route: "start", label: "Weryfikacja nieruchomości" },
@@ -251,8 +251,7 @@ export function transactionReport(location, params, stats, {
   const place = location.place && normalizeQuery(params.city) === normalizeQuery(location.place.name)
     && params.teryt === (location.place.terc7 ?? location.gmina.terc7).slice(0, 6);
   if (!whole && !place) return null;
-  // Gmina miejska to samo miasto, a obok bywa gmina wiejska o tej samej nazwie.
-  const scope = whole || fallback ? (gmina.terc7.at(-1) === "1" ? "miasto " : "gmina ") + gmina.name : location.place.name + (params.street ? " · " + params.street : "");
+  const scope = whole || fallback ? gminaText(gmina) : location.place.name + (params.street ? " · " + params.street : "");
   const area = params.area_mode === "polygon" ? " · obszar z mapy"
     : params.use_radius === "true" ? " · promień " + params.radius_m + " m" : "";
   const rows = [];
