@@ -111,6 +111,10 @@ test("RCN i Oferty rozróżniają braki i liczą ceny w odrębnych próbach", ()
   assert.equal(offers.state, "ready");
   assert.equal(plain(Object.fromEntries(offers.facts)["Mediana ofertowa"]), "6 000 zł/m²");
   assert.equal(Object.fromEntries(offers.facts)["Analizowana nieruchomość"], undefined);
+  assert.equal(plain(Object.fromEntries(offers.facts).Zakres), location.place.name + " · mieszkanie · promień 1 km");
+  const local = askingPriceReport({ place: location.place, propertyType: "Lokal użytkowy", count: 0, radius: 0, areaFilter: "", unitPrices: { count: 0 }, priceBands: { unit: [] },
+    failedSources: 0, limitedRadiusSources: 0 });
+  assert.equal(Object.fromEntries(local.facts).Zakres, location.place.name + " · lokal użytkowy");
   assert.deepEqual(offers.chart.rows.map(({ label, value }) => [plain(label), value]), [
     ["5 500 – 6 000 zł/m²", 1], ["6 000 – 6 500 zł/m²", 1],
   ]);
@@ -163,6 +167,10 @@ test("adresy z jednego punktu mapy mają wspólną ulicę i kolejne numery", () 
     [["Alfa, ul. Długa"], "Alfa, ul. Długa"],
     [["Alfa, 12"], "Alfa 12"],
     [["ul. Placowa, 3"], "ul. Placowa 3"],
+    [["Alfa, ul. Rynek Testowy, 5", "Alfa, ul. Szosa Testowa, 133F"], "Alfa, Rynek Testowy 5 · Alfa, Szosa Testowa 133F"],
+    [["Alfa, ul. Rynek, 5", "Alfa, ul. Zaułek Mały, 2"], "Alfa, Rynek 5 · Alfa, Zaułek Mały 2"],
+    [["Alfa, ul. Rynek, 5, lok. 3"], "Alfa, Rynek, 5, lok. 3"],
+    [["Alfa, ul. Rynkowa, 5", "Alfa, ul. Szosowa, 1"], "Alfa, ul. Rynkowa 5 · Alfa, ul. Szosowa 1"],
     [["Alfa, ul. Długa, 13,13A", "Alfa, ul. Długa, 13"], "Alfa, ul. Długa 13, 13A"],
     [["Alfa, ul. Długa, 1a,b"], "Alfa, ul. Długa 1a,b"],
     [["Alfa, bud. 300, lok. 20", "Alfa, bud. 300, lok. 8", "Alfa, bud. 301, lok. 1"], "Alfa, bud. 300, lok. 8, 20 · Alfa, bud. 301, lok. 1"],

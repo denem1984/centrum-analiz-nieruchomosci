@@ -1,7 +1,7 @@
 import { contextStore, validateContext } from "../context.js";
 import { loadLeaflet } from "../modules/dzialki/leaflet-loader.js";
 import { loadPlanningProjection } from "../modules/dzialki/planning-projection.js";
-import { compareChoices, createStartClient, normalizedName, provinceCodes } from "./start-client.js";
+import { compareChoices, createStartClient, normalizedName, provinceCodes, sortPlaces } from "./start-client.js";
 import { locationLine, parcelParts } from "./shared.js";
 import { mountMapLayerPanel } from "./map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "./map-view.js";
@@ -62,11 +62,11 @@ export function mountSharedStart(container, ctx) {
     element("legend", fieldset, title);
     return fieldset;
   }
-  function optionList(select, rows, placeholder, value = "") {
+  function optionList(select, rows, placeholder, value = "", compare = compareChoices) {
     const placeholderNode = document.createElement("option");
     placeholderNode.value = "";
     placeholderNode.textContent = placeholder;
-    const options = [...rows].sort(compareChoices).map((row) => {
+    const options = [...rows].sort(compare).map((row) => {
       const option = document.createElement("option");
       option.value = row.value;
       option.textContent = row.label;
@@ -344,18 +344,16 @@ export function mountSharedStart(container, ctx) {
     const provinces = prefix ? [prefix.slice(0, 2)] : provinceCodes;
     const areas = await Promise.all(provinces.map((code) => dataClient.places(code)));
     if (!current()) return;
-    const rows = areas.flat().filter((row) => (
+    const rows = sortPlaces(areas.flat().filter((row) => (
       (row[2].startsWith(prefix) || units.get(row[2])?.canonical === prefix)
       && normalizedName(row[1]).includes(term)
-    ));
-    rows.sort((a, b) => Number(normalizedName(b[1]) === term) - Number(normalizedName(a[1]) === term)
-      || a[1].localeCompare(b[1], "pl") || a[2].localeCompare(b[2]) || a[0].localeCompare(b[0]));
+    )), term, unitName);
     const options = rows.slice(0, 50);
     choices = new Map(options.map((row) => [row[0], row]));
     optionList(placeOption, options.map(([value, name, terc, type]) => ({
       value, label: [name, type, "gm. " + unitName(terc), "pow. " + unitName(terc.slice(0, 4)),
         unitName(terc.slice(0, 2)).toLocaleLowerCase("pl"), "SIMC " + value].join(" · "),
-    })), options.length ? "Wybierz wynik" : "Brak wyników");
+    })), options.length ? "Wybierz wynik" : "Brak wyników", "", () => 0);
     report(rows.length > 50 ? "Pokazano 50 wyników. Zawęź wybór województwem, powiatem lub dłuższą nazwą."
       : rows.length ? "Wybierz miejscowość z listy." : "Brak miejscowości dla tych filtrów w słowniku SIMC.");
     placeOption.focus();

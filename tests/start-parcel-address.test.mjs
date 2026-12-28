@@ -29,6 +29,30 @@ const mockCatalog = (t, address) => t.mock.method(globalThis, "fetch", async url
   return new Response(await readFile(new URL("../app/data/location/" + name, import.meta.url)));
 });
 
+test("lista miejscowości zaczyna się od dokładnej nazwy i miast", async t => {
+  mockCatalog(t);
+  const { document } = createFakeDom();
+  const part = id => document.getElementById("start-" + id);
+  const unmount = mountSharedStart(document.body, { setContext: value => contextStore.set(value) });
+  await until(() => !part("submit").disabled);
+  part("mode").value = "address";
+  part("mode").dispatch("change");
+  const search = async name => {
+    part("place-query").value = name;
+    part("find-place").dispatch("click");
+    await until(() => part("place").children.length > 1 && part("status").textContent !== "Wyszukiwanie w słowniku SIMC…");
+    return part("place").children.slice(1, 4).map(option => option.textContent.split(" · ").slice(0, 2).join(", "));
+  };
+  await until(() => !part("submit").disabled);
+  assert.equal((await search("Toruń"))[0], "Toruń, miasto");
+  assert.deepEqual((await search("toru"))[0], "Toruń, miasto");
+  // Miasto stoi przed wsiami o tej samej nazwie.
+  const [first, second] = await search("Opole");
+  assert.equal(first, "Opole, miasto");
+  assert.match(second, /^Opole, /);
+  unmount();
+});
+
 test("wieś bez ulic pozwala podać numer domu i zapisuje adres", async t => {
   const asked = [];
   mockCatalog(t, params => {

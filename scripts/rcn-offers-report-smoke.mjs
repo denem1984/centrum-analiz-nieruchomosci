@@ -70,11 +70,11 @@ async function check(expression) {
 
 async function openRcn() {
   await evaluate("go('rcn')");
-  await check("rcn('status')?.textContent && !rcn('searchBtn').disabled");
-  if (!await evaluate("rcn('status').textContent.includes('W tabeli: 12')")) {
-    await evaluate("rcn('searchBtn').click()");
+  await check("rcn('city')?.value === 'Olsztyn' && rcn('status').textContent && !rcn('searchBtn').disabled");
+  if (!await evaluate("rcn('status').textContent.includes('Transakcje: 12')")) {
+    await evaluate("rcn('last24').click(), rcn('searchBtn').click()");
   }
-  await check("rcn('status').textContent.includes('W tabeli: 12')");
+  await check("rcn('status').textContent.includes('Transakcje: 12')");
 }
 
 async function lookupOffers(type) {
@@ -192,7 +192,7 @@ try {
   checkWordExportParts(standardArchive, combinedArchive, { combined: true });
   const combined = wordPart(combinedArchive, "word/document.xml");
   for (const text of ["Raport cen transakcyjnych RCN", "Analiza cen ofertowych", "SIMC 0964465", "Wszystkie wyniki · 5 ofert po usunięciu duplikatów",
-    "Statystyki cen ofertowych", "promień 0 km", "osobnych prób"]) {
+    "Statystyki cen ofertowych", "osobnych prób"]) {
     assert.ok(combined.includes(text), text);
   }
   checkAnalysis(combined, 5, 7900);

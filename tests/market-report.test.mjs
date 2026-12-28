@@ -77,6 +77,10 @@ test("tekst dodatku rozdziela ceny, zasięg, filtry i liczebności", () => {
   assert.match(text, /Wszystkie wyniki · 3 oferty po usunięciu duplikatów/);
   assert.deepEqual(report.prices[1].slice(0, 2), ["Cena za m² (zł/m²)", "2"]);
   assert.match(text, /promień 5 km · pow\. 50–80 m²/);
+  const near = JSON.stringify(offerReportContent({ ...summary, propertyType: "Lokal użytkowy", radius: 0 }, params));
+  assert.match(near, /"lokal użytkowy · /);
+  assert.match(near, /"pow\. 50–80 m²"/);
+  assert.doesNotMatch(near, /promień/);
   assert.match(text, /2024-01-01 – 2026-10-31 · ulica lub opis Testowa/);
   assert.match(text, /osobnych prób/);
   assert.doesNotMatch(text, /niedostępne|ograniczonym promieniem|Sprawdź/);
