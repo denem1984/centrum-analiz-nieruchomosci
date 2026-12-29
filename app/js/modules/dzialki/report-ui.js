@@ -328,11 +328,9 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       const state = getDzialkiState();
       const map = await capture(mapNode, lifetime.signal);
       lifetime.signal.throwIfAborted();
-      if (state.thematicLayers.ownership && !map.visiblePlanningLayers.includes("ownership")) {
-        return { message: "Mapa własności nie jest widoczna na zapisanym obrazie. Poczekaj na dane lub zmień przybliżenie i spróbuj ponownie.",
-          state: "warning" };
-      }
-      const reasons = [...new Set([...map.notices, ...notices])];
+      // Awaria serwera miasta nie blokuje zapisu. Raport pomija wtedy nazwę i legendę tej warstwy.
+      const ownershipMissing = state.thematicLayers.ownership && !map.visiblePlanningLayers.includes("ownership");
+      const reasons = [...new Set([...(ownershipMissing ? ["Mapa własności nie jest widoczna na zapisanym obrazie."] : []), ...map.notices, ...notices])];
       snapshots.push({ ...map, planDrawing: planDrawing(map.drawingParcelId), notices: reasons, layers: reportMapLayers(state, map),
         legends: reportMapLegends(state, planningHelp, map.visiblePlanningLayers, map.slopeStep, map.ownership) });
       return reasons.length
