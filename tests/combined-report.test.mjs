@@ -432,6 +432,37 @@ test("kwoty od 1000 zł są bez groszy, a oferty pokazują wyliczenie stawki nie
   assert.equal(reportComparisonRows(rateComparison(10000, 9999))[2][2], "0%");
 });
 
+test("z długiej listy ofert raport pokazuje 30 najbliższych powierzchni, a statystyki obejmują wszystkie", async () => {
+  const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));
+  const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
+  const all = Array.from({ length: 1031 }, (_, i) => ({ location: "Oferta " + i, source: "Portal", area: i ? 20 + i / 10 : null, price: 500000, priceM2: 5000 + i }));
+  const make = (offers, subject) => askingPriceReport({ place: location.place, propertyType: "mieszkanie", count: offers.length, radius: 0, areaFilter: "", offers, subject,
+    unitPrices: { count: offers.length, median: 5500, mean: 5515 }, failedSources: 0, limitedRadiusSources: 0 });
+  const report = make(all, { price: 0, area: 48 });
+  assert.equal(report.offers.length, 30);
+  assert.equal(report.offers[0].area, 48);
+  assert.ok(report.offers.every(({ area }) => Math.abs(area - 48) <= 1.5));
+  assert.equal(plain(report.offersTitle), "Oferty najbliższe powierzchni 48 m² · 30 z 1 031");
+  assert.equal(plain(Object.fromEntries(report.facts)["Wybrane oferty"]), "1 031");
+  const byRate = make(all, { price: 0, area: 0 });
+  assert.equal(byRate.offers[0].priceM2, 5500);
+  assert.match(byRate.offersTitle, /najbliższe mediany/);
+  const short = make(all.slice(0, 30), { area: 48 });
+  assert.deepEqual(short.offers, all.slice(0, 30));
+  assert.equal(short.offersTitle, undefined);
+
+  const store = createCombinedReportStore(), printed = [];
+  store.useLocation(location);
+  store.save(location, "oferty", report);
+  const doc = createCombinedPdf(function (options) {
+    const pdf = new jsPDF(options), write = pdf.text;
+    pdf.text = (...args) => { printed.push(plain(String(args[0]))); return write.apply(pdf, args); };
+    return pdf;
+  }, font.toString("base64"), store.read(location));
+  assert.ok(printed.includes("Oferty najbliższe powierzchni 48 m² · 30 z 1 031"));
+  assert.ok(doc.getNumberOfPages() <= 3);
+});
+
 test("PDF ma jedną numerację stron, a krótkie bloki wypełniają miejsce przed mapą", async () => {
   const { jsPDF } = createRequire(import.meta.url)("../app/vendor/dzialki/pdf/jspdf.umd.min.js");
   const font = await readFile(new URL("../app/vendor/dzialki/pdf/NotoSans-Regular.ttf", import.meta.url));

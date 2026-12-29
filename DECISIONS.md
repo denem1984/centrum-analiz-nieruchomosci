@@ -1269,3 +1269,13 @@ Decyzja właściciela z 28.12.2026, po sprawdzeniu raportu zbiorczego dla domu w
 - Rodzaj nieruchomości w Ofertach idzie za ostatnią analizą RCN dla tej samej lokalizacji. Rodzaj wybrany ręcznie w Ofertach zostaje.
 - Powierzchnia domu w Ofertach to powierzchnia użytkowa wpisana w RCN, a bez niej powierzchnia przeliczona z zabudowy i kondygnacji według wzoru z RCN. Bez tych danych pole zostaje puste. Powierzchnia przechodzi bez zaokrąglenia, żeby cena za m² była w obu modułach taka sama.
 - Zakres RCN i nagłówek lokalizacji w raporcie zbiorczym dla gminy miejskiej to „miasto Lubaczów”, a nie „gmina Lubaczów”, bo obok bywa gmina wiejska o tej samej nazwie.
+
+## D199 — Adresy w pięciu największych miastach, krótsza lista ofert w raporcie
+
+Decyzja właściciela z 29.12.2026, po sprawdzeniu raportu zbiorczego dla mieszkania w Poznaniu.
+
+- Słownik ULIC przypisuje ulice Warszawy, Krakowa, Łodzi, Poznania i Wrocławia do dzielnic. W Start miasto ma jedną listę ulic ze wszystkich dzielnic, a wyszukana dzielnica oznacza całe miasto, bo tak podają adresy GUGiK i RCN. Ta sama zasada dotyczy adresów z plików AMRON.
+- Raport zbiorczy wypisuje najwyżej 30 ofert, najbliższych powierzchnią analizowanej nieruchomości, a bez powierzchni najbliższych medianie ceny za m². Statystyki i wykres obejmują wszystkie wybrane oferty, a pełna lista jest w pliku Excel z Ofert.
+- Wykresy ofert w raporcie PDF i Word mają przedziały liczone tak samo jak wykres transakcji.
+- Profil w Podobieństwie gmin idzie za rodzajem nieruchomości z ostatniej analizy RCN. Gotowy ranking liczy się wtedy od nowa. Profil wybrany ręcznie zostaje.
+- W danych RCN z Poznania nie ma nazw ulic, więc wyszukiwanie z ulicą nic nie znajduje. Trzeba wtedy wybrać „Cała miejscowość”, w razie potrzeby z promieniem.

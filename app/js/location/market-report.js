@@ -37,12 +37,14 @@ function distribution(sorted) {
   };
 }
 
-// `tail` to część wartości z każdego końca, która nie wpływa na szerokość przedziałów.
-function priceBands(sorted, { limit = 4, tail = 0 } = {}) {
+const BANDS_LIMIT = 8;
+// Część wartości z każdego końca, która nie wpływa na szerokość przedziałów.
+const BANDS_TAIL = 0.05;
+function priceBands(sorted) {
   if (!sorted.length) return [];
-  const min = sorted[0], max = sorted.at(-1), cut = Math.floor(sorted.length * tail);
+  const min = sorted[0], max = sorted.at(-1), cut = Math.floor(sorted.length * BANDS_TAIL);
   const low = sorted[cut], high = sorted.at(-1 - cut);
-  const rawStep = Math.max((high - low) / Math.min(limit, Math.ceil(Math.sqrt(sorted.length))), 0.01);
+  const rawStep = Math.max((high - low) / Math.min(BANDS_LIMIT, Math.ceil(Math.sqrt(sorted.length))), 0.01);
   const unit = 10 ** Math.floor(Math.log10(rawStep));
   const step = ([1, 2, 5, 10].find(scale => scale * unit >= rawStep) ?? 10) * unit;
   const first = Math.floor(low / step) * step;
@@ -81,7 +83,7 @@ export function selectedOfferRows(offers) {
 }
 
 export function rateBands(values) {
-  return priceBands(priced(values), { limit: 8, tail: 0.05 });
+  return priceBands(priced(values));
 }
 
 export function summarizeOffers(result, query, place, { demo, now = new Date() }) {

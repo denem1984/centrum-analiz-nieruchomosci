@@ -24,6 +24,7 @@ export const REPORT_STATES = Object.freeze({
 const AVERAGES_LIMIT = 10;
 const NEAREST_LIMIT = 10;
 const SIMILAR_LIMIT = 15;
+const OFFERS_LIMIT = 30;
 const modulesById = new Set(REPORT_MODULES.map(({ id }) => id));
 const number = new Intl.NumberFormat("pl", { maximumFractionDigits: 2, useGrouping: "always" });
 export const reportNumber = (value, unit = "") => Number.isFinite(value) ? number.format(value) + unit : "brak danych";
@@ -35,7 +36,7 @@ function locationKey(location) {
   return location?.version === "2" ? encodeContext(location).encoded : null;
 }
 
-function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, averages, priceTrend, comparison, map, nearest, pairs, offers, appendix, pending }) {
+function copyReportSection({ state, source, rows = [], facts = [], notices = [], chart, averages, priceTrend, comparison, map, nearest, pairs, offers, offersTitle, appendix, pending }) {
   return {
     state, source, rows: [...rows], facts: facts.map(pair => [...pair]), notices: [...notices],
     ...(chart && { chart: { ...chart, rows: chart.rows.map(row => ({ ...row })) } }),
@@ -46,6 +47,7 @@ function copyReportSection({ state, source, rows = [], facts = [], notices = [],
     ...(nearest && { nearest: structuredClone(nearest) }),
     ...(pairs && { pairs: structuredClone(pairs) }),
     ...(offers && { offers: offers.map(row => ({ ...row })) }),
+    ...(offersTitle && { offersTitle }),
     ...(appendix && { appendix: structuredClone(appendix) }),
     ...(pending && { pending }),
   };
@@ -297,6 +299,17 @@ export function transactionReport(location, params, stats, {
   };
 }
 
+// Statystyki obejmują wszystkie wybrane oferty, a długa lista tylko najbardziej zbliżone do nieruchomości.
+function listedOffers(offers, area, median) {
+  if (!(offers?.length > OFFERS_LIMIT)) return { offers };
+  const [key, target, name] = area > 0 ? ["area", area, "powierzchni " + reportNumber(area, " m²")] : ["priceM2", median, "mediany"];
+  const gap = row => Number.isFinite(row[key]) ? Math.abs(row[key] - target) : Number.MAX_VALUE;
+  return {
+    offers: [...offers].sort((a, b) => gap(a) - gap(b)).slice(0, OFFERS_LIMIT),
+    offersTitle: "Oferty najbliższe " + name + " · " + OFFERS_LIMIT + " z " + reportNumber(offers.length),
+  };
+}
+
 export function askingPriceReport({ propertyType, place, count, totalPrices, unitPrices, priceBands, radius,
   areaFilter, failedSources, limitedRadiusSources, demo, offers, subject, subjectRate }) {
   const notices = [];
@@ -314,5 +327,5 @@ export function askingPriceReport({ propertyType, place, count, totalPrices, uni
   const state = !count ? "empty" : failedSources || limitedRadiusSources || unitPrices.count < count ? "partial" : "ready";
   const chart = bandChart("Liczba ofert według stawki za m²", priceBands?.unit ?? []);
   return { state, source: demo ? "Oferty przykładowe" : "Wybrane ogłoszenia z portali", notices, facts, chart,
-    offers, comparison: rateComparison(unitPrices.mean, subjectRate) };
+    ...listedOffers(offers, subject?.area, unitPrices.median), comparison: rateComparison(unitPrices.mean, subjectRate) };
 }

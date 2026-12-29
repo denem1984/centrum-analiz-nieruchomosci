@@ -25,6 +25,18 @@ test("AMRON odrzuca inny typ i obcy plik, a dwa takie same wiersze rozróżnia",
   assert.equal(new Set(items.map(({ key }) => key)).size, 2);
 });
 
+test("adres AMRON z kodem dzielnicy jest szukany w całym mieście", async () => {
+  const city = ["0000009", "Testowo", "9901011", "miasto", "0000009"], asked = [];
+  const client = {
+    places: async () => [["0000001", "Testowo-Alfa", "9901029", "delegatura", "0000001"], city],
+    streets: async (_, simc) => { asked.push(simc); return [["00002", "ul. Przykładowa"]]; },
+    address: async place => { asked.push(place.simc7); return { lat: 53, lon: 20 }; },
+  };
+  const [item] = parseAmron(book([headers, row]), new ArrayBuffer(0), "LM");
+  assert.equal((await locateAmron(client, item)).title, "Testowo, Przykładowa D 1");
+  assert.deepEqual(asked, [city[0], city[0]]);
+});
+
 test("położenie AMRON schodzi od adresu przez ulicę do miejscowości", async () => {
   const client = answer => ({
     calls: [],

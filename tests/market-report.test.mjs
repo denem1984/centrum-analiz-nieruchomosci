@@ -131,4 +131,10 @@ test("przedziały cen liczą każdą poprawną stawkę, również na granicach",
     { lower: 100, upper: 120, count: 2 },
     { lower: 120, upper: 140, count: 3 },
   ]);
+  // Pojedyncze skrajne ceny nie rozciągają przedziałów reszty ofert.
+  const wide = summarizeOffers({
+    offers: [2000, ...Array.from({ length: 100 }, (_, i) => 9000 + i * 70), 30_000].map(priceM2 => ({ priceM2 })), sources: [],
+  }, query, offersPlace(location), { demo: true }).priceBands.unit;
+  assert.deepEqual([wide[0].lower, wide[1].upper - wide[1].lower, wide.at(-1).upper], [null, 1000, null]);
+  assert.equal(wide.reduce((sum, { count }) => sum + count, 0), 102);
 });
