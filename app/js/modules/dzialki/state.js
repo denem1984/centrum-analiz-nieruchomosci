@@ -125,6 +125,13 @@ export function updateDzialkiState(patch) {
   return getDzialkiState();
 }
 
+// Obrys działki wziętej z lokalizacji ze Startu znika razem z nią. Działki wskazane ręcznie zostają.
+export function selectionsAtLocation(selections, location) {
+  return (selections ?? []).filter(({ addressPoint, fromSharedParcel, parcel }) => addressPoint
+    ? addressPoint.lat === location?.point?.lat && addressPoint.lon === location?.point?.lon
+    : !fromSharedParcel || parcel?.id === location?.parcel?.id);
+}
+
 export function resetDzialkiState() {
   current = {
     ...initialState,

@@ -429,8 +429,8 @@ try {
   await screenshot("start-numer-lokalu");
   await evaluate("go('dzialki')");
   await check("parcelPdf('add-map') && !parcelPdf('add-map').disabled");
-  await check("document.querySelector('.dzialki-selected-parcel')");
   await delay(350);
+  assert.equal(await evaluate("document.querySelectorAll('.dzialki-selected-parcel').length"), 0, "Obrys działki z poprzedniej lokalizacji nie znika.");
   await evaluate("parcelPdf('add-map').click()");
   await check("parcelPdf('snapshots').textContent.includes('Widok 1')");
   assert.equal(await evaluate("parcelPdf('include-unit').checked"), false);
