@@ -4,6 +4,8 @@ import { planningRequest } from "./planning-services.js";
 
 // Usługa krajowa rysuje skan planu nawet kilkanaście sekund.
 const NATIONAL_TIMEOUT_MS = 25000;
+// Wspólny serwer iGeoMap ma limit zapytań, więc jest pytany dopiero po usłudze krajowej i tylko o puste miejsca.
+const SHARED_SERVER = /\bigeomap\.pl\b/i;
 // Ustalenie gmin trwa zwykle 0,1 s. Gdy się przeciąga, usługa krajowa jest pytana bez czekania na nie.
 const COMMUNES_PATIENCE_MS = 1000;
 // Rysunek miasta przychodzi zwykle w 0,2–3 s. Dopiero dłuższe milczenie albo błąd uruchamia pytanie do usługi krajowej.
@@ -24,10 +26,16 @@ export function drawingFailed(status, text) {
 // Compose in the tile's original EPSG:3857 extent, including every intersecting commune.
 export function installMpzpTileFallback(layer, { document, fetchImpl }) {
   const catalogs = new Map();
+  let openShared;
+  const nationalAnswered = new Promise(resolve => { openShared = resolve; });
+  async function catalogRequest(url, format) {
+    if (SHARED_SERVER.test(url)) await nationalAnswered;
+    return planningRequest(url, { fetchImpl, format });
+  }
   function catalog(code) {
     if (!catalogs.has(code)) {
       if (catalogs.size >= 64) catalogs.delete(catalogs.keys().next().value);
-      const task = municipalService(code, (url, format) => planningRequest(url, { fetchImpl, format }))
+      const task = municipalService(code, catalogRequest)
         .catch(error => {
           if (catalogs.get(code) === task) catalogs.delete(code);
           throw error;
@@ -53,7 +61,7 @@ export function installMpzpTileFallback(layer, { document, fetchImpl }) {
       complete: { get: () => tile.dataset.tileState === "loaded" },
       naturalWidth: { get: () => tile.complete ? size : 0 }, naturalHeight: { get: () => tile.complete ? size : 0 },
     });
-    async function draw(url, signal, { geographic = false, timeout = 12000, margin = 0, target = context } = {}) {
+    async function draw(url, signal, { geographic = false, timeout = 12000, margin = 0, target }) {
       const response = await fetchImpl(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]) });
       if (!response.ok) {
         const again = drawingFailed(response.status, await response.text());
@@ -84,20 +92,11 @@ export function installMpzpTileFallback(layer, { document, fetchImpl }) {
         } else target.drawImage(source, 0, 0);
       } finally { bitmap.close(); }
     }
-    const drawCommunes = (codes, signal, target = context) => Promise.allSettled(codes.map(async code => {
-      const service = await catalog(code);
-      signal.throwIfAborted();
-      if (!service?.layers.length) return false;
-      const geographic = service.crs === "EPSG:4326";
-      const ask = margin => draw(registeredMapUrl(service, nationalUrl, grownBox(geographic ? geoBox : box, margin)), signal, { geographic, margin, target });
-      await ask(0).catch(error => {
-        signal.throwIfAborted();
-        if (!error.again) throw error;
-        return ask(MARGIN);
-      });
-      return true;
-    }));
-    const nationalPixels = () => new Uint32Array(context.getImageData(0, 0, size, size).data.buffer);
+    function blank() {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      return canvas;
+    }
     function describe(codes, sources, national, nationalMarks) {
       const municipal = sources.some(s => s.status === "fulfilled" && s.value);
       if (municipal) tile.dataset.mpzpSource = nationalMarks ? "KIMPZP + WMS gminny" : "WMS gminny";
@@ -106,73 +105,91 @@ export function installMpzpTileFallback(layer, { document, fetchImpl }) {
       if (!national && !municipal) throw new Error("Brak dostępnej usługi rysunku MPZP.");
       tile.dataset.mpzpPartial = String(missing.length > 0);
     }
-    // Miasto z kompletnym rysunkiem jest pytane pierwsze, a usługa krajowa zostaje w rezerwie.
-    async function renderCities(codes, signal) {
-      const stop = new AbortController(), both = AbortSignal.any([signal, stop.signal]);
-      const own = document.createElement("canvas");
-      own.width = own.height = size;
-      let askNational;
-      const silence = new Promise(resolve => { askNational = resolve; });
-      const timer = setTimeout(askNational, CITY_PATIENCE_MS);
-      const drawn = drawCommunes(codes, both, own.getContext("2d"));
-      const city = drawn.then(sources => {
-        if (sources.every(s => s.value)) return "city";
-        askNational();
-        throw new Error("Miasto nie podało rysunku MPZP.");
-      });
-      const reserve = silence.then(() => draw(nationalUrl.href, both, { timeout: NATIONAL_TIMEOUT_MS })).then(() => "national");
-      try {
-        const first = await Promise.any([city, reserve]).catch(() => "none");
-        signal.throwIfAborted();
-        const national = first === "national";
-        if (national) {
-          tile.dataset.mpzpSource = "KIMPZP";
-          if (!nationalPixels().includes(0)) return;
-        }
-        const nationalMarks = national && nationalPixels().some(pixel => pixel !== 0);
-        const sources = await drawn;
-        signal.throwIfAborted();
-        context.globalCompositeOperation = "destination-over";
+    // Gmina i usługa krajowa są pytane jednocześnie. Mapa od razu pokazuje to, co przyszło, a rysunek krajowy leży na wierzchu.
+    // Miasto z kompletnym rysunkiem jest pytane samo, a usługa krajowa zostaje w rezerwie.
+    async function render(signal) {
+      const own = blank(), country = blank();
+      const ownContext = own.getContext("2d"), countryContext = country.getContext("2d", { willReadFrequently: true });
+      const paint = () => {
+        context.clearRect(0, 0, size, size);
         context.drawImage(own, 0, 0);
-        describe(codes, sources, national, nationalMarks);
+        context.drawImage(country, 0, 0);
+      };
+      // Styl pokazuje taki kafelek przed końcem wczytywania. Raport PDF nadal czeka na komplet.
+      const show = source => {
+        tile.dataset.mpzpSource = source;
+        tile.dataset.mpzpEarly = "true";
+        paint();
+      };
+      const askNational = active => draw(nationalUrl.href, active, { timeout: NATIONAL_TIMEOUT_MS, target: countryContext });
+      context.clearRect(0, 0, size, size);
+      tile.dataset.mpzpSource = "";
+      tile.dataset.mpzpEarly = "false";
+      if (coords.z < 13) {
+        await askNational(signal);
+        return show("KIMPZP");
+      }
+      const communes = communesAt({ xmin, ymin, xmax, ymax }, 3857, url => planningRequest(url, { fetchImpl, signal }));
+      let timer;
+      const known = await Promise.race([communes.catch(() => null), new Promise(resolve => { timer = setTimeout(resolve, COMMUNES_PATIENCE_MS); })]);
+      clearTimeout(timer);
+      signal.throwIfAborted();
+      const whole = Boolean(known?.length) && known.every(code => citySource(code)?.wholeDrawing);
+
+      const stop = new AbortController(), both = AbortSignal.any([signal, stop.signal]);
+      let national = false, nationalMarks = false, startNational, markCovered, codes = [];
+      const started = new Promise(resolve => { startNational = resolve; });
+      const covered = new Promise(resolve => { markCovered = resolve; });
+      const answered = started.then(() => askNational(both)).then(() => {
+        const pixels = new Uint32Array(countryContext.getImageData(0, 0, size, size).data.buffer);
+        national = true;
+        nationalMarks = pixels.some(pixel => pixel !== 0);
+        show("KIMPZP");
+        if (pixels.includes(0)) return;
+        markCovered(true);
+        stop.abort();
+      }).catch(() => {}).finally(openShared);
+      const drawCommune = async code => {
+        const service = await catalog(code);
+        both.throwIfAborted();
+        if (!service?.layers.length) return false;
+        if (SHARED_SERVER.test(service.endpoint)) {
+          await answered;
+          both.throwIfAborted();
+        }
+        const geographic = service.crs === "EPSG:4326";
+        const ask = margin => draw(registeredMapUrl(service, nationalUrl, grownBox(geographic ? geoBox : box, margin)), both, { geographic, margin, target: ownContext });
+        await ask(0).catch(error => {
+          both.throwIfAborted();
+          if (!error.again) throw error;
+          return ask(MARGIN);
+        });
+        show(nationalMarks ? "KIMPZP + WMS gminny" : "WMS gminny");
+        return true;
+      };
+      const drawn = communes.then(found => {
+        codes = found;
+        return Promise.allSettled(codes.map(drawCommune));
+      }).then(async sources => {
+        if (whole && sources.every(s => s.value)) return sources;
+        startNational();
+        await answered;
+        return sources;
+      }, async error => {
+        await answered;
+        tile.dataset.mpzpIssue = "ustalenie gmin w PRG";
+        throw error;
+      });
+      if (whole) timer = setTimeout(startNational, CITY_PATIENCE_MS);
+      else startNational();
+      try {
+        const sources = await Promise.race([covered, drawn]);
+        signal.throwIfAborted();
+        if (sources !== true) describe(codes, sources, national, nationalMarks);
       } finally {
         clearTimeout(timer);
         stop.abort();
       }
-    }
-    async function render(signal) {
-      let national = false;
-      let nationalMarks = false;
-      context.clearRect(0, 0, size, size);
-      context.globalCompositeOperation = "source-over";
-      tile.dataset.mpzpSource = "";
-      const communes = coords.z < 13 ? null
-        : communesAt({ xmin, ymin, xmax, ymax }, 3857, url => planningRequest(url, { fetchImpl, signal }));
-      if (communes) {
-        let timer;
-        const known = await Promise.race([communes.catch(() => null), new Promise(resolve => { timer = setTimeout(resolve, COMMUNES_PATIENCE_MS); })]);
-        clearTimeout(timer);
-        signal.throwIfAborted();
-        if (known?.length && known.every(code => citySource(code)?.wholeDrawing)) return renderCities(known, signal);
-      }
-      try {
-        await draw(nationalUrl.href, signal, { timeout: NATIONAL_TIMEOUT_MS });
-        national = true;
-      } catch { signal.throwIfAborted(); }
-      tile.dataset.mpzpSource = national ? "KIMPZP" : "";
-      if (national) {
-        if (coords.z < 13) return;
-        const pixels = nationalPixels();
-        if (!pixels.includes(0)) return;
-        nationalMarks = pixels.some(pixel => pixel !== 0);
-      }
-      if (coords.z < 13) throw new Error("Niedostępny rysunek krajowy.");
-      tile.dataset.mpzpIssue = "ustalenie gmin w PRG";
-      const codes = await communes;
-      context.globalCompositeOperation = "destination-over";
-      const sources = await drawCommunes(codes, signal);
-      signal.throwIfAborted();
-      describe(codes, sources, national, nationalMarks);
     }
     function start() {
       const controller = new AbortController();
