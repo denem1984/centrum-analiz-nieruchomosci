@@ -1,7 +1,7 @@
 import { contextStore, validateContext } from "../context.js";
 import { loadLeaflet } from "../modules/dzialki/leaflet-loader.js";
 import { loadPlanningProjection } from "../modules/dzialki/planning-projection.js";
-import { compareChoices, createStartClient, normalizedName, provinceCodes, sortPlaces } from "./start-client.js";
+import { compareChoices, createStartClient, normalizedName, provinceCodes, sortPlaces, wholeCity } from "./start-client.js";
 import { locationLine, parcelParts } from "./shared.js";
 import { mountMapLayerPanel } from "./map-layer-panel.js";
 import { POLAND_VIEW, locationMapView } from "./map-view.js";
@@ -342,12 +342,14 @@ export function mountSharedStart(container, ctx) {
     report("Wyszukiwanie w słowniku SIMC…");
     const prefix = commune.value || county.value || voiv.value;
     const provinces = prefix ? [prefix.slice(0, 2)] : provinceCodes;
-    const areas = await Promise.all(provinces.map((code) => dataClient.places(code)));
+    const places = (await Promise.all(provinces.map((code) => dataClient.places(code)))).flat();
     if (!current()) return;
-    const rows = sortPlaces(areas.flat().filter((row) => (
+    const found = places.filter((row) => (
       (row[2].startsWith(prefix) || units.get(row[2])?.canonical === prefix)
       && normalizedName(row[1]).includes(term)
-    )), term, unitName);
+    ));
+    // Dzielnica z własną listą ulic to w pozostałych modułach całe miasto.
+    const rows = sortPlaces([...new Set(found.map((row) => wholeCity(places, row)))], term, unitName);
     const options = rows.slice(0, 50);
     choices = new Map(options.map((row) => [row[0], row]));
     optionList(placeOption, options.map(([value, name, terc, type]) => ({

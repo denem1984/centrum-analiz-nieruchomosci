@@ -32,6 +32,15 @@ export function sortPlaces(rows, term, unitName) {
     .map(({ row }) => row);
 }
 
+// W Warszawie, Krakowie, Łodzi, Poznaniu i Wrocławiu słownik ULIC przypisuje ulice do dzielnic,
+// a usługa adresowa GUGiK i RCN podają całe miasto.
+const isDistrict = ([, , , type]) => type === "delegatura" || type === "dzielnica";
+const cityDistricts = (places, city) => places.filter((row) => isDistrict(row) && row[2].startsWith(city[2].slice(0, 4)));
+export function wholeCity(places, row) {
+  return row && isDistrict(row)
+    ? places.find(([, , terc, type]) => type === "miasto" && terc.startsWith(row[2].slice(0, 4))) ?? row : row;
+}
+
 export function areaUrl(terc) {
   if (!/^\d{7}$/.test(terc)) throw new TypeError("Nieprawidłowy TERC gminy.");
   const url = new URL("0/query", PRG_FEATURE_SERVICE);
@@ -101,7 +110,14 @@ export function createStartClient({ fetchImpl = globalThis.fetch, signal, projec
     ])),
     places: (province) => catalog("places-" + province),
     async streets(province, simc) {
-      const rows = (await catalog("streets-" + province)).find(([code]) => code === simc)?.[1] ?? [];
+      const lists = new Map(await catalog("streets-" + province));
+      let rows = lists.get(simc);
+      if (!rows) {
+        const places = await catalog("places-" + province);
+        const city = places.find(([code, , , type]) => code === simc && type === "miasto");
+        // Ulica przechodząca przez kilka dzielnic ma w każdej ten sam kod.
+        rows = city ? [...new Map(cityDistricts(places, city).flatMap(([code]) => lists.get(code) ?? []))] : [];
+      }
       return rows.map(([code, name]) => [code, displayStreetName(name)]);
     },
     districts: (terc, requestSignal) => searchApi.regions(terc, { signal: requestSignal }),

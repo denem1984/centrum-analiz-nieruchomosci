@@ -395,6 +395,7 @@ export function createCombinedPdf(JsPDF, font, report, date = new Date(), basema
       nearest && { height: titledTableHeight(nearest), draw: () => titledTable(nearest) },
     ].filter(Boolean));
     if (section.pairs) pairComparison(section.pairs);
+    if (section.offersTitle) { ensureSpace(30); y += 3; body(section.offersTitle, 11, accent); y += 1; }
     if (section.offers?.length) table(section.offers.map(row => [
       [row.location, row.source].filter(Boolean).join(" · ") || "Oferta",
       [reportNumber(row.area, " m²"), reportNumber(row.price, " zł"), wholeAmount(row.priceM2, " zł/m²")].join(" · "),

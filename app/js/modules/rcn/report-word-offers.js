@@ -91,6 +91,12 @@ export function offerReportContent(offers, rcn) {
   return { context, prices, notes };
 }
 
+function bandText({ lower, upper }) {
+  if (lower == null) return "poniżej " + format(upper);
+  if (upper == null) return format(lower) + " i więcej";
+  return lower === upper ? format(lower) : format(lower) + "–" + format(upper);
+}
+
 function chart(parent, rows, width) {
   if (!rows?.length) {
     paragraph(parent, "Brak cen do przedstawienia na wykresie.", { size: 18, color: muted });
@@ -101,10 +107,10 @@ function chart(parent, rows, width) {
   const counts = Math.round(width * 0.12);
   const barWidth = Math.floor((width - labels - counts) / slots);
   const peak = Math.max(...rows.map(row => row.count));
-  const data = rows.map(({ lower, upper, count }) => {
+  const data = rows.map(({ count, ...band }) => {
     const filled = count ? Math.max(1, Math.round(slots * count / peak)) : 0;
     return [
-      { text: lower === upper ? format(lower) : format(lower) + "–" + format(upper), fill: "FFFFFF" },
+      { text: bandText(band), fill: "FFFFFF" },
       ...(filled ? [{ span: filled, fill: blue }] : []),
       ...(filled < slots ? [{ span: slots - filled, fill: pale }] : []),
       { text: format(count), fill: "FFFFFF", align: "right", bold: true },

@@ -1,4 +1,5 @@
 import { streetName } from "../../location/shared.js";
+import { wholeCity } from "../../location/start-client.js";
 
 // Szablony eksportu AMRON. Kolumny rozpoznajemy po nagłówkach, więc nazwa pliku jest dowolna.
 const unitArea = "Powierzchnia użytkowa lokalu [m²]";
@@ -68,7 +69,8 @@ export function amronTitle({ place, street, number }) {
 // Najpierw dokładny adres, potem ulica, na końcu miejscowość — zawsze po kodach TERYT.
 export async function locateAmron(client, item, signal) {
   const province = item.terc.slice(0, 2);
-  const row = /^\d{2}$/.test(province) ? (await client.places(province)).find(([simc]) => simc === item.simc) : null;
+  const places = /^\d{2}$/.test(province) ? await client.places(province) : [];
+  const row = wholeCity(places, places.find(([simc]) => simc === item.simc));
   if (!row) throw new Error("Nie znaleziono miejscowości z pliku.");
   const place = { simc7: row[0], name: row[1], terc7: row[2] };
   const code = item.ulic && (await client.streets(province, row[0])).find(([ulic]) => ulic === item.ulic);

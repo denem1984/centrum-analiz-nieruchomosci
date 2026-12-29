@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { decodeContext, encodeContext, validateContext } from "../app/js/context.js";
-import { addressPoint, addressUrl, areaGeometry, areaUrl, createStartClient, displayStreetName } from "../app/js/location/start-client.js";
+import { addressPoint, addressUrl, areaGeometry, areaUrl, createStartClient, displayStreetName, wholeCity } from "../app/js/location/start-client.js";
 import { addressText, locationLine, parcelParts, sharedSubject } from "../app/js/location/shared.js";
 import { buildingAddress } from "../app/js/location/property-verification.js";
 import { formatLocationSummary } from "../app/js/main.js";
@@ -95,6 +95,25 @@ test("wynik UUG wymaga dokładnego SIMC, ULIC i numeru oraz odrzuca dwuznaczne p
   const payload = { spatialReference: { wkid: 4326 }, features: [{ attributes: { teryt: "0201013" }, geometry: { rings } }] };
   assert.deepEqual(areaGeometry(payload, "0201013").geometry.coordinates, rings);
   assert.equal(areaGeometry(payload, "0201012"), null);
+});
+
+test("miasto z ulicami zapisanymi pod dzielnicami ma jedną listę ulic, a dzielnica oznacza całe miasto", async () => {
+  const client = createStartClient({ fetchImpl: async (url) => new Response(await readFile(new URL(url))) });
+  for (const [province, simc, ulic, name] of [["30", "0969400", "03682", "Dąbrowskiego"], ["14", "0918123", null, "Marszałkowska"],
+    ["12", "0950463", null, "Długa"], ["10", "0957650", null, "Piotrkowska"], ["02", "0986283", null, "Legnicka"]]) {
+    const places = await client.places(province), city = places.find(([code]) => code === simc);
+    assert.equal(city[3], "miasto");
+    const streets = await client.streets(province, simc);
+    assert.ok(streets.length > 2000 && new Set(streets.map(([code]) => code)).size === streets.length);
+    assert.ok(streets.some(([code, street]) => (!ulic || code === ulic) && street.includes(name)), name);
+    const districts = places.filter(([, , terc, type]) => ["delegatura", "dzielnica"].includes(type) && terc.startsWith(city[2].slice(0, 4)));
+    assert.ok(districts.length > 3 && districts.every(row => wholeCity(places, row) === city));
+    assert.ok((await client.streets(province, districts[0][0])).length < streets.length);
+  }
+  const places = await client.places("30"), part = places.find(([, name]) => name === "Jeżyce");
+  assert.equal(wholeCity(places, part), part);
+  assert.equal(wholeCity(places, undefined), undefined);
+  assert.deepEqual(await client.streets("30", part[0]), []);
 });
 
 test("opublikowane słowniki rozróżniają Olsztyn miejski i wiejski, zachowują polską pisownię i parę SIMC–ULIC", async () => {

@@ -1,6 +1,7 @@
 import { normalizeQuery } from "../../location/normalize.js";
 import { locationNotice } from "../../location/shared.js";
 import { combinedReport } from "../../location/combined-report.js";
+import { subjectType, subscribeTypedSubject } from "../../location/typed-subject.js";
 import { demoMunicipalities } from "./demo.js";
 import { filterNote, findMunicipalities, formatScore, formatValue, INDICATORS, municipalityAt, PROFILES, rankMunicipalities, readMunicipalities, TYPES } from "./model.js";
 import { downloadGminyPdf } from "./pdf.js";
@@ -8,6 +9,7 @@ import { gminyView } from "./view.js";
 
 export const MUNICIPALITIES_URL = new URL("../../../data/gminy/bdl.json", import.meta.url).href;
 const label = (item) => item.name + " · " + TYPES[item.kind] + " · " + item.county + " · " + item.voivodeship;
+const PROFILE_BY_TYPE = { mieszkanie: "lokale", dom: "domy", "działka": "dzialki" };
 const residents = (item) => formatValue(item.population) + " mieszk.";
 const codeLabel = (item, year) => "TERC " + item.terc
   + (item.referenceTerc !== item.terc ? " · TERC w " + year + " r. " + item.referenceTerc : "");
@@ -296,6 +298,18 @@ function mountGminy(container, context) {
     return article;
   }
 
+  // Profil idzie za rodzajem nieruchomości z ostatniej analizy RCN, dopóki nie zostanie tu wybrany ręcznie.
+  let ownProfile = false;
+  function followType() {
+    const profile = PROFILE_BY_TYPE[subjectType(location)];
+    if (ownProfile || !profile || profile === part("profile").value) return;
+    part("profile").value = profile;
+    if (analysis) run();
+  }
+  followType();
+  const unsubscribeType = subscribeTypedSubject(followType);
+  part("profile").addEventListener("change", () => { ownProfile = true; });
+
   part("form").addEventListener("submit", (event) => { event.preventDefault(); run(); });
   for (const key of ["scope", "same", "size", "profile"]) part(key).addEventListener("change", () => { if (analysis) run(); });
   part("retry").addEventListener("click", () => void loadData());
@@ -326,7 +340,7 @@ function mountGminy(container, context) {
   });
 
   void loadData();
-  return () => { lifetime.abort(); root.remove(); };
+  return () => { unsubscribeType(); lifetime.abort(); root.remove(); };
 }
 
 export const gminyModule = Object.freeze({

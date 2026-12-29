@@ -132,7 +132,7 @@ function mountCombinedReport(container, ctx) {
       add(card, "p", summary);
     }
     if (section.offers?.length) {
-      add(card, "h4", "Wybrane ogłoszenia");
+      add(card, "h4", section.offersTitle ?? "Wybrane ogłoszenia");
       renderTable(card, section.offers.map(row => [row.location || row.source || "Oferta", wholeAmount(row.priceM2, " zł/m²")]));
     }
     if (section.priceTrend) add(card, "p", "Wykres cen w czasie pojawi się w PDF.", "combined-detail");

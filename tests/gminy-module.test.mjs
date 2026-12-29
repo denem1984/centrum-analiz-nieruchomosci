@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { gminyModule } from "../app/js/modules/gminy/index.js";
+import { clearTypedSubject, saveSubjectType } from "../app/js/location/typed-subject.js";
 
-test("Gminy montują filtr, wyszukują gminę i wyświetlają ranking z atrapą DOM", () => {
+function mountGminy(context) {
   const { document } = createFakeDom();
   const create = document.createElement;
   document.createElement = (tag) => {
@@ -23,8 +24,37 @@ test("Gminy montują filtr, wyszukują gminę i wyświetlają ranking z atrapą 
     return element;
   };
   const view = document.getElementById("module-view");
-  const unmount = gminyModule.mount(view, { gminyDemo: true, localPreview: true });
-  const part = (name) => view.querySelector(`[data-part="${name}"]`);
+  const unmount = gminyModule.mount(view, { gminyDemo: true, ...context });
+  return { view, unmount, part: (name) => view.querySelector(`[data-part="${name}"]`) };
+}
+
+test("profil gmin idzie za rodzajem z analizy RCN, dopóki nie zostanie wybrany ręcznie", () => {
+  const location = { version: "2", source: "start", kind: "miejscowosc", match: "exact",
+    voivodeship: { code: "28", name: "przykładowe" }, powiat: { code: "2801", name: "alfowy" },
+    gmina: { terc7: "2801011", name: "Testowo", kind: 1 }, place: { simc7: "9999901", name: "Testowo" } };
+  saveSubjectType(location, "mieszkanie");
+  const { unmount, part } = mountGminy({ location });
+  try {
+    assert.equal(part("profile").value, "lokale");
+    part("target").value = "Zurawin";
+    part("target").dispatch("input");
+    part("scope").value = "country";
+    part("form").dispatch("submit");
+    assert.equal(part("activeProfile").textContent, "Lokale mieszkalne");
+    saveSubjectType(location, "dom");
+    assert.equal(part("activeProfile").textContent, "Domy jednorodzinne", "gotowy ranking liczy się od nowa");
+    part("profile").value = "dzialki";
+    part("profile").dispatch("change");
+    saveSubjectType(location, "mieszkanie");
+    assert.equal(part("activeProfile").textContent, "Działki budowlane", "profil wybrany ręcznie zostaje");
+  } finally {
+    unmount();
+    clearTypedSubject();
+  }
+});
+
+test("Gminy montują filtr, wyszukują gminę i wyświetlają ranking z atrapą DOM", () => {
+  const { view, unmount, part } = mountGminy({ localPreview: true });
   try {
     assert.ok(view.querySelector("[data-gminy]"));
     assert.equal(part("filters").disabled, false);
