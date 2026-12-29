@@ -94,6 +94,8 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   const fragment = Boolean(whole?.plans.some(item => !item.etap && isFragment(item)));
   if (!inForce && !incomplete && (areas?.complete || !planning.drawingOnly)) plan[fragment ? "push" : "unshift"]("Sprawdzone źródła nie wskazały " + (plan.length ? "obowiązującego " : "")
     + "planu miejscowego " + (areas?.complete ? fragment ? "na pozostałej części działki" : "na działce" : points ? "w " + points.count + " punktach działki" : "w tym miejscu (odczyt w jednym punkcie działki)"));
+  // Sam projekt w raporcie nie może wyglądać jak odpowiedź, że planu obowiązującego nie ma.
+  if (!inForce && incomplete && plan.length) plan[fragment ? "push" : "unshift"]("Nie udało się sprawdzić, czy " + (fragment ? "na pozostałej części działki" : "na działce") + " obowiązuje plan miejscowy");
   const notices = [];
   if (!egib) notices.push("Nie udało się odczytać danych ewidencyjnych działki.");
   if (incomplete) notices.push("Część informacji o planie miejscowym jest niedostępna.");

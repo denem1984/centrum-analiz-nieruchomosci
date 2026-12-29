@@ -241,6 +241,8 @@ test("raport pokazuje plan, którego nie ma w punkcie, i pisze o całej działce
   const national = await report({ ru: [ruAct("Projekt testowy", square(1000, 5000, 100))] }, { nationalDown: true });
   assert.deepEqual([national.text, national.missing], [draft.text, []], "usługa gminy sprawdziła całą działkę");
   assert.deepEqual((await report({ registry: { data: [] } }, { nationalDown: true })).missing, ["mpzp"]);
+  assert.equal((await report({ registry: 503, ru: [ruAct("Projekt testowy", square(1000, 5000, 100))] }, { nationalDown: true })).text,
+    "Nie udało się sprawdzić, czy na działce obowiązuje plan miejscowy\nPROJEKT – nie obowiązuje: Projekt testowy · wersja danych od 2026-02-24 · cała działka");
   const down = await report({ local: 429 });
   assert.equal(down.text, "");
   assert.match(down.notices, /Część informacji o planie miejscowym jest niedostępna/);

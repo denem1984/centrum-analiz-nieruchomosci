@@ -156,14 +156,18 @@ export function buildKiegFeatureInfoUrl(geometry) {
   ]);
 }
 
+// Niektóre powiaty zamiast danych wpisują w polu „brak_uprawnień”.
+const NO_ACCESS = /^brak[_\s]+uprawnie[nń]$/i;
+
 function xmlField(xml, label, partial = false) {
   if (typeof xml !== "string") return "";
   const pattern = /<Attribute\b[^>]*\bName\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)<\/Attribute\s*>/gi;
   for (const match of xml.matchAll(pattern)) {
     const name = match[1].trim().toLocaleLowerCase("pl-PL");
     if (partial ? name.includes(label.toLocaleLowerCase("pl-PL")) : name === label.toLocaleLowerCase("pl-PL")) {
-      return match[2].replace(/^<!\[CDATA\[|\]\]>$/g, "").trim()
+      const value = match[2].replace(/^<!\[CDATA\[|\]\]>$/g, "").trim()
         .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+      return NO_ACCESS.test(value) ? "" : value;
     }
   }
   return "";

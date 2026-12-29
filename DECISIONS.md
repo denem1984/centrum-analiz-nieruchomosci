@@ -1279,3 +1279,10 @@ Decyzja właściciela z 29.12.2026, po sprawdzeniu raportu zbiorczego dla mieszk
 - Wykresy ofert w raporcie PDF i Word mają przedziały liczone tak samo jak wykres transakcji.
 - Profil w Podobieństwie gmin idzie za rodzajem nieruchomości z ostatniej analizy RCN. Gotowy ranking liczy się wtedy od nowa. Profil wybrany ręcznie zostaje.
 - W danych RCN z Poznania nie ma nazw ulic, więc wyszukiwanie z ulicą nic nie znajduje. Trzeba wtedy wybrać „Cała miejscowość”, w razie potrzeby z promieniem.
+
+## D200 — Niesprawdzony plan miejscowy i niedostępna grupa rejestrowa w raporcie
+
+Decyzja właściciela z 29.12.2026, po sprawdzeniu raportu zbiorczego dla mieszkania w Krakowie.
+
+- Gdy źródła podały tylko projekt planu miejscowego, a sprawdzenie planu obowiązującego się nie udało, wiersz MPZP w raporcie zaczyna się od zdania „Nie udało się sprawdzić, czy na działce obowiązuje plan miejscowy”. To wyjątek od zasady, że komunikaty o źródłach zostają w aplikacji. Ponowne dodanie działki po powrocie serwera gminy uzupełnia wpis.
+- Powiat, który nie udostępnia danych, może wpisać w polu ewidencji „brak_uprawnień”. Aplikacja traktuje to jak brak danych.

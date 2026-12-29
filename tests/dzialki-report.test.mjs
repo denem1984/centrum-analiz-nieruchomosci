@@ -89,6 +89,9 @@ test("raport pisze o braku wskazań planu miejscowego tylko po komplecie odpowie
   assert.equal(down.text, "");
   assert.match(down.notices, /Część informacji o planie miejscowym jest niedostępna/);
   assert.deepEqual(down.missing, ["mpzp"]);
+  assert.equal((await read({ features: [draft], nationalDown: true })).text, "Nie udało się sprawdzić, czy na działce obowiązuje plan miejscowy\nPROJEKT – nie obowiązuje: Plan Testowy · wersja danych od 24.02.2026");
+  const binding = { properties: { ...draft.properties, Status: "PRAWNIE WIĄŻĄCY LUB REALIZOWANY" } };
+  assert.doesNotMatch((await read({ features: [binding], nationalDown: true })).text, /Nie udało się/);
 });
 
 const startAddress = {
