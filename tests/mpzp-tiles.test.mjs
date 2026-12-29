@@ -43,8 +43,9 @@ test("po błędzie serwera gminy kafelek pyta raz o większy obszar i przycina o
   assert.ok(asked[1][0] < asked[0][0] && asked[1][3] > asked[0][3]);
   assert.equal(tile.dataset.mpzpPartial, "false");
   assert.equal(tile.dataset.mpzpSource, "WMS gminny");
-  assert.deepEqual(drawn.map(call => call[0]), ["krajowy", "gminny", "przycięty"]);
-  assert.ok(Math.abs(drawn[1][1] - size * 0.01 / 1.02) < 1e-9);
+  const bitmaps = drawn.filter(call => call[0] !== "przycięty");
+  assert.deepEqual(bitmaps.map(call => call[0]), ["krajowy", "gminny"]);
+  assert.ok(Math.abs(bitmaps[1][1] - size * 0.01 / 1.02) < 1e-9);
 });
 
 test("miasto z kompletnym rysunkiem jest pytane pierwsze, a usługa krajowa dopiero po błędzie lub ciszy", async t => {
@@ -98,4 +99,70 @@ test("miasto z kompletnym rysunkiem jest pytane pierwsze, a usługa krajowa dopi
   const late = () => new Promise(resolve => { answer = resolve; });
   assert.deepEqual(await waiting({ city: late, national: signal => { answer(drawing()); return silent(signal); } }),
     { asked: ["miasto", "kraj"], painted: ["miejski"], error: false, source: "WMS gminny", partial: "false", issue: "" }, "spóźniony rysunek miasta kończy czekanie na usługę krajową");
+});
+
+test("gmina jest pytana razem z usługą krajową, a jej rysunek widać od razu", async t => {
+  const size = 4, half = 611.5, x = 1685895, y = 7107420;
+  const original = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async blob => ({ width: size, height: size, name: await blob.text(), close() {} });
+  t.after(() => { globalThis.createImageBitmap = original; });
+  // Kafelek pamięta nazwy obrazów od spodu do wierzchu; „pełny” nie ma pustych miejsc.
+  const open = ({ endpoint, municipal = () => new Response("gminny") }) => {
+    const asked = [];
+    const document = { createElement: () => {
+      const canvas = { dataset: {}, inside: [] };
+      canvas.getContext = () => ({ clearRect() { canvas.inside = []; },
+        getImageData: () => ({ data: new Uint8ClampedArray(size * size * 4).fill(canvas.inside.includes("pełny") ? 255 : 0).fill(canvas.inside.length ? 255 : 0, 0, 4) }),
+        drawImage: source => { canvas.inside.push(...(source.name ? [source.name] : source.inside)); } });
+      return canvas;
+    } };
+    const layer = { options: { tileSize: size }, on() {}, getTileUrl: () => "https://krajowa.example.com/wms?request=GetMap&width=4&height=4&bbox=" + [x - half, y - half, x + half, y + half] };
+    let national;
+    installMpzpTileFallback(layer, { document, fetchImpl: async (address, { signal } = {}) => {
+      const url = new URL(address);
+      if (url.pathname.endsWith("/query")) return Response.json({ features: [{ attributes: { teryt: "3204044" } }] });
+      if (url.pathname.includes("/eziudp/")) return Response.json({ data: [{ teryt: "320404_4", zbior: "MPZP", uslugi: { przegladania: [endpoint] } }] });
+      if (url.hostname === "krajowa.example.com") {
+        asked.push("kraj");
+        return new Promise((resolve, reject) => { national = name => name ? resolve(new Response(name)) : reject(new Error("awaria")); });
+      }
+      asked.push("gmina");
+      return municipal(signal);
+    } });
+    let tile;
+    const ready = new Promise(resolve => { tile = layer.createTile({ z: 17 }, error => resolve(error)); });
+    return { asked, tile, ready, answer: name => national(name) };
+  };
+  const pause = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
+  const own = "https://voxly.pl/geoserver/wms";
+
+  let map = open({ endpoint: own });
+  await pause();
+  assert.deepEqual([map.asked, map.tile.inside, map.tile.dataset.mpzpEarly, map.tile.dataset.tileState, map.tile.dataset.mpzpSource],
+    [["kraj", "gmina"], ["gminny"], "true", "loading", "WMS gminny"], "rysunek gminy widać, ale raport czeka na komplet");
+  map.answer("krajowy");
+  assert.equal(await map.ready, null);
+  assert.deepEqual([map.tile.inside, map.tile.dataset.tileState, map.tile.dataset.mpzpSource, map.tile.dataset.mpzpPartial], [["gminny", "krajowy"], "loaded", "KIMPZP + WMS gminny", "false"]);
+
+  map = open({ endpoint: own });
+  await pause();
+  map.answer(null);
+  assert.equal(await map.ready, null, "awaria usługi krajowej nie zabiera rysunku gminy");
+  assert.deepEqual([map.tile.inside, map.tile.dataset.mpzpSource], [["gminny"], "WMS gminny"]);
+
+  let stopped = false;
+  map = open({ endpoint: own, municipal: signal => new Promise((resolve, reject) => { signal.addEventListener("abort", () => { stopped = true; reject(signal.reason); }); }) });
+  await pause();
+  map.answer("pełny");
+  assert.equal(await map.ready, null);
+  assert.deepEqual([map.tile.inside, map.tile.dataset.mpzpSource, map.tile.dataset.mpzpPartial, stopped], [["pełny"], "KIMPZP", "false", true], "pełny rysunek krajowy przerywa czekanie na gminę");
+
+  for (const [name, asked] of [["krajowy", true], ["pełny", false]]) {
+    map = open({ endpoint: "https://vmpzp.igeomap.pl/cgi-bin/plany/320404", municipal: () => new Response("<WMS_Capabilities/>") });
+    await pause();
+    assert.deepEqual(map.asked, ["kraj"], "iGeoMap czeka na odpowiedź usługi krajowej");
+    map.answer(name);
+    await map.ready;
+    if (asked) assert.ok(map.asked.includes("gmina"));
+  }
 });

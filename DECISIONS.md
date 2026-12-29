@@ -1294,3 +1294,14 @@ Decyzja właściciela z 29.12.2026, po sprawdzeniu raportu zbiorczego dla mieszk
 - We Wrocławiu, Gdańsku, Białymstoku, Piekarach Śląskich, Szczecinie, Gliwicach i Sosnowcu mapa pyta o rysunek planu najpierw miasto. Usługa krajowa jest pytana dopiero po błędzie miasta albo po 3 sekundach ciszy. Pomiar w dwóch miejscach każdego miasta: usługa krajowa 4–7 s, miasto 0,1–2,6 s. W Gdańsku, Szczecinie i Sosnowcu usługa krajowa nie narysowała nic, w pozostałych to samo co miasto.
 - W Warszawie i Kielcach kolejność zostaje, bo usługa krajowa dorysowuje linie, których nie ma w warstwach miasta. W pozostałych gminach rysunek powstaje tak jak dotąd.
 - Obrys działki zaznaczonej pod adresem albo wybranej w Start znika po zmianie lokalizacji. Działki wskazane na mapie lub z listy zostają.
+
+## D202 — Rysunek planu z gminy i z usługi krajowej jednocześnie
+
+Decyzja właściciela z 29.12.2026.
+
+- Mapa pyta gminę i usługę krajową w tej samej chwili. Od razu pokazuje rysunek, który przyszedł pierwszy, a potem składa oba. Rysunek krajowy leży na wierzchu, tak jak dotąd. Warstwa jest „wczytana” dopiero po komplecie, więc raport PDF nie dostaje niepełnego rysunku.
+- W pomiarze 30 miejscowości usługa krajowa odpowiadała po 3,8–6,6 s, a gminy z własnym serwerem planów zwykle po 0,5–2,3 s. Dotyczy to też Warszawy i Kielc, gdzie usługa krajowa dorysowuje linie.
+- Gdy rysunek krajowy nie ma pustych miejsc, pytanie do gminy jest przerywane.
+- Rysunek z własnego serwera podało 12 z 30 miejscowości. W 7 gmina go nie ma, nie pozwala go odczytać albo serwer nie działał, więc zostaje sama usługa krajowa.
+- iGeoMap (11 z 30 miejscowości) ma limit zapytań, więc jest pytany jak dotąd: po usłudze krajowej i tylko o puste miejsca. W tych gminach nic się nie zmienia.
+- Siedem miast z D201 nadal wystarcza zapytać samych.

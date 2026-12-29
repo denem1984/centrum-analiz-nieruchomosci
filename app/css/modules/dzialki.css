@@ -809,6 +809,8 @@
     grid-column: 1 / -1;
   }
 }
+/* Rysunek planu widać, zanim Leaflet uzna kafelek za wczytany. */
+[data-module="dzialki"] .leaflet-container canvas.leaflet-tile[data-mpzp-early="true"] { visibility: inherit; opacity: 1 !important; }
 [data-module="dzialki"] .dzialki-planning-row {
   display: flex;
   align-items: center;
