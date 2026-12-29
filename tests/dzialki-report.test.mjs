@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { collectReportParcel, parcelUnitReport, reportMapLayers, reportMapLegends } from "../app/js/modules/dzialki/report-data.js";
-import { getDzialkiState } from "../app/js/modules/dzialki/state.js";
+import { getDzialkiState, updateDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { mountParcelPdf, parcelMapProblem, parcelReportBusy, parcelReportSize, setParcelReportLocation } from "../app/js/modules/dzialki/report-ui.js";
 import { createPropertyVerification } from "../app/js/location/property-verification.js";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
@@ -309,6 +309,31 @@ test("niedostępna warstwa wyświetla komunikat na mapie i szczegóły w liście
     document.getElementById("dzialki-pdf-clear").click();
     assert.equal(document.getElementById("dzialki-pdf-limits").hidden, true);
   } finally { report.cleanup(); }
+});
+
+test("widok mapy zapisuje się także wtedy, gdy mapa własności się nie wczytała", async t => {
+  const { document } = createFakeDom();
+  const drafts = [], before = getDzialkiState().thematicLayers;
+  setParcelReportLocation("bez-mapy-wlasnosci");
+  updateDzialkiState({ thematicLayers: { ...before, ownership: true } });
+  let visiblePlanningLayers = [];
+  const report = mountParcelPdf(document.body, {
+    getMapNode: () => document.body, getViewKey: () => "test", verification: createPropertyVerification(), onDraft: draft => drafts.push(draft),
+    getLayerStates: () => visiblePlanningLayers.length ? [] : [{ label: "Mapa własności", state: "incomplete", detail: "Niepełne wczytanie: 0/12" }],
+    capture: async () => ({ notices: [], visiblePlanningLayers, ownership: { city: null, parcels: true } }),
+  });
+  t.after(() => { report.cleanup(); updateDzialkiState({ thematicLayers: before }); setParcelReportLocation("bez-mapy-wlasnosci-koniec"); });
+  const outcome = await report.addSnapshot();
+  assert.deepEqual([outcome.state, outcome.message], ["warning", "Dodano widok mapy. Mapa własności nie jest widoczna na zapisanym obrazie."]);
+  assert.deepEqual([parcelReportSize().snapshots, parcelMapProblem()], [1, ""]);
+  const [view] = drafts.at(-1).snapshots;
+  assert.ok(!view.layers.includes("Mapa własności"));
+  assert.ok(!view.legends.some(({ label }) => /własności/.test(label)), "raport nie ma legendy mapy, której nie widać");
+  assert.equal(view.notices.length, 2);
+
+  visiblePlanningLayers = ["ownership"];
+  assert.equal((await report.addSnapshot()).message, "Dodano widok mapy do raportu.");
+  assert.ok(drafts.at(-1).snapshots[1].layers.includes("Mapa własności"));
 });
 
 test("mapa w raporcie nie ma popupu działki z listy, także dodanej później", async t => {

@@ -1305,3 +1305,10 @@ Decyzja właściciela z 29.12.2026.
 - Rysunek z własnego serwera podało 12 z 30 miejscowości. W 7 gmina go nie ma, nie pozwala go odczytać albo serwer nie działał, więc zostaje sama usługa krajowa.
 - iGeoMap (11 z 30 miejscowości) ma limit zapytań, więc jest pytany jak dotąd: po usłudze krajowej i tylko o puste miejsca. W tych gminach nic się nie zmienia.
 - Siedem miast z D201 nadal wystarcza zapytać samych.
+
+## D203 — Widok mapy w raporcie także bez mapy własności
+
+Decyzja właściciela z 29.12.2026. Tego dnia serwery map Krakowa były odłączone od internetu po cyberataku.
+
+- Gdy mapa własności jest włączona, ale nie ma jej na obrazie, widok mapy zapisuje się bez niej. Dotąd aplikacja odmawiała zapisu.
+- Aplikacja informuje: „Mapa własności nie jest widoczna na zapisanym obrazie”. Raport PDF nie wymienia wtedy tej warstwy ani jej legendy.
