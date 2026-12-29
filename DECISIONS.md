@@ -1312,3 +1312,11 @@ Decyzja właściciela z 29.12.2026. Tego dnia serwery map Krakowa były odłącz
 
 - Gdy mapa własności jest włączona, ale nie ma jej na obrazie, widok mapy zapisuje się bez niej. Dotąd aplikacja odmawiała zapisu.
 - Aplikacja informuje: „Mapa własności nie jest widoczna na zapisanym obrazie”. Raport PDF nie wymienia wtedy tej warstwy ani jej legendy.
+
+## D204 — Krótsze czekanie na niedziałającą mapę własności
+
+Decyzja właściciela z 29.12.2026.
+
+- Mapa własności z serwera miasta przestaje się wczytywać po czterech błędach, jeśli nie przyszedł żaden obraz i minęło co najmniej 8 sekund. Wcześniej próby trwały zawsze 40 sekund. Nieudane połączenie z Krakowem kończy się błędem po 10,5 sekundy.
+- Gdy przyszedł choć jeden obraz albo serwer odpowiada powoli, ale bez błędów, czekanie trwa do 40 sekund, tak jak dotąd. Spóźniony obraz wznawia wczytywanie.
+- Pozostałe warstwy mapy czekają bez zmian.

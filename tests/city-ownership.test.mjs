@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { createFakeLeaflet } from "./helpers/fake-leaflet.mjs";
+import { mountRasterMonitor } from "../app/js/modules/dzialki/raster-monitor.js";
 import { resetDzialkiState, updateDzialkiState, getDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { mountThematicLayers } from "../app/js/modules/dzialki/thematic-layers.js";
 import { reportMapLegends } from "../app/js/modules/dzialki/report-data.js";
@@ -66,6 +67,75 @@ test("miasto bez grup rejestrowych dostaje mapę miejską, a działki sąsiadów
   assert.equal(fake.city().length, 1);
   assert.equal(fake.requests.filter(url => url === CITY_OWNERSHIP_SOURCES).length, 1);
   assert.equal(fake.document.body.textContent.split("Mapa własności - Tychy").length, 2, "jedna legenda miasta");
+});
+
+function monitorTiles(t, options) {
+  const dom = createFakeDom(), leaflet = createFakeLeaflet(), timers = new Map();
+  let clock = 0, next = 0, requests = 0;
+  const map = leaflet.L.map(dom.document.createElement("div"), {});
+  const layer = leaflet.L.tileLayer.wms("https://example.test/wlasnosc", {});
+  layer.getTileUrl = () => "https://example.test/kafelek";
+  const status = dom.document.createElement("p"), retry = dom.document.createElement("button");
+  const monitor = mountRasterMonitor(map, layer, status, retry, { ...options, nowFn: () => clock, clearTimeoutFn: id => timers.delete(id),
+    setTimeoutFn: (fn, delay) => { timers.set(++next, { fn, at: clock + delay }); return next; } });
+  t.after(() => monitor.cleanup());
+  const tiles = Array.from({ length: 6 }, (_, x) => {
+    const el = { complete: false, naturalWidth: 0, naturalHeight: 0, dataset: {}, removeAttribute() {}, set src(_url) { requests += 1; } };
+    const tile = { current: true, el, coords: { x, y: 1, z: 17 } };
+    layer._tiles[x] = tile;
+    layer.fire("tileloadstart", { tile: el, coords: tile.coords });
+    return tile;
+  });
+  return { status, retry, requests: () => requests,
+    tick(ms) {
+      for (const end = clock + ms; clock < end;) {
+        clock += 100;
+        for (const [id, timer] of [...timers]) if (timer.at <= clock) { timers.delete(id); timer.fn(); }
+      }
+    },
+    fail: index => layer.fire("tileerror", { tile: tiles[index].el, coords: tiles[index].coords }),
+    load(index) {
+      Object.assign(tiles[index].el, { complete: true, naturalWidth: 256, naturalHeight: 256 });
+      layer.fire("tileload", { tile: tiles[index].el, coords: tiles[index].coords });
+    } };
+}
+
+test("niedziałający serwer miasta kończy czekanie po czterech błędach, a spóźniony obraz je wznawia", t => {
+  const fake = monitorTiles(t, { stopWhenSilent: true });
+  fake.tick(10500);
+  assert.equal(fake.status.dataset.state, "loading", "powolna odpowiedź bez błędów niczego nie kończy");
+  for (const index of [0, 1, 2]) fake.fail(index);
+  assert.equal(fake.status.dataset.state, "loading");
+  const before = fake.requests();
+  fake.fail(3);
+  assert.equal(fake.status.dataset.state, "incomplete");
+  assert.equal(fake.retry.hidden, false);
+  fake.tick(8000);
+  assert.equal(fake.requests(), before, "aplikacja nie pyta dalej");
+  fake.load(4);
+  assert.equal(fake.status.dataset.state, "loading");
+  fake.tick(4000);
+  assert.ok(fake.requests() > before, "działający serwer jest pytany o brakujące części");
+});
+
+test("krótka przerwa, częściowa mapa i pozostałe warstwy czekają tak jak dotąd", t => {
+  const short = monitorTiles(t, { stopWhenSilent: true });
+  for (const index of [0, 1, 2, 3, 4]) short.fail(index);
+  assert.equal(short.status.dataset.state, "loading");
+  short.tick(5000);
+  assert.ok(short.requests() > 0);
+  assert.equal(short.status.dataset.state, "loading");
+
+  const partial = monitorTiles(t, { stopWhenSilent: true });
+  partial.load(0);
+  const other = monitorTiles(t, {});
+  for (const fake of [partial, other]) {
+    fake.tick(10500);
+    for (const index of [1, 2, 3, 4]) fake.fail(index);
+    assert.equal(fake.status.dataset.state, "loading");
+    fake.tick(30000);
+    assert.equal(fake.status.dataset.state, "incomplete");
+  }
 });
 
 test("bez wsparcia usługi, dla innego powiatu i przy podanych grupach zostaje mapa krajowa", async t => {

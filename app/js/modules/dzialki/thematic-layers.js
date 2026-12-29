@@ -186,7 +186,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
     if (neighbours.length) ownershipLayer = L.geoJSON({ type: "FeatureCollection", features: neighbours },
       { pane: "dzialki-ownership-pane", interactive: false, style: ownershipStyle }).addTo(map);
     entry.monitor = mountRasterMonitor(map, createCityOwnershipLayer(L, city), entry.status, entry.retry,
-      { ...options, sourceLabel: "Mapa lokalna: " + city.name });
+      { ...options, sourceLabel: "Mapa lokalna: " + city.name, stopWhenSilent: true });
   }
 
   function clearOwnership() {

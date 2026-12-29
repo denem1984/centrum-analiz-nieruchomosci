@@ -1,6 +1,10 @@
 import { attachTileRetry } from "./tile-retry.js";
 import { countVisibleKiegTiles } from "./egib-layers.js";
 
+// Tyle błędów bez ani jednego obrazu oznacza, że serwer nie działa. Krótka przerwa mieści się w pierwszych sekundach.
+const SILENT_SERVER_ERRORS = 4;
+const SILENT_SERVER_MS = 8000;
+
 function tilesAreTransparent(tiles, document) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext?.("2d", { willReadFrequently: true });
@@ -39,7 +43,7 @@ function reloadTileWithoutCors({ tile, coords }, layer) {
 export function mountRasterMonitor(map, layer, status, retryButton, options = {}) {
   const setTimer = options.setTimeoutFn ?? setTimeout, clearTimer = options.clearTimeoutFn ?? clearTimeout;
   const now = options.nowFn ?? Date.now;
-  let timer = null, started = now(), disposed = false, controller = null;
+  let timer = null, started = now(), disposed = false, controller = null, errors = 0, silent = false;
   const clear = () => { if (timer !== null) clearTimer(timer); timer = null; };
   function update() {
     clear();
@@ -49,7 +53,9 @@ export function mountRasterMonitor(map, layer, status, retryButton, options = {}
       ? (image, rect, bounds) => tiles.push({ image, rect, bounds })
       : undefined);
     const complete = stats.total > 0 && stats.missing === 0;
-    const exhausted = now() - started >= 40000;
+    const elapsed = now() - started;
+    silent = Boolean(options.stopWhenSilent) && stats.loaded === 0 && errors >= SILENT_SERVER_ERRORS && elapsed >= SILENT_SERVER_MS;
+    const exhausted = silent || elapsed >= 40000;
     status.dataset.state = complete ? "complete" : exhausted ? "incomplete" : "loading";
     status.dataset.loaded = String(stats.loaded);
     status.dataset.total = String(stats.total);
@@ -63,30 +69,34 @@ export function mountRasterMonitor(map, layer, status, retryButton, options = {}
       timer = null;
       controller?.retryIncompleteVisible();
       update();
-    }, Math.min(3000,Math.max(0,40000 - (now() - started))));
+    }, Math.min(3000,Math.max(0,40000 - elapsed)));
   }
   const start = (event) => { if (event.tile?.dataset) event.tile.dataset.thematicPending = "true"; };
   const finish = (event) => { if (event.tile?.dataset) event.tile.dataset.thematicPending = "false"; update(); };
-  const reset = () => { started = now(); update(); };
+  const fail = (event) => { errors += 1; finish(event); };
+  const restart = () => { started = now(); errors = 0; silent = false; };
+  const reset = () => { restart(); update(); };
   layer.on("tileloadstart",start);
-  for (const name of ["tileload","tileerror","tileunload"]) layer.on(name,finish);
+  layer.on("tileerror",fail);
+  for (const name of ["tileload","tileunload"]) layer.on(name,finish);
   controller = attachTileRetry(layer, {
     setTimeoutImpl:setTimer,clearTimeoutImpl:clearTimer,
     retryTile: options.emptyMessage ? reloadTileWithoutCors : undefined,
-    isVisible:(event) => map.hasLayer(layer) && event.tile?.dataset?.thematicPending !== "true",
+    isVisible:(event) => !silent && map.hasLayer(layer) && event.tile?.dataset?.thematicPending !== "true",
   });
   map.on("moveend",reset);
   map.on("zoomend",reset);
   map.addLayer(layer);
   update();
   return {
-    retry() { started = now(); if (!controller.retryVisible()) layer.redraw(); update(); },
+    retry() { restart(); if (!controller.retryVisible()) layer.redraw(); update(); },
     cleanup() {
       if (disposed) return;
       disposed = true;
       clear(); controller.cancel();
       layer.off("tileloadstart",start);
-      for (const name of ["tileload","tileerror","tileunload"]) layer.off(name,finish);
+      layer.off("tileerror",fail);
+      for (const name of ["tileload","tileunload"]) layer.off(name,finish);
       map.off("moveend",reset); map.off("zoomend",reset);
       if (map.hasLayer(layer)) map.removeLayer(layer);
     },
