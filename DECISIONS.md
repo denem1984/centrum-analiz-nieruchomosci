@@ -1286,3 +1286,11 @@ Decyzja właściciela z 29.12.2026, po sprawdzeniu raportu zbiorczego dla mieszk
 
 - Gdy źródła podały tylko projekt planu miejscowego, a sprawdzenie planu obowiązującego się nie udało, wiersz MPZP w raporcie zaczyna się od zdania „Nie udało się sprawdzić, czy na działce obowiązuje plan miejscowy”. To wyjątek od zasady, że komunikaty o źródłach zostają w aplikacji. Ponowne dodanie działki po powrocie serwera gminy uzupełnia wpis.
 - Powiat, który nie udostępnia danych, może wpisać w polu ewidencji „brak_uprawnień”. Aplikacja traktuje to jak brak danych.
+
+## D201 — Najpierw rysunek planu z miasta, obrys działki tylko z bieżącego adresu
+
+Decyzja właściciela z 29.12.2026, po sprawdzeniu raportu zbiorczego dla mieszkania we Wrocławiu.
+
+- We Wrocławiu, Gdańsku, Białymstoku, Piekarach Śląskich, Szczecinie, Gliwicach i Sosnowcu mapa pyta o rysunek planu najpierw miasto. Usługa krajowa jest pytana dopiero po błędzie miasta albo po 3 sekundach ciszy. Pomiar w dwóch miejscach każdego miasta: usługa krajowa 4–7 s, miasto 0,1–2,6 s. W Gdańsku, Szczecinie i Sosnowcu usługa krajowa nie narysowała nic, w pozostałych to samo co miasto.
+- W Warszawie i Kielcach kolejność zostaje, bo usługa krajowa dorysowuje linie, których nie ma w warstwach miasta. W pozostałych gminach rysunek powstaje tak jak dotąd.
+- Obrys działki zaznaczonej pod adresem albo wybranej w Start znika po zmianie lokalizacji. Działki wskazane na mapie lub z listy zostają.

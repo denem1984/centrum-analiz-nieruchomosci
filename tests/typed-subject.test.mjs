@@ -5,7 +5,7 @@ import { offersModule } from "../app/js/modules/oferty/index.js";
 import { clearTypedSubject, saveSubjectType, saveTypedSubject, subjectType, typedSubject } from "../app/js/location/typed-subject.js";
 import { plainAddress, prepareRcnRecords } from "../app/js/modules/rcn/records.js";
 import { mountParcelSearch } from "../app/js/modules/dzialki/search-ui.js";
-import { getDzialkiState, resetDzialkiState } from "../app/js/modules/dzialki/state.js";
+import { getDzialkiState, resetDzialkiState, selectionsAtLocation } from "../app/js/modules/dzialki/state.js";
 
 const place = (simc7, name) => ({ version: "2", source: "start", kind: "miejscowosc", match: "exact",
   voivodeship: { code: "28", name: "przykładowe" }, powiat: { code: "2801", name: "alfowy" },
@@ -167,4 +167,15 @@ test("działka pod adresem trafia do panelu i zostaje po powrocie, a po zmianie 
   panel = mount({ ...location, point: { ...location.point, lat: 53.3 } });
   assert.equal(getDzialkiState().selectedParcel, null);
   panel.stop();
+});
+
+test("obrys działki ze Startu znika po zmianie lokalizacji, a działki wskazane ręcznie zostają", () => {
+  const point = { lat: 53.2, lon: 16.9, role: "address" };
+  const items = [{ parcel: { id: "adres" }, addressPoint: point }, { parcel: { id: "start" }, fromSharedParcel: true }, { parcel: { id: "reczna" } }, { parcel: { id: "obok" }, fromSharedParcel: false }];
+  const kept = location => selectionsAtLocation(items, location).map(item => item.parcel.id);
+  assert.deepEqual(kept({ point }), ["adres", "reczna", "obok"]);
+  assert.deepEqual(kept({ point: { ...point, lat: 53.3 } }), ["reczna", "obok"]);
+  assert.deepEqual(kept({ parcel: { id: "start" } }), ["start", "reczna", "obok"]);
+  assert.deepEqual(kept({}), ["reczna", "obok"]);
+  assert.deepEqual(selectionsAtLocation(undefined, null), []);
 });

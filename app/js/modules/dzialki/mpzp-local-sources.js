@@ -6,18 +6,20 @@ const relay = source => BACKENDS.Dzialki.baseUrl + "/api/mpzp-map?source=" + sou
 const relayed = (source, options) => ({ endpoint: relay(source), crs: "EPSG:3857", layers: ["mpzp"], infoLayers: ["mpzp"], ...options });
 // WMS Wrocławia nie pozwala przeglądarce odczytać odpowiedzi. Ten sam serwer podaje plany, granice i rysunek przez ArcGIS REST.
 const WROCLAW = "https://gis.um.wroc.pl/portal_srv/rest/services/app_mpzp_wroclaw/MapServer";
+// wholeDrawing: usługa krajowa nie rysuje w tym mieście niczego ponad rysunek miasta, więc mapa nie musi na nią czekać.
+// W Warszawie i Kielcach usługa krajowa dorysowuje linie, których nie ma w warstwach miasta.
 const CITIES = Object.freeze({
-  "026401": { server: WROCLAW, endpoint: WROCLAW + "/export", crs: "EPSG:3857", layers: ["9"], infoLayers: [], planLayers: { inForce: 13, draft: 14, pending: 15 }, maxResolution: 10 },
-  "226101": { endpoint: "https://geogdansk.pl/server/services/WUiA/MPZP_NA_WMS/MapServer/WMSServer", crs: "EPSG:4326", layers: ["0"], infoLayers: ["0"] },
+  "026401": { server: WROCLAW, endpoint: WROCLAW + "/export", crs: "EPSG:3857", layers: ["9"], infoLayers: [], planLayers: { inForce: 13, draft: 14, pending: 15 }, maxResolution: 10, wholeDrawing: true },
+  "226101": { endpoint: "https://geogdansk.pl/server/services/WUiA/MPZP_NA_WMS/MapServer/WMSServer", crs: "EPSG:4326", layers: ["0"], infoLayers: ["0"], wholeDrawing: true },
   "146501": { endpoint: "https://wms.um.warszawa.pl/serwis", crs: "EPSG:3857", infoFormat: "text/xml", infoLayers: ["MPZP_PRZEZNACZENIE_TERENU"],
     layers: ["MPZP_PRZEZNACZENIE_TERENU", "MPZP_NIEPRZEKRACZALNE_LINIE_ZABUDOWY", "MPZP_OBOWIAZUJACE_LINIE_ZABUDOWY"] },
-  "206101": { endpoint: "https://wms.gisbialystok.pl/arcgis/services/MPZP_WMS/MapServer/WMSServer", crs: "EPSG:4326", layers: ["0", "3"], infoLayers: ["0", "1"] },
-  "247101": relayed("piekary", { crs: "EPSG:4326" }),
-  "326201": relayed("szczecin"),
+  "206101": { endpoint: "https://wms.gisbialystok.pl/arcgis/services/MPZP_WMS/MapServer/WMSServer", crs: "EPSG:4326", layers: ["0", "3"], infoLayers: ["0", "1"], wholeDrawing: true },
+  "247101": relayed("piekary", { crs: "EPSG:4326", wholeDrawing: true }),
+  "326201": relayed("szczecin", { wholeDrawing: true }),
   "266101": relayed("kielce"),
-  "246601": relayed("gliwice", { crs: "EPSG:4326" }),
+  "246601": relayed("gliwice", { crs: "EPSG:4326", wholeDrawing: true }),
   // Usługa krajowa nie odpowiada na pytania o Sosnowiec.
-  "247501": relayed("sosnowiec", { first: true }),
+  "247501": relayed("sosnowiec", { first: true, wholeDrawing: true }),
   // Usługa krajowa zna tu samo oznaczenie terenu, a miasto także plan, uchwałę i dokument. Rysunek miasta to jednolita plama, więc zostaje krajowy.
   "246901": relayed("katowice", { crs: "EPSG:4326", layers: [], first: true }),
 });

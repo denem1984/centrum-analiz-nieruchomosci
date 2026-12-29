@@ -8,7 +8,7 @@ import { mountArchiveComparison } from "./archive-comparison.js";
 import { attachTileRetry, resolveTileRetryConfig } from "./tile-retry.js";
 import { createBaseLayers, createMap, BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { loadLeaflet } from "./leaflet-loader.js";
-import { getDzialkiState, updateDzialkiState } from "./state.js";
+import { getDzialkiState, selectionsAtLocation, updateDzialkiState } from "./state.js";
 import { mountParcelSearch } from "./search-ui.js";
 import { mountParcelListImport } from "./parcel-list-import.js";
 import { countVisibleKiegTiles, EGiB_MIN_ZOOM, mountEgibLayers } from "./egib-layers.js";
@@ -516,6 +516,7 @@ export function mountDzialki(container, ctx = {}) {
     });
   }
 
+  updateDzialkiState({ selectedMapParcels: selectionsAtLocation(getDzialkiState().selectedMapParcels, contextStore.get()) });
   const saved = getDzialkiState();
   const point = contextStore.get().point ?? null;
   const currentPointKey = pointKey(point);
