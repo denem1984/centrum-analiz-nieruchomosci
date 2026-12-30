@@ -1351,7 +1351,7 @@ Decyzja właściciela z 30.12.2026.
 Decyzja właściciela z 30.12.2026. Cofa D207.
 
 - Numery działek są widoczne przy każdym przybliżeniu od 13, także gdy nachodzą na siebie. Aplikacja ich nie ukrywa.
-- Wielkość numerów rośnie razem z przybliżeniem: od 5,5 px (13) przez 10 px (16) i 12 px (17) do 15 px (19 i bliżej). Raport PDF zachowuje wielkość z mapy.
+- Wielkość numerów rośnie razem z przybliżeniem: od 5,5 px (13) przez 10 px (16) i 12 px (17) do 15 px (19 i bliżej). Raport PDF zachowuje wielkość z mapy, a biała obwódka numeru maleje razem z nim.
 
 ## D209 — Wszystkie działki z widoku mapy
 
