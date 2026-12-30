@@ -1337,3 +1337,11 @@ Decyzja właściciela z 30.12.2026.
 - Obraz do raportu przekazuje usługa Działki (`/api/rwdz-map`), z jednym stałym adresem i dwiema stałymi warstwami. Pyta o niego tylko przy zapisie widoku. Mapa na ekranie działa bez zmian.
 - Zbiór RWDZ ma licencję CC0 1.0 (dane.gov.pl, zbiór 3467). Regulamin Geoportalu z 8.07.2024 pozwala publikować materiały z podaniem źródła. Raport podaje „GUNB RWDZ / Geoportal”.
 - Gdy obrazu nie uda się pobrać, aplikacja o tym informuje, a raport nie wymienia tej warstwy.
+
+## D207 — Numery działek przy oddalonej mapie
+
+Decyzja właściciela z 30.12.2026.
+
+- Od przybliżenia 17 (widok po wyszukaniu adresu i bliżej) numery działek są widoczne jak dotąd.
+- Przy mapie bardziej oddalonej numery znikają, gdy ponad połowa widocznych nachodzi na inne. W pomiarze ośmiu miejsc przy przybliżeniu 16 nachodziło na siebie około 90% numerów w miastach i 17% na terenach rolniczych pod Suwałkami, dlatego sam próg przybliżenia ukrywałby też numery czytelne.
+- Kontury działek i klikanie działają bez zmian. Raport PDF nie wymienia numerów działek, gdy nie ma ich na zapisanej mapie.

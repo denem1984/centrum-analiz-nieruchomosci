@@ -10,6 +10,8 @@ import { attachTileRetry, reloadTileKeepingDisplay, resolveTileRetryConfig } fro
 
 export const PARCEL_WFS_URL = BACKENDS.Dzialki.baseUrl + "/api/wfs";
 export const EGiB_MIN_ZOOM = 13;
+// Od tego przybliżenia numery działek są zawsze widoczne. Dalej tylko wtedy, gdy nie zlewają się ze sobą.
+export const NUMBERS_ALWAYS_ZOOM = 17;
 export const EGiB_REFRESH_DEBOUNCE_MS = 180;
 export const EGiB_RETRY_DELAY_MS = 500;
 export const KIEG_COMPLETENESS_SWEEP_MS = 3000;
@@ -73,6 +75,15 @@ export function paddedMapBounds(bounds) {
     north: Math.min(90, northValue + latSpan * padding),
     east: Math.min(180, eastValue + lonSpan * padding),
   };
+}
+
+// Czy ponad połowa numerów widocznych na mapie nachodzi na inne. Wymiary odpowiadają stylowi .dzialki-egib-label.
+export function labelsOverlap(labels, size) {
+  const boxes = labels.filter(({ x, y }) => x >= 0 && y >= 0 && x <= size.x && y <= size.y)
+    .map(({ x, y, text }) => ({ x, y, half: text.length * 3.6 }));
+  const covered = boxes.filter((box) => boxes.some((other) => other !== box
+    && Math.abs(box.x - other.x) < box.half + other.half && Math.abs(box.y - other.y) < 16));
+  return covered.length > boxes.length / 2;
 }
 
 export function buildParcelWfsUrl(bounds) {
@@ -226,6 +237,7 @@ export function mountEgibLayers(container, options = {}) {
   let buildingTileRetry = null;
   let outlineLayer = null;
   let labelLayers = [];
+  let labels = [];
   let features = [];
   let selected = new Map();
   let debounceHandle = null;
@@ -392,11 +404,7 @@ export function mountEgibLayers(container, options = {}) {
       if (show && !map.hasLayer(outlineLayer)) map.addLayer(outlineLayer);
       if (!show && map.hasLayer(outlineLayer)) map.removeLayer(outlineLayer);
     }
-    for (const layer of labelLayers) {
-      const show = layers.numbers && map.getZoom() >= EGiB_MIN_ZOOM;
-      if (show && !map.hasLayer(layer)) map.addLayer(layer);
-      if (!show && map.hasLayer(layer)) map.removeLayer(layer);
-    }
+    syncLabels();
     if (layers.numbers || layers.parcels) scheduleRefresh();
     else {
       labelReportState = "idle";
@@ -413,10 +421,39 @@ export function mountEgibLayers(container, options = {}) {
   function clearDataLayers() {
     if (!map) return;
     if (outlineLayer && map.hasLayer(outlineLayer)) map.removeLayer(outlineLayer);
-    for (const layer of labelLayers) if (map.hasLayer(layer)) map.removeLayer(layer);
+    removeLabels();
     outlineLayer = null;
-    labelLayers = [];
+    labels = [];
     features = [];
+  }
+
+  function removeLabels() {
+    for (const layer of labelLayers) if (map.hasLayer(layer)) map.removeLayer(layer);
+    labelLayers = [];
+  }
+
+  function numbersTooDense() {
+    if (!labels.length || map.getZoom() >= NUMBERS_ALWAYS_ZOOM) return false;
+    return labelsOverlap(labels.map(({ point, text }) => {
+      const { x, y } = map.latLngToContainerPoint([point[1], point[0]]);
+      return { x, y, text };
+    }), map.getSize());
+  }
+
+  function syncLabels() {
+    if (!readLayerOptions().numbers || map.getZoom() < EGiB_MIN_ZOOM || numbersTooDense()) {
+      removeLabels();
+      return;
+    }
+    if (labelLayers.length || !leaflet.marker || !leaflet.divIcon) return;
+    for (const { point, text } of labels) {
+      const labelNode = element(document, "span", text, "dzialki-egib-label");
+      labelNode.dataset.egibLabel = "";
+      const icon = leaflet.divIcon({ className: "dzialki-egib-label-icon", html: labelNode, iconSize: [1, 1], iconAnchor: [0, 0] });
+      const marker = leaflet.marker([point[1], point[0]], { icon, pane: "dzialki-labels-pane", interactive: false, keyboard: false });
+      labelLayers.push(marker);
+      map.addLayer(marker);
+    }
   }
 
   async function ensureBackendReady(force = false) {
@@ -512,18 +549,10 @@ export function mountEgibLayers(container, options = {}) {
       }),
     });
     if (readLayerOptions().parcels && map.getZoom() >= EGiB_MIN_ZOOM) map.addLayer(outlineLayer);
-    if (!readLayerOptions().numbers || map.getZoom() < EGiB_MIN_ZOOM) return;
-    for (const feature of features) {
-      const id = featureId(feature);
-      const point = parcelReferencePoint(feature.geometry);
-      if (!point || !leaflet.marker || !leaflet.divIcon) continue;
-      const labelNode = element(document, "span", labelText(id), "dzialki-egib-label");
-      labelNode.dataset.egibLabel = "";
-      const icon = leaflet.divIcon({ className: "dzialki-egib-label-icon", html: labelNode, iconSize: [1, 1], iconAnchor: [0, 0] });
-      const marker = leaflet.marker([point[1], point[0]], { icon, pane: "dzialki-labels-pane", interactive: false, keyboard: false });
-      labelLayers.push(marker);
-      map.addLayer(marker);
-    }
+    if (!readLayerOptions().numbers) return;
+    labels = features.map((feature) => ({ text: labelText(featureId(feature)), point: parcelReferencePoint(feature.geometry) }))
+      .filter(({ point }) => point);
+    syncLabels();
   }
 
   async function refresh(token, forceHealth = false) {
@@ -559,7 +588,8 @@ export function mountEgibLayers(container, options = {}) {
         if (disposed || token !== generation || controller.signal.aborted) return;
         renderFeatures(nextFeatures);
         labelReportState = "ready";
-        setStatus("Warstwy EGiB wczytane. Obiekty: " + nextFeatures.length + ".", "ready");
+        setStatus("Warstwy EGiB wczytane. Obiekty: " + nextFeatures.length + "."
+          + (labels.length && !labelLayers.length ? " Numery działek pojawią się po przybliżeniu mapy." : ""), "ready");
       } catch (error) {
         if (disposed || token !== generation || controller.signal.aborted || error?.name === "AbortError") return;
         labelReportState = "error";
