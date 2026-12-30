@@ -44,6 +44,16 @@ function addStyles(root, href) {
 }
 
 function mountRcn(container, context) {
+  let close = openRcn(container, context, retry);
+  function retry() {
+    close();
+    container.replaceChildren();
+    close = openRcn(container, context, retry);
+  }
+  return () => close();
+}
+
+function openRcn(container, context, retry) {
   const document = container.ownerDocument ?? globalThis.document;
   const host = document.createElement("section");
   const status = document.createElement("p");
@@ -89,7 +99,13 @@ function mountRcn(container, context) {
     if (signal.aborted) return;
     controller.abort();
     host.remove();
-    status.textContent = "Nie udało się otworzyć RCN. Odśwież stronę, aby ponowić.";
+    status.textContent = "Nie udało się otworzyć RCN. ";
+    const again = document.createElement("button");
+    again.type = "button";
+    again.className = "dashboard-action";
+    again.textContent = "Spróbuj ponownie";
+    again.addEventListener("click", retry, { once: true });
+    status.append(again);
   });
   return () => controller.abort();
 }

@@ -326,9 +326,9 @@ function mountOffers(container, context) {
     } catch (error) {
       if (signal.aborted || request !== search) return;
       if (stage === "Sprawdzanie miejscowości") {
-        part("locationStatus").textContent = "Nie udało się wczytać listy miejscowości.";
-      }
-      announce(error.name === "TimeoutError" ? "Usługa nie odpowiedziała w ciągu 120 s. Spróbuj ponownie." : error.message, true);
+        part("locationStatus").textContent = "";
+        announce("Nie udało się wczytać listy miejscowości. Spróbuj ponownie.", true);
+      } else announce(error.name === "TimeoutError" ? "Usługa nie odpowiedziała w ciągu 120 s. Spróbuj ponownie." : error.message, true);
     } finally {
       if (request === search) {
         search = null;

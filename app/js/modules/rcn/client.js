@@ -19,9 +19,14 @@ export function rcnRequestUrl(path, method = "GET") {
 }
 
 export function createRcnClient({ signal, fetchImpl = globalThis.fetch } = {}) {
-  return (path, options = {}) => {
+  return async (path, options = {}) => {
     const url = rcnRequestUrl(path, options.method);
-    const signals = [signal, options.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)].filter(Boolean);
-    return fetchImpl(url, { ...options, credentials: "omit", signal: AbortSignal.any(signals) });
+    const request = AbortSignal.any([signal, options.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)].filter(Boolean));
+    try {
+      return await fetchImpl(url, { ...options, credentials: "omit", signal: request });
+    } catch {
+      request.throwIfAborted();
+      throw new Error("Nie udało się połączyć z usługą RCN. Spróbuj ponownie.");
+    }
   };
 }

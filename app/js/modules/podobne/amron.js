@@ -66,12 +66,15 @@ export function amronTitle({ place, street, number }) {
   return [place + (street ? "," : ""), street, number].filter(Boolean).join(" ");
 }
 
+// Tego adresu nie ma, więc ponowne pytanie nic nie zmieni.
+const notFound = message => Object.assign(new Error(message), { notFound: true });
+
 // Najpierw dokładny adres, potem ulica, na końcu miejscowość — zawsze po kodach TERYT.
 export async function locateAmron(client, item, signal) {
   const province = item.terc.slice(0, 2);
   const places = /^\d{2}$/.test(province) ? await client.places(province) : [];
   const row = wholeCity(places, places.find(([simc]) => simc === item.simc));
-  if (!row) throw new Error("Nie znaleziono miejscowości z pliku.");
+  if (!row) throw notFound("Nie znaleziono miejscowości z pliku.");
   const place = { simc7: row[0], name: row[1], terc7: row[2] };
   const code = item.ulic && (await client.streets(province, row[0])).find(([ulic]) => ulic === item.ulic);
   const street = code ? { ulic5: code[0], name: code[1] } : null;
@@ -85,5 +88,44 @@ export async function locateAmron(client, item, signal) {
     const title = amronTitle({ place: place.name, street: streetName(street) || item.street, number: item.number });
     return { point: [point.lat, point.lon], title, detail: [item.area, precision].filter(Boolean).join(" · ") };
   }
-  throw new Error("Brak położenia w usłudze adresowej.");
+  throw notFound("Brak położenia w usłudze adresowej.");
+}
+
+// Po cztery adresy naraz, aby nie obciążać usługi. Po serii błędów czekamy i pytamy tylko o brakujące.
+export async function locateAll(items, locate, { onFound, onMissing, onWait, pause, signal, parallel = 4, maxErrors = 6, passes = 3 }) {
+  let waiting = [...items];
+  for (let pass = 1; waiting.length; pass += 1) {
+    const queue = waiting;
+    let errors = 0;
+    waiting = [];
+    const worker = async () => {
+      while (queue.length && errors < maxErrors && !signal.aborted) {
+        const item = queue.shift();
+        try {
+          const location = await locate(item);
+          errors = 0;
+          if (!signal.aborted) onFound(item, location);
+        } catch (error) {
+          if (signal.aborted) return;
+          if (error.notFound) {
+            errors = 0;
+            onMissing(item, error);
+          } else {
+            errors += 1;
+            waiting.push(item);
+          }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: parallel }, worker));
+    waiting.push(...queue);
+    if (signal.aborted || !waiting.length) return;
+    if (pass === passes) {
+      for (const item of waiting) onMissing(item, null);
+      return;
+    }
+    onWait(waiting.length);
+    await pause();
+    if (signal.aborted) return;
+  }
 }
