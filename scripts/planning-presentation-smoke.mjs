@@ -20,7 +20,7 @@ export async function inspectPlanningPresentation({ evaluate, command, sleep, ca
   await mapClick("click", 0.08);
   const popup = await waitFor(`(()=>{const panel=document.querySelector('.leaflet-popup');
     const link=panel?.querySelector('a[href*="GetFeatureInfo"]');
-    if(!link || !panel.textContent.includes('Projektowany POG'))return null;
+    if(!link || !panel.textContent.includes('Projektowany plan ogólny')||!panel.textContent.includes('Źródło: GUGiK'))return null;
     const bounds=panel.getBoundingClientRect(),map=document.querySelector('.dzialki-map').getBoundingClientRect();
     const content=panel.querySelector('.leaflet-popup-content');
     const contained=bounds.top>=map.top+1&&bounds.bottom<=map.bottom-1&&bounds.left>=map.left&&bounds.right<=map.right;

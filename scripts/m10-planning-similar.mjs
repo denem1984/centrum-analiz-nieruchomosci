@@ -134,7 +134,7 @@ function publicRoute(url) {
   if (url.hostname === "wms.e-mapa.net" && url.pathname === "/cgi-bin/pog/" + teryt.slice(0, 6)) {
     return { GetMap: "emapaMap", GetCapabilities: "emapaCap", GetFeatureInfo: "emapaInfo" }[q.get("REQUEST")];
   }
-  if (q.get("REQUEST") === "GetFeatureInfo" && url.origin + url.pathname === PLANNING_LAYERS.pogDraftGugik.url) return "draftInfo";
+  if (["GetFeatureInfo", "GetMap"].includes(q.get("REQUEST")) && url.origin + url.pathname === PLANNING_LAYERS.pogDraftGugik.url) return "draftInfo";
   if (q.get("request") === "GetMap") return activeLayers.find(id => {
     const layer = PLANNING_LAYERS[id];
     return layer.url === url.origin + url.pathname && q.get("layers") === layer.layers;

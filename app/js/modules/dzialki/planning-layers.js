@@ -4,8 +4,8 @@ import { attachTileRetry, reloadTileKeepingDisplay } from "./tile-retry.js";
 import { buildMapClickFeatureInfoUrl, countVisibleKiegTiles, EGiB_MIN_ZOOM } from "./egib-layers.js";
 import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.js";
 import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP,buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
-  buildEmapaInfoUrl, buildDraftZoneInfoUrl, parseEmapaInfo, parseDraftZoneInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
-import { renderMpzp, renderMpzpPreview, renderAdoptedPog, renderDraftPog } from "./planning-popup.js";
+  buildEmapaInfoUrl, parseEmapaInfo, planningRequest, loadMpzp, loadRuPlanInfo } from "./planning-services.js";
+import { renderMpzp, renderMpzpPreview, renderAdoptedPog } from "./planning-popup.js";
 import { addParcelPlans, loadParcelMpzp, readParcelPoint } from "./mpzp-parcel.js";
 import { loadParcelPoints } from "./mpzp-points.js";
 import { mapPopupOptions, updateMapPopup } from "../../location/map-popup.js";
@@ -15,6 +15,7 @@ import { communesAt } from "./mpzp-municipal.js";
 import { pogDetails, pogStatusLayer } from "./planning-pog.js";
 import { addParcelZones, municipalPogInfo } from "./pog-info.js";
 import { parcelPogAreas } from "./pog-parcel.js";
+import { draftParcelAreas, draftPogAt } from "./pog-draft.js";
 import { citySource, planningCommune } from "./mpzp-local-sources.js";
 import { startDrawing } from "./mpzp-popup-drawing.js";
 
@@ -35,10 +36,6 @@ function node(document, tag, text, className) {
   if (text !== undefined) result.textContent = text;
   if (className) result.className = className;
   return result;
-}
-function mercator(lng, lat) {
-  const r = 6378137, phi = Math.max(-85.0511287798, Math.min(85.0511287798, lat)) * Math.PI / 180;
-  return [r * lng * Math.PI / 180, r * Math.log(Math.tan(Math.PI / 4 + phi / 2))];
 }
 
 export function mountPlanningLayers(container, options = {}) {
@@ -407,7 +404,7 @@ export function mountPlanningLayers(container, options = {}) {
     const loadPlanAreas = request => request.point === event.latlng ? planAreas ??= loadParcelMpzp(request) : loadParcelMpzp(request);
     const parcelId = () => idTask ??= selection?.parcel?.id
       ? Promise.resolve(selection.parcel.id) : parcelIdAt(event.latlng, signal);
-    const requestOptions = { signal, fetchImpl };
+    const requestOptions = { signal, fetchImpl }, loadProjection = options.loadProjection ?? loadPlanningProjection;
     function section(label, load, render, empty, { enableMapLink = false, more, onEmpty } = {}) {
       const section = node(document, "section");
       section.append(node(document, "h4", label));
@@ -534,9 +531,10 @@ export function mountPlanningLayers(container, options = {}) {
     async function zonesOnParcel(result, layerId) {
       const { geometry, parcel } = selection, key = [parcel.id, layerId, result.source, result.plan?.id].join("|");
       if (!parcelZones.has(key)) {
-        pogAreas ??= parcelPogAreas({ geometry, teryt: planningCommune(parcel.id.slice(0, 6)), ...requestOptions, loadProjection: options.loadProjection, requests: pogRequests });
-        const found = await pogAreas(result, layerId);
-        if (!found?.infill) return found;
+        const gugik = layerId === "pogDraftGugik", source = { geometry, ...requestOptions, loadProjection };
+        const areas = gugik ? draftParcelAreas(source) : pogAreas ??= parcelPogAreas({ ...source, teryt: planningCommune(parcel.id.slice(0, 6)), requests: pogRequests });
+        const found = await areas(result, layerId);
+        if (!found?.infill && !gugik) return found;
         parcelZones.set(key, found);
       }
       return parcelZones.get(key);
@@ -555,13 +553,8 @@ export function mountPlanningLayers(container, options = {}) {
       }), renderAdoptedPog, "",
       { onEmpty: noteEmpty(id), more: result => addParcelZones(result, id, selection?.geometry && selection.parcel?.id ? zonesOnParcel : null) });
     }
-    if (enabled().pogDraftGugik) section("Projektowany plan ogólny – GUGiK", async () => {
-      const bounds = map.getBounds(), size = map.getSize();
-      const sw = mercator(bounds.getWest(), bounds.getSouth()), ne = mercator(bounds.getEast(), bounds.getNorth());
-      const html = await planningRequest(buildDraftZoneInfoUrl({ bbox: [...sw, ...ne], size,
-        pixel: event.containerPoint ?? map.latLngToContainerPoint(event.latlng) }), { signal, fetchImpl, format: "text" });
-      return parseDraftZoneInfo(html, options.DOMParser ?? globalThis.DOMParser);
-    }, renderDraftPog, "", { onEmpty: noteEmpty("pogDraftGugik") });
+    if (enabled().pogDraftGugik) section("Projektowany plan ogólny – GUGiK", () => draftPogAt(event.latlng, { ...requestOptions, loadProjection }), renderAdoptedPog, "",
+      { onEmpty: noteEmpty("pogDraftGugik"), more: result => addParcelZones(result, "pogDraftGugik", selection?.geometry && selection.parcel?.id ? zonesOnParcel : null) });
     root.append(emptyNote);
     return root;
   }

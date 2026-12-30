@@ -61,27 +61,36 @@ export function shareCalculator(parcel) {
     return common / total;
   };
   // Mały fragment jest mierzony gęściej. Szerokość to średnia z krótszego wymiaru, w poziomie albo w pionie, w każdym miejscu.
-  const fragment = areas => {
+  const scan = (areas, visit) => {
     const hits = rows.filter(({ y, parts }) => chords(parts, areas, y).length);
-    if (!hits.length) return {};
+    if (!hits.length) return 0;
     const from = hits[0].y - step, fine = (hits.at(-1).y + step - from) / 400;
     const parcelTurned = turned(parcel), areasTurned = areas.map(turned);
-    let length = 0, weighted = 0;
     for (let i = 0; i < 400; i++) {
       const y = from + (i + 0.5) * fine;
       for (const [a, b] of chords(spans(parcel, y), areas, y)) {
         const x = (a + b) / 2, across = chords(spans(parcelTurned, x), areasTurned, x).find(([c, d]) => c <= y && y <= d);
-        length += b - a;
-        weighted += (b - a) * Math.min(b - a, across ? across[1] - across[0] : b - a);
+        visit(b - a, Math.min(b - a, across ? across[1] - across[0] : b - a), [x, y]);
       }
     }
+    return fine;
+  };
+  const fragment = areas => {
+    let length = 0, weighted = 0;
+    const fine = scan(areas, (long, narrow) => { length += long; weighted += long * narrow; });
     return length ? { obszar: length * fine, szerokosc: weighted / length } : {};
+  };
+  // Punkt w najszerszym miejscu części wspólnej, z dala od granic.
+  const middle = (...areas) => {
+    let best = null, width = 0;
+    scan(areas, (_long, narrow, point) => { if (narrow > width) [best, width] = [point, narrow]; });
+    return best;
   };
   const measure = (...areas) => {
     const udzial = share(...areas);
     return { udzial, obszar: udzial * total * step, ...(udzial > 0 && udzial < EDGE ? fragment(areas) : {}) };
   };
-  return Object.assign(share, { measure });
+  return Object.assign(share, { measure, middle, area: total * step });
 }
 
 // Kolejność osi w usługach: północ, wschód.
@@ -106,7 +115,7 @@ const quantity = (value, unit) => {
   const number = parseFloat(String(value ?? "").replace(",", "."));
   return Number.isFinite(number) ? number.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + unit : undefined;
 };
-const limits = (height, intensity, built, green) => ({ maksWysokoscZabudowy: quantity(height, " m"), maksNadziemnaIntensywnoscZabudowy: quantity(intensity, ""),
+export const limits = (height, intensity, built, green) => ({ maksWysokoscZabudowy: quantity(height, " m"), maksNadziemnaIntensywnoscZabudowy: quantity(intensity, ""),
   maksUdzialPowierzchniZabudowy: quantity(built, "%"), minUdzialPowierzchniBiologicznieCzynnej: quantity(green, "%") });
 
 const UNITS = { maksWysokoscZabudowy: " m", maksNadziemnaIntensywnoscZabudowy: "", maksUdzialPowierzchniZabudowy: "%", minUdzialPowierzchniBiologicznieCzynnej: "%" };

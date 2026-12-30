@@ -68,7 +68,7 @@ test("plan z Rejestru dostaje datę i nieważność na żywo, a brak odpowiedzi 
   const read = (layerId, body) => withAct({ plan, zones, infill: ["3OUZ"] }, layerId, { signal, today, fetchImpl: async () => new Response(body, body === null ? { status: 503 } : {}) });
   const cancelled = await read("pogAdopted", xml);
   assert.equal(cancelled.plan.wejscieWZycie, "2026-04-25");
-  const report = pogReport({ adopted: cancelled, pending: empty, draft: empty, draftZones: [], incomplete: false }).text;
+  const report = pogReport({ adopted: cancelled, pending: empty, draft: empty, incomplete: false }).text;
   assert.match(report, /^UCHWAŁA Z ROZSTRZYGNIĘCIEM O NIEWAŻNOŚCI: [\s\S]*nieważność uchwały o planie ogólnym w całości: Rozstrzygnięcie nadzorcze nr 1/);
   assert.match(popupText(cancelled), /^Uwaga: stwierdzono nieważność[\s\S]*strefa: 1SJ/, "stwierdzona nieważność zostaje na samej górze");
   const valid = await read("pogPending", collection(document(dates("2026-04-10", "2026-04-25") + target("uchwala", "2POG"), "Uchwała nr I/2/2026")));
@@ -112,7 +112,7 @@ test("usługi Wrocławia i Gdyni dają strefę mimo różnych nazw pól", () => 
 
 const registry = listed => Response.json({ data: listed ? [{ teryt: "998877_2", zbior: "Zbiór danych przestrzennych dla planu ogólnego gminy (POG)",
   uslugi: { przegladania: ["WMS=https://pog.igeomap.pl/cgi-bin/pog/998877"] } }] : [] });
-const network = ({ ru = [], igeomap, acts = collection(), draft = "" }) => async url => {
+const network = ({ ru = [], igeomap, acts = collection(), draft = "<FeatureCollection/>" }) => async url => {
   const { host, pathname, searchParams } = new URL(url);
   if (host === "integracja.gugik.gov.pl") return registry(igeomap !== undefined);
   if (host === "pog.igeomap.pl") return new Response(igeomap);
@@ -123,7 +123,7 @@ const network = ({ ru = [], igeomap, acts = collection(), draft = "" }) => async
   throw new Error("Nieoczekiwany adres " + url);
 };
 const load = sources => loadPogReport({ lat: 52, lng: 19 }, "998877_1.0001.1", { signal, fetchImpl: network(sources),
-  loadProjection: async () => () => [500000, 500000], DOMParser: null });
+  loadProjection: async () => () => [500000, 500000] });
 
 test("raport oddziela plan uchwalony od projektu", async () => {
   const plan = (layer, title) => ({ layer, properties: { Tytuł: title, Status: "x", Identyfikator: PLAN } });
@@ -150,7 +150,7 @@ test("gdy Rejestr nie odpowiada, raport korzysta z usługi gminy ze spisu państ
   assert.match(onlyDraft.notices.join(), /Gmina mogła już uchwalić plan/);
   let drafts = 0;
   const down = network({ ru: null });
-  const unchecked = pogReport(await loadPogReport({ lat: 52, lng: 19 }, "998877_1.0001.1", { signal, DOMParser: class {}, loadProjection: async () => () => [500000, 500000],
+  const unchecked = pogReport(await loadPogReport({ lat: 52, lng: 19 }, "998877_1.0001.1", { signal, loadProjection: async () => () => [500000, 500000],
     fetchImpl: async url => { drafts += url.includes("mapy.geoportal") ? 1 : 0; return down(url); } }));
   assert.equal(unchecked.text, "");
   assert.equal(drafts, 0, "bez sprawdzonego planu uchwalonego raport nie pokazuje samego projektu");
@@ -164,7 +164,7 @@ test("ten sam plan z dwóch źródeł jest w raporcie jednym wpisem, a różnice
   const shared = { zones, infill: [{ oznaczenie: "2OUZ", udzial: 1 }], wholeParcel: true, wholeInfill: true };
   const local = { ...shared, source: "Usługa gminy (iGeoMap)", plan: { tytul: "Plan ogólny gminy Testowa", dataUchwaly: "2026-11-30", wejscieWZycie: "2026-12-29" } };
   const national = { ...shared, source: "Rejestr Urbanistyczny", plan: { tytul: "PLAN OGÓLNY GMINY TESTOWA", nrUchwaly: "I/2/26", wersjaOd: "19.11.2026" } };
-  const text = (adopted, pending, day = "2026-12-24", draft = empty) => pogReport({ adopted, pending, draft, draftZones: [], incomplete: false }, day).text;
+  const text = (adopted, pending, day = "2026-12-24", draft = empty) => pogReport({ adopted, pending, draft, incomplete: false }, day).text;
   const one = text(local, national);
   assert.match(one, /^UCHWALONY – jeszcze nie obowiązuje: Plan ogólny gminy Testowa · uchwała I\/2\/26 · z dnia 2026-11-30\nWejście w życie: 2026-12-29\nStrefa 1SJ/);
   assert.match(one, /Źródło: Usługa gminy \(iGeoMap\), Rejestr Urbanistyczny$/);
@@ -190,7 +190,7 @@ test("projekt taki sam jak plan uchwalony jest w raporcie jednym zdaniem", () =>
   const whole = { zones, infill: [], wholeParcel: true, wholeInfill: true };
   const adopted = { ...whole, source: "Usługa miasta – Testowa", plan: { tytul: "Plan ogólny miasta Testowa" } };
   const draft = { ...whole, zones: [{ ...zones[0], nazwa: "STREFA TESTOWA" }], source: "Rejestr Urbanistyczny", plan: { tytul: "PLAN OGÓLNY GMINY TESTOWA" } };
-  const text = (project, plan = adopted, pending = empty) => pogReport({ adopted: plan, pending, draft: project, draftZones: [], incomplete: false }, today).text;
+  const text = (project, plan = adopted, pending = empty) => pogReport({ adopted: plan, pending, draft: project, incomplete: false }, today).text;
   assert.match(text(draft), /Źródło: Usługa miasta – Testowa\nRejestr Urbanistyczny nadal oznacza ten plan jako projekt\.$/);
   assert.equal(text(draft).match(/Strefa 1SW/g).length, 1);
   const separate = [

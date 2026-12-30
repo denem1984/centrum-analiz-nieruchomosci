@@ -126,16 +126,6 @@ export function buildEmapaInfoUrl(teryt, projected) {
     + "&QUERY_LAYERS=" + layers + "&STYLES=%2C&SRS=EPSG:2180&BBOX=" + [e - 20, n - 20, e + 20, n + 20].join(",")
     + "&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text%2Fxml&FEATURE_COUNT=5&FORMAT=image%2Fpng";
 }
-export function buildDraftZoneInfoUrl({ bbox, size, pixel }) {
-  if (!Array.isArray(bbox) || bbox.length !== 4 || !bbox.every(Number.isFinite)
-      || ![size?.x, size?.y, pixel?.x, pixel?.y].every(Number.isFinite) || size.x < 1 || size.y < 1) throw new TypeError("Nieprawidłowy widok mapy.");
-  return POG_GUGIK_WMS + "?" + new URLSearchParams({
-    SERVICE: "WMS", VERSION: "1.3.0", REQUEST: "GetFeatureInfo", LAYERS: "strefaPlanistyczna", QUERY_LAYERS: "strefaPlanistyczna",
-    STYLES: "default", CRS: "EPSG:3857", BBOX: bbox.join(","), WIDTH: String(size.x), HEIGHT: String(size.y),
-    FORMAT: "image/png", INFO_FORMAT: "text/html", I: String(Math.max(0, Math.min(size.x - 1, Math.floor(pixel.x)))),
-    J: String(Math.max(0, Math.min(size.y - 1, Math.floor(pixel.y)))),
-  });
-}
 export function buildPlanningGetMapUrl(id, bbox, width = PLANNING_LAYERS[id]?.tileSize, height = width) {
   const def = PLANNING_LAYERS[id];
   if (!def || !Array.isArray(bbox) || bbox.length !== 4 || !bbox.every(Number.isFinite)
@@ -168,25 +158,6 @@ export function parseEmapaInfo(xml, Parser = globalThis.DOMParser) {
     }
   }
   return { zones, plan };
-}
-
-export function parseDraftZoneInfo(html, Parser = globalThis.DOMParser) {
-  // Only text from a detached, resource-free document is read; service markup is never mounted.
-  const inert = String(html).replace(/<(script|style|iframe|object|embed|video|audio)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<(?:img|link|source|iframe|object|embed)\b[^>]*>/gi, "");
-  if (/ServiceException|ExceptionReport/.test(inert)) throw new Error("Usługa zwróciła błąd strefy.");
-  const doc = new Parser().parseFromString(inert, "text/html");
-  return [...doc.querySelectorAll(".accordion-content ul")].map((ul) => {
-    const result = {};
-    for (const row of ul.querySelectorAll("li")) {
-      const labelNode = row.querySelector(".list-item-value");
-      if (!labelNode) continue;
-      const label = labelNode.textContent.trim();
-      const value = row.textContent.replace(labelNode.textContent, "").trim();
-      if (label && value) Object.defineProperty(result, label, { value, enumerable: true });
-    }
-    return result;
-  }).filter((record) => record.Oznaczenie || record.Symbol || record.Nazwa).slice(0, 2);
 }
 
 const RETRY_PAUSE_MS = 60000;

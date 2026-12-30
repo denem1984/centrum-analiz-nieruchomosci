@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { isAllowedPlanningRequest } from "./planning-allowlist.mjs";
 import { isAllowedBrowserRequest } from "./browser-smoke.mjs";
 import { buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl, buildEmapaCapabilitiesUrl,
-  buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl } from "../app/js/modules/dzialki/planning-services.js";
+  buildEmapaInfoUrl, buildRuPlanInfoUrl } from "../app/js/modules/dzialki/planning-services.js";
 import { buildCityPogUrl, buildIgeomapPogUrl, CITY_POG } from "../app/js/modules/dzialki/pog-info.js";
 import { buildPogAreaUrl } from "../app/js/modules/dzialki/pog-parcel.js";
+import { buildDraftInfoUrl, buildDraftShapeUrl } from "../app/js/modules/dzialki/pog-draft.js";
 import { mpzpDrawing } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
 import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registeredMapUrl, registryUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
@@ -22,7 +23,7 @@ test("allowlista planowania dopuszcza wyłącznie używane URL-e GET i wymaga sc
     ...["mpzp", "pogAdopted", "pogPending", "pogDraftRu", "pogDraftGugik"].map((id) => buildPlanningGetMapUrl(id, [1,2,3,4])),
     buildMpzpInfoUrl({lat:53,lng:17}, "998877"),
     buildDzinfoUrl("998877_2.0001.12/3"), buildEmapaCapabilitiesUrl("998877"), buildEmapaInfoUrl("998877", [500000,600000]),
-    buildDraftZoneInfoUrl({bbox:[1,2,3,4],size:{x:1000,y:800},pixel:{x:500,y:400}}),
+    buildDraftInfoUrl([500000.25, 600000.75]), buildDraftShapeUrl([500000.25, 600000, 500050.25, 600050]),
     buildRuPlanInfoUrl("mpzp", { lat: 53.123456789, lng: 20.987654321 }),
     ...["pogAdopted", "pogPending", "pogDraftRu"].map(id => buildRuPlanInfoUrl("pog", { lat: 53.123456789, lng: 20.987654321 }, id)),
     buildIgeomapPogUrl("998877", [500000, 600000]), ...Object.values(CITY_POG).map(city => buildCityPogUrl(city, { lat: 54.5, lng: 18.5 })),

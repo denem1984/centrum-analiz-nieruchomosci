@@ -100,7 +100,7 @@ test("okienko dopisuje plan z innej części działki albo mówi, ile punktów s
 test("raport dużej działki bez granic planów podaje liczbę sprawdzonych punktów", async () => {
   const empty = { zones: [], plan: null };
   const report = async plansAt => Object.fromEntries((await collectReportParcel({ selection: { parcel: { id }, geometry: large, egib: { area: "148 ha" } }, signal,
-    loadProjection: async () => ([x, y]) => [x * 60000, y * 110000], readPog: async () => ({ adopted: empty, pending: empty, draft: empty, draftZones: [], incomplete: false }),
+    loadProjection: async () => ([x, y]) => [x * 60000, y * 110000], readPog: async () => ({ adopted: empty, pending: empty, draft: empty, incomplete: false }),
     fetchImpl: async url => {
       url = String(url);
       if (url.includes("/eziudp/")) return Response.json({ data: [] });
