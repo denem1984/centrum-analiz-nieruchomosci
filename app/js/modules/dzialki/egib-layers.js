@@ -874,7 +874,7 @@ export function mountEgibLayers(container, options = {}) {
     });
     attachKiegTileRetries();
     map.on("moveend", scheduleRefresh);
-    map.on("moveend", resetCompletenessWindow);
+    for (const name of ["movestart", "moveend"]) map.on(name, resetCompletenessWindow);
     map.on("zoomend", applyVisibility);
     if (!options.displayOnly) {
       map.on("click", handleMapClick);
@@ -921,7 +921,7 @@ export function mountEgibLayers(container, options = {}) {
     healthUnsubscribe();
     if (map) {
       map.off("moveend", scheduleRefresh);
-      map.off("moveend", resetCompletenessWindow);
+      for (const name of ["movestart", "moveend"]) map.off(name, resetCompletenessWindow);
       map.off("zoomend", applyVisibility);
       map.off("click", handleMapClick);
       map.getContainer?.().removeEventListener("keydown", handleMapKey);
@@ -965,6 +965,8 @@ export function mountEgibLayers(container, options = {}) {
     getKiegTileStats: readKiegTileStats,
     getVisibleKiegTiles: readVisibleKiegTiles,
     getReportCoverage() {
+      // Po ruchu mapy nowe kafelki pojawiają się już po przeliczeniu stanu, więc poprzedni wynik jest nieaktualny.
+      updateCompleteness();
       return {
         labels: labelReportState,
         truncated,

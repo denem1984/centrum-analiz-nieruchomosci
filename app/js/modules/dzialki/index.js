@@ -107,6 +107,7 @@ export function mountDzialki(container, ctx = {}) {
   let parcelPdf = null;
   let parcelSummary = null;
   let loadingIndicator = null;
+  let mapMoving = false;
   let mapResizeObserver = null;
   let pendingSearchSelection = null;
   let retryController = null;
@@ -444,8 +445,8 @@ export function mountDzialki(container, ctx = {}) {
     read() {
       if (!map || !mapStatus.hidden || ctx.startDemo) return null;
       const layers = readLayerStates();
-      // Z daleka część warstw z założenia nic nie rysuje.
-      if (map.getZoom() < EGiB_MIN_ZOOM) for (const layer of layers) layer.failed = false;
+      // Z daleka część warstw z założenia nic nie rysuje, a w ruchu warstwy czekają na zatrzymanie mapy.
+      if (mapMoving || map.getZoom() < EGiB_MIN_ZOOM) for (const layer of layers) layer.failed = false;
       if (egibLayerController.isReadingParcel()) layers.unshift({ label: "dane działki", state: "loading" });
       const drawing = mapContainer.querySelector(".leaflet-popup details:not([hidden]) [data-loading]");
       if (drawing) layers.push({ label: drawing.dataset.loading, state: "loading" });
@@ -669,7 +670,9 @@ export function mountDzialki(container, ctx = {}) {
       mapTools.attach(map, L, getDzialkiState().measurement);
       terrain?.attach(map, L);
       map.on("zoomend", syncZoom);
+      map.on("movestart", () => { mapMoving = true; });
       map.on("moveend", () => {
+        mapMoving = false;
         if (!map || disposed) return;
         const center = map.getCenter();
         updateDzialkiState({
