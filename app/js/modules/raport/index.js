@@ -180,9 +180,11 @@ function mountCombinedReport(container, ctx) {
       }
       const report = combinedReport.read(ctx.location);
       status.textContent = "Przygotowywanie raportu PDF…";
-      await downloadCombinedPdf({ ...report, unitNumber: propertyVerification.get().state?.unitNumber }, controller.signal);
+      const { basemapMissing } = await downloadCombinedPdf({ ...report, unitNumber: propertyVerification.get().state?.unitNumber }, controller.signal);
       const problem = parcelMapProblem();
-      status.textContent = problem ? "Raport PDF jest gotowy, ale bez ostatniego widoku mapy. " + problem : "Raport PDF jest gotowy.";
+      status.textContent = problem ? "Raport PDF jest gotowy, ale bez ostatniego widoku mapy. " + problem
+        : basemapMissing ? "Raport PDF jest gotowy, ale mapa transakcji nie ma podkładu, bo usługa map nie odpowiedziała. Aby go dodać, pobierz raport jeszcze raz."
+          : "Raport PDF jest gotowy.";
     } catch (error) {
       if (!controller.signal.aborted) status.textContent = error.message || "Nie udało się przygotować raportu PDF.";
     } finally {

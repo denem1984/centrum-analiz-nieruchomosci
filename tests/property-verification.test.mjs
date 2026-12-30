@@ -103,3 +103,35 @@ test("spóźniona odpowiedź i świadectwo nie przechodzą do kolejnej lokalizac
   store.useLocation(null);
   assert.equal(store.get().state, null);
 });
+
+test("po odmowie Klimady wynik uzupełnia się sam, najwyżej dwa razy i tylko dla tej samej lokalizacji", async () => {
+  const timers = [], settle = () => new Promise(resolve => setImmediate(resolve));
+  let reads = 0, answer = [failed, failed];
+  const store = createPropertyVerification({ client: { read: async () => { reads += 1; return answer; } },
+    later: (callback, delay) => { assert.equal(delay, 60_000); timers.push(callback); } });
+  store.useLocation(olsztyn);
+  await settle();
+  assert.equal(store.get().state.climate.hazards[0].reason, "Usługa niedostępna");
+  timers.shift()();
+  assert.ok(store.get().state.climate, "w czasie ponawiania zostaje poprzedni wynik");
+  await settle();
+  timers.shift()();
+  await settle();
+  assert.equal(reads, 3);
+  assert.equal(timers.length, 0);
+  void store.retryClimate();
+  await settle();
+  answer = [result(["2862011", 1]), result(["2862011", 3])];
+  timers.shift()();
+  await settle();
+  assert.deepEqual(store.get().state.climate.hazards.map(({ level }) => level), [1, 3]);
+  assert.equal(timers.length, 0);
+  answer = [failed, failed];
+  store.useLocation({ ...olsztyn, kind: "miejscowosc", place: { simc7: "0964465", name: "Olsztyn" } });
+  await settle();
+  store.useLocation(null);
+  const before = reads;
+  timers.shift()();
+  await settle();
+  assert.equal(reads, before, "po zmianie lokalizacji nie pyta");
+});

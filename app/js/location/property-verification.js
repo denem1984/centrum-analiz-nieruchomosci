@@ -171,7 +171,11 @@ export function verificationReport({ climate, energy, demo = false }) {
   };
 }
 
-export function createPropertyVerification({ client = createClimateClient() } = {}) {
+// Po odmowie Klimady ponawiamy po minucie, najwyżej dwa razy dla lokalizacji.
+const CLIMATE_RETRY_MS = 60_000, CLIMATE_RETRIES = 2;
+const afterDelay = (callback, delay) => { setTimeout(callback, delay).unref?.(); };
+
+export function createPropertyVerification({ client = createClimateClient(), later = afterDelay } = {}) {
   let key = null;
   let current = null;
   let state = null;
@@ -181,16 +185,20 @@ export function createPropertyVerification({ client = createClimateClient() } = 
     state = { ...state, ...patch };
     for (const listener of listeners) listener(current, state);
   }
-  async function checkClimate() {
+  async function checkClimate(retries = 0) {
     if (!current) return;
     const request = ++revision;
     const location = current;
     const demo = state.demo;
-    update({ climate: null });
+    if (!retries) update({ climate: null });
     const series = demo ? [1, 2].map((level) => ({
       status: "fulfilled", value: new Map([["2862011", level]]),
     })) : await client.read();
-    if (request === revision) update({ climate: climateForMunicipality(location, series) });
+    if (request !== revision) return;
+    update({ climate: climateForMunicipality(location, series) });
+    if (retries < CLIMATE_RETRIES && series.some(({ status }) => status === "rejected")) {
+      later(() => { if (request === revision) void checkClimate(retries + 1); }, CLIMATE_RETRY_MS);
+    }
   }
   return {
     useLocation(location, demo = false) {
@@ -203,7 +211,7 @@ export function createPropertyVerification({ client = createClimateClient() } = 
       if (current) void checkClimate();
       else for (const listener of listeners) listener(null, null);
     },
-    retryClimate: checkClimate,
+    retryClimate: () => checkClimate(),
     setUnitNumber(value) {
       if (current?.kind !== "adres" || !buildingAddress(current)) return;
       const unitNumber = tidyText(value).slice(0, MAX_UNIT_NUMBER_LENGTH);

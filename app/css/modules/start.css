@@ -57,6 +57,8 @@
   background: #e3e8ee;
 }
 #start-map-caption { padding: .7rem 1.25rem; color: var(--muted); }
+#start-map-retry { margin: 0 1.25rem .9rem; }
+#start-map-retry[hidden] { display: none; }
 .property-verification { font-size: .86rem; line-height: 1.45; }
 .property-verification h4 { margin: .65rem 0 .25rem; }
 .property-verification p { margin: .3rem 0; }

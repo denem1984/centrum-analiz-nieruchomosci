@@ -1390,3 +1390,13 @@ Decyzja właściciela z 30.12.2026.
 - Położenia z pliku AMRON: po serii odmów aplikacja czeka 15 s i pyta tylko o brakujące pozycje, najwyżej trzy razy. Potem braki uzupełnia ponowne wczytanie tego samego pliku. Adres, którego nie ma w usłudze, nie jest ponawiany.
 - Komunikaty o odmowie są po polsku, bez treści strony HTML zwróconej przez serwer.
 - Sposób pobierania danych, duplikaty ofert i obliczenia bez zmian.
+
+## D213 — Praca po chwilowej odmowie usługi w Starcie, Podobieństwie gmin i raporcie zbiorczym
+
+Decyzja właściciela z 30.12.2026.
+
+- Start: słownik gmin, obręby, ulice i mapa mają po odmowie przycisk „Spróbuj ponownie”. Słownik gmin wczytuje też każda następna czynność w formularzu.
+- Odmowa usługi adresowej ma inny komunikat niż brak adresu. Przy powrocie do Startu zostaje wtedy na mapie zapisane położenie, a nie granica gminy.
+- Klimada 2.0 jest ponawiana po minucie, najwyżej dwa razy dla lokalizacji.
+- Podkład mapy transakcji w raporcie zbiorczym ponawia nieudany kafelek jeden raz. Gdy podkładu nadal brak, informuje o tym strona raportu, a nie PDF.
+- Sposób wyszukiwania lokalizacji, ranking gmin i treść raportu bez zmian.

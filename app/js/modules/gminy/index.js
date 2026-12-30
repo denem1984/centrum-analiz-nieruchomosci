@@ -141,10 +141,13 @@ function mountGminy(container, context) {
     try {
       let payload = demoMunicipalities;
       if (!demo) {
+        const failed = (error) => {
+          throw error.name === "TimeoutError" ? error : new Error("Nie udało się pobrać wskaźników gmin. Spróbuj ponownie.");
+        };
         const fetchSignal = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
-        const response = await fetch(MUNICIPALITIES_URL, { signal: fetchSignal, credentials: "same-origin" });
+        const response = await fetch(MUNICIPALITIES_URL, { signal: fetchSignal, credentials: "same-origin" }).catch(failed);
         if (!response.ok) throw new Error("Plik GUS BDL jest niedostępny (HTTP " + response.status + ").");
-        payload = await response.json();
+        payload = await response.json().catch(failed);
       }
       if (signal.aborted) return;
       data = readMunicipalities(payload, { demo });

@@ -11,7 +11,7 @@ function loadLibrary() {
     script.src = new URL("jspdf.umd.min.js", VENDOR).href;
     script.integrity = JSPDF_INTEGRITY;
     script.onload = () => window.jspdf?.jsPDF ? resolve(window.jspdf.jsPDF) : reject(new Error("Brak generatora PDF."));
-    script.onerror = () => { script.remove(); reject(new Error("Nie udało się wczytać generatora PDF.")); };
+    script.onerror = () => { script.remove(); reject(new Error("Nie udało się wczytać generatora PDF. Spróbuj ponownie.")); };
     document.head.append(script);
   }).catch(error => { libraryTask = undefined; throw error; });
   return libraryTask;
@@ -25,7 +25,7 @@ function loadFont() {
       let binary = "";
       for (let i = 0; i < data.length; i += 8192) binary += String.fromCharCode(...data.subarray(i, i + 8192));
       return btoa(binary);
-    }).catch(error => { fontTask = undefined; throw error; });
+    }).catch(() => { fontTask = undefined; throw new Error("Nie udało się wczytać czcionki raportu. Spróbuj ponownie."); });
   return fontTask;
 }
 
