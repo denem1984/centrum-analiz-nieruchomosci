@@ -33,7 +33,7 @@ test("tytuł i status planu pisane wielkimi literami okienko zapisuje zwykłymi,
   assert.equal(titleText("Plan Ogólny MIASTA"), "Plan Ogólny MIASTA", "zapis mieszany zostaje bez zmian");
   assert.equal(titleText(undefined), "");
   const none = { zones: [], plan: null };
-  assert.match(pogReport({ adopted: { zones: [], plan: { tytul: "PLAN OGÓLNY GMINY TESTOWO" } }, pending: none, draft: none, draftZones: [] }).text,
+  assert.match(pogReport({ adopted: { zones: [], plan: { tytul: "PLAN OGÓLNY GMINY TESTOWO" } }, pending: none, draft: none }).text,
     /^UCHWALONY: Plan ogólny gminy Testowo\n/);
   const { document } = createFakeDom(), root = document.createElement("div");
   renderAdoptedPog(document, root, { zones: [], plan: { tytul: "PLAN OGÓLNY GMINY TESTOWO", status: "PRAWNIE WIĄŻĄCY LUB REALIZOWANY" } });
@@ -99,7 +99,7 @@ test("kolejne porcje stref są łączone, a niepełny wynik nie daje udziałów"
   assert.throws(() => parsePogAreas(collection([zone("1SU", [])])));
 });
 
-const report = async ({ zones, fail = false }) => pogReport(await loadPogReport({ lat: 52, lng: 19 }, "998877_1.0001.1", { signal, geometry, loadProjection, DOMParser: null,
+const report = async ({ zones, fail = false }) => pogReport(await loadPogReport({ lat: 52, lng: 19 }, "998877_1.0001.1", { signal, geometry, loadProjection,
   fetchImpl: async url => {
     const { host, pathname, searchParams } = new URL(url);
     if (host === "integracja.gugik.gov.pl") return Response.json({ data: [] });
@@ -155,7 +155,7 @@ test("fragment wielkości działki budowlanej na dużej działce ma powierzchni�
   const found = await read(adopted, "pogAdopted");
   assert.deepEqual(found.zones.map(item => item.oznaczenie), ["1SO", "2SJ", "4SN", "3SU"], "ślad poniżej 100 m² i 0,05% zostaje pominięty");
   const none = { zones: [], plan: null }, item = { ...found, source: "Rejestr", wholeParcel: true, wholeInfill: true, plan: { tytul: "Plan A" } };
-  const { text } = pogReport({ adopted: item, pending: none, draft: none, draftZones: [] });
+  const { text } = pogReport({ adopted: item, pending: none, draft: none });
   assert.match(text, /\nStrefa 2SJ – strefa testowa · mały fragment, ok\. 1200 m² \(poniżej 1% działki\) · maks\. wysokość zabudowy 10 m · maks\. intensywność zabudowy 0,5\n/);
   assert.match(text, /Strefa 3SU – strefa testowa · mały fragment, ok\. 230 m²/);
   assert.match(text, /Strefa 1SO – strefa testowa · prawie cała działka/);
@@ -166,7 +166,7 @@ test("fragment wielkości działki budowlanej na dużej działce ma powierzchni�
   renderAdoptedPog(document, root, item);
   assert.match(root.textContent, /POG – strefa: 2SJ.*strefa testowa.*Udział: mały fragment, ok\. 1200 m² \(poniżej 1% działki\).*Maks\. wysokość zabudowy: 10 m/);
   const other = { ...item, plan: { tytul: "PLAN A" }, zones: item.zones.map(area => ({ ...area, obszar: area.obszar + 20 })) };
-  assert.doesNotMatch(pogReport({ adopted: item, pending: other, draft: none, draftZones: [] }).text, /W TRAKCIE/, "różnica kilku metrów nie rozdziela tego samego planu");
+  assert.doesNotMatch(pogReport({ adopted: item, pending: other, draft: none }).text, /W TRAKCIE/, "różnica kilku metrów nie rozdziela tego samego planu");
 });
 
 test("szerokość fragmentu nie zależy od kierunku ani załamania paska", () => {

@@ -1412,3 +1412,14 @@ Decyzja właściciela z 30.12.2026.
 - Sposób odczytu planów, kolejność źródeł i przerwy po odmowie bez zmian.
 - Analiza działki zapamiętuje środek mapy od razu po jej ustawieniu na wybranym miejscu. Wcześniej nieprzesunięta mapa po powrocie do zakładki pokazywała środek Polski.
 - Uwaga o niesprawdzonym planie ogólnym nie radzi już ponownego dodania działki, bo aplikacja sama uzupełnia braki.
+
+## D215 — Wszystkie strefy projektu planu ogólnego z GUGiK
+
+Decyzja właściciela z 30.12.2026.
+
+- Raport PDF i okienko zaznaczonej działki podają dla projektu z GUGiK wszystkie strefy z udziałami i limitami oraz tytuł projektu. Wcześniej była to jedna strefa z jednego punktu.
+- Usługa GUGiK nie wydaje granic jako danych (WFS wyłączony), ale jej oficjalny format SVG zawiera dokładne kształty stref. Opis każdej strefy pochodzi z pytania o punkt w jej środku.
+- Pomiar z 30.12.2026: na 10 działkach oznaczenia były takie same jak w Rejestrze, a udziały różniły się najwyżej o 0,1 punktu procentowego.
+- Obszar uzupełnienia zabudowy usługa rysuje samymi kreskami, więc zostaje odczyt w jednym punkcie, z uwagą w aplikacji.
+- Gdy kształty nie przyjdą albo nie zgadzają się z opisem punktu, zostaje odczyt w jednym punkcie. Projekty dwóch wersji nakładające się na siebie też na tym kończą.
+- W raporcie GUGiK jest pytany dopiero wtedy, gdy Rejestr i usługa gminy nie podają żadnego planu ogólnego. Bez iGeoMap.

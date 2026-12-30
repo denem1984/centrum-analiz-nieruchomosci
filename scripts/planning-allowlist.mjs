@@ -1,11 +1,12 @@
 import { PLANNING_LAYERS, EMAPA_POG_BASE, nationalInfoUrl, buildPlanningGetMapUrl, buildMpzpInfoUrl, buildDzinfoUrl,
-  buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl, buildRuPlanInfoUrl, POG_RU_STATUSES, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
+  buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildRuPlanInfoUrl, POG_RU_STATUSES, RU_PLAN_INFO_RADIUS } from "../app/js/modules/dzialki/planning-services.js";
 import { buildCityPogUrl, buildIgeomapPogUrl, CITY_POG } from "../app/js/modules/dzialki/pog-info.js";
 import { buildPlanAreaUrl } from "../app/js/modules/dzialki/mpzp-parcel.js";
 import { buildPlanActsUrl } from "../app/js/modules/dzialki/mpzp-acts.js";
 import { buildCityPlanUrl } from "../app/js/modules/dzialki/mpzp-city.js";
 import { citySource } from "../app/js/modules/dzialki/mpzp-local-sources.js";
 import { buildPogAreaUrl } from "../app/js/modules/dzialki/pog-parcel.js";
+import { buildDraftInfoUrl, buildDraftShapeUrl } from "../app/js/modules/dzialki/pog-draft.js";
 import { NATIONAL, NATIONAL_PARTS } from "../app/js/modules/dzialki/mpzp-popup-drawing.js";
 import { PLANNING_LEGEND_URLS } from "../app/js/modules/dzialki/planning-layers.js";
 import { capabilitiesUrl, communeQuery, municipalInfoUrl, municipalUrl, registryUrl, registeredMapUrl, pointInfoUrl } from "../app/js/modules/dzialki/mpzp-municipal.js";
@@ -106,11 +107,10 @@ export function isAllowedPlanningRequest(raw, method) {
       if (bbox.length !== 4 || !bbox.every(Number.isFinite) || bbox[0] >= bbox[2] || bbox[1] >= bbox[3]) return false;
       return url.href === buildPlanningGetMapUrl(id, bbox, Number(params.get("width")), Number(params.get("height")));
     }
-    if (url.origin + url.pathname === PLANNING_LAYERS.pogDraftGugik.url && params.get("REQUEST") === "GetFeatureInfo") {
-      const expected = new URL(buildDraftZoneInfoUrl({ bbox: (params.get("BBOX") ?? "").split(",").map(Number),
-        size: { x: Number(params.get("WIDTH")), y: Number(params.get("HEIGHT")) },
-        pixel: { x: Number(params.get("I")), y: Number(params.get("J")) } }));
-      return url.href === expected.href;
+    if (url.origin + url.pathname === PLANNING_LAYERS.pogDraftGugik.url && params.has("REQUEST")) {
+      const box = (params.get("BBOX") ?? "").split(",").map(Number);
+      if (box.length !== 4 || !box.every(Number.isFinite) || box[0] >= box[2] || box[1] >= box[3]) return false;
+      return url.href === (params.get("REQUEST") === "GetMap" ? buildDraftShapeUrl(box) : buildDraftInfoUrl([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]));
     }
     if (url.origin === "https://rejestr-urbanistyczny.gov.pl" && params.get("REQUEST") === "GetFeatureInfo") {
       const kind = url.pathname.match(/^\/uslugi-sieciowe\/wms-(pog|mpzp)\/ows$/)?.[1];

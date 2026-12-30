@@ -43,6 +43,7 @@ export function planningSmokeFixture(raw, { planningReview = false, transparentK
   if (url.hostname === "uldk.gugik.gov.pl" && request === "getparcelbyid") {
     return result("text/plain", "0\n" + id + "|998877_2|12/3|Fikcyjny powiat|Łąki Żółte|Śródmieście|POLYGON((16.7375 53.1498,16.7395 53.1498,16.7395 53.1518,16.7375 53.1518,16.7375 53.1498))");
   }
+  if (request === "getmap" && params.get("FORMAT") === "image/svg+xml") return result("image/svg+xml", '<svg viewBox="0 0 2000 2000"><rect x="0" y="0" width="2000" height="2000" style="fill:rgb(85%,70%,45%);"/></svg>');
   if (request === "getmap" || request === "getlegendgraphic" || /\.(png|jpg)$/.test(url.pathname) || url.hostname.includes("arcgisonline")) {
     const width = Number(params.get("width") ?? params.get("WIDTH")) || 256;
     const height = Number(params.get("height") ?? params.get("HEIGHT")) || 256;
@@ -86,8 +87,9 @@ export function planningSmokeFixture(raw, { planningReview = false, transparentK
   if (request === "getcapabilities") return result("text/xml", '<WMS_Capabilities version="1.3.0"><Capability/></WMS_Capabilities>');
   if (url.hostname === "wms.e-mapa.net") return result("text/xml", '<FeatureInfoResponse><Layer name="app.StrefaPlanistyczna"><Feature><Attribute name="oznaczenie" value="SJ"/><Attribute name="status" value="prawnie wiążący lub realizowany"/><Attribute name="nazwa" value="Strefa testowa"/><Attribute name="maksWysokoscZabudowy" value="12"/></Feature></Layer></FeatureInfoResponse>');
   if (url.pathname.endsWith("ProjektowanePlanyOgolneGmin")) {
-    const profile = planningReview ? '<li><span class="list-item-value">Profil podstawowy</span>' + 'Fikcyjny długi opis strefy do próby przewijania. '.repeat(12) + '</li>' : '';
-    return result("text/html", '<div class="accordion-content"><ul><li><span class="list-item-value">Oznaczenie</span>SJ</li><li><span class="list-item-value">Nazwa</span>Strefa fikcyjna</li>' + profile + '</ul></div>');
+    const attribute = (name, value) => '<Attribute Name="' + name + '">' + value + "</Attribute>";
+    return result("text/xml", '<FeatureCollection><Layer Name="strefaPlanistyczna">' + attribute("Oznaczenie", "3SJ") + attribute("Nazwa", "Strefa fikcyjna") + attribute("Status", "w opracowaniu")
+      + (planningReview ? attribute("Profil podstawowy", "Fikcyjny długi opis strefy do próby przewijania. ".repeat(12)) : "") + "</Layer></FeatureCollection>");
   }
   return json({ status: "ok" });
 }

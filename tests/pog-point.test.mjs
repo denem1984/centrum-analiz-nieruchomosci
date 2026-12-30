@@ -81,7 +81,7 @@ test("zamknięcie okienka przerywa odczyt", async () => {
 
 test("raport przy milczącym opisie punktu ma plan, udziały i pyta o każdy rodzaj granic raz", async () => {
   const net = network({ wms: () => new Response(null, { status: 504 }) });
-  const { text, notices } = pogReport(await loadPogReport(point, "998877_1.0001.1", { signal, geometry, loadProjection, DOMParser: null, retryDelay: 1, fetchImpl: net.fetchImpl }));
+  const { text, notices } = pogReport(await loadPogReport(point, "998877_1.0001.1", { signal, geometry, loadProjection, retryDelay: 1, fetchImpl: net.fetchImpl }));
   assert.match(text, /^UCHWALONY: Plan ogólny gminy Testowo\n[\s\S]*Strefa 1SU – strefa testowa · ok\. 60% działki[\s\S]*Strefa 2SO – strefa testowa · ok\. 40% działki[\s\S]*Obszar uzupełnienia zabudowy: 7OUZ \(ok\. 60% działki\)[\s\S]*Źródło: Rejestr Urbanistyczny$/);
   assert.doesNotMatch(text, /PROJEKT|W TRAKCIE/);
   assert.deepEqual(notices, []);

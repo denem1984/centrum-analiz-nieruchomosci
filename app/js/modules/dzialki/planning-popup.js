@@ -293,11 +293,3 @@ export function renderAdoptedPog(document, container, data) {
   if (data?.niewaznoscNieznana) line(document, container, "", "Czy uchwały nie unieważniono, sprawdź w dzienniku urzędowym.", true);
   return Boolean(data?.zones?.length || data?.plan);
 }
-
-export function renderDraftPog(document, container, records) {
-  for (const record of records ?? []) {
-    line(document, container, "Projektowany POG – strefa", [record.Oznaczenie || record.Symbol || "strefa", record.Nazwa].filter(Boolean).join(" – "));
-    for (const label of ["Symbol", "Status", "Profil podstawowy", "Profil dodatkowy", "Maksymalna wysokość zabudowy", "Minimalny udział powierzchni biologicznie czynnej", "Obowiązuje od"]) line(document, container, label === "Obowiązuje od" ? "Wersja danych od" : label, record[label]);
-  }
-  return Boolean(records?.length);
-}

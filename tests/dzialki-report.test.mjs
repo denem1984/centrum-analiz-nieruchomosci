@@ -33,7 +33,7 @@ test("dane MPZP i komunikat o niedostępnym źródle są rozdzielone", async () 
     return { ok: true, ...responses.get(url) };
   };
   const parcel = await collectReportParcel({ point, addressPoint: point, signal: new AbortController().signal, fetchImpl,
-    readPog: async () => ({ adopted: { zones: [], plan: null }, pending: { zones: [], plan: null }, draft: { zones: [], plan: null }, draftZones: [], incomplete: false }) });
+    readPog: async () => ({ adopted: { zones: [], plan: null }, pending: { zones: [], plan: null }, draft: { zones: [], plan: null }, incomplete: false }) });
   assert.equal(parcel.id, id);
   assert.equal(parcel.matchesAddress, true);
   const fields = Object.fromEntries(parcel.fields);
@@ -52,7 +52,7 @@ test("działka zaznaczona na mapie dostaje w raporcie nazwy powiatu, gminy i obr
   const read = async selection => {
     let asked = 0;
     const parcel = await collectReportParcel({ selection: { parcel: { id }, geometry, egib: { area: "0,1 ha" }, ...selection },
-      signal: new AbortController().signal, readPog: async () => ({ adopted: none, pending: none, draft: none, draftZones: [], incomplete: false }),
+      signal: new AbortController().signal, readPog: async () => ({ adopted: none, pending: none, draft: none, incomplete: false }),
       fetchImpl: async url => {
         if (url !== buildParcelUrl("998877_2.0001", "12/3")) return new Response(null, { status: 404 });
         asked += 1;
@@ -68,7 +68,7 @@ test("raport pisze o braku wskazań planu miejscowego tylko po komplecie odpowie
   const none = { zones: [], plan: null };
   const read = async ({ features = [], nationalDown = false } = {}) => {
     const parcel = await collectReportParcel({ selection: { parcel: { id: "998877_2.0001.12/3" }, egib: { area: "0,1 ha" } }, point: { lat: 53, lng: 17 },
-      signal: new AbortController().signal, readPog: async () => ({ adopted: none, pending: none, draft: none, draftZones: [], incomplete: false }),
+      signal: new AbortController().signal, readPog: async () => ({ adopted: none, pending: none, draft: none, incomplete: false }),
       fetchImpl: async url => {
         if (url.includes("KrajowaIntegracja")) return nationalDown ? new Response(null, { status: 503 }) : new Response("brak wyniku dla wskazanego obszaru");
         if (url.includes("/eziudp/")) return Response.json({ data: [] });

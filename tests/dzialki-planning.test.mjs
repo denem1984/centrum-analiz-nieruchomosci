@@ -7,10 +7,10 @@ import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { createFakeLeaflet, FakeTileLayer } from "./helpers/fake-leaflet.mjs";
 import { resetDzialkiState, updateDzialkiState } from "../app/js/modules/dzialki/state.js";
 import { mountPlanningLayers } from "../app/js/modules/dzialki/planning-layers.js";
-import { buildMpzpInfoUrl, buildDzinfoUrl, buildEmapaCapabilitiesUrl, buildEmapaInfoUrl, buildDraftZoneInfoUrl,
-  buildPlanningGetMapUrl, buildMpzpMapInfoLink, buildRuPlanInfoUrl, loadMpzp, planningRequest, safePlanningHref, parseDraftZoneInfo } from "../app/js/modules/dzialki/planning-services.js";
+import { buildMpzpInfoUrl, buildDzinfoUrl, buildEmapaCapabilitiesUrl, buildEmapaInfoUrl,
+  buildPlanningGetMapUrl, buildMpzpMapInfoLink, buildRuPlanInfoUrl, loadMpzp, planningRequest, safePlanningHref } from "../app/js/modules/dzialki/planning-services.js";
 import { emapaTileRequest, createEmapaLayer, PROJ4_INTEGRITY } from "../app/js/modules/dzialki/planning-projection.js";
-import { renderMpzp, renderAdoptedPog, renderDraftPog } from "../app/js/modules/dzialki/planning-popup.js";
+import { renderMpzp, renderAdoptedPog } from "../app/js/modules/dzialki/planning-popup.js";
 
 const MPZP = "https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego";
 const RU = "https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/wms-pog/ows";
@@ -36,7 +36,6 @@ test("zapytania popupów mają dokładne stare adresy i parametry", () => {
   assert.equal(buildDzinfoUrl("998877_2.0001.12/3"), "https://analizator-nieruchomosci.onrender.com/api/dzinfo?id=998877_2.0001.12%2F3");
   assert.equal(buildEmapaCapabilitiesUrl("998877"), "https://wms.e-mapa.net/cgi-bin/pog/998877?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0");
   assert.equal(buildEmapaInfoUrl("998877", [500000, 600000]), "https://wms.e-mapa.net/cgi-bin/pog/998877?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=app.StrefaPlanistyczna%2Capp.AktPlanowaniaPrzestrzennego.POG&QUERY_LAYERS=app.StrefaPlanistyczna%2Capp.AktPlanowaniaPrzestrzennego.POG&STYLES=%2C&SRS=EPSG:2180&BBOX=499980,599980,500020,600020&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text%2Fxml&FEATURE_COUNT=5&FORMAT=image%2Fpng");
-  assert.equal(buildDraftZoneInfoUrl({ bbox: [1, 2, 3, 4], size: { x: 1000, y: 800 }, pixel: { x: 1001, y: -1 } }), GUGIK + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=strefaPlanistyczna&QUERY_LAYERS=strefaPlanistyczna&STYLES=default&CRS=EPSG%3A3857&BBOX=1%2C2%2C3%2C4&WIDTH=1000&HEIGHT=800&FORMAT=image%2Fpng&INFO_FORMAT=text%2Fhtml&I=999&J=0");
   assert.throws(() => buildMpzpInfoUrl({ lat: 53, lng: 17 }, "9988772"));
 });
 
@@ -448,17 +447,7 @@ test("renderer nie montuje HTML i przepuszcza tylko bezpieczne linki HTTPS; zach
   assert.equal(safePlanningHref("https://user:password@example.org/"), null);
   assert.equal(renderAdoptedPog(document, root, { zones: [{ oznaczenie: "SJ", profilPodstawowy: "Testowy", maksWysokoscZabudowy: "12" }], plan: { tytul: "Plan", obowiazujeOd: "2026-01-01" } }), true);
   assert.match(root.textContent, /Maks\. wysokość zabudowy: 12/);
-  assert.equal(renderDraftPog(document, root, [{ Oznaczenie: "SU", "Profil dodatkowy": "Test" }]), true);
-  assert.match(root.textContent, /Projektowany POG – strefa: SU/);
   assert.equal(renderMpzp(document, root, { plans: [], mpzp: null }), false);
-});
-
-test("parser HTML usuwa zasoby przed parsowaniem i odrzuca wyjątek WMS", () => {
-  let parsed;
-  class Parser { parseFromString(source) { parsed = source; return { querySelectorAll: () => [] }; } }
-  assert.deepEqual(parseDraftZoneInfo('<img src="https://example.org/x"><script>bad()</script><p>bez danych</p>', Parser), []);
-  assert.doesNotMatch(parsed, /img|script|https/);
-  assert.throws(() => parseDraftZoneInfo("<ServiceException>error</ServiceException>", Parser));
 });
 
 test("zapytanie jest ponawiane raz, bez odmów i anulowanych, a po drugiej awarii serwer dostaje przerwę", async () => {
