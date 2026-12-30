@@ -587,6 +587,30 @@ test("numery działek są widoczne z daleka, a ich wielkość rośnie z przybli�
   assert.equal(parcelLabelSize(5), parcelLabelSize(13));
 });
 
+test("widok ze zbyt wieloma działkami pokazuje pobrane i mówi o reszcie, a po przybliżeniu komunikat znika", async (t) => {
+  resetDzialkiState();
+  const { document } = createFakeDom();
+  const leaflet = createFakeLeaflet();
+  const container = document.createElement("aside");
+  let truncated = true;
+  const controller = mountEgibLayers(container, readyOptions(async () =>
+    ({ ok: true, status: 200, json: async () => ({ features: [feature(idA)], ...(truncated && { truncated }) }) })));
+  const map = leaflet.L.map(container, {});
+  t.after(() => { controller.cleanup(); resetDzialkiState(); });
+  map.setZoom(14);
+  controller.attach(map, leaflet.L);
+  await wait(25);
+  assert.equal([...map.layers].filter((layer) => layer.options?.icon).length, 1);
+  assert.equal(controller.status.textContent, "Mapa obejmuje za dużo działek. Przybliż ją, aby zobaczyć wszystkie.");
+  assert.equal(controller.getReportCoverage().truncated, true);
+  truncated = false;
+  map.setZoom(16);
+  map.fire("moveend");
+  await wait(25);
+  assert.equal(controller.status.textContent, "Warstwy EGiB wczytane. Obiekty: 1.");
+  assert.equal(controller.getReportCoverage().truncated, false);
+});
+
 test("etykieta małej działki pozostaje w wielokącie pokazanym przez WFS", async (t) => {
   resetDzialkiState();
   const { document } = createFakeDom();

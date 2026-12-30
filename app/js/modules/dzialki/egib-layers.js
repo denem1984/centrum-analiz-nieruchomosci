@@ -12,6 +12,7 @@ export const PARCEL_WFS_URL = BACKENDS.Dzialki.baseUrl + "/api/wfs";
 export const EGiB_MIN_ZOOM = 13;
 // Wielkość numerów działek w pikselach przy kolejnych przybliżeniach od EGiB_MIN_ZOOM.
 const LABEL_SIZES = [5.5, 6.5, 8, 10, 12, 13.5, 15];
+export const SHOW_ALL_PARCELS = "Przybliż ją, aby zobaczyć wszystkie.";
 export const EGiB_REFRESH_DEBOUNCE_MS = 180;
 export const EGiB_RETRY_DELAY_MS = 500;
 export const KIEG_COMPLETENESS_SWEEP_MS = 3000;
@@ -228,6 +229,8 @@ export function mountEgibLayers(container, options = {}) {
   let parcelWms = null;
   let buildingWms = null;
   let labelReportState = "idle";
+  // Usługa oddała tylko część działek, bo widok obejmuje ich za dużo.
+  let truncated = false;
   let parcelTileRetry = null;
   let buildingTileRetry = null;
   let outlineLayer = null;
@@ -420,6 +423,7 @@ export function mountEgibLayers(container, options = {}) {
 
   function clearDataLayers() {
     if (!map) return;
+    truncated = false;
     if (outlineLayer && map.hasLayer(outlineLayer)) map.removeLayer(outlineLayer);
     for (const layer of labelLayers) if (map.hasLayer(layer)) map.removeLayer(layer);
     outlineLayer = null;
@@ -476,7 +480,7 @@ export function mountEgibLayers(container, options = {}) {
     }
     const payload = await response.json();
     if (!payload || !Array.isArray(payload.features)) throw new Error("Nieprawidłowa odpowiedź warstwy EGiB.");
-    return payload.features.filter((feature) => feature?.geometry && featureId(feature));
+    return { features: payload.features.filter((feature) => feature?.geometry && featureId(feature)), truncated: payload.truncated === true };
   }
 
   function waitForRetry(signal) {
@@ -553,10 +557,10 @@ export function mountEgibLayers(container, options = {}) {
     const task = (async () => {
       setStatus("Pobieranie warstw EGiB…", "loading");
       try {
-        let nextFeatures;
+        let result;
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
-            nextFeatures = await fetchGeoJson(controller.signal);
+            result = await fetchGeoJson(controller.signal);
             break;
           } catch (error) {
             if (controller.signal.aborted || error?.name === "AbortError") throw error;
@@ -565,9 +569,11 @@ export function mountEgibLayers(container, options = {}) {
           }
         }
         if (disposed || token !== generation || controller.signal.aborted) return;
-        renderFeatures(nextFeatures);
+        renderFeatures(result.features);
         labelReportState = "ready";
-        setStatus("Warstwy EGiB wczytane. Obiekty: " + nextFeatures.length + ".", "ready");
+        truncated = result.truncated;
+        setStatus(truncated ? "Mapa obejmuje za dużo działek. " + SHOW_ALL_PARCELS
+          : "Warstwy EGiB wczytane. Obiekty: " + result.features.length + ".", "ready");
       } catch (error) {
         if (disposed || token !== generation || controller.signal.aborted || error?.name === "AbortError") return;
         labelReportState = "error";
@@ -940,6 +946,7 @@ export function mountEgibLayers(container, options = {}) {
     getReportCoverage() {
       return {
         labels: labelReportState,
+        truncated,
         rastersPending: completenessStatus.dataset.state === "loading",
         parcels: countVisibleKiegTiles([parcelWms], map),
         buildings: countVisibleKiegTiles([buildingWms], map),

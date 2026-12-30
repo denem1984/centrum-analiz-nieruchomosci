@@ -11,7 +11,7 @@ import { loadLeaflet } from "./leaflet-loader.js";
 import { getDzialkiState, selectionsAtLocation, updateDzialkiState } from "./state.js";
 import { mountParcelSearch } from "./search-ui.js";
 import { mountParcelListImport } from "./parcel-list-import.js";
-import { countVisibleKiegTiles, EGiB_MIN_ZOOM, mountEgibLayers } from "./egib-layers.js";
+import { countVisibleKiegTiles, EGiB_MIN_ZOOM, mountEgibLayers, SHOW_ALL_PARCELS } from "./egib-layers.js";
 import { mountPlanningLayers, MPZP_SYMBOLS_HELP } from "./planning-layers.js";
 import { mountThematicLayers } from "./thematic-layers.js";
 import { locationMapView } from "../../location/map-view.js";
@@ -418,6 +418,7 @@ export function mountDzialki(container, ctx = {}) {
       layers.push(reportTileState(label, stats, loading));
     }
     const egib = egibLayerController.getReportCoverage();
+    if (egib.truncated) layers.push({ label: "Działki (EGiB)", state: "incomplete", detail: "mapa obejmuje ich za dużo. " + SHOW_ALL_PARCELS });
     if (state.egibLayers.numbers) {
       layers.push(map.getZoom() < EGiB_MIN_ZOOM
         ? { label: EGiB_LABELS.numbers, state: "incomplete", detail: "zwiększ przybliżenie, aby wczytać numery." }

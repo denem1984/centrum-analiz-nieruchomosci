@@ -206,6 +206,15 @@ test("własność rozróżnia poprawny pusty wynik, niepełne grupy i błąd us�
   fake.change("ownership",false); assert.equal(fake.map.layers.size,0);
 });
 
+test("mapa własności mówi o widoku ze zbyt wieloma działkami, bez przycisku ponowienia",async (t) => {
+  const fake = setup(t,{fetchImpl:async()=>({ok:true,json:async()=>({type:"FeatureCollection",truncated:true,features:[feature(1)]}),
+    text:async()=>'<FeatureInfoResponse/>'})});
+  fake.change("ownership",true); fake.tick(350); await flush();
+  assert.equal(fake.status("ownership").dataset.state,"incomplete");
+  assert.equal(fake.status("ownership").textContent,"Mapa obejmuje za dużo działek. Przybliż ją, aby zobaczyć wszystkie.");
+  assert.ok(fake.document.querySelectorAll("button").filter((node)=>/Mapa własności/.test(node.textContent)).every((node)=>node.hidden));
+});
+
 test("miejska usługa uzupełnia grupy według pełnego ID, zachowuje krajowe dane i działa przy pustym widoku krajowym", async () => {
   const bounds = { getWest: () => 23.1, getEast: () => 23.15, getSouth: () => 53.1, getNorth: () => 53.15 };
   const expected = "https://wms.gisbialystok.pl/arcgis/rest/services/Struktura_wlasnosci_wms/MapServer/4/query?where=1%3D1&geometry=23.1%2C53.1%2C23.15%2C53.15&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=obreb_gus%2Cnumer_dz%2Cgrupa_rej&returnGeometry=true&outSR=4326&f=geojson";
