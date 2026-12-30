@@ -9,8 +9,8 @@ import {
   countVisibleKiegTiles,
   EGiB_MIN_ZOOM,
   isLoadedKiegTileImage,
-  labelsOverlap,
   mountEgibLayers,
+  parcelLabelSize,
   PARCEL_WFS_URL,
 } from "../app/js/modules/dzialki/egib-layers.js";
 import { resetDzialkiState, getDzialkiState } from "../app/js/modules/dzialki/state.js";
@@ -561,47 +561,30 @@ test("cleanup anuluje zaplanowaną próbę ponowną WFS", async () => {
   resetDzialkiState();
 });
 
-test("numery nachodzące na siebie to ponad połowa widocznych, a te spoza mapy się nie liczą", () => {
-  const size = { x: 700, y: 500 }, at = (x, y, text = "128/38") => ({ x, y, text });
-  assert.equal(labelsOverlap([], size), false);
-  assert.equal(labelsOverlap([at(100, 100), at(120, 105), at(300, 300), at(500, 400)], size), false, "równo połowa zostaje");
-  assert.equal(labelsOverlap([at(100, 100), at(120, 105), at(300, 300)], size), true);
-  assert.equal(labelsOverlap([at(100, 100), at(120, 117), at(100, 140)], size), false, "wiersze obok siebie są czytelne");
-  assert.equal(labelsOverlap([at(100, 100), at(-5, 105), at(-6, 105)], size), false);
-});
-
-test("przy oddalonej mapie zlewające się numery znikają, a po przybliżeniu wracają bez nowego pobierania", async (t) => {
+test("numery działek są widoczne z daleka, a ich wielkość rośnie z przybliżeniem", async (t) => {
   resetDzialkiState();
   const { document } = createFakeDom();
   const leaflet = createFakeLeaflet();
   const container = document.createElement("aside");
-  let calls = 0;
-  const controller = mountEgibLayers(container, readyOptions(async () => {
-    calls += 1;
-    return { ok: true, status: 200, json: async () => ({ features: [feature(idA), feature(idB, 0.02)] }) };
-  }));
+  const controller = mountEgibLayers(container, readyOptions(async () =>
+    ({ ok: true, status: 200, json: async () => ({ features: [feature(idA), feature(idB, 0.02)] }) })));
   const map = leaflet.L.map(container, {});
-  let spread = 10;
-  map.getSize = () => ({ x: 700, y: 500 });
-  map.latLngToContainerPoint = ([, lng]) => ({ x: 100 + (lng - 16.9) * 50 * spread, y: 100 });
-  map.setZoom(15);
+  const pane = map.createPane("dzialki-labels-pane");
   t.after(() => { controller.cleanup(); resetDzialkiState(); });
+  map.setZoom(13);
   controller.attach(map, leaflet.L);
   await wait(25);
   const shown = () => [...map.layers].filter((layer) => layer.options?.icon).length;
-  assert.equal(shown(), 0);
-  assert.match(controller.status.textContent, /Obiekty: 2\. Numery działek pojawią się po przybliżeniu mapy\.$/);
-  assert.equal(controller.getReportCoverage().labels, "ready", "zapis do raportu nie czeka na ukryte numery");
-  spread = 200;
-  map.fire("zoomend");
-  assert.equal(shown(), 2, "rozrzucone numery są widoczne także z daleka");
-  assert.equal(calls, 1);
-  await wait(25);
-  assert.match(controller.status.textContent, /Obiekty: 2\.$/);
-  spread = 10;
-  map.setZoom(17);
-  map.fire("zoomend");
-  assert.equal(shown(), 2, "od poziomu 17 numery są zawsze");
+  let previous = 0;
+  for (const zoom of [13, 14, 15, 16, 17, 18, 19]) {
+    map.setZoom(zoom);
+    map.fire("zoomend");
+    assert.equal(shown(), 2, "przybliżenie " + zoom);
+    assert.ok(parseFloat(pane.style.fontSize) > previous);
+    previous = parseFloat(pane.style.fontSize);
+  }
+  assert.equal(parcelLabelSize(22), parcelLabelSize(19));
+  assert.equal(parcelLabelSize(5), parcelLabelSize(13));
 });
 
 test("etykieta małej działki pozostaje w wielokącie pokazanym przez WFS", async (t) => {

@@ -323,8 +323,6 @@ export async function captureReportMap(mapNode, signal) {
     notices.push("Pozwolenia na budowę nie są widoczne na zapisanym obrazie.");
   }
   if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
-  // Przy oddalonej mapie numery działek są ukryte, więc raport ich nie wymienia.
-  if (!mapNode.querySelector(".dzialki-egib-label")) missingLayers.push("numbers");
   const ownership = {
     city: items.find(item => item.node?.dataset.ownershipCity)?.node.dataset.ownershipCity ?? null,
     parcels: items.some(item => item.kind === "svg" && item.planningLayer === "ownership"),

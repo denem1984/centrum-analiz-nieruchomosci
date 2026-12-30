@@ -202,8 +202,6 @@ test("widok własności i wszystkie 17 grup mieszczą się na jednej stronie PDF
   const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==";
   const state = { ...getDzialkiState(), thematicLayers: { ownership: true }, planningLayers: { mpzp: true } };
   assert.deepEqual(reportMapLegends(state, "MN", []), []);
-  assert.ok(reportMapLayers(state).includes("Numery działek (EGiB)"));
-  assert.ok(!reportMapLayers(state, { missingLayers: ["numbers"] }).includes("Numery działek (EGiB)"));
   assert.ok(!reportMapLayers(state).includes("Mapa własności"));
   const legends = reportMapLegends(state, "MN", ["ownership"]);
   assert.ok(reportMapLayers(state, { visiblePlanningLayers: ["ownership"] }).includes("Mapa własności"));
