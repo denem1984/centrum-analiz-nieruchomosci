@@ -37,7 +37,11 @@ test("Podobne montuje formularze z atrapą DOM, obsługuje błąd mapy i sprząt
     assert.equal(comparisons.children[0].querySelector('[data-field="price"]').value, "100");
     document.head.querySelector("script").dispatch("error");
     await new Promise((resolve) => setImmediate(resolve));
-    assert.match(view.querySelector('[data-part="mapStatus"]').textContent, /Leaflet/);
+    const mapStatus = view.querySelector('[data-part="mapStatus"]');
+    assert.match(mapStatus.textContent, /Leaflet/);
+    const scripts = () => document.head.querySelectorAll("script").length, before = scripts();
+    mapStatus.querySelector("button").click();
+    assert.equal(scripts(), before + 1, "przycisk wczytuje mapę od nowa bez odświeżania strony");
     const form = view.querySelector('[data-field="form"]');
     assert.equal(form.dispatch("submit").defaultPrevented, true);
     await new Promise((resolve) => setImmediate(resolve));

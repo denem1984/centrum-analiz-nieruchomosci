@@ -1380,3 +1380,13 @@ Decyzja właściciela z 30.12.2026.
 - Prawdziwy brak jest zgłaszany jak dotąd, po upływie czasu na wczytanie.
 - „Spróbuj ponownie” przy numerach i konturach działek znów działa. Wcześniej przycisk przerywał błąd w kodzie i nie wysyłał zapytania.
 - Po chwilowej awarii usługi Działki przesunięcie mapy sprawdza ją na nowo. Wcześniej wracała zapamiętana odmowa aż do odświeżenia strony.
+
+## D212 — Praca po chwilowej odmowie usługi w RCN, ofertach i Rozkładzie
+
+Decyzja właściciela z 30.12.2026.
+
+- Żadna z tych zakładek nie wymaga odświeżenia strony. Gdy nie otworzy się RCN albo mapa Rozkładu, zakładka ma przycisk „Spróbuj ponownie”.
+- W RCN porównanie z ofertami i domy sprzedane jako lokale są ponawiane po minucie, najwyżej dwa razy na wyszukiwanie.
+- Położenia z pliku AMRON: po serii odmów aplikacja czeka 15 s i pyta tylko o brakujące pozycje, najwyżej trzy razy. Potem braki uzupełnia ponowne wczytanie tego samego pliku. Adres, którego nie ma w usłudze, nie jest ponawiany.
+- Komunikaty o odmowie są po polsku, bez treści strony HTML zwróconej przez serwer.
+- Sposób pobierania danych, duplikaty ofert i obliczenia bez zmian.

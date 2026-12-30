@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { amronDate, locateAmron, parseAmron } from "../app/js/modules/podobne/amron.js";
+import { amronDate, locateAll, locateAmron, parseAmron } from "../app/js/modules/podobne/amron.js";
 
 const headers = ["Typ nieruchomości", "Data transakcji/wyceny", "Cena/wartość", "TERYT", "Miejscowość", "Ulica", "Numer budynku", "Powierzchnia użytkowa lokalu [m²]"];
 const book = (rows, name = "Dane podstawowe") => ({
@@ -56,4 +56,35 @@ test("położenie AMRON schodzi od adresu przez ulicę do miejscowości", async 
   assert.match((await locateAmron(client(() => point), land)).detail, /orientacyjny miejscowości/);
   await assert.rejects(locateAmron(client(() => null), item), /Brak położenia/);
   await assert.rejects(locateAmron(client(() => point), { ...item, simc: "9999999" }), /miejscowości/);
+});
+
+test("po odmowie usługi adresowej AMRON czeka i pyta tylko o brakujące pozycje", async () => {
+  const items = Array.from({ length: 20 }, (_, index) => index), asked = [], found = [], missing = [], waits = [];
+  let refused = true;
+  await locateAll(items, async item => {
+    asked.push(item);
+    if (item === 1) throw Object.assign(new Error("Brak"), { notFound: true });
+    if (refused && item > 2) throw new TypeError("Failed to fetch");
+    return item;
+  }, {
+    signal: new AbortController().signal, onFound: item => found.push(item), onMissing: (item, error) => missing.push([item, error?.message]),
+    onWait: count => waits.push(count), pause: async () => {
+      assert.ok(asked.length < 15, "po serii odmów nie pyta o wszystkie pozostałe");
+      refused = false;
+    },
+  });
+  assert.deepEqual(found.sort((a, b) => a - b), items.filter(item => item !== 1));
+  assert.deepEqual(missing, [[1, "Brak"]]);
+  assert.deepEqual(waits, [17]);
+  assert.equal(asked.filter(item => item === 1).length, 1, "nieistniejący adres nie jest ponawiany");
+});
+
+test("trwała awaria usługi adresowej kończy AMRON po trzech próbach", async () => {
+  const missing = [];
+  let pauses = 0;
+  await locateAll([1, 2], async () => { throw new TypeError("Failed to fetch"); }, {
+    signal: new AbortController().signal, onFound: assert.fail, onMissing: (item, error) => missing.push([item, error]), onWait() {}, pause: async () => { pauses += 1; },
+  });
+  assert.equal(pauses, 2);
+  assert.deepEqual(missing.sort(), [[1, null], [2, null]]);
 });

@@ -53,6 +53,9 @@ export function scrollToTransactionRow(row) {
   }
 }
 
+// Dodatkowe dane po chwilowej odmowie usługi: ponowienie po minucie, najwyżej dwa razy na wyszukiwanie.
+const SERVICE_RETRY_MS = 60_000, SERVICE_RETRIES = 2;
+
 export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, context = {} }) {
   const window = root.ownerDocument.defaultView;
   const timers = new Set();
@@ -345,7 +348,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         : subject.area ? "Powierzchnia porównawcza: " + fmtNum(subject.area) + " m²." : "",
       floorRows.length && floorsQueue.stopped ? "Nie udało się pobrać danych domów" + (floorsQueue.retrying ? ", ponowię za minutę." : ".")
         : floorsProgress(),
-      homesWanted() && homes.failed ? "Nie udało się pobrać domów sprzedanych jako lokale." : "",
+      homesWanted() && homes.failed ? "Nie udało się pobrać domów sprzedanych jako lokale" + (homesTimer ? ", ponowię za minutę." : ".") : "",
     ].filter(Boolean).join(" ");
   }
 
@@ -529,7 +532,7 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
 
   // Domy sprzedane jako lokale pobieramy osobno, dopiero po zaznaczeniu pola, dla tego samego obszaru i okresu.
   const NO_HOMES = Object.freeze({ query: "", rows: [], loading: false, failed: false, request: null });
-  let homes = NO_HOMES;
+  let homes = NO_HOMES, homesTimer = null, homesRetries = 0;
 
   function homesWanted() {
     const type = new URLSearchParams(resultQuery).get("building_type");
@@ -556,6 +559,16 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       own.failed = true;
     }
     own.loading = false;
+    if (own === homes && own.failed && homesRetries < SERVICE_RETRIES) {
+      homesTimer = later(() => {
+        homesTimer = null;
+        homesRetries++;
+        if (own !== homes || !homesWanted()) return;
+        homes = NO_HOMES;
+        loadHomes();
+        renderUnitStatus();
+      }, SERVICE_RETRY_MS);
+    }
     if (own === homes && !signal.aborted && homesWanted()) refreshFromBaseRecords({ keepView: true });
   }
 
@@ -1495,22 +1508,33 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
   const offerSamples = new Map();
   let lastStats = null;
 
+  const comparedOffers = () => shared && lastAnalysis.active.median != null && offersTarget(location, displayedReportParams(), builtUnit());
+
   function offerSample() {
-    const target = shared && lastAnalysis.active.median != null && offersTarget(location, displayedReportParams(), builtUnit());
+    const target = comparedOffers();
     if (!target) return null;
     const key = JSON.stringify(target);
     if (!offerSamples.has(key)) {
-      const sample = { state: "loading" };
-      offerSamples.set(key, sample);
-      fetchOffers(offersClient, target, signal).then(offers => ({ state: "ready", offers }), () => ({ state: "failed" })).then(loaded => {
-        Object.assign(sample, loaded);
-        if (signal.aborted || !(lastStats?.price_m2_count >= 3)) return;
-        updateOffersGap(lastStats);
-        renderStats(lastStats);
-        saveReport();
-      });
+      offerSamples.set(key, {});
+      loadOfferSample(key, target);
     }
     return offerSamples.get(key);
+  }
+
+  function loadOfferSample(key, target, retries = 0) {
+    const sample = offerSamples.get(key);
+    sample.state = "loading";
+    fetchOffers(offersClient, target, signal).then(offers => ({ state: "ready", offers }), () => ({ state: "failed" })).then(loaded => {
+      Object.assign(sample, loaded);
+      if (loaded.state === "failed" && retries < SERVICE_RETRIES) later(() => {
+        // Nowe wyszukiwanie albo zmiana filtrów robi to pytanie zbędnym.
+        if (offerSamples.get(key) === sample && JSON.stringify(comparedOffers()) === key) loadOfferSample(key, target, retries + 1);
+      }, SERVICE_RETRY_MS);
+      if (signal.aborted || !(lastStats?.price_m2_count >= 3)) return;
+      updateOffersGap(lastStats);
+      renderStats(lastStats);
+      saveReport();
+    });
   }
 
   function updateOffersGap(stats) {
@@ -2773,12 +2797,15 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
     setSearchWaiting(false);
   }
 
+  // Przy przeciążeniu lub awarii serwer oddaje stronę HTML zamiast danych.
+  const unreadable = ({ ok, status }) => ok ? "Serwer zwrócił nieczytelną odpowiedź." : "Usługa RCN zwróciła HTTP " + status + ". Spróbuj ponownie.";
+
   async function requestPage(query, pageSignal) {
     const res = await fetch(`/api/search?${query}`, { signal: pageSignal });
     const text = await res.text();
     let data;
     try { data = JSON.parse(text); }
-    catch { throw new Error("Serwer zwrócił nieczytelną odpowiedź."); }
+    catch { throw new Error(unreadable(res)); }
     if (!res.ok) throw new Error(formatApiError(data?.detail));
     if (!Array.isArray(data?.records)) throw new Error("W odpowiedzi zabrakło listy transakcji.");
     return data;
@@ -2824,6 +2851,9 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
       pairZones.retry();
       homes.request?.abort();
       homes = NO_HOMES;
+      cancelLater(homesTimer);
+      homesTimer = null;
+      homesRetries = 0;
       renderMap([]);
       renderStats({ count: 0, price_m2_count: 0, price_m2_quality_counts: {}, market_distribution: {} });
       // Nieudane pobranie ofert ponawiamy przy następnym wyszukiwaniu.
@@ -3405,7 +3435,10 @@ export function mountRcnFrontend(root, { L, Chart, fetch, signal, demo = false, 
         request && postWord(request.body).then(res => res.ok ? res.blob() : null).catch(() => null),
       ]);
       if (request) subject = { ...request, blob: scored };
-      if (!res.ok) throw new Error(await res.text() || "Błąd raportu Word");
+      if (!res.ok) {
+        const failure = await res.json().catch(() => null);
+        throw new Error(failure?.detail ? formatApiError(failure.detail) : unreadable(res));
+      }
       blob = await res.blob();
     }
     blob = await prepareRcnWord(blob, includeOffers ? offers : null, reportParams, cfb, window, records, { details, subject });

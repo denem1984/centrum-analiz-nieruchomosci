@@ -63,3 +63,14 @@ test("lokalny Chart.js odpowiada zweryfikowanej wersji użytej w RCN", async () 
   const script = await readFile(new URL("../app/vendor/rcn/chartjs-4.5.1/chart.umd.min.js", import.meta.url));
   assert.equal(createHash("sha256").update(script).digest("base64"), "SERKgtTty1vsDxll+qzd4Y2cF9swY9BCq62i9wXJ9Uo=");
 });
+
+test("odmowa usługi RCN daje polski komunikat, a następne zapytanie działa", async () => {
+  let refused = true;
+  const client = createRcnClient({ fetchImpl: async () => {
+    if (refused) throw new TypeError("Failed to fetch");
+    return Response.json([]);
+  } });
+  await assert.rejects(client("/api/teryt/voivodeships"), { message: "Nie udało się połączyć z usługą RCN. Spróbuj ponownie." });
+  refused = false;
+  assert.equal((await client("/api/teryt/voivodeships")).ok, true);
+});

@@ -10,9 +10,10 @@ import { propertyView, similarView } from "./view.js";
 import { similarQueue } from "../../location/similar-queue.js";
 import { createStartClient } from "../../location/start-client.js";
 import { loadXlsx } from "../oferty/export.js";
-import { amronTitle, locateAmron, parseAmron } from "./amron.js";
+import { amronTitle, locateAll, locateAmron, parseAmron } from "./amron.js";
 
 const overlays = ["lines", "labels", "price", "date"];
+const AMRON_PAUSE_S = 15;
 const unitPrompt = { county: "Wybierz powiat", commune: "Wybierz gminę", region: "Wybierz obręb" };
 
 function mountSimilar(container, context) {
@@ -317,49 +318,65 @@ function mountSimilar(container, context) {
     status("Wczytywanie…");
     try {
       const [xlsx, data] = await Promise.all([loadXlsx(document), file.arrayBuffer()]);
-      const known = new Set(editors.map(({ amronKey }) => amronKey));
-      const rows = parseAmron(xlsx, data, part("amronType").value).filter(({ key }) => !known.has(key));
+      const known = new Map(editors.map(editor => [editor.amronKey, editor]));
+      // Ten sam plik wczytany ponownie dokłada tylko nowe pozycje i te, przy których usługa nie odpowiedziała.
+      const unanswered = ({ key }) => known.get(key).amronFailed && !known.get(key).location && !known.get(key).request;
+      const rows = parseAmron(xlsx, data, part("amronType").value).filter(row => !known.has(row.key) || unanswered(row));
       if (lifetime.signal.aborted) return;
       addressClient ??= createStartClient({
         signal: lifetime.signal, project: () => loadPlanningProjection(document, window, { inverse: true }),
       });
       const waiting = rows.map(row => {
-        const editor = fillEditor({ ...row, title: amronTitle(row) });
+        const editor = known.get(row.key) ?? fillEditor({ ...row, title: amronTitle(row) });
         editor.amronKey = row.key;
+        editor.amronFailed = false;
         editor.request = new AbortController();
         setStatus(editor, "Ustalanie położenia…");
         return { row, editor, request: editor.request };
       });
       for (const key of overlays) part(key).checked = true;
-      let done = 0, missing = 0;
-      // Po cztery adresy naraz, aby nie obciążać usługi.
-      const worker = async () => {
-        for (let next = waiting.shift(); next; next = waiting.shift()) {
-          const { row, editor, request } = next;
-          try {
-            const location = await locateAmron(addressClient, row, request.signal);
-            if (lifetime.signal.aborted) return;
-            if (editor.request === request) {
-              editor.request = null;
-              editor.field("address").value = location.title;
-              chooseLocation(editor, location, false);
-            }
-          } catch (error) {
-            if (lifetime.signal.aborted) return;
-            if (editor.request === request) {
-              editor.request = null;
-              missing += 1;
-              setStatus(editor, error.name === "TimeoutError" ? "Usługa nie odpowiedziała. Kliknij „Lokalizuj”." : error.message, true);
-            }
-          }
-          status("Położenie: " + (done += 1) + " z " + rows.length);
+      let done = 0, missing = 0, failed = 0;
+      const progress = () => status("Położenie: " + (done += 1) + " z " + rows.length);
+      // Pozycja poprawiona ręcznie w trakcie wczytywania zostaje taka, jak ją zmieniono.
+      const current = ({ editor, request }) => editor.request === request;
+      await locateAll(waiting, async item => {
+        if (!current(item)) return null;
+        try { return await locateAmron(addressClient, item.row, item.request.signal); }
+        catch (error) {
+          if (!current(item)) return null;
+          throw error;
         }
-      };
-      await Promise.all(Array.from({ length: 4 }, worker));
+      }, {
+        signal: lifetime.signal,
+        onFound(item, location) {
+          if (location && current(item)) {
+            item.editor.request = null;
+            item.editor.field("address").value = location.title;
+            chooseLocation(item.editor, location, false);
+          }
+          progress();
+        },
+        onMissing(item, error) {
+          if (current(item)) {
+            item.editor.request = null;
+            item.editor.amronFailed = !error;
+            if (error) missing += 1;
+            else failed += 1;
+            setStatus(item.editor, error?.message ?? "Usługa nie odpowiedziała. Kliknij „Lokalizuj”.", true);
+          }
+          progress();
+        },
+        onWait: count => status("Usługa adresowa nie odpowiada. Ponowię za " + AMRON_PAUSE_S + " s, pozostało: " + count + "."),
+        pause: () => new Promise(resolve => {
+          const timer = setTimeout(resolve, AMRON_PAUSE_S * 1000);
+          lifetime.signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+        }),
+      });
       if (lifetime.signal.aborted) return;
       draw();
       fit();
-      status(rows.length ? "Wczytano: " + rows.length + (missing ? " · bez położenia: " + missing : "") : "Te nieruchomości są już na liście.");
+      status(!rows.length ? "Te nieruchomości są już na liście." : "Wczytano: " + rows.length + (missing + failed ? " · bez położenia: " + (missing + failed) : "")
+        + (failed ? ". Usługa adresowa nie odpowiedziała. Aby uzupełnić braki, wczytaj ten sam plik jeszcze raz." : ""));
     } catch (error) {
       if (!lifetime.signal.aborted) status(error.message);
     } finally {
@@ -454,7 +471,7 @@ function mountSimilar(container, context) {
     part("mapStatus").textContent = message;
     part("mapStatus").hidden = !message;
   };
-  void loadLeaflet({ document, window }).then((L) => {
+  const openMap = () => void loadLeaflet({ document, window }).then((L) => {
     if (lifetime.signal.aborted) return;
     map = createSimilarMap(L, part("map"), {
       demo, initialView, onPick: focusEditor, onTileStatus: mapStatus, mapLayers: part("mapLayers"),
@@ -463,7 +480,21 @@ function mountSimilar(container, context) {
     mapStatus("");
     draw();
     if (fitPending) fit();
-  }).catch((error) => { if (!lifetime.signal.aborted) mapStatus(error.message); });
+  }).catch((error) => {
+    if (lifetime.signal.aborted) return;
+    mapStatus(error.message + " ");
+    if (map) return;
+    const again = document.createElement("button");
+    again.type = "button";
+    again.className = "dashboard-action";
+    again.textContent = "Spróbuj ponownie";
+    again.addEventListener("click", () => {
+      mapStatus("Ładowanie mapy…");
+      openMap();
+    }, { once: true });
+    part("mapStatus").append(again);
+  });
+  openMap();
 
   return () => {
     stopReceiving();
