@@ -1338,10 +1338,17 @@ Decyzja właściciela z 30.12.2026.
 - Zbiór RWDZ ma licencję CC0 1.0 (dane.gov.pl, zbiór 3467). Regulamin Geoportalu z 8.07.2024 pozwala publikować materiały z podaniem źródła. Raport podaje „GUNB RWDZ / Geoportal”.
 - Gdy obrazu nie uda się pobrać, aplikacja o tym informuje, a raport nie wymienia tej warstwy.
 
-## D207 — Numery działek przy oddalonej mapie
+## D207 — Numery działek przy oddalonej mapie (cofnięta przez D208)
 
 Decyzja właściciela z 30.12.2026.
 
 - Od przybliżenia 17 (widok po wyszukaniu adresu i bliżej) numery działek są widoczne jak dotąd.
 - Przy mapie bardziej oddalonej numery znikają, gdy ponad połowa widocznych nachodzi na inne. W pomiarze ośmiu miejsc przy przybliżeniu 16 nachodziło na siebie około 90% numerów w miastach i 17% na terenach rolniczych pod Suwałkami, dlatego sam próg przybliżenia ukrywałby też numery czytelne.
 - Kontury działek i klikanie działają bez zmian. Raport PDF nie wymienia numerów działek, gdy nie ma ich na zapisanej mapie.
+
+## D208 — Numery działek zawsze widoczne, wielkość zależna od przybliżenia
+
+Decyzja właściciela z 30.12.2026. Cofa D207.
+
+- Numery działek są widoczne przy każdym przybliżeniu od 13, także gdy nachodzą na siebie. Aplikacja ich nie ukrywa.
+- Wielkość numerów rośnie razem z przybliżeniem: od 5,5 px (13) przez 10 px (16) i 12 px (17) do 15 px (19 i bliżej). Raport PDF zachowuje wielkość z mapy.
