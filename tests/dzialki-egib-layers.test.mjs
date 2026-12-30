@@ -613,6 +613,34 @@ test("widok ze zbyt wieloma działkami pokazuje pobrane i mówi o reszcie, a po 
   assert.equal(controller.getReportCoverage().truncated, false);
 });
 
+test("po przesunięciu mapy nowe kafelki konturów są wczytywane, a nie brakujące", (t) => {
+  resetDzialkiState();
+  const { document } = createFakeDom(), leaflet = createFakeLeaflet(), container = document.createElement("aside");
+  const clock = createClock();
+  let now = 0;
+  const controller = mountEgibLayers(container, {
+    ...readyOptions(async () => ({ ok: true, status: 200, json: async () => ({ features: [] }) })),
+    setTimeoutFn: clock.setTimeout, clearTimeoutFn: clock.clearTimeout, nowFn: () => now, completenessWindowMs: 9000,
+  });
+  t.after(() => { controller.cleanup(); resetDzialkiState(); });
+  const map = leaflet.L.map(container, {});
+  map.setZoom(17);
+  controller.attach(map, leaflet.L);
+  const parcels = leaflet.layers.find((layer) => layer.isWms && layer.options.layers === "dzialki");
+  parcels._tiles.old = { current: true, el: { complete: true, naturalWidth: 256, naturalHeight: 256 } };
+  parcels.fire("tileload", {});
+  assert.equal(controller.getReportCoverage().rastersPending, false);
+  now = 20000;
+  map.fire("movestart");
+  delete parcels._tiles.old;
+  assert.equal(controller.getReportCoverage().rastersPending, true, "mapa odjechała poza wczytane kafelki");
+  now = 21000;
+  map.fire("moveend");
+  parcels._tiles.next = { current: true, el: { complete: false, naturalWidth: 0, naturalHeight: 0 } };
+  assert.equal(controller.getReportCoverage().rastersPending, true, "nowy kafelek jeszcze się wczytuje");
+  now = 31000;
+  assert.equal(controller.getReportCoverage().rastersPending, false, "po upływie czasu brak jest prawdziwy");});
+
 test("po przybliżeniu działki pochodzą z pamięci, a ręczne ponowienie pobiera je od nowa", async (t) => {
   resetDzialkiState();
   const { document } = createFakeDom();

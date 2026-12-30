@@ -1370,3 +1370,11 @@ Decyzja właściciela z 30.12.2026.
 - Działki pobrane dla widoku mapy (kontury, numery i krajowa mapa własności) zostają w pamięci przeglądarki. Przybliżenie, powrót do szerszego widoku i ponowne otwarcie Analizy działki nie wymagają pobierania.
 - Po przesunięciu mapy aplikacja pobiera tylko brakujący pas, gdy ma w pamięci co najmniej połowę widoku.
 - Pamięć obejmuje do 30 000 działek i znika po odświeżeniu strony. Wyniki niepełne, puste i błędy nie są zapamiętywane. „Spróbuj ponownie” przy konturach pobiera działki od nowa.
+
+## D211 — Ostrzeżenie o brakach dopiero po zatrzymaniu mapy
+
+Decyzja właściciela z 30.12.2026.
+
+- Komunikat „Nie wczytano w całości” nie pojawia się, gdy mapa jest w ruchu. Kafelki są pobierane dopiero po jej zatrzymaniu.
+- Stan konturów EGiB jest liczony na nowo przy każdym odczycie. Wcześniej tuż po przesunięciu obowiązywał wynik sprzed ruchu, więc wczytywane kontury uchodziły za brakujące, także przy zapisie widoku do PDF.
+- Prawdziwy brak jest zgłaszany jak dotąd, po upływie czasu na wczytanie.
