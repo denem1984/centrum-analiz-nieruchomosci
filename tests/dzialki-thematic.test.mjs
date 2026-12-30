@@ -170,6 +170,18 @@ test("po błędzie odczytu KIUT ponawia ten sam URL bez trybu CORS", (t) => {
   assert.equal(tile.src,"https://example.test/kiut-tile");
 });
 
+test("kafelek pozwoleń zna adres obrazu do raportu, a mapa nadal pokazuje go prosto z rejestru", (t) => {
+  const fake = setup(t);
+  fake.change("rwdz",true);
+  const layer = fake.layers[0], tile = { dataset:{} };
+  layer.getTileUrl = () => prefix + "?service=WMS&bbox=2214000,6449000,2214305.75,6449305.75";
+  layer.fire("tileloadstart",{ tile,coords:{ x:1,y:2,z:17 } });
+  assert.equal(layer.url,prefix);
+  assert.equal(tile.dataset.reportPlanningLayer,"rwdz");
+  assert.equal(tile.dataset.reportSource,
+    "https://analizator-nieruchomosci.onrender.com/api/rwdz-map?source=rwdz&bbox=2214000%2C6449000%2C2214305.75%2C6449305.75&width=256&height=256");
+});
+
 test("raport bierze z ekranu mapę powodziową i plany ogólne, a RWDZ zostaje bez trybu CORS", (t) => {
   const fake = setup(t);
   fake.change("flood",true);

@@ -14,7 +14,7 @@ import { MPZP_FIELD, NO_ZONE_NOTICE } from "./mpzp-symbol.js";
 import { BASE_LAYER_OPTIONS } from "./layers-base.js";
 import { withBialystokGroup } from "./bialystok-group.js";
 import { cityOwnership } from "./city-ownership.js";
-import { KIUT_LEGEND, OWNERSHIP_LEGEND, THEMATIC_LAYERS } from "./thematic-services.js";
+import { KIUT_LEGEND, RWDZ_LEGEND, OWNERSHIP_LEGEND, THEMATIC_LAYERS } from "./thematic-services.js";
 import { measureGeometry } from "./map-tools.js";
 import { SLOPE_CLASSES, SLOPE_LABEL } from "./terrain-data.js";
 
@@ -156,7 +156,7 @@ export function parcelUnitReport(location, verification) {
   };
 }
 
-export function reportMapLayers(state, { visiblePlanningLayers = [] } = {}) {
+export function reportMapLayers(state, { visiblePlanningLayers = [], missingLayers = [] } = {}) {
   const base = BASE_LAYER_OPTIONS[state.baseLayer].label;
   const comparison = state.archiveComparison;
   const archive = comparison?.enabled
@@ -166,7 +166,7 @@ export function reportMapLayers(state, { visiblePlanningLayers = [] } = {}) {
     state.baseLayer === "archive" ? archive : base,
     ...Object.keys(EGiB_LABELS).filter(id => state.egibLayers[id]).map(id => EGiB_LABELS[id]),
     ...Object.entries(PLANNING_LAYERS).filter(([id]) => state.planningLayers[id]).map(([, item]) => item.label),
-    ...Object.entries(THEMATIC_LAYERS).filter(([id]) => state.thematicLayers[id]).map(([, item]) => item.label),
+    ...Object.entries(THEMATIC_LAYERS).filter(([id]) => state.thematicLayers[id] && !missingLayers.includes(id)).map(([, item]) => item.label),
     ...(state.thematicLayers.ownership && visiblePlanningLayers.includes("ownership") ? ["Mapa własności"] : []),
     ...(state.terrainSlope ? [SLOPE_LABEL] : []),
   ];
@@ -190,6 +190,7 @@ export function reportMapLegends(state, planningHelp, visiblePlanningLayers = []
     rows: OWNERSHIP_LEGEND,
     columns: 2,
   });
+  if (state.thematicLayers.rwdz && visiblePlanningLayers.includes("rwdz")) legends.push({ label: THEMATIC_LAYERS.rwdz.label, rows: RWDZ_LEGEND, columns: 2 });
   if (state.thematicLayers.kiut) legends.push({ label: "Sieci uzbrojenia terenu (KIUT)", rows: KIUT_LEGEND });
   if (state.planningLayers.mpzp && visiblePlanningLayers.includes("mpzp")) {
     legends.push({ label: MPZP_LEGEND, rows: planningHelp.split("\n").map(text => [null, text]) });

@@ -1328,3 +1328,12 @@ Decyzja właściciela z 30.12.2026.
 - Kontury działek, krajowe plany ogólne i mapa zagrożenia powodziowego trafiają do raportu z obrazów, które są już na mapie. Wcześniej zapis pobierał je drugi raz, co w Krakowie zajęło 10 sekund.
 - Po błędzie kafelka mapa ponawia go w dawnym trybie. Wyświetlanie warstw nie zależy więc od zgody usługi na odczyt obrazu. Taki kafelek zapis pobiera drugi raz, tak jak wcześniej.
 - Bez zmian zostają: ortofotomapa archiwalna, bo 30.12.2026 usługa nowszych lat nie odpowiadała, plany ogólne z serwerów miast oraz pozwolenia na budowę (GUNB RWDZ), bo ta usługa nie zezwala na odczyt obrazu.
+
+## D206 — Pozwolenia na budowę na mapie w raporcie
+
+Decyzja właściciela z 30.12.2026.
+
+- Warstwa pozwoleń na budowę (GUNB RWDZ) trafia na mapę w raporcie PDF razem z legendą. Wcześniej raport ją wymieniał, ale obrazu nie było, bo usługa krajowa nie pozwala przeglądarce go zapisać.
+- Obraz do raportu przekazuje usługa Działki (`/api/rwdz-map`), z jednym stałym adresem i dwiema stałymi warstwami. Pyta o niego tylko przy zapisie widoku. Mapa na ekranie działa bez zmian.
+- Zbiór RWDZ ma licencję CC0 1.0 (dane.gov.pl, zbiór 3467). Regulamin Geoportalu z 8.07.2024 pozwala publikować materiały z podaniem źródła. Raport podaje „GUNB RWDZ / Geoportal”.
+- Gdy obrazu nie uda się pobrać, aplikacja o tym informuje, a raport nie wymienia tej warstwy.

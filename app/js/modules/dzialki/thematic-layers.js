@@ -6,7 +6,7 @@ import { belongsToCity, cityOwnershipAvailable, cityOwnershipForFeatures, create
 import { createParcelPanes } from "../../location/map-view.js";
 import { updateMapPopup } from "../../location/map-popup.js";
 import { THEMATIC_LAYERS, THEMATIC_LEGENDS, OWNERSHIP_LEGEND, ownershipStyle, KIUT_LEGEND,
-  buildOwnershipUrl, enrichOwnership, fillBialystokOwnership, buildRwdzInfoUrl, hasOwnershipGroup, parseRwdz } from "./thematic-services.js";
+  buildRwdzReportUrl, buildOwnershipUrl, enrichOwnership, fillBialystokOwnership, buildRwdzInfoUrl, hasOwnershipGroup, parseRwdz } from "./thematic-services.js";
 
 const groupCache = new Map();
 function element(document,tag,text,className) {
@@ -150,9 +150,14 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
       const layer = L.tileLayer.wms(def.url,{pane:entry.id === "rwdz" ? "dzialki-rwdz-pane" : entry.id === "kiut" ? "dzialki-kiut-pane" : "overlayPane",
         layers:def.layers,styles:def.styles,version:def.version,crs:L.CRS.EPSG3857,format:"image/png",transparent:true,opacity:def.opacity,maxZoom:22,
         updateWhenZooming:false,updateWhenIdle:true,keepBuffer:1,className:"dzialki-thematic-tile-" + entry.id,
-        // GUNB RWDZ nie zezwala na odczyt obrazu w trybie CORS.
         crossOrigin: inspectKiut || entry.id === "flood" ? "anonymous" : false,
         attribution:entry.id === "flood" ? "© Wody Polskie — MZP/MRP, ISOK" : entry.id === "kiut" ? "© GUGiK — KIUT" : "© GUNB RWDZ / Geoportal"});
+      if (entry.id === "rwdz") layer.on("tileloadstart", ({ tile, coords }) => {
+        if (!tile?.dataset || !coords) return;
+        const bbox = new URL(layer.getTileUrl(coords)).searchParams.get("bbox");
+        tile.dataset.reportPlanningLayer = "rwdz";
+        tile.dataset.reportSource = buildRwdzReportUrl(bbox.split(",").map(Number));
+      });
       entry.monitor = mountRasterMonitor(map, layer, entry.status, entry.retry, inspectKiut
         ? { ...options, emptyMessage: "Brak rysunku sieci w tym widoku. Przybliż mapę, aby sprawdzić szczegóły." }
         : options);

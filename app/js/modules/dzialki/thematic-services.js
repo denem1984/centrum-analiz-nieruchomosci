@@ -35,6 +35,10 @@ export const KIUT_LEGEND = Object.freeze([
   ["#0000ff","Wodociągowa"], ["#803300","Kanalizacyjna"], ["#bfbf00","Gazowa"], ["#d200d2","Ciepłownicza"],
   ["#ff0000","Elektroenergetyczna"], ["#ff9100","Telekomunikacyjna"], ["#000000","Specjalna"], ["#000000","Niezidentyfikowana"], ["#000000","Urządzenia towarzyszące"],
 ]);
+// Kolory z legendy usługi (GetLegendGraphic).
+export const RWDZ_LEGEND = Object.freeze([
+  ["#97c9fb", "Teren pozwolenia na budowę"], ["#0064c8", "Punkt - lokalizacja pozwolenia"],
+]);
 export const THEMATIC_LEGENDS = Object.freeze({
   rwdz: ["pozwolenia_pkt", "pozwolenia_POLYGON"].map((layer) => RWDZ_WMS + "?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=" + layer + "&format=image/png&STYLE=default"),
   flood: [ISOK_WMS + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&LAYER=NZ.Fluvial&STYLE=NZ.HazardArea_r.Default&FORMAT=image/png&WIDTH=490&HEIGHT=80",
@@ -50,6 +54,10 @@ export function buildThematicGetMapUrl(id, bbox, width = 256, height = 256) {
   const params = new URLSearchParams({ service:"WMS", request:"GetMap", layers:def.layers, styles:def.styles, format:"image/png", transparent:"true", version:def.version,
     width:String(width), height:String(height), [def.version === "1.3.0" ? "crs" : "srs"]:"EPSG:3857" });
   return def.url + "?" + params + "&bbox=" + bboxValues(bbox).join(",");
+}
+// GUNB RWDZ nie pozwala przeglądarce zapisać obrazu, więc do raportu PDF przekazuje go usługa Działki.
+export function buildRwdzReportUrl(bbox) {
+  return BACKENDS.Dzialki.baseUrl + "/api/rwdz-map?" + new URLSearchParams({ source: "rwdz", bbox: bboxValues(bbox).join(","), width: "256", height: "256" });
 }
 export function buildOwnershipUrl(bounds) {
   const box = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];

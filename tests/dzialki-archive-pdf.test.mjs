@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createArchiveComparisonTiles } from "../app/js/modules/dzialki/archive-comparison-tiles.js";
 import { captureReportMap } from "../app/js/modules/dzialki/report-snapshot.js";
+import { reportMapLayers, reportMapLegends } from "../app/js/modules/dzialki/report-data.js";
+import { getDzialkiState } from "../app/js/modules/dzialki/state.js";
 
 const rect = { left: 0, top: 0, right: 100, bottom: 80, width: 100, height: 80 };
 
@@ -104,6 +106,35 @@ test("obraz PDF przycina oba gotowe podkłady i zapisuje je przed animacją Leaf
   ]);
   assert.deepEqual(lines.slice(-2), [["#17364b", 61.5, 0, 3, 80], ["#fff", 62.5, 0, 1, 80]]);
   assert.deepEqual(snapshot.notices, []);
+});
+
+test("pozwolenia na budowę trafiają do PDF z usługi Działki, a przy jej awarii raport ich nie wymienia", async () => {
+  for (const works of [true, false]) {
+    const requested = [];
+    let alpha = 0;
+    const context = { scale() {}, save() {}, restore() {}, fillRect() {}, drawImage() { alpha = 255; },
+      getImageData: () => ({ data: [0, 0, 0, alpha] }), canvas: { width: 1, height: 1 } };
+    const tile = { getBoundingClientRect: () => rect, classList: { contains: name => name === "leaflet-tile-loaded" }, querySelectorAll: () => [],
+      style: { opacity: "0", zIndex: "1" }, localName: "img", matches: selector => selector.includes("img"), src: "https://rejestr.example/kafelek.png",
+      dataset: { reportPlanningLayer: "rwdz", reportSource: "https://dzialki.example/api/rwdz-map" } };
+    const layer = { children: [tile], matches: () => false, querySelectorAll: () => [tile], classList: { contains: () => false }, style: { opacity: "0.8", zIndex: "1" } };
+    const pane = { children: [layer], dataset: {}, style: { zIndex: "300" }, classList: { contains: () => false } };
+    const document = {
+      defaultView: { getComputedStyle: node => node.style }, location: { origin: "https://aplikacja.example" },
+      createElement: name => name === "canvas" ? { getContext: () => context, toDataURL: () => "" }
+        : { removeAttribute() {}, set src(url) { requested.push([url, this.crossOrigin]); queueMicrotask(() => works ? this.onload?.() : this.onerror?.()); } },
+    };
+    const map = { ownerDocument: document, dataset: {}, style: {}, querySelector: () => null, querySelectorAll: () => [pane], getBoundingClientRect: () => rect };
+    const snapshot = await captureReportMap(map, new AbortController().signal);
+    assert.deepEqual(requested, [["https://dzialki.example/api/rwdz-map", "anonymous"]]);
+    const state = { ...getDzialkiState(), thematicLayers: { rwdz: true } };
+    const listed = reportMapLayers(state, snapshot).includes("Pozwolenia na budowę (GUNB RWDZ)");
+    const legends = reportMapLegends(state, "", snapshot.visiblePlanningLayers).map(({ label }) => label);
+    assert.equal(listed, works);
+    assert.deepEqual(legends, works ? ["Pozwolenia na budowę (GUNB RWDZ)"] : []);
+    assert.equal(snapshot.notices.includes("Pozwolenia na budowę nie są widoczne na zapisanym obrazie."), !works);
+    assert.ok(!snapshot.notices.some(text => text.includes("pominięte elementy")));
+  }
 });
 
 test("przekroczony czas serwerów map nie usuwa z PDF rysunku przygotowanego w przeglądarce", async t => {

@@ -146,7 +146,7 @@ function collectMapElements(mapNode, frame, split) {
         if (node.matches(TILE_SELECTOR)) {
           const slopeReady = node.classList.contains("dzialki-slope-image") && node.complete && node.naturalWidth;
           if (!slopeReady && !node.classList.contains("leaflet-tile-loaded")) continue;
-          items.push({ kind: "tile", node, opacity, bounds, source: node.currentSrc || node.src,
+          items.push({ kind: "tile", node, opacity, bounds, source: node.dataset.reportSource || node.currentSrc || node.src,
             filter: computed.filter, planningLayer: node.dataset.reportPlanningLayer,
             slopeStep: Number(node.dataset.reportSlopeStep),
             clip, base, highOrtho });
@@ -247,6 +247,7 @@ export async function captureReportMap(mapNode, signal) {
   const imageSignal = AbortSignal.any([signal, AbortSignal.timeout(MAP_SERVERS_TIMEOUT_MS)]);
   let baseCount = 0;
   let missing = 0;
+  let missingRwdz = 0;
   let blankOrtho = 0;
   let orthoProbe;
   for (let i = 0; i < items.length; i += 8) {
@@ -298,7 +299,10 @@ export async function captureReportMap(mapNode, signal) {
           if (item.base) baseCount += 1;
         } catch { missing += 1; }
         finally { ctx.restore(); }
-      } else missing += 1;
+      } else {
+        missing += 1;
+        if (item.planningLayer === "rwdz") missingRwdz += 1;
+      }
     }
   }
   if (split !== null) {
@@ -312,8 +316,13 @@ export async function captureReportMap(mapNode, signal) {
   if (popup) drawPopup(ctx, popup);
   if (blankOrtho) notices.push("Ortofotomapa GUGiK HD – kafelki bez obrazu: " + blankOrtho + ".");
   else if (!baseCount) notices.push("Podkład mapy jest niedostępny na zapisanym obrazie.");
-  if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
   const visiblePlanningLayers = coverage.visibleLayers();
+  const missingLayers = missingRwdz && !visiblePlanningLayers.includes("rwdz") ? ["rwdz"] : [];
+  if (missingLayers.length) {
+    missing -= missingRwdz;
+    notices.push("Pozwolenia na budowę nie są widoczne na zapisanym obrazie.");
+  }
+  if (missing) notices.push("Niepełny obraz: pominięte elementy mapy: " + missing + ".");
   const ownership = {
     city: items.find(item => item.node?.dataset.ownershipCity)?.node.dataset.ownershipCity ?? null,
     parcels: items.some(item => item.kind === "svg" && item.planningLayer === "ownership"),
@@ -322,5 +331,5 @@ export async function captureReportMap(mapNode, signal) {
     ? items.find(item => item.planningLayer === "slope")?.slopeStep : null;
   return { width: canvas.width, height: canvas.height, image: canvas.toDataURL("image/png"),
     plainImage, popupParcelId: popup?.parcelId, drawingParcelId: popup?.drawingParcelId,
-    attributions, notices, visiblePlanningLayers, ownership, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
+    attributions, notices, visiblePlanningLayers, missingLayers, ownership, slopeStep: Number.isFinite(slopeStep) ? slopeStep : null };
 }
