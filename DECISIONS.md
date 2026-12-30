@@ -1361,3 +1361,12 @@ Decyzja właściciela z 30.12.2026.
 - Granica to 8000 działek w widoku. Przy większej liczbie mapa pokazuje pierwszą stronę, jak dotąd, a aplikacja mówi, że trzeba ją przybliżyć.
 - Nieudana strona jest ponawiana raz. Trwała awaria daje błąd z przyciskiem ponowienia zamiast mapy z dziurą.
 - Przesunięcie mapy przerywa pobieranie także w usłudze Działki.
+- Usługa Działki porównuje liczbę różnych działek z liczbą podaną przez usługę krajową. Przy różnicy pobiera strony drugi raz i łączy wyniki, bo serwery krajowe miewają chwilowo różne dane (raz zmierzono 29 powtórzeń na 6549 działek).
+
+## D210 — Pamięć pobranych działek
+
+Decyzja właściciela z 30.12.2026.
+
+- Działki pobrane dla widoku mapy (kontury, numery i krajowa mapa własności) zostają w pamięci przeglądarki. Przybliżenie, powrót do szerszego widoku i ponowne otwarcie Analizy działki nie wymagają pobierania.
+- Po przesunięciu mapy aplikacja pobiera tylko brakujący pas, gdy ma w pamięci co najmniej połowę widoku.
+- Pamięć obejmuje do 30 000 działek i znika po odświeżeniu strony. Wyniki niepełne, puste i błędy nie są zapamiętywane. „Spróbuj ponownie” przy konturach pobiera działki od nowa.

@@ -458,6 +458,7 @@ test("zmiana widoku anuluje poprzedni WFS i nie nakłada żądań; cleanup przer
   await wait(60);
   assert.ok(calls >= 2);
   assert.equal(peak, 1);
+  map.center = { lat: 50, lng: 20 };
   map.fire("moveend");
   await wait(5);
   const inFlight = active;
@@ -610,6 +611,34 @@ test("widok ze zbyt wieloma działkami pokazuje pobrane i mówi o reszcie, a po 
   await wait(25);
   assert.equal(controller.status.textContent, "Warstwy EGiB wczytane. Obiekty: 1.");
   assert.equal(controller.getReportCoverage().truncated, false);
+});
+
+test("po przybliżeniu działki pochodzą z pamięci, a ręczne ponowienie pobiera je od nowa", async (t) => {
+  resetDzialkiState();
+  const { document } = createFakeDom();
+  const leaflet = createFakeLeaflet();
+  const container = document.createElement("aside");
+  const map = leaflet.L.map(container, {});
+  const { lat, lng } = map.center;
+  const near = { ...feature(idA), geometry: { type: "Polygon", coordinates: [[[lng, lat], [lng + .001, lat], [lng + .001, lat + .001], [lng, lat]]] } };
+  let calls = 0;
+  const controller = mountEgibLayers(container, readyOptions(async () => {
+    calls += 1;
+    return { ok: true, status: 200, json: async () => ({ features: [near, feature(idB, 5)] }) };
+  }));
+  t.after(() => { controller.cleanup(); resetDzialkiState(); });
+  map.setZoom(14);
+  controller.attach(map, leaflet.L);
+  await wait(25);
+  assert.equal(controller.status.textContent, "Warstwy EGiB wczytane. Obiekty: 2.");
+  map.setZoom(17);
+  map.fire("moveend", { type: "moveend" });
+  await wait(25);
+  assert.equal(controller.status.textContent, "Warstwy EGiB wczytane. Obiekty: 1.", "na mapie zostają działki z widoku");
+  assert.equal(calls, 1);
+  controller.refresh();
+  await wait(25);
+  assert.equal(calls, 2);
 });
 
 test("obwódka numeru w raporcie PDF maleje razem z numerem", () => {

@@ -23,8 +23,12 @@ import { mountParcelPdf } from "./report-ui.js";
 import { EGiB_LABELS, reportMapLayers } from "./report-data.js";
 import { reportTileState } from "./report-readiness.js";
 import { mountLoadingIndicator } from "./loading-indicator.js";
+import { createParcelAreas } from "./parcel-areas.js";
 import { fitOpenMapPopup } from "../../location/map-popup.js";
 import { addDashboardIcon } from "../../dashboard-icons.js";
+
+// Pobrane działki zostają w pamięci także po przejściu do innej zakładki, do odświeżenia strony.
+const parcelAreas = createParcelAreas(), ownershipAreas = createParcelAreas();
 
 const STATUS_LABELS = Object.freeze({
   idle: "Nie sprawdzono",
@@ -292,6 +296,7 @@ export function mountDzialki(container, ctx = {}) {
     thematicLayerController?.onPopupOpen(popup);
   }
   egibLayerController = mountEgibLayers(mapLayersPanel, {
+    parcelAreas,
     demo: ctx.startDemo,
     isMapInteractionBlocked: () => mapTools?.isMeasuring(),
     extendPopup: extendMapPopup,
@@ -323,6 +328,7 @@ export function mountDzialki(container, ctx = {}) {
   const infrastructureGroup = createGroup("infrastructure","Infrastruktura i własność","infrastructure",groups.infrastructure);
   mapLayersPanel.append(investmentGroup.details,infrastructureGroup.details);
   thematicLayerController = mountThematicLayers(investmentGroup.body,infrastructureGroup.body,{
+    ownershipAreas,
     onOwnershipChange: () => egibLayerController.refreshAppearance(),
     getBackendStatus:ctx.getBackendStatus ?? getBackendStatus,
     checkBackend:ctx.checkBackend ?? checkBackend,

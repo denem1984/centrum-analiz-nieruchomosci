@@ -7,6 +7,7 @@ import { mountPlanningLayers } from "../app/js/modules/dzialki/planning-layers.j
 import { buildThematicGetMapUrl,buildOwnershipUrl,buildRwdzInfoUrl,parseRwdz,rwdzFieldLabel,enrichOwnership,THEMATIC_LEGENDS,
   buildBialystokOwnershipUrl,fillBialystokOwnership,ownershipStyle } from "../app/js/modules/dzialki/thematic-services.js";
 import { mountThematicLayers } from "../app/js/modules/dzialki/thematic-layers.js";
+import { createParcelAreas } from "../app/js/modules/dzialki/parcel-areas.js";
 
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 const prefix = "https://mapy.geoportal.gov.pl/wss/ext/GlownyUrzadNadzoruBudowlanego/RWDZ-WMS";
@@ -14,7 +15,7 @@ test("trzy rastry i dwa żądania backendu odtwarzają pełne adresy starego fro
   assert.equal(buildThematicGetMapUrl("rwdz",[1,2,3,4]),prefix + "?service=WMS&request=GetMap&layers=pozwolenia_pkt%2Cpozwolenia_POLYGON&styles=&format=image%2Fpng&transparent=true&version=1.3.0&width=256&height=256&crs=EPSG%3A3857&bbox=1,2,3,4");
   assert.equal(buildThematicGetMapUrl("flood",[1,2,3,4]),"https://wody.isok.gov.pl/wss/INSPIRE/INSPIRE_NZ_HY_MZPMRP_WMS?service=WMS&request=GetMap&layers=NZ.Fluvial%2CNZ.SeaWater&styles=NZ.HazardArea_r.Default%2CNZ.HazardArea_sea.Default&format=image%2Fpng&transparent=true&version=1.3.0&width=256&height=256&crs=EPSG%3A3857&bbox=1,2,3,4");
   assert.equal(buildThematicGetMapUrl("kiut",[1,2,3,4]),"https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu?service=WMS&request=GetMap&layers=gesut%2Ckgesut_dane%2Cprzewod_urzadzenia%2Cprzewod_specjalny%2Cprzewod_niezidentyfikowany%2Cprzewod_elektroenergetyczny%2Cprzewod_telekomunikacyjny%2Cprzewod_gazowy%2Cprzewod_cieplowniczy%2Cprzewod_kanalizacyjny%2Cprzewod_wodociagowy&styles=&format=image%2Fpng&transparent=true&version=1.1.1&width=256&height=256&srs=EPSG%3A3857&bbox=1,2,3,4");
-  assert.equal(buildOwnershipUrl({getSouth:()=>53,getWest:()=>16,getNorth:()=>54,getEast:()=>17}),"https://analizator-nieruchomosci.onrender.com/api/ownership-national?bbox=53%2C16%2C54%2C17");
+  assert.equal(buildOwnershipUrl({south:53,west:16,north:54,east:17}),"https://analizator-nieruchomosci.onrender.com/api/ownership-national?bbox=53%2C16%2C54%2C17");
   assert.equal(buildRwdzInfoUrl({bbox:[1,2,3,4],size:{x:1000,y:800},pixel:{x:500.9,y:400.2}}),"https://analizator-nieruchomosci.onrender.com/api/rwdz-feature-info?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=pozwolenia_pkt%2Cpozwolenia_POLYGON&QUERY_LAYERS=pozwolenia_pkt%2Cpozwolenia_POLYGON&STYLES=default%2Cdefault&CRS=EPSG%3A3857&BBOX=1%2C2%2C3%2C4&WIDTH=1000&HEIGHT=800&FORMAT=image%2Fpng&INFO_FORMAT=text%2Fxml&I=500&J=400&FEATURE_COUNT=5");
   assert.equal(THEMATIC_LEGENDS.rwdz[0],prefix + "?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=pozwolenia_pkt&format=image/png&STYLE=default");
   assert.equal(THEMATIC_LEGENDS.rwdz[1],prefix + "?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=pozwolenia_POLYGON&format=image/png&STYLE=default");
@@ -202,7 +203,7 @@ test("własność rozróżnia poprawny pusty wynik, niepełne grupy i błąd us�
     text:async()=>'<FeatureInfoResponse/>'})});
   fake.change("ownership",true); fake.tick(350); await flush(); assert.equal(fake.status("ownership").dataset.state,"empty");
   mode = "missing"; fake.map.fire("moveend"); fake.tick(350); await flush(); assert.equal(fake.status("ownership").dataset.state,"incomplete");
-  mode = "error"; fake.map.fire("moveend"); fake.tick(350); await flush(); assert.equal(fake.status("ownership").dataset.state,"error");
+  mode = "error"; fake.map.center = { lat: 50, lng: 20 }; fake.map.fire("moveend"); fake.tick(350); await flush(); assert.equal(fake.status("ownership").dataset.state,"error");
   fake.change("ownership",false); assert.equal(fake.map.layers.size,0);
 });
 
@@ -213,6 +214,27 @@ test("mapa własności mówi o widoku ze zbyt wieloma działkami, bez przycisku 
   assert.equal(fake.status("ownership").dataset.state,"incomplete");
   assert.equal(fake.status("ownership").textContent,"Mapa obejmuje za dużo działek. Przybliż ją, aby zobaczyć wszystkie.");
   assert.ok(fake.document.querySelectorAll("button").filter((node)=>/Mapa własności/.test(node.textContent)).every((node)=>node.hidden));
+});
+
+test("mapa własności po przybliżeniu korzysta z pobranych działek, także po ponownym otwarciu zakładki",async (t) => {
+  let calls = 0;
+  const ownershipAreas = createParcelAreas();
+  const options = {ownershipAreas,fetchImpl:async(url)=>{
+    if (String(url).includes("ownership-national")) calls += 1;
+    const known = feature(1); known.properties.GRUPA_REJESTROWA = "7";
+    known.geometry = {type:"Polygon",coordinates:[[[-180,-90],[180,-90],[180,90],[-180,90],[-180,-90]]]};
+    return {ok:true,json:async()=>({type:"FeatureCollection",features:[known]}),text:async()=>'<FeatureInfoResponse/>'};
+  }};
+  const fake = setup(t,options);
+  fake.map.zoom = 12; fake.change("ownership",true); fake.tick(350); await flush();
+  assert.equal(fake.status("ownership").dataset.state,"ready");
+  fake.map.zoom = 16; fake.map.fire("moveend"); fake.tick(0); await flush();
+  assert.equal(fake.status("ownership").dataset.state,"ready");
+  fake.controller.cleanup();
+  const again = setup(t,options); again.map.zoom = 16;
+  again.change("ownership",true); again.tick(0); await flush();
+  assert.equal(again.status("ownership").dataset.state,"ready");
+  assert.equal(calls,1);
 });
 
 test("miejska usługa uzupełnia grupy według pełnego ID, zachowuje krajowe dane i działa przy pustym widoku krajowym", async () => {

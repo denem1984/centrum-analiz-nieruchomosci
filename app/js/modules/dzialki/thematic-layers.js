@@ -5,7 +5,8 @@ import { mountRasterMonitor } from "./raster-monitor.js";
 import { belongsToCity, cityOwnershipAvailable, cityOwnershipForFeatures, createCityOwnershipLayer } from "./city-ownership.js";
 import { createParcelPanes } from "../../location/map-view.js";
 import { updateMapPopup } from "../../location/map-popup.js";
-import { SHOW_ALL_PARCELS } from "./egib-layers.js";
+import { mapBox, SHOW_ALL_PARCELS } from "./egib-layers.js";
+import { createParcelAreas } from "./parcel-areas.js";
 import { THEMATIC_LAYERS, THEMATIC_LEGENDS, OWNERSHIP_LEGEND, ownershipStyle, KIUT_LEGEND,
   buildRwdzReportUrl, buildOwnershipUrl, enrichOwnership, fillBialystokOwnership, buildRwdzInfoUrl, hasOwnershipGroup, parseRwdz } from "./thematic-services.js";
 
@@ -37,6 +38,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
   const setTimer = options.setTimeoutFn ?? setTimeout, clearTimer = options.clearTimeoutFn ?? clearTimeout;
   const entries = new Map();
   const cache = options.groupCache ?? groupCache;
+  const ownershipAreas = options.ownershipAreas ?? createParcelAreas();
   let map,L,disposed = false,ownershipTimer = null,ownershipController = null,popupController = null;
   let ownershipLayer = null,ownershipGeneration = 0,ownershipLoading = false,activePopup = null,activePopupRoot = null,popupWait = null;
   const enabled = () => readState().thematicLayers;
@@ -218,12 +220,15 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
       ownershipTimer = null;
       const controller = new AbortController(); ownershipController = controller; ownershipLoading = true;
       try {
-        await ready(controller.signal);
-        const bounds = map.getBounds();
-        const data = await planningRequest(buildOwnershipUrl(bounds),{fetchImpl,signal:controller.signal});
-        if (!data || data.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Nieprawidłowa odpowiedź mapy własności.");
+        const bounds = map.getBounds(), box = mapBox(bounds), remembered = ownershipAreas.find(box);
+        if (!remembered) await ready(controller.signal);
+        const data = remembered ? { features: remembered } : await ownershipAreas.load(box, async (part) => {
+          const answer = await planningRequest(buildOwnershipUrl(part),{fetchImpl,signal:controller.signal});
+          if (!answer || answer.type !== "FeatureCollection" || !Array.isArray(answer.features)) throw new Error("Nieprawidłowa odpowiedź mapy własności.");
+          return { features: answer.features.filter((feature) => feature?.geometry), truncated: answer.truncated === true };
+        });
         if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
-        const nationalFeatures = data.features.filter((feature) => feature?.geometry);
+        const nationalFeatures = data.features;
         const cityMap = cityOwnershipForFeatures(nationalFeatures, map.getZoom());
         if (cityMap && !nationalFeatures.some(feature => belongsToCity(cityMap, feature) && hasOwnershipGroup(feature))
             && await cityOwnershipAvailable(cityMap, { fetchImpl, signal: controller.signal })) {
@@ -252,7 +257,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
         if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
         ownershipLayer?.setStyle?.(ownershipStyle);
         const truncated = data.truncated === true;
-        const incomplete = result.missing > 0 || city.partial || truncated || data.partial === true;
+        const incomplete = result.missing > 0 || city.partial || truncated;
         entry.status.dataset.state = incomplete ? "incomplete" : features.length ? "ready" : "empty";
         entry.status.textContent = truncated ? "Mapa obejmuje za dużo działek. " + SHOW_ALL_PARCELS : "Wczytano geometrię " + features.length + " obiektów. Nieustalone grupy: " + result.missing
           + (city.used ? ". Dane z GIS Białegostoku: " + city.used : "")
@@ -262,7 +267,7 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
         if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
         entry.status.dataset.state = "error"; entry.status.textContent = "Nie udało się wczytać mapy własności."; entry.retry.hidden = false;
       } finally { if (generation === ownershipGeneration) ownershipLoading = false; }
-    },immediate ? 0 : 350);
+    },immediate || ownershipAreas.find(mapBox(map.getBounds())) ? 0 : 350);
   }
 
   function updatePopup() {
