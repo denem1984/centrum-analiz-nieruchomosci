@@ -1352,3 +1352,12 @@ Decyzja właściciela z 30.12.2026. Cofa D207.
 
 - Numery działek są widoczne przy każdym przybliżeniu od 13, także gdy nachodzą na siebie. Aplikacja ich nie ukrywa.
 - Wielkość numerów rośnie razem z przybliżeniem: od 5,5 px (13) przez 10 px (16) i 12 px (17) do 15 px (19 i bliżej). Raport PDF zachowuje wielkość z mapy.
+
+## D209 — Wszystkie działki z widoku mapy
+
+Decyzja właściciela z 30.12.2026.
+
+- Krajowa usługa działek oddaje najwyżej 1000 działek na zapytanie. Usługa Działki pobiera teraz kolejne strony, najwyżej trzy naraz, więc przy oddalonej mapie nie brakuje konturów, numerów ani krajowej mapy własności. Usługa krajowa obsługuje stronicowanie i nie ma ograniczeń dostępu.
+- Granica to 8000 działek w widoku. Przy większej liczbie mapa pokazuje pierwszą stronę, jak dotąd, a aplikacja mówi, że trzeba ją przybliżyć.
+- Nieudana strona jest ponawiana raz. Trwała awaria daje błąd z przyciskiem ponowienia zamiast mapy z dziurą.
+- Przesunięcie mapy przerywa pobieranie także w usłudze Działki.

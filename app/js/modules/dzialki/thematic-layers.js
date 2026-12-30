@@ -5,6 +5,7 @@ import { mountRasterMonitor } from "./raster-monitor.js";
 import { belongsToCity, cityOwnershipAvailable, cityOwnershipForFeatures, createCityOwnershipLayer } from "./city-ownership.js";
 import { createParcelPanes } from "../../location/map-view.js";
 import { updateMapPopup } from "../../location/map-popup.js";
+import { SHOW_ALL_PARCELS } from "./egib-layers.js";
 import { THEMATIC_LAYERS, THEMATIC_LEGENDS, OWNERSHIP_LEGEND, ownershipStyle, KIUT_LEGEND,
   buildRwdzReportUrl, buildOwnershipUrl, enrichOwnership, fillBialystokOwnership, buildRwdzInfoUrl, hasOwnershipGroup, parseRwdz } from "./thematic-services.js";
 
@@ -250,12 +251,13 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
         }});
         if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
         ownershipLayer?.setStyle?.(ownershipStyle);
-        const incomplete = result.missing > 0 || city.partial || data.truncated === true || data.partial === true;
+        const truncated = data.truncated === true;
+        const incomplete = result.missing > 0 || city.partial || truncated || data.partial === true;
         entry.status.dataset.state = incomplete ? "incomplete" : features.length ? "ready" : "empty";
-        entry.status.textContent = "Wczytano geometrię " + features.length + " obiektów. Nieustalone grupy: " + result.missing
+        entry.status.textContent = truncated ? "Mapa obejmuje za dużo działek. " + SHOW_ALL_PARCELS : "Wczytano geometrię " + features.length + " obiektów. Nieustalone grupy: " + result.missing
           + (city.used ? ". Dane z GIS Białegostoku: " + city.used : "")
           + (incomplete ? ". Wynik niepełny — spróbuj ponownie, aby uzupełnić dalsze grupy." : ". Dane dotyczą obiektów zwróconych przez usługę.");
-        entry.retry.hidden = !incomplete;
+        entry.retry.hidden = !incomplete || truncated;
       } catch {
         if (disposed || controller.signal.aborted || generation !== ownershipGeneration) return;
         entry.status.dataset.state = "error"; entry.status.textContent = "Nie udało się wczytać mapy własności."; entry.retry.hidden = false;
