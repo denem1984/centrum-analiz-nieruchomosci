@@ -315,3 +315,34 @@ test("raport EGiB po błędzie pozostawia formularz aktywny i pozwala ponowić p
   assert.equal(fake.document.getElementById("dzialki-parcel-report").dataset.egibState, "ready");
   assert.match(fake.document.getElementById("dzialki-search-status").textContent, /Powierzchnia i klasoużytki pobrane z EGiB/);
 });
+
+test("po powrocie do zakładki nieprzesunięta mapa stoi w wybranym miejscu", async t => {
+  resetDzialkiState();
+  const fake = createFakeDom(), leaflet = createFakeLeaflet(), views = [];
+  fake.window.L = { ...leaflet.L, map(node, options) {
+    const map = leaflet.L.map(node, options), setView = map.setView;
+    map.setView = function (center, zoom, ...rest) { views.push([center, zoom]); return setView.call(this, center, zoom, ...rest); };
+    return map;
+  } };
+  const previous = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, getComputedStyle: globalThis.getComputedStyle };
+  Object.assign(globalThis, { document: fake.document, window: fake.window, getComputedStyle: fake.window.getComputedStyle ?? (() => ({})),
+    fetch: async () => { throw new TypeError("Failed to fetch"); } });
+  let cleanup = () => {};
+  t.after(() => { cleanup(); Object.assign(globalThis, previous); contextStore.clear(); resetDzialkiState(); });
+  contextStore.set({
+    version: "2", kind: "adres", source: "start", match: "exact",
+    voivodeship: { code: "28", name: "Warmińsko-mazurskie" }, powiat: { code: "2862", name: "Olsztyn" },
+    gmina: { terc7: "2862011", name: "Olsztyn", kind: 1 }, place: { simc7: "0000011", name: "Miejscowość testowa" },
+    street: { simc7: "0000011", ulic5: "00002", name: "ul. Świerkowa", number: "1A" },
+    point: { lat: 53.15, lon: 16.74, role: "address", crs: "EPSG:4326" },
+  });
+  for (let i = 0; i < 2; i += 1) {
+    const container = fake.document.createElement("div");
+    fake.document.body.append(container);
+    cleanup = mountDzialki(container, { location: contextStore.get() });
+    await flush(); await flush();
+    cleanup();
+  }
+  assert.deepEqual(getDzialkiState().center, [53.15, 16.74]);
+  assert.deepEqual(views, [[[53.15, 16.74], 17], [[53.15, 16.74], 17]]);
+});

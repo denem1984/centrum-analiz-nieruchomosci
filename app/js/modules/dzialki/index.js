@@ -532,7 +532,8 @@ export function mountDzialki(container, ctx = {}) {
   let view = applyNewPoint
     ? locationMapView(point, Math.max(16, saved.zoom))
     : { center: saved.center, zoom: saved.zoom };
-  if (applyNewPoint) updateDzialkiState({ appliedPoint: currentPointKey });
+  // Mapa, której nikt nie przesunął, po powrocie do zakładki też ma stać w wybranym miejscu.
+  if (applyNewPoint) updateDzialkiState({ appliedPoint: currentPointKey, ...view });
 
   function setTileCount(count) {
     baseFailedTileCount = Math.max(0, Number(count) || 0);
