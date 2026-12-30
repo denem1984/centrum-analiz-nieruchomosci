@@ -1,4 +1,4 @@
-import { THEMATIC_LAYERS,THEMATIC_LEGENDS,buildThematicGetMapUrl,buildOwnershipUrl,buildRwdzInfoUrl,KIUT_WMS,
+import { THEMATIC_LAYERS,THEMATIC_LEGENDS,buildThematicGetMapUrl,buildOwnershipUrl,buildRwdzInfoUrl,buildRwdzReportUrl,KIUT_WMS,
   BIALYSTOK_OWNERSHIP,buildBialystokOwnershipUrl } from "../app/js/modules/dzialki/thematic-services.js";
 
 import { CITY_OWNERSHIP_MAP,CITY_OWNERSHIP_SOURCES,buildCityOwnershipUrl,cityOwnership } from "../app/js/modules/dzialki/city-ownership.js";
@@ -27,6 +27,7 @@ export function isAllowedThematicRequest(raw,method,options = {}) {
         if (box.length !== 4 || !box.every(Number.isFinite)) return false;
         return url.href === buildOwnershipUrl({getSouth:()=>box[0],getWest:()=>box[1],getNorth:()=>box[2],getEast:()=>box[3]});
       }
+      if (url.pathname === "/api/rwdz-map") return url.href === buildRwdzReportUrl((params.get("bbox") ?? "").split(",").map(Number));
       if (url.pathname === "/api/rwdz-feature-info") return url.href === buildRwdzInfoUrl({bbox:(params.get("BBOX") ?? "").split(",").map(Number),
         size:{x:Number(params.get("WIDTH")),y:Number(params.get("HEIGHT"))},pixel:{x:Number(params.get("I")),y:Number(params.get("J"))}});
     }
