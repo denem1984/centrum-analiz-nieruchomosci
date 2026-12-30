@@ -1,3 +1,4 @@
+import { labelHaloWidth } from "../app/js/modules/dzialki/report-snapshot.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
@@ -609,6 +610,13 @@ test("widok ze zbyt wieloma działkami pokazuje pobrane i mówi o reszcie, a po 
   await wait(25);
   assert.equal(controller.status.textContent, "Warstwy EGiB wczytane. Obiekty: 1.");
   assert.equal(controller.getReportCoverage().truncated, false);
+});
+
+test("obwódka numeru w raporcie PDF maleje razem z numerem", () => {
+  assert.equal(labelHaloWidth("750 12px sans-serif"), 2);
+  assert.ok(labelHaloWidth("750 5.5px sans-serif") < 1);
+  assert.equal(labelHaloWidth("750 40px sans-serif"), 3);
+  assert.equal(labelHaloWidth(""), 3);
 });
 
 test("etykieta małej działki pozostaje w wielokącie pokazanym przez WFS", async (t) => {

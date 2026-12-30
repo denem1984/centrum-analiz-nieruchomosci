@@ -5,6 +5,12 @@ const TILE_SELECTOR = "img.leaflet-tile, canvas.leaflet-tile, img.dzialki-slope-
 const MAP_SERVERS_TIMEOUT_MS = 30000;
 const LABEL_SELECTOR = ".dzialki-egib-label-icon span, .leaflet-tooltip, .leaflet-control-scale-line";
 
+// Biała obwódka maleje razem z numerem działki, żeby przy oddalonej mapie nie zasłaniała granic.
+export function labelHaloWidth(font) {
+  const size = Number(/([\d.]+)px/.exec(font)?.[1]);
+  return size > 0 ? Math.min(3, size / 6) : 3;
+}
+
 function readImage(document, url, signal, crossorigin = false) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
@@ -268,7 +274,7 @@ export async function captureReportMap(mapNode, signal) {
         ctx.font = item.font || "12px sans-serif";
         ctx.textBaseline = "top";
         ctx.strokeStyle = "white";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = labelHaloWidth(ctx.font);
         ctx.strokeText(item.text, x, y);
         ctx.fillStyle = item.color || "#172b3a";
         ctx.fillText(item.text, x, y);
