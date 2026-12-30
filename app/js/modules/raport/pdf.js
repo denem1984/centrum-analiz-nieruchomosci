@@ -424,4 +424,5 @@ export async function downloadCombinedPdf(report, signal) {
   ]);
   signal.throwIfAborted();
   createCombinedPdf(JsPDF, font, report, new Date(), basemap).save("raport_zbiorczy_" + report.location.gmina.terc7 + ".pdf");
+  return { basemapMissing: Boolean(layout && !basemap) };
 }

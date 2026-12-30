@@ -75,6 +75,16 @@ export function mountSharedStart(container, ctx) {
     select.replaceChildren(placeholderNode, ...options);
     select.value = value;
   }
+  // Przycisk ponawia to, czego nie udało się wczytać, bez odświeżania strony i bez zmiany wyboru w formularzu.
+  function retryButton(parent, id) {
+    const button = element("button", parent, "Spróbuj ponownie", id);
+    button.type = "button";
+    button.className = "dashboard-action";
+    button.hidden = true;
+    let again;
+    button.addEventListener("click", () => { button.hidden = true; again?.(); });
+    return { offer(action) { again = action; button.hidden = false; }, hide() { button.hidden = true; } };
+  }
   const layout = element("section", container);
   layout.className = "dashboard-layout";
   const column = element("div", layout);
@@ -130,6 +140,7 @@ export function mountSharedStart(container, ctx) {
   addDashboardIcon(submit, "location");
   const status = element("p", form, "Wczytywanie słownika TERYT…", "status");
   status.setAttribute("role", "status");
+  const retry = retryButton(form, "retry");
   const selection = element("p", form, "Nie wybrano lokalizacji.", "selection");
   selection.setAttribute("aria-live", "polite");
   const unmountVerification = mountVerification(column);
@@ -144,12 +155,23 @@ export function mountSharedStart(container, ctx) {
   const canvas = element("div", mapSection, "", "map");
   canvas.setAttribute("aria-label", "Mapa wybranej lokalizacji");
   const caption = element("p", mapSection, "Wybierz lokalizację, aby zobaczyć ją na mapie.", "map-caption");
+  const mapRetry = retryButton(mapSection, "map-retry");
   let unmountLayers;
 
   function report(text) { status.textContent = text; }
   function cancel() {
     active?.abort();
     updateId += 1;
+    retry.hide();
+  }
+  // Bez słownika gmin formularz nie działa, więc po odmowie wczytuje go też każda następna czynność.
+  let unitsTask;
+  function loadUnits() {
+    unitsTask ??= dataClient.units().then((rows) => {
+      units = rows;
+      if (!signal.aborted) optionList(voiv, adminChoices(2), "Wybierz województwo");
+    }).catch((error) => { unitsTask = null; throw error; });
+    return unitsTask;
   }
   async function run(task, onError = report) {
     cancel();
@@ -158,8 +180,10 @@ export function mountSharedStart(container, ctx) {
     const id = updateId;
     const current = () => !signal.aborted && id === updateId;
     submit.disabled = true;
-    try { await task(request.signal, current); }
-    catch (error) { if (current()) onError(error.message || "Nie udało się przygotować lokalizacji."); }
+    try {
+      if (!units.size) await loadUnits();
+      if (current()) await task(request.signal, current);
+    } catch (error) { if (current()) onError(error.message || "Nie udało się przygotować lokalizacji."); }
     finally { if (current()) submit.disabled = false; }
   }
 
@@ -307,6 +331,7 @@ export function mountSharedStart(container, ctx) {
     };
     let geometry;
     let warning;
+    let failed = false;
     if (parts) {
       const parcel = await dataClient.parcel(parts.districtId, parts.number, request);
       if (!parcel || parcel.id !== parts.districtId + "." + parts.number) throw new Error("ULDK nie potwierdził działki o tym identyfikatorze.");
@@ -319,20 +344,22 @@ export function mountSharedStart(container, ctx) {
       if (place && !isParcel) {
         const target = streetValue ?? (place.number ? { ulic5: null, number: place.number } : null);
         try { location.point = await dataClient.address(place, target, request); }
-        catch { request.throwIfAborted(); }
-        if (!location.point) warning = "GUGiK nie potwierdził jednoznacznego punktu. Zapisano kody wybranej lokalizacji.";
+        catch { request.throwIfAborted(); failed = true; }
+        if (failed) warning = "Usługa adresowa GUGiK nie odpowiedziała. Zapisano lokalizację bez dokładnego punktu. Kliknij „Ustal lokalizację”, aby spróbować ponownie.";
+        else if (!location.point) warning = "GUGiK nie potwierdził jednoznacznego punktu. Zapisano kody wybranej lokalizacji.";
       }
       if (!location.point) {
         try {
           const area = await dataClient.area(units.get(terc).canonical, request);
           if (area) ({ geometry, point: location.point } = area);
-        } catch { request.throwIfAborted(); }
-        if (!geometry && !warning) warning = "Nie udało się pobrać granicy. Zapisano kody wybranej lokalizacji.";
+        } catch { request.throwIfAborted(); failed = true; }
+        if (!geometry && !warning) warning = "Nie udało się pobrać granicy. Zapisano kody wybranej lokalizacji."
+          + (failed ? " Kliknij „Ustal lokalizację”, aby spróbować ponownie." : "");
       }
       if (location.district && geometry) warning = "Na mapie widoczna jest granica gminy. Obręb zapisano według identyfikatora ULDK.";
       if (!location.point) delete location.point;
     }
-    return { location, geometry, warning };
+    return { location, geometry, warning, failed };
   }
 
   findPlace.addEventListener("click", () => void run(async (_request, current) => {
@@ -364,7 +391,7 @@ export function mountSharedStart(container, ctx) {
     if (event.key === "Enter") { event.preventDefault(); findPlace.click(); }
   });
   placeQuery.addEventListener("input", () => { cancel(); clearPlace(); submit.disabled = false; });
-  placeOption.addEventListener("change", () => void run(async (request, current) => {
+  const choosePlace = () => void run(async (request, current) => {
     selectedPlace = choices.get(placeOption.value);
     resetStreetOptions(selectedPlace && mode.value !== "area" ? "Wczytywanie ulic…" : "Wybierz miejscowość");
     if (!selectedPlace) return;
@@ -375,12 +402,14 @@ export function mountSharedStart(container, ctx) {
       if (!current()) return;
       resetStreetOptions("Nie udało się wczytać ulic");
       report("Nie udało się wczytać ulic. Wybrana miejscowość jest gotowa do zatwierdzenia.");
+      retry.offer(choosePlace);
       return;
     }
     if (current()) report(mode.value !== "area" && !streets.length
       ? "Brak ulic w słowniku ULIC. Możesz podać numer domu albo zatwierdzić całą miejscowość."
       : "Możesz zatwierdzić wybraną miejscowość.");
-  }));
+  });
+  placeOption.addEventListener("change", choosePlace);
   streetFilter.node.addEventListener("input", () => {
     cancel();
     refreshStreetOptions(street.node.value);
@@ -426,6 +455,9 @@ export function mountSharedStart(container, ctx) {
         if (!current()) return;
       }
       report(mode.value ? "Uzupełnij pola potrzebne do wybranego sposobu wyszukiwania." : START_HINT);
+    }, (message) => {
+      report(units.size ? "Nie udało się wczytać obrębów." : message);
+      retry.offer(() => changeAdmin(ww, pp, terc));
     });
   }
   voiv.addEventListener("change", () => changeAdmin(voiv.value, "", ""));
@@ -470,7 +502,7 @@ export function mountSharedStart(container, ctx) {
     selection.textContent = locationLine(saved);
     if (saved.point) showMap({ point: saved.point, description: precision[saved.point.role] + " · zapisane położenie" });
   }
-  if (window) {
+  function openMap() {
     void loadLeaflet({ document, window }).then((L) => {
       if (signal.aborted) return;
       leaflet = L;
@@ -479,50 +511,68 @@ export function mountSharedStart(container, ctx) {
       enablePreciseMapZoom(map);
       showMap(visible);
       if (!ctx.startDemo) unmountLayers = mountMapLayerPanel(mapLayers, map, L);
-    }).catch(() => { if (!signal.aborted) caption.textContent = "Nie udało się załadować mapy."; });
+    }).catch(() => {
+      if (signal.aborted) return;
+      caption.textContent = "Nie udało się załadować mapy.";
+      if (!map) mapRetry.offer(() => { showMap(visible); openMap(); });
+    });
   }
-  void (async () => {
+  if (window) openMap();
+  const openForm = async () => {
     if (ctx.startDemo) {
       const { demoStartClient } = await import("./start-demo.js");
       dataClient = demoStartClient(client);
     }
-    units = await dataClient.units();
+    await loadUnits();
     if (signal.aborted) return;
-    optionList(voiv, adminChoices(2), "Wybierz województwo");
     if (!saved || updateId) {
       report(START_HINT);
       submit.disabled = false;
       return;
     }
-    await run(async (request, current) => {
-      const { voivodeship, powiat, gmina, parcel, place, district: savedDistrict, street: savedStreet } = saved;
-      mode.value = parcel || savedDistrict ? "parcel" : savedStreet || place?.number ? "address" : "area";
-      extra.node.checked = Boolean(place);
-      showAdmin(voivodeship.code, powiat.code, gmina.terc7);
-      syncMode();
-      if (parcel) direct.node.value = parcel.id;
-      if (savedDistrict) {
-        districts = [{ code: savedDistrict.id, name: savedDistrict.name }];
-        optionList(district.node, [{ value: savedDistrict.id, label: savedDistrict.name }], "Wybierz obręb", savedDistrict.id);
-      }
-      if (place) {
-        placeQuery.value = place.name;
-        selectedPlace = [place.simc7, place.name, place.terc7 ?? gmina.terc7];
-        choices = new Map([[place.simc7, selectedPlace]]);
-        optionList(placeOption, [{ value: place.simc7, label: place.name }], "Wybierz miejscowość", place.simc7);
-        await readStreets(selectedPlace, request, current, savedStreet?.ulic5);
-        if (!current()) return;
-        house.node.value = (savedStreet ?? place).number ?? "";
-      }
-      report("Wczytano wspólną lokalizację.");
-      try {
-        const result = await buildResult(request);
-        if (current()) showMap({
-          point: result.location.point ?? saved.point, geometry: result.geometry,
-          description: result.warning ? result.warning : precision[result.location.point?.role],
-        });
-      } catch { /* The saved identifiers remain available if the map service is unavailable. */ }
+    restore();
+  };
+  const restore = () => void run(async (request, current) => {
+    const { voivodeship, powiat, gmina, parcel, place, district: savedDistrict, street: savedStreet } = saved;
+    mode.value = parcel || savedDistrict ? "parcel" : savedStreet || place?.number ? "address" : "area";
+    extra.node.checked = Boolean(place);
+    showAdmin(voivodeship.code, powiat.code, gmina.terc7);
+    syncMode();
+    if (parcel) direct.node.value = parcel.id;
+    if (savedDistrict) {
+      districts = [{ code: savedDistrict.id, name: savedDistrict.name }];
+      optionList(district.node, [{ value: savedDistrict.id, label: savedDistrict.name }], "Wybierz obręb", savedDistrict.id);
+    }
+    if (place) {
+      placeQuery.value = place.name;
+      selectedPlace = [place.simc7, place.name, place.terc7 ?? gmina.terc7];
+      choices = new Map([[place.simc7, selectedPlace]]);
+      optionList(placeOption, [{ value: place.simc7, label: place.name }], "Wybierz miejscowość", place.simc7);
+      await readStreets(selectedPlace, request, current, savedStreet?.ulic5);
+      if (!current()) return;
+      house.node.value = (savedStreet ?? place).number ?? "";
+    }
+    report("Wczytano wspólną lokalizację.");
+    try {
+      const result = await buildResult(request);
+      // Po odmowie usługi na mapie zostaje zapisane położenie zamiast granicy gminy.
+      if (current() && !(result.failed && saved.point)) showMap({
+        point: result.location.point ?? saved.point, geometry: result.geometry,
+        description: result.warning ? result.warning : precision[result.location.point?.role],
+      });
+    } catch { /* The saved identifiers remain available if the map service is unavailable. */ }
+  }, (message) => {
+    report("Lokalizacja jest zapisana, ale nie udało się wypełnić formularza. " + message);
+    retry.offer(restore);
+  });
+  const start = () => {
+    report("Wczytywanie słownika TERYT…");
+    openForm().catch((error) => {
+      if (signal.aborted) return;
+      report(error.message);
+      if (!updateId) retry.offer(start);
     });
-  })().catch((error) => { if (!signal.aborted) report(error.message); });
+  };
+  start();
   return () => { cancel(); lifetime.abort(); unsubscribe(); unmountVerification(); map?.stop(); unmountLayers?.(); map?.remove(); };
 }

@@ -46,17 +46,27 @@ export function transactionMapLayout(points, subjectPoint = null) {
   return { width, height, tiles, subject, points: positioned, labels, named: positioned.filter(({ address }) => address).length };
 }
 
+const TILE_RETRY_MS = 600;
+
 export async function loadTransactionBasemap(layout, signal) {
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(4500)]);
   const canvas = document.createElement("canvas");
   canvas.width = layout.width;
   canvas.height = layout.height;
   const ctx = canvas.getContext("2d");
+  async function read(tile) {
+    const response = await fetch(tile.url, { signal: requestSignal });
+    if (!response.ok) throw new Error("Brak kafelka podkładu.");
+    return createImageBitmap(await response.blob());
+  }
   try {
     await Promise.all(layout.tiles.map(async tile => {
-      const response = await fetch(tile.url, { signal: requestSignal });
-      if (!response.ok) throw new Error("Brak kafelka podkładu.");
-      const bitmap = await createImageBitmap(await response.blob());
+      // Jeden nieudany kafelek nie może zabrać całego podkładu, więc pytamy o niego drugi raz.
+      const bitmap = await read(tile).catch(async () => {
+        await new Promise(resolve => setTimeout(resolve, TILE_RETRY_MS));
+        requestSignal.throwIfAborted();
+        return read(tile);
+      });
       try { ctx.drawImage(bitmap, tile.x, tile.y, tileSize, tileSize); }
       finally { bitmap.close(); }
     }));

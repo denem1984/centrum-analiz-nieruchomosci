@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { askingPriceReport, createCombinedReportStore, distanceText, parcelReport, rateComparison, reportComparisonRows, subjectDistance, transactionReport } from "../app/js/location/combined-report.js";
 import { createCombinedPdf } from "../app/js/modules/raport/pdf.js";
-import { transactionMapLayout } from "../app/js/modules/raport/transaction-map.js";
+import { loadTransactionBasemap, transactionMapLayout } from "../app/js/modules/raport/transaction-map.js";
 
 const plain = value => value.replace(/[\u00a0\u202f]/g, " ");
 const location = {
@@ -510,4 +510,25 @@ test("raport podaje postęp uzupełniania danych, dopóki moduł nie skończy", 
   progress = "Uzupełniam dane domów: 0 z 5.";
   store.useLocation(null);
   assert.equal(store.pending(), "");
+});
+
+test("podkład mapy transakcji ponawia nieudany kafelek jeden raz", async t => {
+  let drawn = 0, broken = false;
+  const asked = new Map();
+  t.mock.method(globalThis, "fetch", async url => {
+    asked.set(url, (asked.get(url) ?? 0) + 1);
+    if (url === "b" && (broken || asked.get(url) === 1)) throw new TypeError("Failed to fetch");
+    return new Response("x");
+  });
+  globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage() { drawn += 1; } }), toDataURL: () => "obraz" }) };
+  globalThis.createImageBitmap = async () => ({ close() {} });
+  t.after(() => { delete globalThis.document; delete globalThis.createImageBitmap; });
+  const layout = { width: 1, height: 1, tiles: ["a", "b"].map(url => ({ url, x: 0, y: 0 })) };
+  const signal = new AbortController().signal;
+  assert.equal(await loadTransactionBasemap(layout, signal), "obraz");
+  assert.equal(drawn, 2);
+  assert.deepEqual([...asked.values()], [1, 2]);
+  broken = true;
+  assert.equal(await loadTransactionBasemap(layout, signal), null);
+  assert.equal(asked.get("b"), 4);
 });

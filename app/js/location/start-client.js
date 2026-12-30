@@ -93,11 +93,17 @@ export function createStartClient({ fetchImpl = globalThis.fetch, signal, projec
   const cache = new Map();
   const searchApi = createSearchApi({ fetchImpl, timeoutMs: 15_000, retries: 0 });
   async function json(url, requestSignal) {
-    const response = await fetchImpl(url, {
-      method: "GET", signal: AbortSignal.any([signal, requestSignal, AbortSignal.timeout(15_000)].filter(Boolean)),
-    });
-    if (!response.ok) throw new Error("Nie udało się pobrać danych (HTTP " + response.status + ").");
-    return response.json();
+    const lifetime = AbortSignal.any([signal, requestSignal].filter(Boolean));
+    let response, data;
+    try {
+      response = await fetchImpl(url, { method: "GET", signal: AbortSignal.any([lifetime, AbortSignal.timeout(15_000)]) });
+      if (response.ok) data = await response.json();
+    } catch {
+      lifetime.throwIfAborted();
+      throw new Error("Nie udało się pobrać danych. Spróbuj ponownie.");
+    }
+    if (!response.ok) throw new Error("Nie udało się pobrać danych (HTTP " + response.status + "). Spróbuj ponownie.");
+    return data;
   }
 
   function catalog(name) {

@@ -146,3 +146,83 @@ test("działka wybrana w Start zapamiętuje numer domu", async t => {
   unmount();
   contextStore.clear?.();
 });
+
+test("po odmowie słownika gmin i ulic Start wraca do pracy bez odświeżania strony", async t => {
+  let refused = /units\.json/;
+  const files = t.mock.method(globalThis, "fetch", async url => {
+    const name = String(url).split("?")[0].split("/").at(-1);
+    if (refused?.test(name)) throw new TypeError("Failed to fetch");
+    return new Response(await readFile(new URL("../app/data/location/" + name, import.meta.url)));
+  });
+  const { document } = createFakeDom();
+  const part = id => document.getElementById("start-" + id);
+  const unmount = mountSharedStart(document.body, { setContext: value => contextStore.set(value) });
+  await until(() => !part("retry").hidden);
+  assert.equal(part("status").textContent, "Nie udało się pobrać danych. Spróbuj ponownie.");
+  refused = /streets-/;
+  part("retry").click();
+  await until(() => part("voiv").children.length === 17 && !part("submit").disabled);
+  assert.equal(part("retry").hidden, true);
+  part("mode").value = "address";
+  part("mode").dispatch("change");
+  await until(() => !part("submit").disabled);
+  part("place-query").value = "Lubaczów";
+  part("find-place").click();
+  await until(() => part("place").children.some(option => option.value === "0972447"));
+  part("place").value = "0972447";
+  part("place").dispatch("change");
+  await until(() => !part("retry").hidden);
+  assert.match(part("status").textContent, /Nie udało się wczytać ulic/);
+  refused = null;
+  part("retry").click();
+  await until(() => part("street").children.length > 10);
+  assert.equal(part("place").value, "0972447");
+  assert.ok(files.mock.callCount() > 0);
+  unmount();
+});
+
+test("po odmowie słownika gmin wczytuje go też następna czynność w formularzu", async t => {
+  let refused = true;
+  t.mock.method(globalThis, "fetch", async url => {
+    if (refused) throw new TypeError("Failed to fetch");
+    return new Response(await readFile(new URL("../app/data/location/" + String(url).split("/").at(-1), import.meta.url)));
+  });
+  const { document } = createFakeDom();
+  const part = id => document.getElementById("start-" + id);
+  const unmount = mountSharedStart(document.body, { setContext: value => contextStore.set(value) });
+  await until(() => !part("retry").hidden);
+  refused = false;
+  part("mode").value = "area";
+  part("mode").dispatch("change");
+  await until(() => part("voiv").children.length === 17 && !part("submit").disabled);
+  assert.equal(part("retry").hidden, true);
+  unmount();
+});
+
+test("odmowa usługi adresowej nie wygląda jak brak adresu i nie zmienia zapisanego położenia", async t => {
+  let refused = false;
+  mockCatalog(t, () => {
+    if (refused) throw new TypeError("Failed to fetch");
+    return Response.json({ results: {} });
+  });
+  const place = { simc7: "0387536", name: "Krasienin", terc7: "0609112", number: "20" };
+  const location = { ...saved, kind: "adres", voivodeship: { code: "06", name: "lubelskie" }, powiat: { code: "0609", name: "lubelski" },
+    gmina: { terc7: "0609112", name: "Niemce", kind: 2 }, place, street: undefined, district: undefined, parcel: undefined,
+    point: { lat: 51.39, lon: 22.56, role: "address", crs: "EPSG:4326" } };
+  const { document } = createFakeDom();
+  const part = id => document.getElementById("start-" + id);
+  globalThis.window = { proj4: Object.assign(point => point, { defs() {} }) };
+  t.after(() => { delete globalThis.window; });
+  refused = true;
+  const unmount = mountSharedStart(document.body, { location, setContext: value => contextStore.set(value) });
+  await until(() => part("house").value === "20" && !part("submit").disabled);
+  assert.match(part("map-caption").textContent, /Punkt adresowy .* zapisane położenie/);
+  part("form").dispatch("submit");
+  await until(() => /nie odpowiedziała/.test(part("status").textContent));
+  refused = false;
+  await until(() => !part("submit").disabled);
+  part("form").dispatch("submit");
+  await until(() => /nie potwierdził/.test(part("status").textContent));
+  unmount();
+  contextStore.clear?.();
+});
