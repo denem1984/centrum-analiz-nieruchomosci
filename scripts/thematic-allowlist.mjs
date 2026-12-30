@@ -25,7 +25,7 @@ export function isAllowedThematicRequest(raw,method,options = {}) {
       if (url.pathname === "/api/ownership-national") {
         const box = (params.get("bbox") ?? "").split(",").map(Number);
         if (box.length !== 4 || !box.every(Number.isFinite)) return false;
-        return url.href === buildOwnershipUrl({getSouth:()=>box[0],getWest:()=>box[1],getNorth:()=>box[2],getEast:()=>box[3]});
+        return url.href === buildOwnershipUrl({south:box[0],west:box[1],north:box[2],east:box[3]});
       }
       if (url.pathname === "/api/rwdz-map") return url.href === buildRwdzReportUrl((params.get("bbox") ?? "").split(",").map(Number));
       if (url.pathname === "/api/rwdz-feature-info") return url.href === buildRwdzInfoUrl({bbox:(params.get("BBOX") ?? "").split(",").map(Number),

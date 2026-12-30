@@ -5,6 +5,7 @@ import { getDzialkiState, updateDzialkiState } from "./state.js";
 import { withBialystokGroup } from "./bialystok-group.js";
 import { KIEG_ENDPOINT, parseKiegFeatureInfo, readKiegParcelId, parcelContainsPoint, parcelReferencePoint } from "./egib.js";
 import { floatPadding, mapPopupOptions } from "../../location/map-popup.js";
+import { createParcelAreas } from "./parcel-areas.js";
 import { createSearchApi } from "./search.js";
 import { attachTileRetry, reloadTileKeepingDisplay, resolveTileRetryConfig } from "./tile-retry.js";
 
@@ -54,6 +55,10 @@ function withParams(url, values) {
   return url.toString();
 }
 
+export function mapBox(bounds) {
+  return { south: bounds.getSouth(), west: bounds.getWest(), north: bounds.getNorth(), east: bounds.getEast() };
+}
+
 export function paddedMapBounds(bounds) {
   if (!bounds || ![bounds.getSouth, bounds.getWest, bounds.getNorth, bounds.getEast]
     .every((method) => typeof method === "function")) {
@@ -83,7 +88,10 @@ export function parcelLabelSize(zoom) {
 }
 
 export function buildParcelWfsUrl(bounds) {
-  const box = paddedMapBounds(bounds);
+  return parcelAreaUrl(paddedMapBounds(bounds));
+}
+
+function parcelAreaUrl(box) {
   return withParams(new URL(PARCEL_WFS_URL), [[
     "bbox", [box.south, box.west, box.north, box.east].join(","),
   ]]);
@@ -249,6 +257,7 @@ export function mountEgibLayers(container, options = {}) {
   let generation = 0;
   let healthUnsubscribe = () => {};
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const parcelAreas = options.parcelAreas ?? createParcelAreas();
   const setTimeoutFn = options.setTimeoutFn ?? globalThis.setTimeout;
   const clearTimeoutFn = options.clearTimeoutFn ?? globalThis.clearTimeout;
   const setIntervalFn = options.setIntervalFn ?? globalThis.setInterval;
@@ -466,8 +475,8 @@ export function mountEgibLayers(container, options = {}) {
     }
   }
 
-  async function fetchGeoJson(signal) {
-    const response = await fetchImpl(buildParcelWfsUrl(map.getBounds()), {
+  async function fetchGeoJson(box, signal) {
+    const response = await fetchImpl(parcelAreaUrl(box), {
       method: "GET",
       headers: { Accept: "application/json" },
       signal,
@@ -538,12 +547,25 @@ export function mountEgibLayers(container, options = {}) {
     }
   }
 
+  function showParcels(result) {
+    renderFeatures(result.features);
+    labelReportState = "ready";
+    truncated = result.truncated;
+    setStatus(truncated ? "Mapa obejmuje za dużo działek. " + SHOW_ALL_PARCELS
+      : "Warstwy EGiB wczytane. Obiekty: " + result.features.length + ".", "ready");
+  }
+
   async function refresh(token, forceHealth = false) {
     if (disposed || token !== generation) return;
     if (activePromise) await activePromise.catch(() => {});
     if (disposed || token !== generation) return;
     if (!map || map.getZoom() < EGiB_MIN_ZOOM || !(readLayerOptions().numbers || readLayerOptions().parcels)) {
       setStatus("Przybliż mapę co najmniej do poziomu 13, aby wczytać warstwy EGiB.");
+      return;
+    }
+    const remembered = parcelAreas.find(mapBox(map.getBounds()), paddedMapBounds(map.getBounds()));
+    if (remembered) {
+      showParcels({ features: remembered, truncated: false });
       return;
     }
     const ready = await ensureBackendReady(forceHealth);
@@ -557,10 +579,11 @@ export function mountEgibLayers(container, options = {}) {
     const task = (async () => {
       setStatus("Pobieranie warstw EGiB…", "loading");
       try {
+        const box = paddedMapBounds(map.getBounds());
         let result;
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
-            result = await fetchGeoJson(controller.signal);
+            result = await parcelAreas.load(box, (part) => fetchGeoJson(part, controller.signal));
             break;
           } catch (error) {
             if (controller.signal.aborted || error?.name === "AbortError") throw error;
@@ -569,11 +592,7 @@ export function mountEgibLayers(container, options = {}) {
           }
         }
         if (disposed || token !== generation || controller.signal.aborted) return;
-        renderFeatures(result.features);
-        labelReportState = "ready";
-        truncated = result.truncated;
-        setStatus(truncated ? "Mapa obejmuje za dużo działek. " + SHOW_ALL_PARCELS
-          : "Warstwy EGiB wczytane. Obiekty: " + result.features.length + ".", "ready");
+        showParcels(result);
       } catch (error) {
         if (disposed || token !== generation || controller.signal.aborted || error?.name === "AbortError") return;
         labelReportState = "error";
@@ -589,6 +608,8 @@ export function mountEgibLayers(container, options = {}) {
 
   function scheduleRefresh(forceHealth = false) {
     if (disposed) return;
+    // Ręczne ponowienie pobiera działki od nowa. Ruch mapy przekazuje tu zdarzenie, więc nie liczy się jako ponowienie.
+    if (forceHealth === true) parcelAreas.clear();
     labelReportState = "loading";
     generation += 1;
     const token = generation;

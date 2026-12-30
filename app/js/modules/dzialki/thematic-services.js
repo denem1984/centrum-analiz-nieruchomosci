@@ -59,8 +59,8 @@ export function buildThematicGetMapUrl(id, bbox, width = 256, height = 256) {
 export function buildRwdzReportUrl(bbox) {
   return BACKENDS.Dzialki.baseUrl + "/api/rwdz-map?" + new URLSearchParams({ source: "rwdz", bbox: bboxValues(bbox).join(","), width: "256", height: "256" });
 }
-export function buildOwnershipUrl(bounds) {
-  const box = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];
+export function buildOwnershipUrl({ south, west, north, east }) {
+  const box = [south, west, north, east];
   bboxValues(box);
   return BACKENDS.Dzialki.baseUrl + "/api/ownership-national?" + new URLSearchParams({ bbox:box.join(",") });
 }

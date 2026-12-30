@@ -34,7 +34,7 @@ async function show(t, features, sources, zoom = 17) {
     } });
   t.after(() => { controller.cleanup(); resetDzialkiState(); resetCityOwnership(); });
   controller.attach(map, leaflet.L);
-  const load = async () => { for (const [i, timer] of timers.entries()) if (timer?.delay === 350) { timers[i] = null; timer.fn(); } await flush(); };
+  const load = async () => { for (const [i, timer] of timers.entries()) if (timer?.delay === 350 || timer?.delay === 0) { timers[i] = null; timer.fn(); } await flush(); };
   const input = dom.document.getElementById("dzialki-thematic-ownership");
   input.checked = true; input.dispatch("change");
   await load();
@@ -65,6 +65,7 @@ test("miasto bez grup rejestrowych dostaje mapę miejską, a działki sąsiadów
   assert.equal(fake.city().length, 0);
   await fake.load();
   assert.equal(fake.city().length, 1);
+  assert.equal(fake.requests.filter(url => url.includes("/api/ownership-national?")).length, 1, "ten sam widok nie pobiera działek drugi raz");
   assert.equal(fake.requests.filter(url => url === CITY_OWNERSHIP_SOURCES).length, 1);
   assert.equal(fake.document.body.textContent.split("Mapa własności - Tychy").length, 2, "jedna legenda miasta");
 });
