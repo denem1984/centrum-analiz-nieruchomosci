@@ -268,7 +268,7 @@ export function pogReport(data, today = polishToday()) {
   for (const zone of data.draftZones) draftLines.push("PROJEKT – nie obowiązuje: " + [zone.Oznaczenie || zone.Symbol, zone.Nazwa].filter(Boolean).join(" – ") + " · " + ONE_POINT + " · Źródło: GUGiK");
   const blocks = [...plans, draftLines].filter(lines => lines.length);
   const notices = [];
-  if (data.unchecked) notices.push("Nie udało się sprawdzić, czy gmina ma uchwalony plan ogólny. Dodaj tę działkę jeszcze raz za chwilę. Reszta raportu zostanie bez zmian.");
+  if (data.unchecked) notices.push("Nie udało się sprawdzić, czy gmina ma uchwalony plan ogólny.");
   else if (data.incomplete) notices.push("Część informacji o planie ogólnym jest niedostępna.");
   else if (!blocks.length) notices.push("Sprawdzone źródła nie podały planu ogólnego dla tej działki. Nie oznacza to, że gmina go nie ma.");
   else if (blocks[0][0].startsWith("PROJEKT")) notices.push("Źródła podały tylko projekt planu ogólnego. Gmina mogła już uchwalić plan, ale jeszcze go nie udostępnić. Sprawdź dziennik urzędowy.");
