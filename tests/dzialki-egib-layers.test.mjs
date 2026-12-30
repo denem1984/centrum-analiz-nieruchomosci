@@ -613,6 +613,48 @@ test("widok ze zbyt wieloma działkami pokazuje pobrane i mówi o reszcie, a po 
   assert.equal(controller.getReportCoverage().truncated, false);
 });
 
+test("Spróbuj ponownie przy konturach sprawdza usługę jeszcze raz i wczytuje działki", async (t) => {
+  resetDzialkiState();
+  const { document } = createFakeDom(), leaflet = createFakeLeaflet(), container = document.createElement("aside");
+  let state = "error";
+  const controller = mountEgibLayers(container, {
+    ...readyOptions(async () => ({ ok: true, status: 200, json: async () => ({ features: [feature(idA)] }) })),
+    getBackendStatus: () => ({ state }), checkBackend: async () => ({ state }), debounceMs: 1,
+  });
+  t.after(() => { controller.cleanup(); resetDzialkiState(); });
+  const map = leaflet.L.map(container, {});
+  map.setZoom(17);
+  controller.attach(map, leaflet.L);
+  await wait(25);
+  const button = container.querySelector("#dzialki-egib-retry");
+  assert.equal(button.hidden, false);
+  state = "ready";
+  button.dispatch("click");
+  await wait(25);
+  assert.equal(controller.status.textContent, "Warstwy EGiB wczytane. Obiekty: 1.");
+});
+
+test("po chwilowej awarii przesunięcie mapy sprawdza usługę na nowo", async (t) => {
+  resetDzialkiState();
+  const { document } = createFakeDom(), leaflet = createFakeLeaflet(), container = document.createElement("aside");
+  let state = "error";
+  const forced = [];
+  const controller = mountEgibLayers(container, {
+    ...readyOptions(async () => ({ ok: true, status: 200, json: async () => ({ features: [feature(idA)] }) })),
+    getBackendStatus: () => ({ state }), debounceMs: 1,
+    checkBackend: async (id, { force }) => { forced.push(force); return { state }; },
+  });
+  t.after(() => { controller.cleanup(); resetDzialkiState(); });
+  const map = leaflet.L.map(container, {});
+  map.setZoom(17);
+  controller.attach(map, leaflet.L);
+  await wait(25);
+  forced.length = 0;
+  map.fire("moveend", { type: "moveend" });
+  await wait(25);
+  assert.deepEqual(forced, [true], "bez wymuszenia wróciłaby zapamiętana odmowa");
+});
+
 test("po przesunięciu mapy nowe kafelki konturów są wczytywane, a nie brakujące", (t) => {
   resetDzialkiState();
   const { document } = createFakeDom(), leaflet = createFakeLeaflet(), container = document.createElement("aside");

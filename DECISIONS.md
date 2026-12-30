@@ -1378,3 +1378,5 @@ Decyzja właściciela z 30.12.2026.
 - Komunikat „Nie wczytano w całości” nie pojawia się, gdy mapa jest w ruchu. Kafelki są pobierane dopiero po jej zatrzymaniu.
 - Stan konturów EGiB jest liczony na nowo przy każdym odczycie. Wcześniej tuż po przesunięciu obowiązywał wynik sprzed ruchu, więc wczytywane kontury uchodziły za brakujące, także przy zapisie widoku do PDF.
 - Prawdziwy brak jest zgłaszany jak dotąd, po upływie czasu na wczytanie.
+- „Spróbuj ponownie” przy numerach i konturach działek znów działa. Wcześniej przycisk przerywał błąd w kodzie i nie wysyłał zapytania.
+- Po chwilowej awarii usługi Działki przesunięcie mapy sprawdza ją na nowo. Wcześniej wracała zapamiętana odmowa aż do odświeżenia strony.

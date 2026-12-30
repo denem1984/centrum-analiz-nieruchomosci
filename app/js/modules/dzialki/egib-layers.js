@@ -606,10 +606,11 @@ export function mountEgibLayers(container, options = {}) {
     await task;
   }
 
-  function scheduleRefresh(forceHealth = false) {
+  function scheduleRefresh(retryRequest) {
     if (disposed) return;
     // Ręczne ponowienie pobiera działki od nowa. Ruch mapy przekazuje tu zdarzenie, więc nie liczy się jako ponowienie.
-    if (forceHealth === true) parcelAreas.clear();
+    const forceHealth = retryRequest === true;
+    if (forceHealth) parcelAreas.clear();
     labelReportState = "loading";
     generation += 1;
     const token = generation;
@@ -901,6 +902,12 @@ export function mountEgibLayers(container, options = {}) {
   group.addEventListener("toggle", () => {
     writeState({ layerGroups: { ...readState().layerGroups, egib: group.open } });
   });
+  function retryFailedTiles() {
+    const parcels = parcelTileRetry?.retryVisible() ?? false;
+    const buildings = buildingTileRetry?.retryVisible() ?? false;
+    return parcels || buildings;
+  }
+
   retry.addEventListener("click", () => {
     completenessRetryVisible = false;
     syncRetryButton();
@@ -957,11 +964,7 @@ export function mountEgibLayers(container, options = {}) {
     cancelMapInteraction: () => clickController?.abort(),
     isReadingParcel: () => Boolean(clickController && !clickController.signal.aborted),
     refresh: () => scheduleRefresh(true),
-    retryFailedTiles() {
-      const parcels = parcelTileRetry?.retryVisible() ?? false;
-      const buildings = buildingTileRetry?.retryVisible() ?? false;
-      return parcels || buildings;
-    },
+    retryFailedTiles,
     getKiegTileStats: readKiegTileStats,
     getVisibleKiegTiles: readVisibleKiegTiles,
     getReportCoverage() {
