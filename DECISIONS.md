@@ -1410,3 +1410,4 @@ Decyzja właściciela z 30.12.2026.
 - Odczyt, w którym brakuje czegoś, co już jest w raporcie, nie zastępuje poprzedniego. Znane dane ewidencyjne nie są pobierane drugi raz.
 - Brak odpowiedzi ULDK też jest brakiem, bo raport nie ma wtedy nazwy gminy i obrębu.
 - Sposób odczytu planów, kolejność źródeł i przerwy po odmowie bez zmian.
+- Analiza działki zapamiętuje środek mapy od razu po jej ustawieniu na wybranym miejscu. Wcześniej nieprzesunięta mapa po powrocie do zakładki pokazywała środek Polski.
