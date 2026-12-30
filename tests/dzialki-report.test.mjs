@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { collectReportParcel, parcelUnitReport, reportMapLayers, reportMapLegends } from "../app/js/modules/dzialki/report-data.js";
 import { getDzialkiState, updateDzialkiState } from "../app/js/modules/dzialki/state.js";
-import { mountParcelPdf, parcelMapProblem, parcelReportBusy, parcelReportSize, setParcelReportLocation } from "../app/js/modules/dzialki/report-ui.js";
+import { completeReportParcels, mountParcelPdf, parcelMapProblem, parcelReportBusy, parcelReportSize, setParcelReportLocation } from "../app/js/modules/dzialki/report-ui.js";
 import { createPropertyVerification } from "../app/js/location/property-verification.js";
 import { createFakeDom } from "./helpers/fake-dom.mjs";
 import { buildMapClickFeatureInfoUrl } from "../app/js/modules/dzialki/egib-layers.js";
@@ -82,13 +82,13 @@ test("raport pisze o braku wskazań planu miejscowego tylko po komplecie odpowie
   const empty = await read();
   assert.equal(empty.text, "Sprawdzone źródła nie wskazały planu miejscowego w tym miejscu (odczyt w jednym punkcie działki)");
   assert.doesNotMatch(empty.notices, /miejscow/);
-  assert.deepEqual(empty.missing, []);
+  assert.deepEqual(empty.missing, ["uldk"], "bez obrysu z ULDK opis obejmuje tylko jeden punkt");
   const draft = { properties: { Tytuł: "PLAN TESTOWY", Status: "W OPRACOWANIU", "Wersja obowiązuje od": "24.02.2026" } };
   assert.match((await read({ features: [draft] })).text, /^Sprawdzone źródła nie wskazały obowiązującego planu .*\nPROJEKT – nie obowiązuje: Plan Testowy · wersja danych od 24\.02\.2026$/);
   const down = await read({ nationalDown: true });
   assert.equal(down.text, "");
   assert.match(down.notices, /Część informacji o planie miejscowym jest niedostępna/);
-  assert.deepEqual(down.missing, ["mpzp"]);
+  assert.deepEqual(down.missing, ["mpzp", "uldk"]);
   assert.equal((await read({ features: [draft], nationalDown: true })).text, "Nie udało się sprawdzić, czy na działce obowiązuje plan miejscowy\nPROJEKT – nie obowiązuje: Plan Testowy · wersja danych od 24.02.2026");
   const binding = { properties: { ...draft.properties, Status: "PRAWNIE WIĄŻĄCY LUB REALIZOWANY" } };
   assert.doesNotMatch((await read({ features: [binding], nationalDown: true })).text, /Nie udało się/);
@@ -398,4 +398,76 @@ test("raport zbiorczy czeka na zapis widoku mapy i zna powód jego braku", async
   await stopped;
   assert.deepEqual([parcelReportBusy(), parcelReportSize().snapshots, parcelMapProblem()], [false, 0, ""]);
   report.cleanup();
+});
+
+test("braki działek uzupełniają się przed utworzeniem PDF, także w raporcie zbiorczym", async t => {
+  const { document } = createFakeDom();
+  const id = "998877_2.0001.8", drafts = [], downloads = [], asked = [];
+  const answers = [];
+  const entry = (text, ...missing) => ({ id, missing, notices: missing.map(() => "Brak źródła."), fields: [["MPZP", text]] });
+  setParcelReportLocation("braki");
+  const mount = () => mountParcelPdf(document.body, {
+    getMapNode: () => null, verification: createPropertyVerification(), onDraft: draft => drafts.push(draft),
+    async readParcel(input) {
+      asked.push(input);
+      input.onEgib({ area: "0,1 ha" });
+      const answer = answers.shift();
+      if (!answer) throw new Error("Odmowa");
+      return answer;
+    },
+    download: async list => { downloads.push(list.map(parcel => parcel.fields[0][1])); },
+  });
+  let report = mount();
+  t.after(() => { report.cleanup(); setParcelReportLocation("braki-koniec"); });
+  const save = async () => {
+    const count = downloads.length;
+    document.getElementById("dzialki-pdf-save").click();
+    while (downloads.length === count) await new Promise(resolve => setTimeout(resolve, 2));
+    await new Promise(resolve => setTimeout(resolve, 2));
+  };
+  const point = { lat: 53, lng: 17 };
+  answers.push(entry("bez planu", "mpzp"), entry("plan", "pog"), entry("plan"));
+  await report.addParcel({ point });
+  await save();
+  assert.deepEqual(downloads, [["bez planu"]], "odczyt, który gubi inne dane, nie zastępuje poprzedniego");
+  assert.deepEqual(asked[1].point, point);
+  assert.deepEqual(asked[1].selection, { parcel: { id }, egib: { area: "0,1 ha" } }, "znane dane ewidencyjne nie są pobierane drugi raz");
+  await save();
+  assert.deepEqual(downloads.at(-1), ["plan"]);
+  assert.equal(document.getElementById("dzialki-pdf-limits").hidden, true);
+  await save();
+  assert.equal(asked.length, 3, "komplet danych nie jest czytany ponownie");
+  assert.equal(completeReportParcels(), null);
+
+  // Trwała odmowa: najwyżej trzy próby, aż do ponownego dodania działki.
+  document.getElementById("dzialki-pdf-clear").click();
+  answers.push(entry("bez planu", "mpzp"));
+  await report.addParcel({ point });
+  asked.length = 0;
+  for (let i = 0; i < 5; i += 1) await save();
+  assert.equal(asked.length, 3);
+  answers.push(entry("bez planu", "mpzp"));
+  await report.addParcel({ point });
+
+  // Raport zbiorczy uzupełnia listę po wyjściu z Analizy działki.
+  report.cleanup();
+  answers.push(entry("plan"));
+  const task = completeReportParcels();
+  assert.equal(parcelReportBusy(), true);
+  assert.equal(completeReportParcels(), null, "drugie uzupełnianie nie rusza równolegle");
+  await task;
+  assert.equal(parcelReportBusy(), false);
+  assert.equal(drafts.at(-1).parcels[0].fields[0][1], "plan");
+
+  // Zmiana lokalizacji w trakcie: spóźniony odczyt nie wraca na listę.
+  document.body.replaceChildren();
+  report = mount();
+  answers.push(entry("bez planu", "mpzp"));
+  document.getElementById("dzialki-pdf-clear").click();
+  await report.addParcel({ point });
+  answers.push(entry("plan"));
+  const late = completeReportParcels();
+  setParcelReportLocation("inne-miejsce");
+  await late;
+  assert.deepEqual([parcelReportSize().parcels, parcelReportBusy()], [0, false]);
 });

@@ -216,7 +216,7 @@ test("okienko dopisuje udziały i pozostałe plany, a awaria granic nie podważa
 const none = { zones: [], plan: null };
 const report = async (settings, { nationalDown = false } = {}) => {
   const special = server(settings);
-  const parcel = await collectReportParcel({ selection: { parcel: { id: "998877_2.0001.1" }, geometry: { type: "Polygon", coordinates: [square(10, 50, 1)] }, egib: { area: "0,1 ha" } }, signal: new AbortController().signal,
+  const parcel = await collectReportParcel({ selection: { parcel: { id: "998877_2.0001.1" }, countyName: "testowy", communeName: "Testowa", region: { name: "Testowo" }, geometry: { type: "Polygon", coordinates: [square(10, 50, 1)] }, egib: { area: "0,1 ha" } }, signal: new AbortController().signal,
     loadProjection: async () => ([x, y]) => [x * 100, y * 100], readPog: async () => ({ adopted: none, pending: none, draft: none, draftZones: [], incomplete: false }),
     fetchImpl: async url => {
       if (url.includes("KrajowaIntegracja")) return nationalDown ? new Response(null, { status: 503 }) : new Response("brak wyniku dla wskazanego obszaru");

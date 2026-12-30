@@ -1400,3 +1400,13 @@ Decyzja właściciela z 30.12.2026.
 - Klimada 2.0 jest ponawiana po minucie, najwyżej dwa razy dla lokalizacji.
 - Podkład mapy transakcji w raporcie zbiorczym ponawia nieudany kafelek jeden raz. Gdy podkładu nadal brak, informuje o tym strona raportu, a nie PDF.
 - Sposób wyszukiwania lokalizacji, ranking gmin i treść raportu bez zmian.
+
+## D214 — Uzupełnianie braków działek przed utworzeniem PDF
+
+Decyzja właściciela z 30.12.2026.
+
+- Gdy przy dodawaniu działki do raportu któreś źródło nie odpowiedziało, aplikacja czyta tę działkę ponownie przed utworzeniem PDF, w Analizie działki i w raporcie zbiorczym.
+- Najwyżej trzy próby dla działki, trzy działki naraz i minuta na nowe odczyty. Ponowne dodanie działki do listy zaczyna liczenie od nowa.
+- Odczyt, w którym brakuje czegoś, co już jest w raporcie, nie zastępuje poprzedniego. Znane dane ewidencyjne nie są pobierane drugi raz.
+- Brak odpowiedzi ULDK też jest brakiem, bo raport nie ma wtedy nazwy gminy i obrębu.
+- Sposób odczytu planów, kolejność źródeł i przerwy po odmowie bez zmian.

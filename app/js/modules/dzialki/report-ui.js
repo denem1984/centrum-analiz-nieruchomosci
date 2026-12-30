@@ -17,6 +17,41 @@ let currentTask = null;
 let stopTask = () => {};
 let mapProblem = "";
 
+// Działki z brakami są czytane ponownie przed utworzeniem PDF. Trwała odmowa źródła nie może spowalniać każdego raportu.
+const MAX_FILLS = 3, FILL_TIME_MS = 60_000, READ_AT_ONCE = 3;
+const sources = new Map(); // Dane wejściowe odczytu działki, razem z tym, co już o niej wiadomo.
+const fills = new Map();
+// Ostatnio otwarta lista raportu. Raport zbiorczy uzupełnia ją także po wyjściu z Analizy działki.
+let draftView = null;
+
+const incompleteParcels = () => parcels.filter(({ id, missing }) => missing?.length && sources.has(id) && (fills.get(id) ?? 0) < MAX_FILLS);
+const losesData = (entry, previous) => entry.missing?.some(part => !previous.missing?.includes(part));
+
+async function fillParcels(readEntry, signal) {
+  const waiting = incompleteParcels(), started = Date.now();
+  while (waiting.length && Date.now() - started < FILL_TIME_MS) {
+    await Promise.all(waiting.splice(0, READ_AT_ONCE).map(async ({ id }) => {
+      fills.set(id, (fills.get(id) ?? 0) + 1);
+      try {
+        const entry = await readEntry(sources.get(id), signal);
+        const index = parcels.findIndex(parcel => parcel.id === id);
+        if (index >= 0 && entry?.id === id && !losesData(entry, parcels[index])) parcels[index] = entry;
+      } catch { signal.throwIfAborted(); }
+    }));
+  }
+}
+
+// Zwraca null, gdy nie ma czego uzupełniać.
+export function completeReportParcels() {
+  if (currentTask || !draftView || !incompleteParcels().length) return null;
+  const controller = new AbortController();
+  const task = fillParcels(draftView.readEntry, controller.signal).then(() => draftView?.update(), () => {})
+    .finally(() => { if (currentTask === task) currentTask = null; });
+  currentTask = task;
+  stopTask = () => controller.abort();
+  return task;
+}
+
 export const parcelReportSize = () => ({ parcels: parcels.length, snapshots: snapshots.length });
 
 // Raport zbiorczy czeka na koniec trwającego zapisu.
@@ -30,6 +65,9 @@ export function setParcelReportLocation(key) {
   stopTask();
   mapProblem = "";
   parcels.length = snapshots.length = 0;
+  sources.clear();
+  fills.clear();
+  draftView = null;
   unitChoice = { key: null, checked: false };
 }
 
@@ -86,7 +124,13 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
   exportNotice.id = "dzialki-pdf-limits";
   exportNotice.className = "dzialki-help";
   root.append(exportNotice);
-  const save = button(root, "dzialki-pdf-save", "Pobierz PDF", () => run("Tworzenie PDF…", async () => {
+  const save = button(root, "dzialki-pdf-save", "Pobierz PDF", () => run("Tworzenie PDF…", async publish => {
+    if (incompleteParcels().length) {
+      publish("Uzupełnianie brakujących danych działek…", "progress");
+      await fillParcels(readEntry, lifetime.signal);
+      render();
+      publish("Tworzenie PDF…", "progress");
+    }
     await download(parcels.map(withPlanSymbol), reportViews(), lifetime.signal, currentUnit());
     return { message: "PDF gotowy do pobrania." };
   }, "Nie udało się utworzyć PDF. Spróbuj ponownie."));
@@ -232,20 +276,23 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
       if (!lifetime.signal.aborted) { render(); publishDraft(); }
     }
   }
-  async function readEntry(input, signal) {
+  async function readEntry({ onEgib, ...input }, signal) {
     const { location } = verification.get();
     const point = location?.kind === "adres" ? location.point : null;
     const addressPoint = point?.role === "address" ? { lat: point.lat, lng: point.lon } : undefined;
-    const parcel = await readParcel({ ...input, addressPoint, signal });
+    let egib;
+    const parcel = await readParcel({ ...input, addressPoint, signal, onEgib(value) { egib = value; onEgib?.(value); } });
     signal.throwIfAborted();
+    if (parcel) sources.set(parcel.id, { ...input, selection: { ...(input.selection ?? { parcel: { id: parcel.id } }), ...(egib && { egib }) } });
     return parcel && { ...parcel, addressContext: parcel.matchesAddress ? encodeContext(location).encoded : null };
   }
 
   // Ponowny odczyt w czasie awarii źródła nie zastępuje danych, które już są w raporcie.
   function storeEntry(entry) {
+    fills.delete(entry.id);
     const existing = parcels.findIndex(item => item.id === entry.id);
     if (existing < 0) parcels.push(entry);
-    else if (entry.missing?.some(part => !parcels[existing].missing?.includes(part))) return false;
+    else if (losesData(entry, parcels[existing])) return false;
     else parcels[existing] = entry;
     return true;
   }
@@ -347,6 +394,7 @@ export function mountParcelPdf(container, { mapViewport, getMapNode, getViewKey,
     publishDraft();
   });
   render();
+  draftView = { readEntry, update() { render(); if (hasDraft()) publishDraft(); } };
   return { refresh: render, hasDraft, addParcel, addParcelList, addSnapshot, task: () => busy ? currentTask : null, cleanup() {
     lifetime.abort();
     unsubscribe();

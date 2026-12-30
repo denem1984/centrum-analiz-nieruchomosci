@@ -180,18 +180,14 @@ export async function runReportPdfSmoke({ evaluate, command, sleep, origin, cont
     observer.observe(notice, { attributeFilter: ['hidden'] });
     setTimeout(() => { observer.disconnect(); resolve(notice.hidden); }, 4500);
   })`);
-  await evaluate(`(async () => {
-    const map = document.querySelector('.dzialki-map');
-    map.getBoundingClientRect = () => new DOMRect();
-    try {
-      document.getElementById('dzialki-pdf-add-map').click();
-      const deadline = Date.now() + 5000;
-      while (document.querySelector('.dzialki-report-notice').dataset.state === 'progress' && Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, 50));
-      }
-    } finally { delete map.getBoundingClientRect; }
+  // Mapa znika dopiero przy samym zapisie. Wcześniej aplikacja czeka na warstwy i potrzebuje jej wymiarów.
+  await evaluate(`(() => {
+    const map = document.querySelector('.dzialki-map'), status = document.getElementById('dzialki-pdf-status');
+    map.getBoundingClientRect = () => status.textContent.startsWith('Zapisywanie') ? new DOMRect() : Element.prototype.getBoundingClientRect.call(map);
+    document.getElementById('dzialki-pdf-add-map').click();
   })()`);
   await waitFor(state => state.text.startsWith("Nie udało się zapisać widoku mapy"));
+  await evaluate("delete document.querySelector('.dzialki-map').getBoundingClientRect");
   const errorNotice = await notice();
   await click("report-dismiss");
   const dismissedError = (await notice()).hidden;

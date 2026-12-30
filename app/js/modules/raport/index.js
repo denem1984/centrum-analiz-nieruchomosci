@@ -1,7 +1,7 @@
 import { combinedReport, REPORT_STATES, reportComparisonRows, wholeAmount } from "../../location/combined-report.js";
 import { locationLine } from "../../location/shared.js";
 import { propertyVerification } from "../../location/property-verification.js";
-import { parcelMapProblem, parcelReportBusy } from "../dzialki/report-ui.js";
+import { completeReportParcels, parcelMapProblem, parcelReportBusy } from "../dzialki/report-ui.js";
 import { downloadCombinedPdf, reportLocationDetails } from "./pdf.js";
 import { addDashboardIcon } from "../../dashboard-icons.js";
 
@@ -167,17 +167,22 @@ function mountCombinedReport(container, ctx) {
     const report = combinedReport.read(ctx.location);
     if (report) render(report.sections, id);
   });
+  async function dataReady() {
+    while (combinedReport.pending() || parcelReportBusy()) {
+      status.textContent = "Raport PDF powstanie po uzupełnieniu danych.";
+      await new Promise(resolve => setTimeout(resolve, WAIT_STEP_MS));
+      controller.signal.throwIfAborted();
+    }
+  }
   download.addEventListener("click", async () => {
     if (download.disabled) return;
     if (!combinedReport.read(ctx.location)?.sections.length) return;
     exporting = true;
     download.disabled = true;
     try {
-      while (combinedReport.pending() || parcelReportBusy()) {
-        status.textContent = "Raport PDF powstanie po uzupełnieniu danych.";
-        await new Promise(resolve => setTimeout(resolve, WAIT_STEP_MS));
-        controller.signal.throwIfAborted();
-      }
+      await dataReady();
+      completeReportParcels();
+      await dataReady();
       const report = combinedReport.read(ctx.location);
       status.textContent = "Przygotowywanie raportu PDF…";
       const { basemapMissing } = await downloadCombinedPdf({ ...report, unitNumber: propertyVerification.get().state?.unitNumber }, controller.signal);
