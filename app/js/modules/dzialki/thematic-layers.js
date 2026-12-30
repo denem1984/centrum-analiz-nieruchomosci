@@ -150,7 +150,8 @@ export function mountThematicLayers(investmentContainer,infrastructureContainer,
       const layer = L.tileLayer.wms(def.url,{pane:entry.id === "rwdz" ? "dzialki-rwdz-pane" : entry.id === "kiut" ? "dzialki-kiut-pane" : "overlayPane",
         layers:def.layers,styles:def.styles,version:def.version,crs:L.CRS.EPSG3857,format:"image/png",transparent:true,opacity:def.opacity,maxZoom:22,
         updateWhenZooming:false,updateWhenIdle:true,keepBuffer:1,className:"dzialki-thematic-tile-" + entry.id,
-        crossOrigin: inspectKiut ? "anonymous" : false,
+        // GUNB RWDZ nie zezwala na odczyt obrazu w trybie CORS.
+        crossOrigin: inspectKiut || entry.id === "flood" ? "anonymous" : false,
         attribution:entry.id === "flood" ? "© Wody Polskie — MZP/MRP, ISOK" : entry.id === "kiut" ? "© GUGiK — KIUT" : "© GUNB RWDZ / Geoportal"});
       entry.monitor = mountRasterMonitor(map, layer, entry.status, entry.retry, inspectKiut
         ? { ...options, emptyMessage: "Brak rysunku sieci w tym widoku. Przybliż mapę, aby sprawdzić szczegóły." }

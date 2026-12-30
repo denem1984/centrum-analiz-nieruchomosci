@@ -170,6 +170,20 @@ test("po błędzie odczytu KIUT ponawia ten sam URL bez trybu CORS", (t) => {
   assert.equal(tile.src,"https://example.test/kiut-tile");
 });
 
+test("raport bierze z ekranu mapę powodziową i plany ogólne, a RWDZ zostaje bez trybu CORS", (t) => {
+  const fake = setup(t);
+  fake.change("flood",true);
+  fake.change("rwdz",true);
+  assert.deepEqual(fake.layers.map(layer => layer.options.crossOrigin),["anonymous",false]);
+  const planning = mountPlanningLayers(fake.document.body,{document:fake.document,subscribeBackendStatus:()=>()=>{},
+    getBackendStatus:()=>({state:"ready"}),setTimeoutFn:()=>1,clearTimeoutFn:()=>{},fetchImpl:async()=>new Promise(()=>{})});
+  t.after(()=>planning.cleanup());
+  updateDzialkiState({planningLayers:{pogDraftGugik:true}});
+  planning.attach(fake.map,fake.L);
+  assert.equal(fake.layers.at(-1).options.layers,"strefaPlanistyczna");
+  assert.equal(fake.layers.at(-1).options.crossOrigin,"anonymous");
+});
+
 test("własność rozróżnia poprawny pusty wynik, niepełne grupy i błąd usługi",async (t) => {
   let mode = "empty";
   const fake = setup(t,{fetchImpl:async(url)=>({ok:mode!=="error",status:503,json:async()=>({type:"FeatureCollection",features:mode==="empty"?[]:[feature(1)]}),

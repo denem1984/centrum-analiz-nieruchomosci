@@ -6,7 +6,7 @@ import { withBialystokGroup } from "./bialystok-group.js";
 import { KIEG_ENDPOINT, parseKiegFeatureInfo, readKiegParcelId, parcelContainsPoint, parcelReferencePoint } from "./egib.js";
 import { floatPadding, mapPopupOptions } from "../../location/map-popup.js";
 import { createSearchApi } from "./search.js";
-import { attachTileRetry, resolveTileRetryConfig } from "./tile-retry.js";
+import { attachTileRetry, reloadTileKeepingDisplay, resolveTileRetryConfig } from "./tile-retry.js";
 
 export const PARCEL_WFS_URL = BACKENDS.Dzialki.baseUrl + "/api/wfs";
 export const EGiB_MIN_ZOOM = 13;
@@ -359,6 +359,7 @@ export function mountEgibLayers(container, options = {}) {
       clearTimeoutImpl: options.clearTimeoutFn ?? globalThis.clearTimeout,
       random: options.retryRandom ?? Math.random,
       isVisible: retryLayerVisible,
+      retryTile: reloadTileKeepingDisplay,
       onStats: publishKiegTileStats,
     };
     parcelTileRetry = attachTileRetry(parcelWms, shared);
@@ -810,6 +811,8 @@ export function mountEgibLayers(container, options = {}) {
       version: "1.1.1",
       format: "image/png",
       transparent: true,
+      // Zapis widoku do PDF bierze gotowy obraz z mapy, bez drugiego pobrania z GUGiK.
+      crossOrigin: "anonymous",
       crs: leaflet.CRS.EPSG3857,
       opacity: 0.95,
       maxZoom: 22,

@@ -68,6 +68,18 @@ function isLoadedImage(image) {
   return Boolean(image?.complete && image.naturalWidth > 1 && image.naturalHeight > 1);
 }
 
+// Raport PDF używa obrazu z mapy tylko wtedy, gdy kafelek przyszedł w trybie CORS.
+// Po błędzie wyświetlenie jest ważniejsze, więc ponowienie rezygnuje z tego trybu.
+export function reloadTileKeepingDisplay({ tile, coords } = {}, layer, { errored = false } = {}) {
+  if (!tile || !coords || typeof layer.getTileUrl !== "function" || typeof tile.removeAttribute !== "function") {
+    layer.redraw();
+    return;
+  }
+  tile.removeAttribute("src");
+  if (errored) tile.removeAttribute("crossorigin");
+  tile.src = layer.getTileUrl(coords);
+}
+
 export function createTileRetryController(layer, options = {}) {
   const config = resolveTileRetryConfig({
     attempts: options.attempts ?? options.maxAttempts ?? TILE_RETRY_CONFIG.attempts,
@@ -84,16 +96,7 @@ export function createTileRetryController(layer, options = {}) {
   const random = options.random ?? Math.random;
   const isVisible = options.isVisible ?? (() => true);
   const onStats = options.onStats ?? (() => {});
-  const retryTile = options.retryTile ?? ((event, target) => {
-    const image = event?.tile;
-    if (image && event?.coords && typeof target.getTileUrl === "function"
-        && typeof image.removeAttribute === "function") {
-      image.removeAttribute("src");
-      image.src = target.getTileUrl(event.coords);
-      return;
-    }
-    target.redraw();
-  });
+  const retryTile = options.retryTile ?? ((event, target) => reloadTileKeepingDisplay(event, target));
   const onCount = options.onCount ?? (() => {});
 
   const states = new Map();
@@ -185,7 +188,7 @@ export function createTileRetryController(layer, options = {}) {
       retryCount += 1;
       publishStats();
       try {
-        retryTile(event, layer);
+        retryTile(event, layer, { errored: true });
       } catch {
         redrawing.delete(key);
         active.delete(key);
@@ -208,6 +211,7 @@ export function createTileRetryController(layer, options = {}) {
       states.set(key, state);
     }
     state.lastEvent = event;
+    state.errored = true;
     active.delete(key);
     sweepActive.delete(key);
     if (!isVisible(event, layer)) {
@@ -305,7 +309,7 @@ export function createTileRetryController(layer, options = {}) {
         retried += 1;
         publishCount();
         try {
-          retryTile(event, layer);
+          retryTile(event, layer, { errored: Boolean(state.errored) });
         } catch {
           active.delete(key);
           sweepActive.delete(key);

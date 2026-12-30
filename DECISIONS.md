@@ -1320,3 +1320,11 @@ Decyzja właściciela z 29.12.2026.
 - Mapa własności z serwera miasta przestaje się wczytywać po czterech błędach, jeśli nie przyszedł żaden obraz i minęło co najmniej 8 sekund. Wcześniej próby trwały zawsze 40 sekund. Nieudane połączenie z Krakowem kończy się błędem po 10,5 sekundy.
 - Gdy przyszedł choć jeden obraz albo serwer odpowiada powoli, ale bez błędów, czekanie trwa do 40 sekund, tak jak dotąd. Spóźniony obraz wznawia wczytywanie.
 - Pozostałe warstwy mapy czekają bez zmian.
+
+## D205 — Zapis widoku mapy bez drugiego pobierania warstw
+
+Decyzja właściciela z 30.12.2026.
+
+- Kontury działek, krajowe plany ogólne i mapa zagrożenia powodziowego trafiają do raportu z obrazów, które są już na mapie. Wcześniej zapis pobierał je drugi raz, co w Krakowie zajęło 10 sekund.
+- Po błędzie kafelka mapa ponawia go w dawnym trybie. Wyświetlanie warstw nie zależy więc od zgody usługi na odczyt obrazu. Taki kafelek zapis pobiera drugi raz, tak jak wcześniej.
+- Bez zmian zostają: ortofotomapa archiwalna, bo 30.12.2026 usługa nowszych lat nie odpowiadała, plany ogólne z serwerów miast oraz pozwolenia na budowę (GUNB RWDZ), bo ta usługa nie zezwala na odczyt obrazu.

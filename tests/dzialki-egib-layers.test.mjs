@@ -237,6 +237,7 @@ test("panel EGiB ma wymagane domyślne stany, wczytuje etykiety i kontury oraz z
     transparent: parcelWms.options.transparent,
     crs: parcelWms.options.crs,
   }, { layers: "dzialki", styles: "", version: "1.1.1", format: "image/png", transparent: true, crs: "EPSG:3857" });
+  assert.equal(parcelWms.options.crossOrigin, "anonymous", "raport PDF używa obrazu z mapy");
   assert.ok(map.layers.size >= 3, "do mapy trafiają warstwa WMS, kontury i etykieta");
 
   controller.inputs.get("buildings").checked = true;

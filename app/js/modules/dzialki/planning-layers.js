@@ -1,6 +1,6 @@
 import { checkBackend, getBackendStatus, subscribeBackendStatus } from "../../health.js";
 import { getDzialkiState, updateDzialkiState } from "./state.js";
-import { attachTileRetry } from "./tile-retry.js";
+import { attachTileRetry, reloadTileKeepingDisplay } from "./tile-retry.js";
 import { buildMapClickFeatureInfoUrl, countVisibleKiegTiles, EGiB_MIN_ZOOM } from "./egib-layers.js";
 import { loadPlanningProjection, createEmapaLayer } from "./planning-projection.js";
 import { PLANNING_LAYERS, MPZP_WMS, POG_GUGIK_WMS, NO_MPZP,buildEmapaCapabilitiesUrl, buildMpzpMapInfoLink,
@@ -184,12 +184,9 @@ export function mountPlanningLayers(container, options = {}) {
       setTimeoutImpl: setTimer, clearTimeoutImpl: clearTimer,
       isVisible: (event) => map?.hasLayer(layer) && event.tile?.dataset?.planningPending !== "true"
         && event.tile?.dataset?.tileState !== "loading",
-      retryTile: (event, target) => {
+      retryTile: (event, target, reason) => {
         if (event.tile?.retryPlanningTile) event.tile.retryPlanningTile();
-        else if (target.getTileUrl && event.coords && event.tile?.removeAttribute) {
-          event.tile.removeAttribute("src");
-          event.tile.src = target.getTileUrl(event.coords);
-        } else target.redraw();
+        else reloadTileKeepingDisplay(event, target, reason);
       },
     });
     const cancel = retry.cancel;
@@ -217,7 +214,7 @@ export function mountPlanningLayers(container, options = {}) {
         version: def.version, crs: L.CRS[def.crs], format: "image/png", transparent: true, opacity: def.opacity,
         tileSize: def.tileSize, maxZoom: 22, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1,
         attribution: "© " + (def.url.includes("rejestr-urbanistyczny") ? "Rejestr Urbanistyczny" : "GUGiK / Geoportal"),
-        className: "dzialki-planning-tile-" + entry.id,
+        className: "dzialki-planning-tile-" + entry.id, crossOrigin: "anonymous",
       });
       if (entry.id === "mpzp") installMpzpTileFallback(layer, { document, fetchImpl });
       watch(entry, layer);
