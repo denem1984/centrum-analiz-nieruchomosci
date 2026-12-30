@@ -164,7 +164,7 @@ export function reportMapLayers(state, { visiblePlanningLayers = [], missingLaye
     : base + " (stan na " + state.year + " r.)";
   return [
     state.baseLayer === "archive" ? archive : base,
-    ...Object.keys(EGiB_LABELS).filter(id => state.egibLayers[id]).map(id => EGiB_LABELS[id]),
+    ...Object.keys(EGiB_LABELS).filter(id => state.egibLayers[id] && !missingLayers.includes(id)).map(id => EGiB_LABELS[id]),
     ...Object.entries(PLANNING_LAYERS).filter(([id]) => state.planningLayers[id]).map(([, item]) => item.label),
     ...Object.entries(THEMATIC_LAYERS).filter(([id]) => state.thematicLayers[id] && !missingLayers.includes(id)).map(([, item]) => item.label),
     ...(state.thematicLayers.ownership && visiblePlanningLayers.includes("ownership") ? ["Mapa własności"] : []),
