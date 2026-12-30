@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createTileRetryController,
+  createTileRetryController, reloadTileKeepingDisplay,
   resolveTileRetryConfig,
   TILE_RETRY_CONFIG,
   validateTileRetryConfig,
@@ -179,6 +179,25 @@ test("monitor kompletności ponawia tylko widoczny kafelek po wyczerpaniu standa
   layer.fire("tileload", { ...event, tile: { naturalWidth: 256, naturalHeight: 256 } });
   assert.equal(controller.getStats().finalUnloaded, 0);
   assert.equal(controller.retryIncompleteVisible(), 0);
+  controller.cancel();
+});
+
+test("tryb zapisu do PDF znika dopiero po błędzie kafelka, a nie przy samym czekaniu", () => {
+  const clock = createClock();
+  const layer = new FakeTileLayer("tiles");
+  layer.getTileUrl = ({ x }) => "tile://" + x;
+  const images = [0, 1].map(x => {
+    const image = { complete: false, naturalWidth: 0, naturalHeight: 0, removed: [], removeAttribute(name) { this.removed.push(name); } };
+    layer._tiles[`${x}:2:8`] = { current: true, coords: { x, y: 2, z: 8 }, el: image };
+    return image;
+  });
+  const controller = createTileRetryController(layer, { setTimeoutImpl: clock.setTimeout, clearTimeoutImpl: clock.clearTimeout,
+    random: () => 0, retryTile: reloadTileKeepingDisplay });
+  layer.fire("tileerror", { coords: { x: 0, y: 2, z: 8 }, tile: images[0] });
+  assert.equal(controller.retryIncompleteVisible(), 1);
+  clock.runNext();
+  assert.deepEqual(images.map(image => image.removed), [["src", "crossorigin"], ["src"]]);
+  assert.deepEqual(images.map(image => image.src), ["tile://0", "tile://1"]);
   controller.cancel();
 });
 

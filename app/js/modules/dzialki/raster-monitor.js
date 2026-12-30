@@ -1,4 +1,4 @@
-import { attachTileRetry } from "./tile-retry.js";
+import { attachTileRetry, reloadTileKeepingDisplay } from "./tile-retry.js";
 import { countVisibleKiegTiles } from "./egib-layers.js";
 
 // Tyle błędów bez ani jednego obrazu oznacza, że serwer nie działa. Krótka przerwa mieści się w pierwszych sekundach.
@@ -32,12 +32,6 @@ function tilesAreTransparent(tiles, document) {
       return false; // A tile that cannot be inspected is not evidence of an empty view.
     }
   });
-}
-
-function reloadTileWithoutCors({ tile, coords }, layer) {
-  tile.removeAttribute("src");
-  tile.removeAttribute("crossorigin");
-  tile.src = layer.getTileUrl(coords);
 }
 
 export function mountRasterMonitor(map, layer, status, retryButton, options = {}) {
@@ -81,7 +75,8 @@ export function mountRasterMonitor(map, layer, status, retryButton, options = {}
   for (const name of ["tileload","tileunload"]) layer.on(name,finish);
   controller = attachTileRetry(layer, {
     setTimeoutImpl:setTimer,clearTimeoutImpl:clearTimer,
-    retryTile: options.emptyMessage ? reloadTileWithoutCors : undefined,
+    // Usługa Działki zawsze zezwala na odczyt obrazu, więc mapa miejska nie potrzebuje trybu zapasowego.
+    retryTile: options.stopWhenSilent ? undefined : reloadTileKeepingDisplay,
     isVisible:(event) => !silent && map.hasLayer(layer) && event.tile?.dataset?.thematicPending !== "true",
   });
   map.on("moveend",reset);
