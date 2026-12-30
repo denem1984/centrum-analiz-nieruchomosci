@@ -63,7 +63,8 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
     position ? readPog(position, id, { signal, fetchImpl, geometry }).then(pogReport).catch(() => null) : null,
     geometry ? loadParcelMpzp({ geometry, point: position, parcelId: id, signal, fetchImpl, loadProjection }).catch(() => ({ plans: [], failed: true })) : null,
   ]);
-  const names = resolveParcelAdministrativeNames(await request ?? { id }, {});
+  const record = await request;
+  const names = resolveParcelAdministrativeNames(record ?? { id }, {});
   signal?.throwIfAborted();
   onEgib?.(egib);
   const inPoint = (planning.plans ?? []).filter(Boolean);
@@ -112,7 +113,9 @@ export async function collectReportParcel({ selection, point, addressPoint, sign
   return {
     id,
     notices,
-    missing: [!egib && "egib", incomplete && "mpzp", (!general || general.incomplete) && "pog"].filter(Boolean),
+    missing: [!egib && "egib", incomplete && "mpzp", (!general || general.incomplete) && "pog",
+      // Bez obrysu albo nazw z ULDK opis planu obejmuje tylko jeden punkt, a w raporcie brakuje gminy i obrębu.
+      request && !record && "uldk"].filter(Boolean),
     matchesAddress: Boolean(addressPoint && parcelContainsPoint(geometry, addressPoint)),
     fields: [
       ["Województwo", selection?.voivodeshipName || names.voivodeshipName],

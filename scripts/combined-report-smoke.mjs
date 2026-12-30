@@ -122,7 +122,8 @@ async function check(expression) {
 }
 
 async function download(pattern) {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  // Raport z działką czeka na ponowny odczyt źródeł, które w próbie nie odpowiadają.
+  for (let attempt = 0; attempt < 400; attempt += 1) {
     const name = (await readdir(output)).find((file) => pattern.test(file));
     const bytes = name && await readFile(join(output, name)).catch((error) => {
       if (error.code !== "ENOENT") throw error;
@@ -447,7 +448,6 @@ try {
   await check("!document.getElementById('dzialki-map-menu').hidden");
   await evaluate("document.getElementById('dzialki-menu-add-parcel').click()");
   await check("parcelPdf('parcels').textContent.includes('286201_1.0001.12/3')");
-  mockParcelReport = false;
   assert.deepEqual(fixtureHits.sort(), [...parcelFixtures.keys()].sort());
   assert.equal(await evaluate("parcelPdf('include-unit').checked"), true);
   await evaluate("go('raport')");
@@ -477,6 +477,7 @@ try {
     await check("parcelPdf('status').textContent.includes('PDF gotowy')");
     if (include) await evaluate("parcelPdf('include-unit').click()");
   }
+  mockParcelReport = false;
   await evaluate("go('start')");
   await check("id('unit-number').value === '12B' && id('energy-saved').textContent.includes('SCHE/TEST/LOKAL')");
   await evaluate("go('narzedzia')");
