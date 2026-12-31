@@ -110,7 +110,7 @@ export function isAllowedPlanningRequest(raw, method) {
     if (url.origin + url.pathname === PLANNING_LAYERS.pogDraftGugik.url && params.has("REQUEST")) {
       const box = (params.get("BBOX") ?? "").split(",").map(Number);
       if (box.length !== 4 || !box.every(Number.isFinite) || box[0] >= box[2] || box[1] >= box[3]) return false;
-      return url.href === (params.get("REQUEST") === "GetMap" ? buildDraftShapeUrl(box) : buildDraftInfoUrl([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]));
+      return url.href === (params.get("REQUEST") === "GetMap" ? buildDraftShapeUrl(box, params.get("LAYERS")) : buildDraftInfoUrl([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]));
     }
     if (url.origin === "https://rejestr-urbanistyczny.gov.pl" && params.get("REQUEST") === "GetFeatureInfo") {
       const kind = url.pathname.match(/^\/uslugi-sieciowe\/wms-(pog|mpzp)\/ows$/)?.[1];

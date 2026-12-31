@@ -23,7 +23,7 @@ test("allowlista planowania dopuszcza wyłącznie używane URL-e GET i wymaga sc
     ...["mpzp", "pogAdopted", "pogPending", "pogDraftRu", "pogDraftGugik"].map((id) => buildPlanningGetMapUrl(id, [1,2,3,4])),
     buildMpzpInfoUrl({lat:53,lng:17}, "998877"),
     buildDzinfoUrl("998877_2.0001.12/3"), buildEmapaCapabilitiesUrl("998877"), buildEmapaInfoUrl("998877", [500000,600000]),
-    buildDraftInfoUrl([500000.25, 600000.75]), buildDraftShapeUrl([500000.25, 600000, 500050.25, 600050]),
+    buildDraftInfoUrl([500000.25, 600000.75]), ...["strefaPlanistyczna", "obszarUzupelnieniaZabudowy"].map(layer => buildDraftShapeUrl([500000.25, 600000, 500050.25, 600050], layer)),
     buildRuPlanInfoUrl("mpzp", { lat: 53.123456789, lng: 20.987654321 }),
     ...["pogAdopted", "pogPending", "pogDraftRu"].map(id => buildRuPlanInfoUrl("pog", { lat: 53.123456789, lng: 20.987654321 }, id)),
     buildIgeomapPogUrl("998877", [500000, 600000]), ...Object.values(CITY_POG).map(city => buildCityPogUrl(city, { lat: 54.5, lng: 18.5 })),

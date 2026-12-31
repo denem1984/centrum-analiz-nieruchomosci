@@ -1,10 +1,10 @@
-// Projekt planu ogólnego z usługi GUGiK: opis punktu i strefy na całej działce. Usługa nie podaje granic jako danych, ale oddaje rysunek z ich kształtami.
+// Projekt planu ogólnego z usługi GUGiK: opis punktu oraz strefy i obszar uzupełnienia zabudowy na całej działce. Usługa nie podaje granic jako danych, ale oddaje rysunek z ich kształtami.
 import { plainText } from "./mpzp-point-info.js";
 import { planningRequest, POG_GUGIK_WMS } from "./planning-services.js";
 import { isShown, limits, parcelFrame } from "./pog-parcel.js";
 
 const ZONES = "strefaPlanistyczna", INFILL = "obszarUzupelnieniaZabudowy", ACT = "aktPlanowaniaprzestrzennego";
-const SIZE = 2000, MAX_ZONES = 12, TIMEOUT_MS = 8500;
+const SIZE = 2000, MAX_SHAPES = 12, TIMEOUT_MS = 8500;
 
 const box = values => {
   if (!values.every(Number.isFinite)) throw new TypeError("Nieprawidłowe miejsce w układzie EPSG:2180.");
@@ -19,9 +19,14 @@ export function buildDraftInfoUrl([east, north]) {
     FORMAT: "image/png", INFO_FORMAT: "text/xml", FEATURE_COUNT: "10" });
 }
 
-export function buildDraftShapeUrl(frame) {
-  return POG_GUGIK_WMS + "?" + new URLSearchParams({ ...COMMON, REQUEST: "GetMap", LAYERS: ZONES, BBOX: box(frame),
-    WIDTH: String(SIZE), HEIGHT: String(SIZE), FORMAT: "image/svg+xml", TRANSPARENT: "TRUE" });
+// Domyślny styl rysuje obszar uzupełnienia samymi kreskami. Jednolite wypełnienie daje jego dokładny kształt.
+const plainStyle = layer => '<StyledLayerDescriptor version="1.0.0" xmlns="http://www.opengis.net/sld"><NamedLayer><Name>' + layer
+  + '</Name><UserStyle><FeatureTypeStyle><Rule><PolygonSymbolizer><Fill><CssParameter name="fill">#ff0000</CssParameter></Fill></PolygonSymbolizer></Rule></FeatureTypeStyle></UserStyle></NamedLayer></StyledLayerDescriptor>';
+
+export function buildDraftShapeUrl(frame, layer = ZONES) {
+  if (![ZONES, INFILL].includes(layer)) throw new TypeError("Nieznana warstwa projektu planu ogólnego.");
+  return POG_GUGIK_WMS + "?" + new URLSearchParams({ ...COMMON, REQUEST: "GetMap", LAYERS: layer, BBOX: box(frame),
+    WIDTH: String(SIZE), HEIGHT: String(SIZE), FORMAT: "image/svg+xml", TRANSPARENT: "TRUE", SLD_BODY: plainStyle(layer) });
 }
 
 const newestFirst = (a, b) => (b.wersja ?? "").localeCompare(a.wersja ?? "");
@@ -40,11 +45,11 @@ export function parseDraftInfo(xml) {
     ...limits(get("Maksymalna wysokość zabudowy"), get("Maksymalna nadziemna intensywność zabudowy"), get("Maksymalny udział powierzchni zabudowy"), get("Minimalny udział powierzchni biologicznie czynnej")) }))
     .filter(item => item.oznaczenie));
   const act = of(ACT)[0], first = act ?? of(ZONES)[0];
-  return { zones, infill: [...new Set(of(INFILL).map(({ get }) => get("Oznaczenie")).filter(Boolean))], space: (of(ZONES)[0] ?? act)?.space,
+  return { zones, infill: [...new Set(of(INFILL).map(({ get }) => get("Oznaczenie")).filter(Boolean))], space: (of(ZONES)[0] ?? of(INFILL)[0] ?? act)?.space,
     plan: first ? { id: first.space, tytul: act?.get("Tytuł"), status: first.get("Status"), wersjaOd: first.get("Obowiązuje od") } : null };
 }
 
-// Rysunek zawiera też linie granic i znaczki. Liczą się tylko wypełnione obszary z prostych odcinków.
+// Liczą się tylko wypełnione obszary z prostych odcinków, bez tła, linii i znaczków.
 export function parseDraftShapes(svg, [west, south, east, north]) {
   const [, width, height] = /<svg\b[^>]*\bviewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)?.map(Number) ?? [];
   if (!(width > 0 && height > 0)) throw new Error("Nieprawidłowy rysunek projektu planu ogólnego.");
@@ -88,30 +93,35 @@ export function draftParcelAreas({ geometry, loadProjection, ...options }) {
       return points.some(point => point[0] > west) && points.some(point => point[0] < east) && points.some(point => point[1] > south) && points.some(point => point[1] < north);
     };
     const visible = udzial => isShown({ udzial, obszar: udzial * share.area });
-    const shapes = parseDraftShapes(await read(buildDraftShapeUrl(frame)), frame).filter(near)
-      .map(rings => ({ rings, udzial: share(rings) })).filter(item => visible(item.udzial)).sort((a, b) => b.udzial - a.udzial);
-    const kept = [];
-    let covered = 0;
-    // Znaczki i powtórzone wersje leżą na znanych już strefach i niczego nie dodają.
-    for (const { rings } of shapes) {
-      const all = share(...kept, rings);
-      if (!visible(all - covered)) continue;
-      if (kept.length === MAX_ZONES) throw new Error("Zbyt wiele stref na działce.");
-      kept.push(rings);
-      covered = all;
+    async function load(layer, known, pick) {
+      const shapes = parseDraftShapes(await read(buildDraftShapeUrl(frame, layer)), frame).filter(near)
+        .map(rings => ({ rings, udzial: share(rings) })).filter(item => visible(item.udzial)).sort((a, b) => b.udzial - a.udzial);
+      const kept = [];
+      let covered = 0;
+      // Powtórzone wersje leżą na znanych już obszarach i niczego nie dodają.
+      for (const { rings } of shapes) {
+        const all = share(...kept, rings);
+        if (!visible(all - covered)) continue;
+        if (kept.length === MAX_SHAPES) throw new Error("Zbyt wiele obszarów na działce.");
+        kept.push(rings);
+        covered = all;
+      }
+      const found = new Map();
+      await Promise.all(kept.map(async rings => {
+        const data = parseDraftInfo(await read(buildDraftInfoUrl(share.middle(rings)))), items = pick(data);
+        // Na granicy gmin rysunek obejmuje też projekt sąsiedniej gminy.
+        if (!items.length || result.space && data.space !== result.space) return;
+        if (items.length > 1) throw new Error("Projekty planu nakładają się.");
+        const [item] = items;
+        if (!found.has(item.oznaczenie)) found.set(item.oznaczenie, { item, areas: [] });
+        found.get(item.oznaczenie).areas.push(rings);
+      }));
+      const list = [...found.values()].map(({ item, areas }) => ({ ...item, ...share.measure(...areas) })).filter(isShown).sort((a, b) => b.udzial - a.udzial);
+      if (known.length && !known.some(symbol => found.has(symbol)) || list.reduce((sum, item) => sum + item.udzial, 0) > 1.01) throw new Error("Rysunek projektu nie zgadza się z opisem.");
+      return list;
     }
-    const found = new Map();
-    await Promise.all(kept.map(async rings => {
-      const { zones, space } = parseDraftInfo(await read(buildDraftInfoUrl(share.middle(rings))));
-      // Na granicy gmin rysunek obejmuje też projekt sąsiedniej gminy.
-      if (!zones.length || result.space && space !== result.space) return;
-      if (zones.length > 1) throw new Error("Projekty planu nakładają się.");
-      const [zone] = zones;
-      if (!found.has(zone.oznaczenie)) found.set(zone.oznaczenie, { zone, areas: [] });
-      found.get(zone.oznaczenie).areas.push(rings);
-    }));
-    const zones = [...found.values()].map(({ zone, areas }) => ({ ...zone, ...share.measure(...areas) })).filter(isShown).sort((a, b) => b.udzial - a.udzial);
-    if (!zones.length || !result.zones.some(zone => found.has(zone.oznaczenie)) || zones.reduce((sum, zone) => sum + zone.udzial, 0) > 1.01) throw new Error("Rysunek projektu nie zgadza się z opisem.");
-    return { zones };
+    const [zones, infill] = await Promise.all([load(ZONES, result.zones.map(zone => zone.oznaczenie), data => data.zones),
+      load(INFILL, result.infill, data => data.infill.map(oznaczenie => ({ oznaczenie }))).catch(() => { options.signal?.throwIfAborted(); return null; })]);
+    return zones.length ? { zones, infill } : null;
   };
 }
