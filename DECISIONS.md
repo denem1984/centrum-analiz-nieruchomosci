@@ -1423,3 +1423,13 @@ Decyzja właściciela z 30.12.2026.
 - Obszar uzupełnienia zabudowy usługa rysuje samymi kreskami, więc zostaje odczyt w jednym punkcie, z uwagą w aplikacji.
 - Gdy kształty nie przyjdą albo nie zgadzają się z opisem punktu, zostaje odczyt w jednym punkcie. Projekty dwóch wersji nakładające się na siebie też na tym kończą.
 - W raporcie GUGiK jest pytany dopiero wtedy, gdy Rejestr i usługa gminy nie podają żadnego planu ogólnego. Bez iGeoMap.
+
+## D216 — Obszar uzupełnienia zabudowy z projektu GUGiK na całej działce
+
+Decyzja właściciela z 31.12.2026. Zmienia D215 w części o obszarze uzupełnienia zabudowy.
+
+- Raport PDF i okienko zaznaczonej działki podają udział obszaru uzupełnienia zabudowy w powierzchni działki, tak jak przy planach z Rejestru, zamiast odczytu w jednym punkcie.
+- Zamierzony odczyt w kilku punktach zastąpił dokładny kształt. Usługa GUGiK ogłasza obsługę własnego stylu (SLD), a jednolite wypełnienie zamiast kresek pokazuje cały obszar. Tak samo są teraz czytane strefy.
+- Pomiar z 31.12.2026: 65,93% wobec 65,92% w Rejestrze, a opis 72 punktów na 8 działkach zgadzał się z kształtem.
+- Część gmin nie przekazała do GUGiK obszarów uzupełnienia, choć przekazała strefy. Raport pisze wtedy, że źródło nie wskazało takiego obszaru, a nie że go nie ma.
+- Gdy kształtu nie uda się odczytać, zostaje jeden punkt i uwaga o tym.

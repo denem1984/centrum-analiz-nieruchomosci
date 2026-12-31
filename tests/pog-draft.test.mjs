@@ -21,9 +21,10 @@ const path = (west, south, east, north, fill = "rgb(85%,70%,45%)") => {
   return '<path style=" stroke:none;fill-rule:evenodd;fill:' + fill + ';fill-opacity:1;" d="M ' + [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(point => point.join(" ")).join(" L ") + " Z M " + x0 + " " + y0 + ' "/>';
 };
 const svg = (...items) => '<svg width="2000pt" viewBox="0 0 2000 2000" version="1.1"><g>' + items.join("") + "</g></svg>";
-const network = (drawing, describe, urls = []) => async url => {
+const network = (drawing, describe, { urls = [], infill = svg() } = {}) => async url => {
   urls.push(url);
   const params = new URL(url).searchParams;
+  if (params.get("REQUEST") === "GetMap" && params.get("LAYERS") === "obszarUzupelnieniaZabudowy") return infill === null ? new Response(null, { status: 503 }) : new Response(infill);
   if (params.get("REQUEST") === "GetMap") return drawing === null ? new Response(null, { status: 503 }) : new Response(drawing);
   const [west, south] = params.get("BBOX").split(",").map(Number);
   return new Response(describe(west + 0.5, south + 0.5));
@@ -39,6 +40,8 @@ test("adresy zapytań do GUGiK mają układ metrowy, a błąd usługi nie udaje 
   const info = new URL(buildDraftInfoUrl([500000, 600000])).searchParams, shape = new URL(buildDraftShapeUrl(FRAME)).searchParams;
   assert.deepEqual([info.get("BBOX"), info.get("SRS"), info.get("INFO_FORMAT")], ["499999.50,599999.50,500000.50,600000.50", "EPSG:2180", "text/xml"]);
   assert.deepEqual([shape.get("BBOX"), shape.get("FORMAT"), shape.get("TRANSPARENT")], ["999.00,1999.00,1101.00,2101.00", "image/svg+xml", "TRUE"]);
+  assert.match(new URL(buildDraftShapeUrl(FRAME, "obszarUzupelnieniaZabudowy")).searchParams.get("SLD_BODY"), /<Name>obszarUzupelnieniaZabudowy<\/Name>.*<PolygonSymbolizer><Fill>/);
+  assert.throws(() => buildDraftShapeUrl(FRAME, "inna"));
   assert.throws(() => buildDraftInfoUrl([NaN, 1]));
   for (const answer of ["", "<html></html>", "<ServiceExceptionReport><ServiceException/></ServiceExceptionReport>"]) assert.throws(() => parseDraftInfo(answer));
   assert.throws(() => parseDraftShapes("<ServiceException/>", FRAME));
@@ -56,11 +59,11 @@ test("działka dostaje wszystkie strefy projektu z udziałami, bez znaczków, t�
   const urls = [];
   const drawing = svg('<rect x="0" y="0" width="2000" height="2000" style="fill:rgb(100%,100%,100%);"/>', path(990, 1990, 1060, 2110), path(1060, 1990, 1085, 2110), path(1085, 1990, 1110, 2110),
     path(1010, 2010, 1020, 2020, "rgb(0%,0%,0%)"), '<path style="fill:none;stroke-width:0.26;" d="M 0 0 L 9 9 L 0 9 Z"/>', '<path style="fill:rgb(0%,0%,0%);" d="M 0 0 C 1 1 2 2 3 3 Z"/>');
-  const data = await read(network(drawing, east => collection(east < 1060 ? zone("1SJ") : east < 1085 ? zone("2SU") : zone("7SR", { "Przestrzeń nazw": "PL.ZIPPZP.11/998878-POG" }), act), urls));
+  const data = await read(network(drawing, east => collection(east < 1060 ? zone("1SJ") : east < 1085 ? zone("2SU") : zone("7SR", { "Przestrzeń nazw": "PL.ZIPPZP.11/998878-POG" }), act), { urls }));
   assert.deepEqual(data.zones.map(item => [item.oznaczenie, Math.round(item.udzial * 100), item.atPoint]), [["1SJ", 60, true], ["2SU", 25, false]]);
   assert.equal(data.wholeParcel, true);
-  assert.equal(data.wholeInfill, false);
-  assert.equal(urls.length, 5, "opis punktu, rysunek i po jednym pytaniu o każdy obszar");
+  assert.deepEqual([data.wholeInfill, data.infill], [true, []]);
+  assert.equal(urls.length, 6, "opis punktu, dwa rysunki i po jednym pytaniu o każdą strefę");
   const { document } = createFakeDom(), root = document.createElement("div");
   renderAdoptedPog(document, root, data);
   assert.match(root.textContent, /1SJ.*Udział: ok\. 60% działki, razem z klikniętym punktem.*wysokość zabudowy: 10 m.*2SU.*ok\. 25% działki.*Plan ogólny gminy Testowo.*Status: w opracowaniu.*Źródło: GUGiK/);
@@ -71,6 +74,23 @@ test("jedna strefa na całym rysunku jest prostokątem, a dwie części tej same
   assert.deepEqual(whole.zones.map(item => [item.oznaczenie, item.udzial > 0.999]), [["1SJ", true]]);
   const split = await read(network(svg(path(990, 1990, 1030, 2110), path(1030, 1990, 1040, 2110), path(1040, 1990, 1110, 2110)), east => collection(zone(east > 1030 && east < 1040 ? "2SU" : "1SJ"))));
   assert.deepEqual(split.zones.map(item => [item.oznaczenie, Math.round(item.udzial * 100)]), [["1SJ", 90], ["2SU", 10]]);
+});
+
+test("obszar uzupełnienia zabudowy ma udział w działce, a bez kształtu zostaje jeden punkt", async () => {
+  const whole = svg(path(990, 1990, 1110, 2110)), ouz = symbol => layer("obszarUzupelnieniaZabudowy", { Oznaczenie: symbol });
+  const describe = (east, north) => collection(zone("1SJ"), ...(east < 1070 && north < 2080 ? [ouz("2OUZ")] : []));
+  const text = data => { const { document } = createFakeDom(), root = document.createElement("div"); renderAdoptedPog(document, root, data); return root.textContent; };
+  const data = await read(network(whole, describe, { infill: svg(path(990, 1990, 1070, 2080)) }));
+  assert.deepEqual(data.infill.map(item => [item.oznaczenie, Math.round(item.udzial * 100)]), [["2OUZ", 56]]);
+  assert.match(text(data), /Obszar uzupełnienia zabudowy: 2OUZ \(ok\. 56% działki\)/);
+  const outside = await read(network(whole, east => collection(zone("1SJ"), ...(east < 1030 ? [ouz("3OUZ")] : [])), { infill: svg(path(990, 1990, 1030, 2110)) }));
+  assert.deepEqual(outside.infill.map(item => [item.oznaczenie, Math.round(item.udzial * 100)]), [["3OUZ", 30]], "kliknięty punkt leży poza obszarem");
+  // Brak odpowiedzi albo rysunek sprzeczny z opisem punktu.
+  for (const infill of [null, svg(), "<ServiceExceptionReport/>"]) {
+    const point = await read(network(whole, describe, { infill }));
+    assert.deepEqual([point.wholeParcel, point.wholeInfill, point.infill], [true, false, ["2OUZ"]]);
+    assert.match(text(point), /Obszar uzupełnienia zabudowy: 2OUZ(?! \()/);
+  }
 });
 
 test("niejasny lub niedostępny rysunek zostawia odczyt w jednym punkcie", async () => {
@@ -110,6 +130,9 @@ test("raport opisuje projekt z GUGiK tylko wtedy, gdy inne źródła nie mają p
   assert.match(text, /Obszar uzupełnienia zabudowy: 2OUZ · odczyt w jednym punkcie działki\nŹródło: GUGiK$/);
   assert.match(notices.join("\n"), /tylko projekt planu ogólnego[\s\S]*Obszar uzupełnienia zabudowy odczytano tylko w jednym punkcie/);
   assert.doesNotMatch(notices.join("\n"), /Strefy planu ogólnego odczytano tylko/);
+  const area = await load({ gugik: network(drawing, describe, { infill: svg(path(990, 1990, 1110, 2110)) }) });
+  assert.match(area.text, /\nObszar uzupełnienia zabudowy: 2OUZ \(cała działka\)\n/);
+  assert.doesNotMatch(area.notices.join("\n"), /odczytano tylko/);
   const single = await load({ gugik: network(null, describe) });
   assert.match(single.text, /Strefa 1SJ – strefa testowa · odczyt w jednym punkcie działki · maks\. wysokość zabudowy 10 m/);
   assert.match(single.notices.join(), /Strefy planu ogólnego odczytano tylko w jednym punkcie/);

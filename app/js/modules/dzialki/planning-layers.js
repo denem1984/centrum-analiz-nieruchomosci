@@ -531,10 +531,10 @@ export function mountPlanningLayers(container, options = {}) {
     async function zonesOnParcel(result, layerId) {
       const { geometry, parcel } = selection, key = [parcel.id, layerId, result.source, result.plan?.id].join("|");
       if (!parcelZones.has(key)) {
-        const gugik = layerId === "pogDraftGugik", source = { geometry, ...requestOptions, loadProjection };
-        const areas = gugik ? draftParcelAreas(source) : pogAreas ??= parcelPogAreas({ ...source, teryt: planningCommune(parcel.id.slice(0, 6)), requests: pogRequests });
+        const source = { geometry, ...requestOptions, loadProjection };
+        const areas = layerId === "pogDraftGugik" ? draftParcelAreas(source) : pogAreas ??= parcelPogAreas({ ...source, teryt: planningCommune(parcel.id.slice(0, 6)), requests: pogRequests });
         const found = await areas(result, layerId);
-        if (!found?.infill && !gugik) return found;
+        if (!found?.infill) return found;
         parcelZones.set(key, found);
       }
       return parcelZones.get(key);
