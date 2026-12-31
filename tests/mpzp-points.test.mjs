@@ -37,6 +37,29 @@ test("dodatkowe punkty leżą w działce i dzielą ją na części, także przy 
   assert.ok(spreadPoints(parts, { lng: 19.002, lat: 53.002 }).some(point => point.lng > 19.01), "druga część też ma punkt");
 });
 
+// Wygięta droga szerokości ok. 6 m: ok. 200 m na wschód i ok. 220 m na północ.
+const road = { type: "Polygon", coordinates: [[[19, 53], [19.003, 53], [19.003, 53.002], [19.00291, 53.002], [19.00291, 53.000054], [19, 53.000054], [19, 53]]] };
+
+test("na wąskiej drodze punkty leżą w połowie jej szerokości i na obu ramionach", () => {
+  const points = spreadPoints(road, { lng: 19.0001, lat: 53.00002 });
+  assert.equal(points.length, 4);
+  assert.ok(points.some(point => point.lng < 19.0028) && points.some(point => point.lat > 53.001), "oba ramiona drogi");
+  for (const { lng, lat } of points) {
+    const metres = lat > 53.0001 ? Math.min(lng - 19.00291, 19.003 - lng) * 66900 : Math.min(lat - 53, 53.000054 - lat) * 111195;
+    assert.ok(metres > 2, "daleko od granicy działki: " + metres);
+  }
+});
+
+test("długa działka poniżej 1 ha też ma pięć punktów, a krótka nie", async () => {
+  const start = { lng: 19.0001, lat: 53.00002 }, calls = [];
+  const east = point => point.lat > 53.001 ? [{ tytul: "Plan północny" }] : [];
+  const found = await load(server(east, calls), { geometry: road, point: start });
+  assert.deepEqual([found.count, found.full, found.plans.map(plan => plan.tytul), calls.length], [5, true, ["Plan północny"], 4]);
+  const plot = rectangle(0.0014, 0.0008);
+  assert.equal(await load(server(east, calls), { geometry: plot, point: middle(plot) }), null);
+  assert.equal(calls.length, 4, "działka ok. 90 × 90 m bez dodatkowych pytań");
+});
+
 test("dodatkowe punkty są tylko dla dużej działki bez granic planów i czytane raz", async () => {
   const calls = [], fetchImpl = server(() => [], calls);
   for (const more of [{ geometry: small, point: middle(small) }, { areas: { ...none, complete: true } }, { areas: { ...none, failed: true } }, { detailsFailed: true },

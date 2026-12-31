@@ -1433,3 +1433,11 @@ Decyzja właściciela z 31.12.2026. Zmienia D215 w części o obszarze uzupełni
 - Pomiar z 31.12.2026: 65,93% wobec 65,92% w Rejestrze, a opis 72 punktów na 8 działkach zgadzał się z kształtem.
 - Część gmin nie przekazała do GUGiK obszarów uzupełnienia, choć przekazała strefy. Raport pisze wtedy, że źródło nie wskazało takiego obszaru, a nie że go nie ma.
 - Gdy kształtu nie uda się odczytać, zostaje jeden punkt i uwaga o tym.
+
+## D217 — Pięć punktów planu miejscowego także na długich działkach
+
+Decyzja właściciela z 31.12.2026. Rozszerza D172.
+
+- Gdy gmina nie udostępnia granic planów miejscowych, plan jest sprawdzany w pięciu punktach także na działce do 1 ha, jeśli przekątna prostokąta opisanego na niej ma ponad 200 m. Chodzi głównie o drogi i wąskie pasy, które mogą przechodzić przez kilka planów.
+- Na bardzo wąskich działkach punkty leżą w połowie szerokości, żeby nie odezwał się plan sąsiedniej działki.
+- Limit zapytań do gmin, kolejność źródeł i przerywanie po odmowie zostają bez zmian.
